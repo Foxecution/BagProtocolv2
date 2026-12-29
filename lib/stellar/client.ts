@@ -21,9 +21,12 @@ export function explainStellarError(error: unknown): string {
   if (error instanceof BagError) {
     if (error.code === 'SIMULATION_FAILED') return 'The network says this transaction would fail, so it was not sent. Check your balance and get a new quote.';
     if (error.code === 'NO_ROUTE') return 'There is no pool for one of these assets at this amount.';
+    if (error.code === 'TRANSACTION_FAILED') return 'The network did not carry out this transaction, so nothing moved. Someone else may have used the same contract while you were signing. Try again.';
     return error.message;
   }
-  const message = error instanceof Error ? error.message : String(error);
+  // The network's own errors are plain objects: { code, message }.
+  const message = error instanceof Error ? error.message : ((error as { message?: string } | null)?.message ?? String(error));
+  if (/queue full|retry later/i.test(message)) return 'The test network is busy right now. Try again in a moment.';
   return message.includes('Account not found')
     ? 'This account does not exist on testnet yet. Fund it with test XLM in your wallet, then try again.'
     : message;
