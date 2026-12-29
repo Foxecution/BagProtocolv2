@@ -163,6 +163,15 @@ describe('AutomationPanel', () => {
     expect(screen.getByText('Set up')).toBeTruthy();
   });
 
+  it('opened for one ended plan, offers its approval back even when the Bag has a newer plan', async () => {
+    const left = [{ token: '0xusdc', symbol: 'USDC', spender: '0xe', left: '450', keepRaw: BigInt(0), keep: '0' }];
+    plans = [plan, { ...plan, id: '0xold', state: 'COMPLETED', active: false, approvals: left }];
+    render(<AutomationPanel bagId="b1" planId="0xold" />);
+    expect(await screen.findByText('Take back')).toBeTruthy();
+    expect(screen.queryByText('Stop')).toBeNull();
+    expect(screen.queryByText('Set up')).toBeNull();
+  });
+
   it('running it yourself shows why it cannot run', async () => {
     plans = [plan];
     answers[`/${ID}/run`] = { error: 'No purchase is due right now.' };

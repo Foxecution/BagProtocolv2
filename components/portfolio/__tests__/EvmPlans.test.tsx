@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { PortfolioPlan } from '@/lib/automation/portfolio';
 
-vi.mock('@/components/bags/AutomationPanel', () => ({ AutomationPanel: () => null, stateText: () => 'Running' }));
+vi.mock('@/components/bags/AutomationPanel', () => ({ AutomationPanel: () => null, stateText: (p: { active: boolean }) => (p.active ? 'Running' : 'Finished') }));
 const { AutomaticPlans } = await import('../AutomaticPlans');
-const { planFactsOf } = await import('../EvmPlans');
+const { planFactsOf, planStateOf } = await import('../EvmPlans');
 
 const NOW = 1_798_000_000;
 const dca = (over: object = {}) =>
   ({
-    id: '0x1', kind: 'DCA', active: true, revoked: null, chain: 'base', bagId: 'b1', bagName: 'Blue Chips', lastRunAt: null, spent: '150', nextAt: NOW + 86_400,
+    id: '0x1', kind: 'DCA', active: true, revoked: null, state: 'DUE', approvals: [], chain: 'base', bagId: 'b1', bagName: 'Blue Chips', lastRunAt: null, spent: '150', nextAt: NOW + 86_400,
     terms: { perRun: '50', total: '600', symbol: 'USDC', runs: 12, periodSeconds: 604_800, startsAt: NOW, expiresAt: NOW + 86_400 * 90, dropBps: null },
     allowances: [{ symbol: 'USDC', amount: '450' }],
     ...over,
@@ -32,6 +32,15 @@ describe('automatic plans in the portfolio', () => {
     expect(fact(dca({ lastRunAt: undefined }), 'Last run').value).toBe('Could not be read');
   });
 
+  it('says what an ended plan left behind', () => {
+    const left = [{ symbol: 'USDC', left: '450' }];
+    const ended = (over: object) => planStateOf(dca({ active: false, state: 'STOPPED', revoked: true, ...over }));
+    expect(ended({ approvals: left })).toBe('Stopped. The contract is still approved for 450 USDC. Open Manage to take it back.');
+    expect(ended({ state: 'COMPLETED', revoked: null, approvals: left })).toMatch(/^Finished\. The contract is still approved/);
+    expect(ended({ approvals: null })).toContain('could not be read');
+    expect(ended({ revoked: null })).toContain('could not be read');
+  });
+
   it('says nothing runs only when that is known', async () => {
     const show = () => render(<AutomaticPlans signedIn stellarAddress={null} onChanged={() => {}} />);
     answer({ plans: [], unavailable: [] });
@@ -43,7 +52,7 @@ describe('automatic plans in the portfolio', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByText(/Nothing runs by itself/)).toBeNull();
     cleanup();
-    answer({ plans: [dca({ active: false, revoked: false })], unavailable: [] });
+    answer({ plans: [dca({ active: false, state: 'STOPPED', revoked: false })], unavailable: [] });
     show();
     await waitFor(() => expect(screen.getByText(/still valid on chain/)).toBeTruthy());
   });

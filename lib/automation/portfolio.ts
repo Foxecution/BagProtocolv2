@@ -48,12 +48,29 @@ async function onChain(chain: AutomationChain, plan: Plan): Promise<Pick<Portfol
   return { lastRunAt, allowances };
 }
 
-/** Plans that run, and stopped ones whose signature still works on chain, so that nothing with access to money is hidden. */
+/**
+ * An ended plan stays in sight while its signature still works, or while a token approval is left over from it. Several
+ * ended plans share one approval, so only the newest of them (`rows` is newest first) brings it up.
+ */
+function openMatters(rows: PortfolioPlan[]): PortfolioPlan[] {
+  const seen = new Set<string>();
+  return rows.filter((p) => {
+    if (p.active) return true;
+    // Null: the approvals could not be read, so there may be some.
+    const keys = p.approvals === null ? [`${p.chain}:${p.executor}`] : p.approvals.map((a) => `${p.chain}:${a.spender}:${a.token}`);
+    const fresh = keys.map((k) => k.toLowerCase()).filter((k) => !seen.has(k));
+    fresh.forEach((k) => seen.add(k));
+    // `revoked` null on a stopped plan: it could not be read, so it may still be valid.
+    return fresh.length > 0 || (p.state === 'STOPPED' && p.revoked !== true);
+  });
+}
+
+/** Plans that run, and ended ones that can still reach money, so that nothing with access to it is hidden. */
 export async function portfolioPlans(
   d: { store: AutomationStore; chainOf: (chain: string) => AutomationChain | null; bagNames: (ids: string[]) => Promise<ReadonlyMap<string, string>> },
   userId: string,
 ): Promise<PortfolioPlans> {
-  const plans = (await d.store.forUser(userId)).filter((p) => p.active || p.state === 'STOPPED');
+  const plans = await d.store.forUser(userId);
   const names = plans.length > 0 ? await d.bagNames([...new Set(plans.map((p) => p.bagId))]) : new Map<string, string>();
   const unavailable = new Set<string>();
   const rows = await Promise.all(
@@ -62,8 +79,8 @@ export async function portfolioPlans(
         const chain = d.chainOf(plan.chain);
         if (!chain) throw new Error('not configured');
         const view = await planView({ store: d.store, chain }, plan);
-        // `revoked` null: it could not be read, so it may still be valid.
-        if (!plan.active && view.revoked === true) return null;
+        const done = !plan.active && view.approvals?.length === 0 && (plan.state !== 'STOPPED' || view.revoked === true);
+        if (done) return null;
         return { ...view, chain: plan.chain, bagId: plan.bagId, bagName: names.get(plan.bagId) ?? 'Bag', ...(await onChain(chain, plan)) };
       } catch {
         unavailable.add(plan.chain);
@@ -71,5 +88,5 @@ export async function portfolioPlans(
       }
     }),
   );
-  return { plans: rows.filter((r): r is PortfolioPlan => r !== null), unavailable: [...unavailable] };
+  return { plans: openMatters(rows.filter((r): r is PortfolioPlan => r !== null)), unavailable: [...unavailable] };
 }

@@ -79,7 +79,8 @@ export interface AutomationState {
   active: boolean;
 }
 
-export function AutomationPanel({ bagId, refreshKey, onState }: { bagId: string; refreshKey?: string | number; onState?: (state: AutomationState) => void }) {
+/** With `planId` it manages that one plan, also when the Bag has a newer one, and offers no new setup. */
+export function AutomationPanel({ bagId, planId, refreshKey, onState }: { bagId: string; planId?: string; refreshKey?: string | number; onState?: (state: AutomationState) => void }) {
   const { authUser } = useWallet();
   const [data, setData] = useState<Listing | null>(null);
   const url = `/api/bags/${encodeURIComponent(bagId)}/automation`;
@@ -96,11 +97,14 @@ export function AutomationPanel({ bagId, refreshKey, onState }: { bagId: string;
   useEffect(() => onState?.({ canBuy, active }), [onState, canBuy, active]);
 
   if (!data || !authUser || (!data.available.dca && !data.available.rebalance)) return null;
+  const only = planId ? data.plans.find((p) => p.id === planId) : undefined;
+  if (planId && !only) return null;
   const shared = { url, wallet: authUser.walletAddress, chainId: data.available.chainId!, symbol: data.available.symbol ?? '', onChange: load };
   return (
     <div className="space-y-6" data-testid="automation-panel">
-      {data.available.dca && <Automation {...shared} kind="DCA" plans={data.plans.filter((p) => p.kind === 'DCA')} />}
-      {data.available.rebalance && <Automation {...shared} kind="REBALANCE" plans={data.plans.filter((p) => p.kind === 'REBALANCE')} />}
+      {only && <Automation {...shared} key={only.id} kind={only.kind} plans={[only]} fixed />}
+      {!only && data.available.dca && <Automation {...shared} kind="DCA" plans={data.plans.filter((p) => p.kind === 'DCA')} />}
+      {!only && data.available.rebalance && <Automation {...shared} kind="REBALANCE" plans={data.plans.filter((p) => p.kind === 'REBALANCE')} />}
     </div>
   );
 }
@@ -113,7 +117,7 @@ interface Shared {
   onChange: () => void;
 }
 
-function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanView[] }) {
+function Automation({ kind, plans, fixed, ...s }: Shared & { kind: Kind; plans: PlanView[]; fixed?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -189,7 +193,7 @@ function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanVie
       </p>
       {plan && <PlanCard plan={plan} busy={!!busy} onStop={() => stop(plan.id)} onRun={() => runNow(plan.id)} onTakeBack={(a) => run('Check your wallet…', () => takeBack(a))} />}
       {plan?.active && plan.kind === 'DCA' && <PlanYield key={plan.id} url={`${s.url}/${plan.id}/yield`} wallet={s.wallet} chainId={s.chainId} />}
-      {!plan?.active &&
+      {!plan?.active && !fixed &&
         (prepared ? (
           <Review prepared={prepared} symbol={s.symbol} busy={!!busy} onBack={() => setPrepared(null)} onSign={() => signAndStart(prepared)} />
         ) : open ? (

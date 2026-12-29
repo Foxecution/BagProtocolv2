@@ -54,7 +54,7 @@ Use `/quote` to refresh a price. `/buy` and `/sell` open an order, and a new one
 
 ## Sign-in
 
-The user signs a message with `personal_sign`, which costs nothing. The token you get back lasts 24 hours and goes in `Authorization: Bearer <token>`. It can open and read this wallet's orders. It cannot move funds. Contract wallets are not supported.
+The user signs a message with `personal_sign`, which costs nothing. The token you get back lasts 24 hours and goes in `Authorization: Bearer <token>`. It can open and read this wallet's orders. It cannot move funds. A contract wallet can sign in too, once it is deployed: on every BAG network where the address has code, the wallet itself must accept the signature (ERC-1271).
 
 ## What is checked
 

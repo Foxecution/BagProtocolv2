@@ -47,6 +47,19 @@ export function planFactsOf(p: PortfolioPlan, now = Date.now() / 1000): PlanFact
   ];
 }
 
+/** An ended plan is listed for what it left behind: a signature that still works, a token approval, or both. */
+export function planStateOf(p: PortfolioPlan): string {
+  if (p.active) return stateText(p);
+  const signature =
+    p.state !== 'STOPPED' ? `${stateText(p)}.`
+    : p.revoked === false ? 'Stopped, but the permission you signed is still valid on chain. Open Manage to end it.'
+    : p.revoked === null ? 'Stopped. Whether the permission you signed has ended could not be read.'
+    : 'Stopped.';
+  if (p.approvals === null) return `${signature} Whether a token approval is left could not be read.`;
+  if (p.approvals.length === 0) return signature;
+  return `${signature} The contract is still approved for ${p.approvals.map((a) => `${num(a.left)} ${a.symbol}`).join(', ')}. Open Manage to take it back.`;
+}
+
 export function EvmPlans({ onCount }: { onCount: (n: number | null) => void }) {
   const [data, setData] = useState<PortfolioPlans | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,13 +111,13 @@ export function EvmPlans({ onCount }: { onCount: (n: number | null) => void }) {
             </>
           }
           network={isAppNetwork(p.chain) ? networkName(p.chain) : p.chain}
-          state={p.active ? stateText(p) : p.revoked === false ? 'Stopped, but the permission you signed is still valid on chain. Open Manage to end it.' : 'Stopped. Whether the permission you signed has ended could not be read.'}
+          state={planStateOf(p)}
           facts={planFactsOf(p)}
         >
           <button type="button" className="btn btn-ghost" aria-expanded={open === p.id} onClick={() => manage(p.id)}>
-            {open === p.id ? 'Close' : 'Manage or stop'}
+            {open === p.id ? 'Close' : p.active ? 'Manage or stop' : 'Manage'}
           </button>
-          {open === p.id && <AutomationPanel bagId={p.bagId} />}
+          {open === p.id && <AutomationPanel bagId={p.bagId} planId={p.id} />}
         </PlanFacts>
       ))}
     </>

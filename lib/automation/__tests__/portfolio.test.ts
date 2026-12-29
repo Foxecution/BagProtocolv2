@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AutomationChain } from '../chain';
 import type { AutomationStore, Plan } from '../store';
 
-vi.mock('../service', () => ({ planView: async (d: { chain: { revoked: boolean | null } }, p: Plan) => ({ id: p.id, kind: p.kind, active: p.active, revoked: p.active ? null : d.chain.revoked }) }));
+vi.mock('../service', () => ({ planView: async (d: { chain: { revoked: boolean | null } }, p: Plan) => ({ id: p.id, kind: p.kind, active: p.active, state: p.state, executor: p.executor, approvals: (p as unknown as { left?: unknown }).left ?? [], revoked: p.state !== 'STOPPED' ? null : d.chain.revoked }) }));
 const { portfolioPlans } = await import('../portfolio');
 
 const plan = (id: string, over: Partial<Plan> = {}) => ({ id, kind: 'DCA', chain: 'base', bagId: 'b1', executor: '0xe', active: true, state: 'DUE', authorization: { owner: '0xo' }, ...over }) as unknown as Plan;
@@ -29,6 +29,15 @@ describe('portfolioPlans', () => {
     expect((await run([stopped], chain(null))).plans).toHaveLength(1);
     expect((await run([stopped], chain(true))).plans).toHaveLength(0);
     expect((await run([plan('2', { active: false, state: 'COMPLETED' })])).plans).toHaveLength(0);
+  });
+
+  it('keeps an ended plan while a token approval is left over from it, once per approval', async () => {
+    const left = [{ token: '0xs', spender: '0xe', symbol: 'USDC', left: '450' }];
+    const ended = (id: string, over: object = {}) => ({ ...plan(id, { active: false, state: 'COMPLETED' }), left, ...over }) as unknown as Plan;
+    const ids = async (plans: Plan[], c = chain(true)) => (await run(plans, c)).plans.map((p) => p.id);
+    expect(await ids([ended('new'), ended('old'), ended('stopped', { state: 'STOPPED' })])).toEqual(['new']);
+    expect(await ids([ended('new'), ended('stopped', { state: 'STOPPED' })], chain(false))).toEqual(['new', 'stopped']);
+    expect(await ids([ended('new'), ended('other', { left: [{ ...left[0], token: '0xt' }] })])).toEqual(['new', 'other']);
   });
 
   it('says a number could not be read instead of showing zero, and names a network that is out', async () => {
