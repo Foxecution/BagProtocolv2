@@ -1,29 +1,32 @@
-import { BagClient, formatUnits, orderFromBytes, orderToBytes, type ArrivalOrder, type BagQuote, type Signer } from "@bagprotocol/stellar";
+import { BagClient, BagError, formatUnits, orderFromBytes, orderToBytes, type ArrivalOrder, type BagQuote, type Signer } from "@bagprotocol/stellar";
 import { nativeToScVal } from "@stellar/stellar-sdk";
 import {
   CHAINS, IRIS, decodeMessage, evmBurnCalls, planBurn, readPayload, type Burn, type EvmCall,
 } from "../../../packages/stellar-bridge/src/index";
 
-/** Pays with USDC on Base Sepolia. No server is involved: the burn on Base carries the order. */
+/** Pays with USDC on another chain. No server is involved: the burn there carries the order. */
 
-const { stellar, base } = CHAINS.testnet;
+const { stellar, base, arbitrum } = CHAINS.testnet;
 export const USDC = stellar.usdc;
-export const BASE_EXPLORER = "https://sepolia.basescan.org";
-const CHAIN_HEX = `0x${base.chainId.toString(16)}`;
-const STORE = "bag.base-payments";
+export const SOURCES = {
+  base: { chain: base, explorer: "https://sepolia.basescan.org", rpc: "https://sepolia.base.org" },
+  arbitrum: { chain: arbitrum, explorer: "https://sepolia.arbiscan.io", rpc: "https://sepolia-rollup.arbitrum.io/rpc" },
+};
+export type Source = keyof typeof SOURCES;
+const STORE = "bag.payments";
 const TWO_HOURS = 7_200;
 /** Most Circle may take for a fast transfer: 1%. */
 const FEE_LIMIT_BPS = 100n;
 
 interface Provider { request(call: { method: string; params?: unknown[] }): Promise<unknown> }
-export interface Payment { hash: string; bag: string; amount: string }
+export interface Payment { source: Source; hash: string; bag: string; amount: string }
 export interface Arrived { order: ArrivalOrder; message: string; attestation: string }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function provider(): Provider {
   const found = (window as { ethereum?: Provider }).ethereum;
-  if (!found) throw new Error("Install a wallet that supports Base, such as MetaMask, then reload this page.");
+  if (!found) throw new Error("Install a wallet for Base and Arbitrum, such as MetaMask, then reload this page.");
   return found;
 }
 
@@ -44,8 +47,9 @@ export function leastArriving(amount: bigint): bigint {
 }
 const feeLimit = (amount: bigint) => (amount * FEE_LIMIT_BPS) / 10_000n;
 
-/** Asks the wallet for an approval and a burn on Base. Resolves when the burn is mined. */
-export async function payFromBase(client: BagClient, quote: BagQuote, bag: string, amount: bigint, owner: string, progress: (text: string) => void): Promise<string> {
+/** Asks the wallet for an approval and a burn on the source chain. Resolves when the burn is mined. */
+export async function payFrom(source: Source, client: BagClient, quote: BagQuote, bag: string, amount: bigint, owner: string, progress: (text: string) => void): Promise<string> {
+  const { chain } = SOURCES[source];
   // A refund is paid in USDC, so the owner has to be able to hold it.
   await client.balance(USDC, owner).catch(() => {
     throw new Error("Add USDC (testnet) to your Stellar wallet first. It is needed in case of a refund.");
@@ -57,26 +61,26 @@ export async function payFromBase(client: BagClient, quote: BagQuote, bag: strin
     nonce: crypto.getRandomValues(new Uint8Array(32)),
   };
   const burn: Burn = planBurn({
-    from: base, to: stellar, recipient: client.orderAddress(order), amount, maxFee: feeLimit(amount), speed: "fast", payload: orderToBytes(order),
+    from: chain, to: stellar, recipient: client.orderAddress(order), amount, maxFee: feeLimit(amount), speed: "fast", payload: orderToBytes(order),
   });
 
   const wallet = provider();
   const [account] = (await wallet.request({ method: "eth_requestAccounts" })) as string[];
-  if (!account) throw new Error("The Base wallet did not share an address.");
-  await switchToBase(wallet);
+  if (!account) throw new Error("The wallet did not share an address.");
+  await switchTo(wallet, source);
   const held = BigInt((await wallet.request({
-    method: "eth_call", params: [{ to: base.usdc, data: `0x70a08231${account.slice(2).padStart(64, "0")}` }, "latest"],
+    method: "eth_call", params: [{ to: chain.usdc, data: `0x70a08231${account.slice(2).padStart(64, "0")}` }, "latest"],
   })) as string);
-  if (held < amount) throw new Error(`You have ${formatUnits(held * 10n)} test USDC on Base Sepolia. Get some at faucet.circle.com.`);
+  if (held < amount) throw new Error(`You have ${formatUnits(held * 10n)} test USDC on ${chain.name}. Get some at faucet.circle.com.`);
 
   const [approve, deposit] = evmBurnCalls(burn);
-  progress("Approve the USDC in your Base wallet…");
+  progress(`Approve the USDC on ${chain.name} in your wallet…`);
   await mined(wallet, await send(wallet, account, approve));
-  progress("Confirm the payment in your Base wallet…");
+  progress(`Confirm the payment on ${chain.name} in your wallet…`);
   const hash = await send(wallet, account, deposit);
   // Stored before it is mined: this hash is all that is needed to collect the bag.
-  save([...openPayments(), { hash, bag, amount: formatUnits(amount * 10n) }]);
-  progress("Waiting for Base to confirm the payment…");
+  save([...openPayments(), { source, hash, bag, amount: formatUnits(amount * 10n) }]);
+  progress(`Waiting for ${chain.name} to confirm the payment…`);
   try {
     await mined(wallet, hash);
   } catch (error) {
@@ -87,8 +91,9 @@ export async function payFromBase(client: BagClient, quote: BagQuote, bag: strin
 }
 
 /** One look at Circle's service. Null while the transfer is not signed yet. */
-export async function findArrival(client: BagClient, hash: string): Promise<Arrived | null> {
-  const response = await fetch(`${IRIS.testnet}/v2/messages/${base.domain}?transactionHash=${encodeURIComponent(hash)}`);
+export async function findArrival(client: BagClient, { source, hash }: Pick<Payment, "source" | "hash">): Promise<Arrived | null> {
+  const { chain } = SOURCES[source];
+  const response = await fetch(`${IRIS.testnet}/v2/messages/${chain.domain}?transactionHash=${encodeURIComponent(hash)}`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Circle's service did not answer. Your payment is safe. Try again in a minute.");
   const { messages = [] } = (await response.json()) as { messages?: { status: string; message: string; attestation: string }[] };
@@ -96,13 +101,15 @@ export async function findArrival(client: BagClient, hash: string): Promise<Arri
   if (!signed) return null;
   const decoded = decodeMessage(signed.message);
   const order = orderFromBytes(readPayload(decoded, stellar));
-  const expected = planBurn({ from: base, to: stellar, recipient: client.orderAddress(order), amount: decoded.amount, maxFee: decoded.maxFee, payload: orderToBytes(order) });
+  const expected = planBurn({ from: chain, to: stellar, recipient: client.orderAddress(order), amount: decoded.amount, maxFee: decoded.maxFee, payload: orderToBytes(order) });
   if (expected.hookData.join() !== decoded.hookData.join()) throw new Error("This payment does not belong to a BAG order.");
   return { order, message: signed.message, attestation: signed.attestation };
 }
 
-/** Brings the USDC to Stellar if nobody has yet, then buys the bag, or refunds it after the deadline. */
-export async function collect(client: BagClient, { order, message, attestation }: Arrived, signer: Signer, progress: (text: string) => void): Promise<{ hash: string; received: bigint[] | null }> {
+/** Brings the USDC to Stellar if nobody has yet, then buys the bag. Refunds the USDC instead when asked to, or after the deadline. */
+export async function collect(client: BagClient, { order, message, attestation }: Arrived, signer: Signer, refund: boolean, progress: (text: string) => void): Promise<{ hash: string; received: bigint[] | null }> {
+  const expired = Date.now() / 1000 >= order.deadline;
+  if (refund && !expired && signer.address !== order.owner) throw new Error("Connect the Stellar wallet that ordered this bag to get the USDC back.");
   const target = client.orderAddress(order);
   const waiting = () => client.balance(order.tokenIn, target);
   if ((await waiting()) === 0n) {
@@ -117,13 +124,18 @@ export async function collect(client: BagClient, { order, message, attestation }
       }
     }
   }
-  if (Date.now() / 1000 >= order.deadline) {
-    progress("The order expired. Confirm the refund in your Stellar wallet…");
+  if (refund || expired) {
+    progress("Confirm the refund in your Stellar wallet…");
     return { hash: (await client.refundOrder(order, signer)).hash, received: null };
   }
   progress("Buy the bag: confirm in your Stellar wallet…");
-  const { hash, value } = await client.executeOrder(order, signer);
-  return { hash, received: value };
+  try {
+    const { hash, value } = await client.executeOrder(order, signer);
+    return { hash, received: value };
+  } catch (error) {
+    if (!(error instanceof BagError) || !["SIMULATION_FAILED", "TRANSACTION_FAILED"].includes(error.code)) throw error;
+    throw new Error("The purchase did not go through, most likely because the price moved past your limit. Your USDC is safe on Stellar: collect again later, or take a refund.", { cause: error });
+  }
 }
 
 class Reverted extends Error {}
@@ -135,23 +147,25 @@ async function mined(wallet: Provider, hash: string): Promise<void> {
   for (let i = 0; i < 90; i++) {
     const receipt = (await wallet.request({ method: "eth_getTransactionReceipt", params: [hash] })) as { status: string } | null;
     if (receipt) {
-      if (BigInt(receipt.status) !== 1n) throw new Reverted("The transaction failed on Base and no USDC was moved.");
+      if (BigInt(receipt.status) !== 1n) throw new Reverted("The transaction failed and no USDC was moved.");
       return;
     }
     await wait(2_000);
   }
-  throw new Error("Base has not confirmed the transaction yet. Check it in your wallet before you try again.");
+  throw new Error("The transaction is not confirmed yet. Check it in your wallet before you try again.");
 }
 
-async function switchToBase(wallet: Provider): Promise<void> {
+async function switchTo(wallet: Provider, source: Source): Promise<void> {
+  const { chain, explorer, rpc } = SOURCES[source];
+  const chainId = `0x${chain.chainId.toString(16)}`;
   try {
-    await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+    await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
   } catch (error) {
-    if ((error as { code?: number }).code !== 4902) throw new Error("Switch your Base wallet to Base Sepolia and try again.");
+    if ((error as { code?: number }).code !== 4902) throw new Error(`Switch your wallet to ${chain.name} and try again.`);
     await wallet.request({
       method: "wallet_addEthereumChain",
       params: [{
-        chainId: CHAIN_HEX, chainName: base.name, rpcUrls: ["https://sepolia.base.org"], blockExplorerUrls: [BASE_EXPLORER],
+        chainId, chainName: chain.name, rpcUrls: [rpc], blockExplorerUrls: [explorer],
         nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
       }],
     });

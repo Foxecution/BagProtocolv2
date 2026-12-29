@@ -1,5 +1,7 @@
 import { BagClient, BagError, formatUnits, parseUnits, type Bag, type BagQuote, type Signer } from "@bagprotocol/stellar";
-import { BASE_EXPLORER, USDC, closePayment, collect, findArrival, leastArriving, openPayments, payFromBase } from "./base-pay";
+import {
+  SOURCES, USDC, closePayment, collect, findArrival, leastArriving, openPayments, payFrom, type Payment, type Source,
+} from "./cross-pay";
 import { connectWallet } from "./wallet";
 
 interface Token { symbol: string; name: string; address: string; faucet: boolean }
@@ -20,7 +22,8 @@ let bags: { bag: Bag; buys: number }[] = [];
 let selected: number | undefined;
 let quote: BagQuote | undefined;
 let quoteRun = 0;
-let payFrom: "stellar" | "base" = "stellar";
+/** Where the money comes from: another chain, or Stellar when null. */
+let source: Source | null = null;
 let busy = false;
 
 /** Builds elements from text only: bag names come from strangers. */
@@ -105,17 +108,17 @@ function select(id: number, scroll = true) {
   selected = id;
   quote = undefined;
   const bag = bags.find((b) => b.bag.id === id)!.bag;
-  const fromBase = payFrom === "base";
-  const amount = el("input", { id: "amount", inputMode: "decimal", autocomplete: "off", value: fromBase ? "0.1" : "100" }) as HTMLInputElement;
-  const source = el("select", { id: "source", onchange: (e: Event) => {
-    payFrom = (e.target as HTMLSelectElement).value as typeof payFrom;
+  const amount = el("input", { id: "amount", inputMode: "decimal", autocomplete: "off", value: source ? "0.1" : "100" }) as HTMLInputElement;
+  const sources = el("select", { id: "source", onchange: (e: Event) => {
+    source = ((e.target as HTMLSelectElement).value || null) as Source | null;
     select(id, false);
     $("source").focus();
-  } }, el("option", { value: "stellar" }, `${cash.symbol} on Stellar`), el("option", { value: "base", selected: fromBase }, "USDC on Base Sepolia"));
+  } }, el("option", { value: "" }, `${cash.symbol} on Stellar`),
+    ...Object.entries(SOURCES).map(([key, { chain }]) => el("option", { value: key, selected: key === source }, `USDC on ${chain.name}`)));
   const form = el("form", { onsubmit: (e: Event) => { e.preventDefault(); void buy(); } },
     el("h2", {}, `Buy ${bag.name}`),
-    ...(deployment.arrival ? [el("label", {}, "Pay with", source)] : []),
-    el("label", {}, fromBase ? "Amount in USDC" : `Amount in ${cash.symbol}`, amount),
+    ...(deployment.arrival ? [el("label", {}, "Pay with", sources)] : []),
+    el("label", {}, source ? "Amount in USDC" : `Amount in ${cash.symbol}`, amount),
     el("div", { id: "quote" }),
     el("button", { id: "buy", type: "submit" }, "Buy"));
   $("panel").replaceChildren(form);
@@ -140,10 +143,9 @@ async function refreshQuote() {
   box.replaceChildren(el("p", { className: "muted" }, "Finding the best routes…"));
   render();
   try {
-    const fromBase = payFrom === "base";
     // The price can move while the money travels, so these orders accept 3% instead of 0.5%.
-    const fresh = fromBase
-      ? await client.quoteBag(selected, USDC, leastArriving(baseAmount(input.value)), { slippageBps: 300 })
+    const fresh = source
+      ? await client.quoteBag(selected, USDC, leastArriving(usdcAmount(input.value)), { slippageBps: 300 })
       : await client.quoteBag(selected, cash.address, parseUnits(input.value));
     if (run !== quoteRun) return; // a newer amount or bag replaced this one
     quote = fresh;
@@ -153,7 +155,7 @@ async function refreshQuote() {
     const impact = Math.max(0, ...fresh.positions.map((p) => p.leg?.priceImpactBps ?? 0));
     box.replaceChildren(
       el("table", {}, el("thead", {}, el("tr", {}, ...["Asset", "Spend", "Expect", "At least"].map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, ...rows)),
-      el("p", { className: "muted", style: "margin-top:10px;font-size:.875rem" }, `Via ${deployment.venue.name}. Highest price impact ${(impact / 100).toFixed(2)}%.${fromBase ? " Up to 1% goes to Circle for the transfer. You confirm twice on Base and twice on Stellar." : ""}`));
+      el("p", { className: "muted", style: "margin-top:10px;font-size:.875rem" }, `Via ${deployment.venue.name}. Highest price impact ${(impact / 100).toFixed(2)}%.${source ? ` Up to 1% goes to Circle for the transfer. You confirm twice on ${SOURCES[source].chain.name} and twice on Stellar.` : ""}`));
   } catch (error) {
     if (run !== quoteRun) return;
     box.replaceChildren(el("p", { className: "bad" }, explain(error)));
@@ -161,52 +163,52 @@ async function refreshQuote() {
   render();
 }
 
-/** USDC has 6 decimals on Base, 7 on Stellar. */
-function baseAmount(text: string): bigint {
+/** USDC has 6 decimals on other chains, 7 on Stellar. */
+function usdcAmount(text: string): bigint {
   const units = parseUnits(text);
-  if (units % 10n !== 0n) throw new Error("USDC on Base has at most 6 decimals.");
+  if (units % 10n !== 0n) throw new Error("USDC has at most 6 decimals.");
   return units / 10n;
 }
 
-function buyFromBase(wallet: Signer, current: BagQuote) {
+function buyFrom(from: Source, wallet: Signer, current: BagQuote) {
   const name = bags.find((b) => b.bag.id === current.bagId)!.bag.name;
-  const amount = baseAmount(($("amount") as HTMLInputElement).value);
-  return act("Connecting your Base wallet…", async () => {
+  const amount = usdcAmount(($("amount") as HTMLInputElement).value);
+  return act(`Connecting your ${SOURCES[from].chain.name} wallet…`, async () => {
     try {
-      const hash = await payFromBase(client, current, name, amount, wallet.address, status);
-      return await collectWhenReady(hash, wallet);
+      const hash = await payFrom(from, client, current, name, amount, wallet.address, status);
+      return await collectWhenReady({ source: from, hash }, wallet);
     } finally {
       renderPayments();
     }
   });
 }
 
-async function collectWhenReady(hash: string, wallet: Signer) {
+async function collectWhenReady(payment: Pick<Payment, "source" | "hash">, wallet: Signer, refund = false) {
   status("Paid. Waiting for Circle to sign the transfer, usually under a minute. You can close this page and collect later.");
   renderPayments();
-  let arrived = await findArrival(client, hash);
+  let arrived = await findArrival(client, payment);
   for (let i = 0; !arrived && i < 24; i++) {
     await new Promise((resolve) => setTimeout(resolve, 5_000));
-    arrived = await findArrival(client, hash);
+    arrived = await findArrival(client, payment);
   }
   if (!arrived) return { message: "The transfer is still on its way. Use Collect below in a few minutes." };
-  const { hash: done, received } = await collect(client, arrived, wallet, status);
-  closePayment(hash);
+  const { hash: done, received } = await collect(client, arrived, wallet, refund, status);
+  closePayment(payment.hash);
   await Promise.allSettled([loadBags(), loadBalances()]);
-  return { message: received ? "The bag you paid for on Base is in the owner's Stellar wallet." : "The order had expired. The USDC was refunded on Stellar.", hash: done };
+  return { message: received ? "The bag you paid for is in the owner's Stellar wallet." : "The USDC was refunded to the owner's Stellar wallet.", hash: done };
 }
 
 function renderPayments() {
   const list = openPayments();
   $("payments").hidden = !list.length;
-  $("payment-list").replaceChildren(...list.map(({ hash, bag, amount }) => el("li", {},
-    el("span", {}, `${amount} USDC for ${bag} `, el("a", { href: `${BASE_EXPLORER}/tx/${hash}`, target: "_blank", rel: "noopener" }, "View payment")),
+  $("payment-list").replaceChildren(...list.map(({ source: from, hash, bag, amount }) => el("li", {},
+    el("span", {}, `${amount} USDC on ${SOURCES[from].chain.name} for ${bag} `, el("a", { href: `${SOURCES[from].explorer}/tx/${hash}`, target: "_blank", rel: "noopener" }, "View payment")),
     el("span", { className: "actions" },
-      el("button", { type: "button", disabled: busy, onclick: () => {
+      ...[false, true].map((refund) => el("button", { type: "button", className: refund ? "quiet" : "", disabled: busy, onclick: () => {
         if (!signer) return void connect();
         const wallet = signer;
-        void act("Looking for your payment…", () => collectWhenReady(hash, wallet));
-      } }, "Collect"),
+        void act("Looking for your payment…", () => collectWhenReady({ source: from, hash }, wallet, refund));
+      } }, refund ? "Refund" : "Collect")),
       el("button", { type: "button", className: "quiet", disabled: busy, onclick: () => {
         if (!confirm(`Remove this payment from the list? Its hash is the only way to collect the bag:\n${hash}`)) return;
         closePayment(hash);
@@ -219,7 +221,7 @@ function buy() {
   const current = quote;
   if (!current) return;
   const wallet = signer;
-  if (payFrom === "base") return buyFromBase(wallet, current);
+  if (source) return buyFrom(source, wallet, current);
   return act("Confirm the purchase in your wallet…", async () => {
     // Fail before the wallet opens when the balance is short.
     if ((await client.balance(cash.address, wallet.address)) < current.amountIn) {
@@ -290,7 +292,7 @@ function render() {
   $<HTMLButtonElement>("faucet").disabled = busy;
   const button = document.getElementById("buy") as HTMLButtonElement | null;
   if (button) {
-    button.textContent = !signer ? "Connect Stellar wallet to buy" : payFrom === "base" ? "Pay on Base" : "Buy";
+    button.textContent = !signer ? "Connect Stellar wallet to buy" : source ? `Pay on ${SOURCES[source].chain.name}` : "Buy";
     button.disabled = busy || (Boolean(signer) && !quote);
   }
   renderPayments();
