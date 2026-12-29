@@ -60,7 +60,7 @@ export const FEATURES: FeatureStatus[] = [
     id: 'automatic',
     name: 'Buy automatically, by date or by price',
     states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
-    note: 'Runs only after the site’s bot is switched on. On Stellar, automatic buying and rebalancing have no screen yet.',
+    note: 'Runs only after the site’s bot is switched on. On Stellar you can also start each run yourself.',
     evidence: 'docs/AUTOMATION.md (PR 181); stellar/DEPLOYMENT.md autopilot (PR 199)',
   },
   {

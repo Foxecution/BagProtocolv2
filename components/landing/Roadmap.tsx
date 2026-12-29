@@ -449,11 +449,6 @@ const SHIPPED: Day[] = [
 const NEXT = [
   {
     tag: 'IN PROGRESS',
-    t: 'A screen for automatic buying on Stellar',
-    b: 'The contract is live on the test network. The screen is being built.',
-  },
-  {
-    tag: 'IN PROGRESS',
     t: 'A cheaper way into Robinhood Chain',
     b: 'The route works, but costs too much on the test networks to offer.',
   },

@@ -108,7 +108,7 @@ What differs from the EVM networks:
 - The same scheduled job runs it (`lib/stellar/autopilot.ts`), with `AUTOMATION_STELLAR_KEEPER_SECRET` as the bot's key.
   It must belong to `autopilot.keeper` in `stellar/app/public/deployment.json`, which plans name when they are signed.
 - The bot's network fee is not weighed against a rebalance: on testnet it is paid in test XLM.
-- There is no screen for it in the app yet; the SDK's `AutopilotClient` has everything a screen needs.
+- Screens: the Stellar bag page starts, runs and stops plans (`components/stellar/AutopilotPanel.tsx`), and the portfolio lists them.
 
 ## Deploying to a test network
 

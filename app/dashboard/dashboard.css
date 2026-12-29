@@ -1011,7 +1011,7 @@ button.swap-arrow { cursor: pointer; margin: -10px auto; }
 .stellar-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; align-items: end; margin-bottom: 14px; }
 .stellar-field { display: block; font-size: 13px; color: var(--ink-soft); }
 .stellar-field > span { display: flex; align-items: center; gap: 8px; }
-.stellar-field > span, .stellar-field > select { width: 100%; margin-top: 5px; padding: 9px 12px; border: 1px solid var(--line-soft); border-radius: 10px; background: transparent; color: var(--ink); white-space: nowrap; }
+.stellar-field > span, .stellar-field > select { width: 100%; min-height: 42px; margin-top: 5px; padding: 9px 12px; border: 1px solid var(--line-soft); border-radius: 10px; background: transparent; color: var(--ink); white-space: nowrap; }
 .stellar-field input { flex: 1; min-width: 0; background: transparent; color: var(--ink); }
 .stellar-field option { color: #111; }
 .stellar-parts { margin-bottom: 14px; }

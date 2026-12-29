@@ -21,7 +21,7 @@ export function explainStellarError(error: unknown): string {
   if (error instanceof BagError) {
     if (error.code === 'SIMULATION_FAILED') return 'The network says this transaction would fail, so it was not sent. Check your balance and get a new quote.';
     if (error.code === 'NO_ROUTE') return 'There is no pool for one of these assets at this amount.';
-    if (error.code === 'TRANSACTION_FAILED') return 'The network did not carry out this transaction, so nothing moved. Something changed between the check and your signature. Try again.';
+    if (error.code === 'TRANSACTION_FAILED') return 'The network did not carry out this transaction, so nothing moved. Someone else may have used the same contract while you were signing. Try again.';
     return error.message;
   }
   // The network's own errors are plain objects: { code, message }.
