@@ -13,6 +13,8 @@ vi.mock('@/components/swap/SwapCard', () => ({
 
 vi.mock('@/components/swap/MoveMoney', () => ({ MoveMoney: () => <div data-testid="move-money" /> }));
 
+vi.mock('@/components/swap/ComposeSteps', () => ({ ComposeSteps: () => <div data-testid="compose-steps" /> }));
+
 const { default: SwapPage } = await import('../page');
 
 afterEach(() => {
@@ -47,5 +49,12 @@ describe('Swap page', () => {
     window.localStorage.setItem('bag-protocol:transfer', JSON.stringify({ to: { network: 'base', asset: 'stable' }, at: { ref: {} } }));
     render(<SwapPage />);
     expect(await screen.findByTestId('move-money')).toBeInTheDocument();
+  });
+
+  it('steps that are not finished open first', async () => {
+    wallet = { isConnected: false, authUser: null, connect: vi.fn(), signIn: vi.fn() };
+    window.localStorage.setItem('bag-protocol:steps', JSON.stringify({ owner: '0xabc', flow: { steps: [], money: { amount: '5' } } }));
+    render(<SwapPage />);
+    expect(await screen.findByTestId('compose-steps')).toBeInTheDocument();
   });
 });
