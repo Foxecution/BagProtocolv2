@@ -13,6 +13,7 @@ export default defineConfig({
   },
   test: {
     include: ['lib/**/*.integration.test.ts'],
+    setupFiles: ['./vitest.setup.ts'],
     testTimeout: 60_000,
     hookTimeout: 120_000,
     fileParallelism: false,
