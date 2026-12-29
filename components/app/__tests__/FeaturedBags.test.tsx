@@ -63,7 +63,7 @@ describe('FeaturedBags (Explore) — real data only (P0-5, regression test 18)',
     await waitFor(() => expect(screen.getByText('boom')).toBeInTheDocument());
     // Bags on Stellar come from the chain, so they are still listed, and the network filter works on them.
     await waitFor(() => expect(screen.getByTestId('bag-stellar-3')).toHaveTextContent('Tech & Gold'));
-    fireEvent.click(screen.getByRole('button', { name: 'Base Sepolia' }));
+    fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'base' } });
     expect(screen.queryByTestId('bag-stellar-3')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.queryByText('AI Leaders')).not.toBeInTheDocument();
