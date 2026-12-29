@@ -1,3 +1,4 @@
+import { composerApiKey } from '@/lib/bag-composer/config';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { getAddress, zeroAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -279,7 +280,7 @@ export interface SettlementQuote {
 /** Phase 1. Signs nothing. */
 export async function quoteSettlement(admin: SupabaseClient, userId: string, intentId: string): Promise<SettlementQuote> {
   const settlement = settlementAddress();
-  const apiKey = process.env.LIFI_API_KEY;
+  const apiKey = composerApiKey('robinhood');
   if (!apiKey) throw new SettlementNotConfiguredError('LIFI_API_KEY');
   const state = await loadSettlementState(admin, userId, intentId, settlement);
 
@@ -387,7 +388,7 @@ export async function attestSettlement(admin: SupabaseClient, userId: string, in
   const settlement = settlementAddress();
   const privateKey = process.env.REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY;
   if (!privateKey) throw new SettlementNotConfiguredError('REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY');
-  const apiKey = process.env.LIFI_API_KEY;
+  const apiKey = composerApiKey('robinhood');
   if (!apiKey) throw new SettlementNotConfiguredError('LIFI_API_KEY');
 
   // Fresh state, read again from scratch — never phase 1's objects.
