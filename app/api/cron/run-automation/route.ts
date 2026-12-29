@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { automationChain, automationStore } from '@/lib/automation/chain';
 import { automationChains } from '@/lib/automation/config';
 import { runAutomationPass } from '@/lib/automation/runner';
+import { automationBeforeRun } from '@/lib/yield/automation';
 import { requireCronSecret } from '@/lib/server/require-cron-secret';
 import { isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase/server';
 
@@ -28,7 +29,10 @@ async function handle(req: NextRequest) {
     const reports = await store.exclusive(async () => {
       const out = [];
       for (const config of configs) {
-        out.push(await runAutomationPass({ admin: supabaseAdmin(), store, chain: automationChain(config), deadlineMs, onAlert: (m) => console.warn(`[automation:${config.chain}] ${m}`) }));
+        const chain = automationChain(config);
+        const onAlert = (m: string) => console.warn(`[automation:${config.chain}] ${m}`);
+        const beforeRun = await automationBeforeRun(store, chain, onAlert); // idle yield, when switched on
+        out.push(await runAutomationPass({ admin: supabaseAdmin(), store, chain, deadlineMs, beforeRun, onAlert }));
       }
       return out;
     });

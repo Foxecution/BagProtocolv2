@@ -9,7 +9,7 @@ import { assertNothingMoved, ceilingMinTs, clone, compositionHash, DAY, E18, leg
 // and UniswapV3ExactInAdapter. The BAG registry is the REAL BagFactory/Bag and
 // StrategyRegistry from this repo; Uniswap and the tokens are local mocks
 // (contracts/mocks/dca/DcaV1Mocks.sol). These are NOT fork or mainnet tests;
-// the fork test is contracts/test/fork/BagDcaExecutor.fork.test.ts.
+
 // -----------------------------------------------------------------------------
 
 describe('BagDcaExecutor — happy path and events', () => {

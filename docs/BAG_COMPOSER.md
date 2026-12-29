@@ -92,8 +92,8 @@ those were found on chain.
 1. `npx hardhat compile`
 2. `npx tsx scripts/deploy-bag-composer.ts robinhood --quote <token> 100`: checks every venue on chain, quotes, and
    prints the deployment cost. Sends nothing.
-3. `npx tsx scripts/check-composer-coverage.ts robinhood <file>` for the tokens your Bags hold, and
-   `scripts/verify-composer-on-fork.ts` to trade them on a local copy of the chain.
+3. `npx tsx scripts/check-composer-coverage.ts robinhood <file>` for the tokens your Bags hold.
+   `scripts/testnet-composer.ts` buys, rebalances and sells on a local copy of a test network, or with `--live` on the network itself.
 4. Run the deploy script again with `--deploy` and the two variables named at its top. It verifies the result against this build.
 5. Set `BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET` and try one small purchase and sale before real use.
 6. The same for `base`.

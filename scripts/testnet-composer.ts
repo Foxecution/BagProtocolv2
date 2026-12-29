@@ -67,7 +67,7 @@ async function main() {
     pub = createPublicClient({ chain, transport: http(url, { retryCount: 6 }) }) as PublicClient;
     wallet = createWalletClient({ account: privateKeyToAccount(key, { nonceManager }), chain, transport: http(url, { retryCount: 6 }) });
   } else {
-    const { viem } = await network.create({ network: 'robinhoodFork', override: { forking: { url } } } as never);
+    const { viem } = await network.create({ network: 'testnetFork', override: { forking: { url } } } as never);
     pub = (await viem.getPublicClient()) as unknown as PublicClient;
     wallet = (await viem.getWalletClients())[0] as unknown as WalletClient;
   }

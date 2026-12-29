@@ -3,6 +3,7 @@
  *
  *   npx tsx scripts/dca-keeper-worker.ts migrate
  *   npx tsx scripts/dca-keeper-worker.ts add <job.json>     # { authorization, ownerSignature, deployment }
+ *   npx tsx scripts/dca-keeper-worker.ts add-yield <file.json>  # { dcaAuthorizationId, authorization, signature }, optional
  *   npx tsx scripts/dca-keeper-worker.ts status
  *   npx tsx scripts/dca-keeper-worker.ts run
  *
@@ -18,6 +19,8 @@
  * DCA_KEEPER_PRIVATE_KEY (FORK only; a local test key), DCA_EXECUTOR_CODE_HASH (keccak256 of the reviewed executor
  * runtime code; required to send), DCA_ASSET_ALLOWLIST (comma-separated token addresses; required to send), DCA_KEEPER_HOLDER, DCA_KEEPER_INTERVAL_MS (15000),
  * DCA_KEEPER_HEALTH_PORT (8787, bound to 127.0.0.1), DCA_KEEPER_ALERT_WEBHOOK, DCA_LOG_CHUNK (10000),
+ * DCA_YIELD_TOP_UP (BagYieldTopUp; unset = no yield) with DCA_YIELD_PRIVATE_KEY (FORK only; a gas-only key that is NOT
+ * the keeper's), see docs/IDLE_YIELD.md,
  * DCA_REORG_DEPTH (64; fallback finality depth, see docs/dca/DCA_V1_TYPED_ADAPTER.md §9), DCA_MIN_CONFIRMATIONS (1).
  */
 import { readFileSync } from 'node:fs';
@@ -29,6 +32,8 @@ import { createViemKeeperChain, v3RouteFinder } from '../lib/dca/keeper/chain';
 import { DcaKeeper, type KeeperMode } from '../lib/dca/keeper/keeper';
 import { PostgresKeeperStore } from '../lib/dca/keeper/postgres-store';
 import { consoleAlertSink, KeeperWorker, webhookAlertSink, type AlertSink } from '../lib/dca/keeper/worker';
+import { createYieldBeforeRun } from '../lib/yield/keeper-hook';
+import { PostgresYieldStore } from '../lib/yield/postgres-store';
 import { UNISWAP_QUOTER_V2_ADDRESS, UNISWAP_V3_FACTORY_ADDRESS } from '../lib/config/robinhood-chain';
 
 const env = (k: string, required = true) => {
@@ -56,10 +61,24 @@ async function main() {
   // the next query reconnects; the tick that hit the outage fails and is retried.
   pool.on('error', (e) => process.stderr.write(`postgres pool: ${(e as Error).message.split('\n')[0]}\n`));
   const store = new PostgresKeeperStore(pool);
+  const yieldStore = new PostgresYieldStore(pool);
   try {
     if (cmd === 'migrate') {
       await store.migrate();
+      await yieldStore.migrate();
       console.log('dca_keeper schema is up to date');
+      return;
+    }
+    if (cmd === 'add-yield') {
+      const input = JSON.parse(readFileSync(arg, 'utf8'), reviveBig);
+      const job = await store.get(input.dcaAuthorizationId.toLowerCase());
+      if (!job) throw new Error('add-yield: add the DCA job first');
+      const { owner, inputToken } = job.authorization;
+      if (input.authorization.owner.toLowerCase() !== owner.toLowerCase() || input.authorization.asset.toLowerCase() !== inputToken.toLowerCase()) {
+        throw new Error('add-yield: owner or token differs from the DCA job');
+      }
+      await yieldStore.put(input.dcaAuthorizationId, { authorization: input.authorization, signature: input.signature });
+      console.log(`yield authorization stored for ${job.id}`);
       return;
     }
     if (cmd === 'status') {
@@ -102,6 +121,20 @@ async function main() {
     }
     const reorgDepth = BigInt(env('DCA_REORG_DEPTH', false) ?? '64');
     const minConfirmations = BigInt(env('DCA_MIN_CONFIRMATIONS', false) ?? '1');
+    // Optional: fund a short wallet from the owner's lending vault before a due run. Its own key: the keeper
+    // account's nonces are allocated by the store.
+    const topUp = env('DCA_YIELD_TOP_UP', false) as Hex | undefined;
+    let beforeRun;
+    if (topUp && mode === 'FORK') {
+      const account = privateKeyToAccount(env('DCA_YIELD_PRIVATE_KEY') as Hex);
+      if (account.address === walletClient!.account.address) throw new Error('DCA_YIELD_PRIVATE_KEY must not be the keeper key');
+      beforeRun = createYieldBeforeRun({
+        topUp,
+        store: yieldStore,
+        clients: { publicClient: publicClient as any, walletClient: createWalletClient({ account, transport }) as any },
+        onOutcome: (i, o) => console.log(JSON.stringify({ yieldTopUp: i.authorizationId, ...o })),
+      });
+    }
     let worker: KeeperWorker | null = null;
     const keeper = new DcaKeeper({
       store, chain, mode: (mode === 'FORK' ? 'SEND' : 'PAPER') as KeeperMode,
@@ -111,6 +144,7 @@ async function main() {
       minConfirmations,
       assetAllowed: allow.length ? (a: Hex) => allow.includes(a.toLowerCase()) : undefined,
       onAlert: (a) => worker?.alert(a),
+      ...(beforeRun ? { beforeRun } : {}),
     });
     worker = new KeeperWorker(keeper, { mode, intervalMs: Number(env('DCA_KEEPER_INTERVAL_MS', false) ?? 15_000), sinks });
 
@@ -124,6 +158,7 @@ async function main() {
     }
     if (cmd === 'run') {
       await store.migrate();
+      await yieldStore.migrate();
       worker.serve(Number(env('DCA_KEEPER_HEALTH_PORT', false) ?? 8787));
       worker.start();
       console.log(`dca keeper running: mode ${mode}${chain.keeper ? `, keeper ${chain.keeper}` : ''}`);
@@ -136,7 +171,7 @@ async function main() {
       process.on('SIGTERM', stop);
       await new Promise(() => {});
     }
-    throw new Error('usage: dca-keeper-worker.ts migrate | add <job.json> | status | run');
+    throw new Error('usage: dca-keeper-worker.ts migrate | add <job.json> | add-yield <file.json> | status | run');
   } finally {
     if (cmd !== 'run') await pool.end();
   }
