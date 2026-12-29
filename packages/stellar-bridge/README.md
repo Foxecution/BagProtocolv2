@@ -22,10 +22,11 @@ Amounts are in 6 decimals everywhere; `stellar.ts` converts to Stellar's 7.
 
 - Burn on Stellar: 8fe5bcf7f6085acb941baeee57cf74c0682080884d19744f63c24514de7cd834
 - Circle signed it with fee 0, and Base Sepolia's contract accepted the mint in a read-only call. The mint was not sent.
+- Base to Arbitrum with `scripts/base-to-arbitrum.mjs`: burn 0x0585d9c5b5fa5baf92571daaa8737467e4f1c6b92a597e978beee92702196df1, mint 0xa0c5285eef8287e58f05e022cc64b23d9ac36bbb80fcfde1162707fdcfce185d; 0.99987 of 1 USDC arrived.
 
 ## Not done
 
-- Base or Arbitrum to Stellar is tested offline only; a live run needs test ETH and test USDC.
+- Arbitrum to Stellar has not been tried with a real transfer. Base to Stellar and Base to Arbitrum have (2026-12-29).
 - Buying the basket on arrival with no second signature needs a receiver contract on each destination.
 - Robinhood Chain has no CCTP and uses USDG. Candidate route: CCTP to Arbitrum, swap USDC to USDG there, LayerZero to Robinhood Chain. Not built or quoted.
 - Nothing in the app imports this package yet.

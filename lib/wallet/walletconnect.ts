@@ -37,7 +37,7 @@ function createLazyWalletConnectProvider(projectId: string): Eip1193Provider {
       .then(({ EthereumProvider }) =>
         EthereumProvider.init({
           projectId,
-          optionalChains: [ROBINHOOD_CHAIN_ID, ...EVM_CHAINS.map((c) => c.chainId)],
+          optionalChains: [ROBINHOOD_CHAIN_ID, ...EVM_CHAINS.map((c) => c.chainId).filter((id) => id !== ROBINHOOD_CHAIN_ID)],
           rpcMap: Object.fromEntries(EVM_CHAINS.map((c) => [c.chainId, c.publicRpcUrls[0]])),
           showQrModal: true,
           metadata: {

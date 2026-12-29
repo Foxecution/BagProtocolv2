@@ -9,7 +9,7 @@ const SIGNER = '0x' + '5'.repeat(40);
 const ROUTER = '0x' + '7'.repeat(40);
 const SPENDER = '0x' + '6'.repeat(40);
 const CREATOR = '0x' + '1'.repeat(40);
-const REGISTRY = '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8' as Hex;
+const REGISTRY = '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3' as Hex;
 const ZERO32 = '0x' + '0'.repeat(64);
 const TRUST = { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] };
 
