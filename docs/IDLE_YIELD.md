@@ -4,8 +4,8 @@ Money that waits for its next recurring buy can sit in a lending vault and earn 
 is used. It relies on an outside protocol (Morpho), so it is off by default and nothing else in
 BAG depends on it.
 
-Status: local tests pass. Not audited, not deployed. The fork test against the real vaults
-(`contracts/test/fork/IdleYieldVaults.fork.test.ts`) needs RPC access; see "Checks" below.
+Status: local tests pass, and so does the fork test against both real vaults (below). Not audited,
+not deployed on any network, no real funds used.
 
 ## How it works
 
@@ -51,6 +51,20 @@ ERC-4626 wrapper.
 
 Morpho V2 vaults return 0 from `maxWithdraw` and `maxRedeem` by design. Do not use them.
 
+### Fork run, 2026-12-29
+
+On local copies of both chains, against the real vault contracts: deposit 1,000, wait 7 days, top up
+100 through `BagYieldTopUp`, withdraw the rest.
+
+| Chain | 1,000 became | Top-up gas used |
+| --- | --- | --- |
+| Base | 1,000.874 USDC | 398,445 |
+| Robinhood Chain | 1,000.712 USDG | 519,307 |
+
+At the gas prices read that day (0.006 and 0.02 gwei) and ETH at an assumed $3,000, one top-up costs
+about $0.01 on Base (plus Base's small L1 data fee, not measured) and $0.03 on Robinhood Chain. The
+keeper's operator pays it.
+
 ## Is it worth it?
 
 `estimateIdleYield` compares interest with gas and says yes only above twice the cost. Example:
@@ -61,7 +75,8 @@ $100 a week for 12 weeks at 4% earns about $5 in total. At $5 a week it earns ab
 - App panel on the Portfolio page: `NEXT_PUBLIC_IDLE_YIELD=true`.
 - Keeper: `DCA_YIELD_TOP_UP` and `DCA_YIELD_PRIVATE_KEY`, a separate gas-only key. It must not be
   the keeper's key, whose nonces are allocated in the keeper's database. Then
-  `dca-keeper-worker.ts add-yield <file.json>`.
+  `dca-keeper-worker.ts add-yield <file.json>`. `authorizeYieldForDca` in `lib/yield/client.ts`
+  makes the user's part of that file. No screen calls it yet.
 
 ## Checks
 
@@ -71,7 +86,7 @@ npx tsx scripts/check-yield-vaults.ts                      # vault list against 
 BASE_FORK_RPC_URL=… ROBINHOOD_MAINNET_RPC_URL=… npx hardhat test contracts/test/fork/IdleYieldVaults.fork.test.ts
 ```
 
-Run the last two before turning the panel on or changing the list.
+Behind an HTTPS proxy, set `NODE_USE_ENV_PROXY=1` for the second one. Run the last two before turning the panel on or changing the list.
 
 ## Removing it
 
