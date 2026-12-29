@@ -51,7 +51,8 @@ lib/
   execution/        Provider compiler (see lib/execution/README.md)
   config/           Chains, tokens and contract addresses (single source)
 contracts/          Solidity: BagFactory, Bag, StrategyRegistry, RedeemSettlement,
-                    RedeemFeeRouter, BagExecutionRouter, CreatorRewardsVault (+ tests)
+                    RedeemFeeRouter, BagExecutionRouter, CreatorRewardsVault,
+                    BagComposer (docs/BAG_COMPOSER.md, not deployed yet) (+ tests)
 packages/bag-sdk/   Standalone SDK for bag.json and registry verification
 supabase/           Schema and numbered migrations
 scripts/            Deploy, import and diagnostic scripts (read-only unless noted)

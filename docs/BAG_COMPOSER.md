@@ -1,0 +1,74 @@
+# BAG's own composer and route search
+
+Status: implemented and tested locally. **Not deployed, not audited, not run on a live chain.** Until a chain's
+address is configured, that chain uses LI.FI Composer exactly as before.
+
+## What it does
+
+On Robinhood Chain (4663) and Base (8453) it replaces the four things LI.FI Composer did: buy a basket, sell one,
+rebalance one, and sell through `RedeemSettlement`. Each is one transaction, from the user's wallet and back to it.
+
+| Part | Where |
+|---|---|
+| Contract the user calls | `contracts/composer/BagComposer.sol` |
+| Pool access (Uniswap v3, v4, Aerodrome Slipstream) | `contracts/composer/BagSwapVenues.sol` |
+| Live quotes: sent with `eth_call`, deployed nowhere | `contracts/composer/BagComposerQuoter.sol`, `lib/bag-composer/quoter.ts` |
+| Route search and order splitting | `lib/bag-composer/router.ts` |
+| Building the four transactions | `lib/bag-composer/compose.ts` |
+| Chains, venues, the switch | `lib/bag-composer/config.ts` |
+
+**Routes.** Every pool of the pair and every route through WETH and/or the stablecoin is quoted at the real size.
+An order is split over up to three routes that share no pool (in 20% steps) when that pays at least 0.05% more.
+
+**Fees.** BAG's composer takes none. LI.FI's took 0.25% of each sold token
+(`LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md` §7.1). Pool fees and gas remain.
+
+**Price impact.** The route is quoted back the other way; the loss there and back gives the one-way cost. The worst
+single swap decides. Above 5% the buyer must accept it. BAG's own prices, when available, can only make this stricter.
+Exception: a Bag sale has no per-asset fallback on this engine, so it is allowed up to the highest impact a user can
+accept (`MAX_ACCEPTABLE_PRICE_IMPACT_BPS`); the expected and minimum amounts are shown before signing.
+
+## Safety properties
+
+- No owner, no upgrade, no fee, no pause, and no call to an address or calldata of the caller's choosing.
+- Tokens are only pulled from `msg.sender` and only paid to `msg.sender` (or to the settlement contract it names).
+- Every leg has a minimum output above zero, measured as a balance increase; one miss reverts everything.
+- Pool callbacks are accepted only from a pool of a fixed factory, or from the v4 PoolManager.
+- Approvals are exact. A partial fill reverts.
+
+The caller picks the pool. The contract does not vouch for it: anyone can open a pool, and a v4 hop can name a hook,
+whose code then runs. The app's search uses hookless pools only (`ALLOWED_V4_HOOKS` is empty). A contract that lets
+someone else choose the route must check the hops itself.
+
+## Known limits
+
+- Same chain only. Moving value between chains needs a bridge, which is always somebody else's system.
+- Pools with a hook, or with a non-standard v4 fee, are not found. Hookless ones can be listed in
+  `data/bag-composer-pools.json`; a hook must be reviewed first. How much Robinhood Chain liquidity sits in such pools
+  has not been measured.
+- Legs of one basket that use the same pool are quoted independently. If together they move it beyond the 1% slippage
+  minimum, the transaction reverts and nothing is spent.
+- There is no fallback on a chain that uses it: no pool, no trade.
+
+## What still depends on others
+
+Trading: the chain itself, an RPC node (replaceable, or your own) and the DEX pools.
+Elsewhere in the app, unchanged by this work: crypto prices, token metadata, asset import and transaction status
+from LI.FI; the stock price API; Supabase; hosting.
+
+## Switching on
+
+1. `npx hardhat compile`
+2. `npx tsx scripts/deploy-bag-composer.ts robinhood --quote <token> 100`: checks every venue on chain, quotes, and
+   prints the deployment cost. Sends nothing.
+3. Add `--deploy` with the two variables named at the top of the script. It verifies the result against this build.
+4. Set `BAG_COMPOSER_ADDRESS_ROBINHOOD` and try one small purchase and sale before real use.
+5. The same for `base`.
+
+To go back, empty the variable and redeploy the app. Transactions already prepared stay valid for at most 30 minutes.
+
+## Tests
+
+`npx hardhat test contracts/test/BagComposer.test.ts` runs the engine and the contract against Uniswap's published v3
+and v4 bytecode. `npx vitest run lib/bag-composer` covers the search, the builders and the switch. After changing the
+quoter contract, run `npx tsx scripts/build-composer-quoter-bytecode.ts`; a test fails if the two differ.
