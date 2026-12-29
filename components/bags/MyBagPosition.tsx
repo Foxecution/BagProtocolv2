@@ -68,7 +68,7 @@ export function MyBagPosition({ bagId, refreshKey }: { bagId: string; refreshKey
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             <Stat label="Invested" value={usdOrDash(position.costBasis)} />
             <Stat label="Exposure" value={usdOrDash(position.strategyExposure)} />
-            <Stat label="In wallet" value={usdOrDash(position.observedWallet)} />
+            <Stat label="Held (wallet + Aave)" value={usdOrDash(position.observedWallet)} />
             <Stat
               label="Unrealized"
               value={pnl === null ? '—' : `${pnl >= 0 ? '+' : '-'}${formatDecimalStringUsd(Math.abs(pnl).toFixed(2))}`}
