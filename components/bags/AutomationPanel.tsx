@@ -195,7 +195,7 @@ function PlanCard({ plan, busy, onStop, onRun }: { plan: PlanView; busy: boolean
       {plan.kind === 'DCA' ? <DcaProgress plan={plan} /> : <RebalanceProgress plan={plan} />}
       {plan.active && (
         <div className="flex flex-wrap gap-2 mt-3">
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={onStop}>Stop</button>
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={onStop}>Stop</button>
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={onRun} title="Sends the run that is due from your own wallet, without BAG’s bot">
             Run it myself now
           </button>
@@ -204,7 +204,7 @@ function PlanCard({ plan, busy, onStop, onRun }: { plan: PlanView; busy: boolean
       {plan.revoked === false && (
         <div className="mt-3">
           <p className="text-amber-400 mb-2">BAG’s bot no longer uses this plan. The permission you signed stays valid on-chain until it ends or you revoke it.</p>
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={onStop}>Revoke on-chain</button>
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={onStop}>Revoke on-chain</button>
         </div>
       )}
     </div>
@@ -250,8 +250,8 @@ function Field({ label, value, onChange, suffix, min, max, step }: { label: stri
   return (
     <label className="block text-sm text-white/60">
       {label}
-      <span className="flex items-center gap-2 mt-1">
-        <input type="number" inputMode="decimal" value={value} min={min} max={max} step={step ?? 'any'} onChange={(e) => onChange(e.target.value)} style={{ width: '100%' }} />
+      <span className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 mt-1">
+        <input type="number" inputMode="decimal" value={value} min={min} max={max} step={step ?? 'any'} onChange={(e) => onChange(e.target.value)} className="w-full bg-transparent text-white" />
         {suffix && <span className="text-white/50">{suffix}</span>}
       </span>
     </label>
@@ -270,7 +270,7 @@ function DcaForm({ symbol, busy, onSubmit }: { symbol: string; busy: boolean; on
         <Field label="Each purchase" value={amountPerRun} onChange={setAmount} suffix={symbol} min={5} />
         <label className="block text-sm text-white/60">
           How often
-          <select className="mt-1" value={period} onChange={(e) => setPeriod(e.target.value)} style={{ width: '100%' }}>
+          <select className="w-full bg-transparent text-white rounded-lg border border-white/10 px-3 py-2 mt-1" value={period} onChange={(e) => setPeriod(e.target.value)}>
             <option value="DAILY">Every day</option>
             <option value="WEEKLY">Every week</option>
             <option value="BIWEEKLY">Every two weeks</option>
