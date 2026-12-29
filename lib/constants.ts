@@ -31,4 +31,5 @@ export const NETWORKS: NetworkOption[] = [
   { id: "base", label: "Base", color: "#0052FF", glyph: "🔵" },
   { id: "arbitrum", label: "Arbitrum", color: "#28A0F0", glyph: "🔷" },
   { id: "robinhood", label: "Robinhood Chain", color: "#00C805", glyph: "🪶" },
+  { id: "stellar", label: "Stellar", color: "#F2C94C", glyph: "✦" },
 ];

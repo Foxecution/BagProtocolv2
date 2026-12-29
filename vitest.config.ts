@@ -21,6 +21,7 @@ export const TEST_ROOTS = ['packages', 'lib', 'hooks', 'app', 'components'] as c
 export default defineConfig({
   resolve: {
     alias: {
+      '@bagprotocol/stellar': path.resolve(__dirname, 'stellar/packages/sdk/src/index.ts'),
       '@': path.resolve(__dirname, '.'),
     },
   },
