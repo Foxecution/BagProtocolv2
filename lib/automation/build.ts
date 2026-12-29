@@ -4,6 +4,7 @@ import { BagSdkError } from '@/packages/bag-sdk/src/errors';
 import { splitByWeight } from '@/packages/bag-sdk/src/split';
 import { buildDcaAuthorization, dcaAuthorizationId, DCA_EXECUTOR_ABI, dcaRegisteredAssets, dcaValueCondition, type DcaAuthorization } from '@/packages/bag-sdk/src/dca';
 import { buildRebalanceAuthorization, REBALANCE_EXECUTOR_ABI, rebalanceAuthorizationId, rebalancePosition, type RebalanceAuthorization } from '@/packages/bag-sdk/src/rebalance';
+import { BAG_CHAINS } from '@/lib/config/chains';
 import { getBagById } from '@/lib/server/bag-repo';
 import { getDeployment } from '@/lib/server/bag-deployment-repo';
 import { buildBagJson, loadStrategyVersionRows } from '@/lib/server/strategy-api';
@@ -193,9 +194,43 @@ const fresh = (startsAt: bigint, now: number) => {
   if (startsAt > BigInt(now + 600) || startsAt < BigInt(now - 3600)) refuse('This took too long to sign. Start again.', 400);
 };
 
-function rebalanceAuthorization(c: AutomationContext, limits: RebalanceAuthorization['limits'], reserves: Record<string, bigint>, nonce: bigint): RebalanceAuthorization {
-  const { stable, feeds, keeper } = c.chain.config;
-  return sdk(() => buildRebalanceAuthorization({ bag: c.bag as never, owner: c.owner, hubToken: stable.address, allowedCaller: keeper, registry: c.registry, priceFeeds: feeds, reserves, limits, route: c.facts, nonce }));
+/** The tokens a rebalance may pass through: the stablecoin, or wrapped ETH. Never one the Bag holds: it could not be told apart. */
+function rebalanceHubs(c: AutomationContext): Hex[] {
+  const { chain, stable } = c.chain.config;
+  const held = new Set(c.assets.map((a) => a.asset.toLowerCase()));
+  return [stable.address, BAG_CHAINS[chain].wrappedNativeAddress as Hex | null].filter((h): h is Hex => !!h && !held.has(h.toLowerCase()));
+}
+
+/**
+ * The hub that loses least: a tenth of the limit per run goes from each asset to the hub and back on paper. Tokens that
+ * trade against ETH then skip the ETH/stablecoin pool twice. Measured as distance from an even trade, so a hub whose
+ * pools disagree about its price does not look like a bargain.
+ */
+async function cheapestHub(c: AutomationContext, maxPerRunUsd: bigint, nowSeconds: number): Promise<Hex> {
+  const hubs = rebalanceHubs(c);
+  if (hubs.length === 0) return refuse('This Bag holds both tokens a rebalance could pass through.');
+  const routes = c.chain.routesFor(c.facts.swapRouter);
+  const feeds = c.assets.map((a) => c.chain.config.rebalanceFeeds[a.asset.toLowerCase()]);
+  if (hubs.length === 1 || !routes || feeds.some((f) => !f)) return hubs[0];
+  const prices = await feedPrices(c.chain.publicClient, feeds, FEED_MAX_AGE_SECONDS, BigInt(nowSeconds));
+  if (!prices) return hubs[0];
+  const samples = c.assets.map((a, i) => (maxPerRunUsd * BigInt(10) ** BigInt(a.decimals)) / (BigInt(10) * prices[i]) || BigInt(1));
+  const loss = await Promise.all(hubs.map(async (hub) => {
+    const each = await Promise.all(c.assets.map(async (a, i) => {
+      const out = await routes(a.asset, hub, samples[i]);
+      const back = out && out.amountOut > BigInt(0) ? await routes(hub, a.asset, out.amountOut) : null;
+      if (!back) return null;
+      const gap = samples[i] - back.amountOut;
+      return ((gap < BigInt(0) ? -gap : gap) * E18) / samples[i];
+    }));
+    return each.reduce<bigint | null>((sum, x) => (sum === null || x === null ? null : sum + x), BigInt(0));
+  }));
+  return hubs.reduce((best, _, i) => (loss[i] !== null && (loss[best] === null || loss[i]! < loss[best]!) ? i : best), 0) === 1 ? hubs[1] : hubs[0];
+}
+
+function rebalanceAuthorization(c: AutomationContext, hubToken: Hex, limits: RebalanceAuthorization['limits'], reserves: Record<string, bigint>, nonce: bigint): RebalanceAuthorization {
+  const { rebalanceFeeds, keeper } = c.chain.config;
+  return sdk(() => buildRebalanceAuthorization({ bag: c.bag as never, owner: c.owner, hubToken, allowedCaller: keeper, registry: c.registry, priceFeeds: rebalanceFeeds, reserves, limits, route: c.facts, nonce }));
 }
 
 /** What this Bag's position holds by BAG's books, per asset (lowercase). */
@@ -232,7 +267,7 @@ export async function prepareRebalancePlan(admin: SupabaseClient, c: AutomationC
     const held = tracked.get(a.asset.toLowerCase()) ?? BigInt(0);
     return [a.asset, balances[i] > held ? balances[i] - held : BigInt(0)];
   }));
-  return rebalanceAuthorization(c, {
+  return rebalanceAuthorization(c, await cheapestHub(c, maxPerRunUsd, nowSeconds), {
     maxPerRunUsd, maxTotalUsd, maxRuns: Math.ceil((days * 24) / cooldownHours), startsAt: BigInt(nowSeconds), expiresAt: BigInt(nowSeconds + days * DAY),
     cooldownSeconds: BigInt(cooldownHours * 3600), minDriftBps, maxCostBps, maxAgeSeconds: FEED_MAX_AGE_SECONDS,
   }, reserves, newNonce());
@@ -242,7 +277,8 @@ export function checkSubmittedRebalance(c: AutomationContext, a: RebalanceAuthor
   const l = a.limits;
   if (l.expiresAt - l.startsAt > BigInt(MAX_DAYS * DAY) || l.cooldownSeconds < BigInt(3600) || l.maxAgeSeconds !== FEED_MAX_AGE_SECONDS) refuse('These terms are not ones BAG offers.', 400);
   fresh(l.startsAt, nowSeconds);
-  const rebuilt = rebalanceAuthorization(c, l, Object.fromEntries(a.assets.map((x) => [x.asset, x.reserveRaw])), a.nonce);
+  const hub = rebalanceHubs(c).find((h) => h.toLowerCase() === a.hubToken.toLowerCase()) ?? refuse('These terms are not ones BAG offers.', 400);
+  const rebuilt = rebalanceAuthorization(c, hub, l, Object.fromEntries(a.assets.map((x) => [x.asset, x.reserveRaw])), a.nonce);
   const d = { chainId: c.chain.config.chainId, executor: c.executor };
   if (rebalanceAuthorizationId(rebuilt, d) !== rebalanceAuthorizationId(a, d)) refuse('These terms are not the ones BAG prepared. Start again.', 400);
   return rebuilt;

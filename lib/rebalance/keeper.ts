@@ -13,7 +13,7 @@ import {
   type RebalanceRunState,
 } from '../../packages/bag-sdk/src/rebalance';
 import { DCA_ADAPTER_ABI } from '../../packages/bag-sdk/src/dca';
-import { KeeperRpcError, revertReasonOf, routeBasket, type QuotedRoute, type RouteFinder } from '../dca/keeper/chain';
+import { KeeperRpcError, revertReasonOf, routeBasket, networkGasPrice, sendGasPrice, type QuotedRoute, type RouteFinder } from '../dca/keeper/chain';
 
 // -----------------------------------------------------------------------------
 // One look at one automatic rebalance: is a run allowed now, has the position
@@ -104,6 +104,9 @@ const read = async <T>(operation: string, fn: () => Promise<T>): Promise<T> => {
   }
 };
 
+/** Public nodes sit behind a balancer: `now` may come from one that is some blocks behind the feed's answer. The executor itself allows nothing from the future. */
+const NODE_LAG = BigInt(60);
+
 /** Chainlink prices by the executor's rules, or null when one is stale or invalid. */
 export async function feedPrices(pc: PublicClient<Transport, Chain | undefined>, feeds: readonly Hex[], maxAgeSeconds: number, now: bigint): Promise<bigint[] | null> {
   const answers = await read('price feeds', () =>
@@ -117,7 +120,7 @@ export async function feedPrices(pc: PublicClient<Transport, Chain | undefined>,
       }),
     ),
   );
-  if (answers.some((a) => a.answer <= BigInt(0) || a.updatedAt > now || now - a.updatedAt > BigInt(maxAgeSeconds))) return null;
+  if (answers.some((a) => a.answer <= BigInt(0) || a.updatedAt > now + NODE_LAG || now - a.updatedAt > BigInt(maxAgeSeconds))) return null;
   return answers.map((a) => rebalancePrice(a.answer, a.decimals));
 }
 
@@ -189,19 +192,20 @@ export async function prepareRebalance(auth: RebalanceAuthorization, ownerSignat
     // The proceeds may land up to the slippage lower than quoted, and the purchases with them.
     buys: plan.buys.map((b, i) => ({ ...trade(b, bought[i]!), minOut: (bought[i]!.amountOut * (BPS - slip) * (BPS - slip)) / (BPS * BPS) || BigInt(1) })),
   };
-  let gas: bigint;
+  let used: bigint;
   try {
-    gas = await pc.estimateContractGas({ account: sender, address: deployment.executor, abi: ABI, functionName: 'execute', args: [auth, run, ownerSignature] } as never);
+    used = await pc.estimateContractGas({ account: sender, address: deployment.executor, abi: ABI, functionName: 'execute', args: [auth, run, ownerSignature] } as never);
   } catch (e) {
     return { state: 'SIMULATION_REVERTED', detail: revertReasonOf(e), waitSeconds: look };
   }
-  gas = (gas * BigInt(130)) / BigInt(100);
-  const gasPrice = await read('getGasPrice', () => pc.getGasPrice());
+  // Room for a pool or the network's price moving before it is included; what is not used is not paid.
+  const gas = (used * BigInt(130)) / BigInt(100);
+  const gasPrice = await read('getGasPrice', () => sendGasPrice(pc));
   const wei = gas * gasPrice;
   if (o.maxRunCostWei != null && wei > o.maxRunCostWei) return { state: 'NOT_WORTH_IT', detail: `network fee up to ${wei} wei, limit ${o.maxRunCostWei}`, waitSeconds: look };
   const native = await o.nativeUsd();
   if (native === null) return { state: 'PRICE_UNAVAILABLE', detail: 'the network fee cannot be valued', waitSeconds: look };
-  const withGas = notWorth((wei * native) / E18);
+  const withGas = notWorth((used * networkGasPrice(gasPrice) * native) / E18);
   if (withGas) return { state: 'NOT_WORTH_IT', detail: `${withGas}, network fee included`, waitSeconds: look };
   return { state: 'READY', detail: `sells ${usd(before.misplaced)} at most`, waitSeconds: look, run, gas, gasPrice };
 }

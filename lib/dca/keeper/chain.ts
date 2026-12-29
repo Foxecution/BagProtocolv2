@@ -121,6 +121,11 @@ const isRevert = (e: unknown) => {
   return false;
 };
 
+/** The network's gas price plus a quarter: a node may quote the bare base fee, and a transaction is refused once that rises. */
+export const sendGasPrice = async (pc: Pick<PublicClient, 'getGasPrice'>): Promise<bigint> => ((await pc.getGasPrice()) * BigInt(125)) / BigInt(100);
+/** What the network was asking when `sendGasPrice` was read: the price a transaction is expected to pay. */
+export const networkGasPrice = (sendPrice: bigint): bigint => (sendPrice * BigInt(100)) / BigInt(125);
+
 /** Best single Uniswap v3 pool by QuoterV2, for an executor whose adapter is UniswapV3ExactInAdapter. */
 export function v3RouteFinder(pc: PublicClient<Transport, Chain | undefined>, venue: { quoter: Hex; v3Factory: Hex }): RouteFinder {
   const quote = async (tokenIn: Hex, tokenOut: Hex, amountIn: bigint, fee: number): Promise<bigint | null> => {
@@ -204,7 +209,7 @@ export function createViemKeeperChain(params: {
           pending: await pc.getTransactionCount({ address: account.address, blockTag: 'pending' }),
         };
       }),
-    gasPrice: () => read('getGasPrice', () => pc.getGasPrice()),
+    gasPrice: () => read('getGasPrice', () => sendGasPrice(pc)),
     purchases: (executor, owner, id, fromBlock) =>
       read('getLogs', async () => {
         const head = await pc.getBlockNumber({ cacheTime: 0 }); // never a cached head: a just-mined purchase must be found

@@ -116,7 +116,7 @@ beforeAll(async () => {
     config: {
       chain: 'robinhood', chainId: c.chainId, keeper: c.keeper.account.address.toLowerCase() as Hex, stable: { address: c.usdg.address, symbol: 'USDG', decimals: 6 },
       dca: { address: c.executor.address.toLowerCase() as Hex, codeHash: await codeHash(c.executor.address) },
-      rebalance: { address: rebalancer.executor.address.toLowerCase() as Hex, codeHash: await codeHash(rebalancer.executor.address) }, feeds,
+      rebalance: { address: rebalancer.executor.address.toLowerCase() as Hex, codeHash: await codeHash(rebalancer.executor.address) }, feeds, rebalanceFeeds: feeds,
     },
     publicClient: c.publicClient as never,
     walletClient: c.keeper as never,

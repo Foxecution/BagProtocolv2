@@ -4,6 +4,7 @@
  *
  *   TEST_DATABASE_URL=postgres://… BAG_TESTNET_PRIVATE_KEY=0x… \
  *     npx tsx scripts/verify-automation-testnet.ts base 0xToken,0xToken,0xToken [ETH for the stablecoin] [ETH that moves the pools]
+ *   … --rebalance [USD per asset]   # instead: buys the Bag, moves the pools' prices, and lets the bot rebalance it
  *
  * The key is a wallet that only ever holds test ETH; it is the owner. The bot is a second account derived from it.
  * Needs about 0.007 test ETH, most of which goes into the test tokens and back. The database is a scratch one,
@@ -37,7 +38,9 @@ const { chainId, viemChain, explorerUrl } = BAG_CHAINS[chainName] as unknown as 
 assert([46630, 84532, 421614].includes(chainId), 'test networks only');
 
 /** ETH turned into the stablecoin, ETH that moves the pools' price (it comes back), gas for the bot. */
-const [stableEth = '0.002', pushEth = '0.0045'] = process.argv.slice(4);
+const flag = process.argv.indexOf('--rebalance');
+const rebalanceUsd = flag < 0 ? null : Number(process.argv[flag + 1] ?? 3);
+const [stableEth = '0.002', pushEth = '0.0045'] = process.argv.slice(4, flag < 0 ? undefined : flag);
 const BUDGET = { stable: parseEther(stableEth), push: parseEther(pushEth), keeper: parseEther('0.0003') };
 const owner = privateKeyToAccount(key);
 const keeperKey = keccak256(`0x${Buffer.from(`bag-test-keeper:${key}`).toString('hex')}`);
@@ -46,6 +49,9 @@ process.env.AUTOMATION_KEEPER_ADDRESS = keeper.address;
 process.env.AUTOMATION_KEEPER_PRIVATE_KEY = keeperKey;
 process.env.AUTOMATION_SEND = 'true';
 process.env.AUTOMATION_DATABASE_URL ||= process.env.TEST_DATABASE_URL;
+
+/** What BAG's test stocks cost when scripts/testnet-composer.ts opened their pools. */
+const PRICES_IN_ETH: Record<string, number> = { tAAPL: 1 / 16, tNVDA: 1 / 25, tTSLA: 1 / 9 };
 
 const pub = getChainPublicClient(chainName);
 const wallet = createWalletClient({ account: owner, chain: viemChain, transport: getChainTransport(chainName) });
@@ -81,14 +87,47 @@ async function main() {
     const tx = built.transactionRequest;
     return mined(label, wallet.sendTransaction({ to: getAddress(tx.to), data: tx.data as Hex, value: BigInt(tx.value) }));
   };
-  const common = { chain: chainName, signerAddress: owner.address, slippageBps: 300, apiKey: '', maxPriceImpactBps: 5_000 } as const;
+  const common = { chain: chainName, signerAddress: owner.address, slippageBps: 300, apiKey: '', maxPriceImpactBps: 10_001 } as const;
   const stable = getAddress(config.stable.address);
 
   if ((await pub.getBalance({ address: keeper.address })) < BUDGET.keeper / BigInt(2)) await mined('gas for the bot', wallet.sendTransaction({ to: keeper.address, value: BUDGET.keeper }));
-  if ((await balance(stable)) < BigInt(3_000_000)) {
+  if ((await balance(stable)) < BigInt(rebalanceUsd === null ? 3_000_000 : rebalanceUsd * tokenArg.split(',').length * 1_000_000)) {
     await swap(`${formatEther(BUDGET.stable)} ETH into ${config.stable.symbol}`, await composePurchase({ ...common, inputTokenAddress: zeroAddress, inputAmountRaw: BUDGET.stable.toString(), legs: [{ address: stable, symbol: config.stable.symbol, weightBps: 10_000 }] }, deps));
   }
   console.log(`     the wallet holds ${formatUnits(await balance(stable), config.stable.decimals)} ${config.stable.symbol}`);
+
+  /**
+   * Trades in a test token's own pool until it costs `level` times what it did when the pool was opened (within the pool's
+   * range, about 20% each way). What is bought leaves the wallet and what is sold is minted for it (anyone can mint the
+   * test tokens), so the wallet's position stays as it is.
+   */
+  const setPrice = async (asset: (typeof assets)[number], level: number) => {
+    const opened = PRICES_IN_ETH[asset.symbol];
+    assert(opened, `${asset.symbol} is not one of BAG's test stocks`);
+    const token = asset.address as Hex;
+    const pool = await pub.readContract({ address: config.rebalanceFeeds[token], abi: parseAbi(['function firstPool() view returns (address)']), functionName: 'firstPool' });
+    const poolAbi = parseAbi(['function slot0() view returns (uint160,int24)', 'function liquidity() view returns (uint128)']);
+    const tokenFirst = (await pub.readContract({ address: pool, abi: parseAbi(['function token0() view returns (address)']), functionName: 'token0' })).toLowerCase() === token;
+    for (let step = 0; step < 3; step++) {
+      const [slot, liquidity] = await Promise.all([pub.readContract({ address: pool, abi: poolAbi, functionName: 'slot0' }), pub.readContract({ address: pool, abi: poolAbi, functionName: 'liquidity' })]);
+      const root = Number(slot[0]) / 2 ** 96;
+      const now = tokenFirst ? root : 1 / root; // √(ETH per token)
+      const goal = Math.sqrt(opened * level);
+      if (Math.abs(goal / now - 1) < 0.003) return;
+      // Outside its range the pool has no liquidity until a trade brings it back in.
+      const spend = (x: number) => BigInt(Math.max(1e12, Math.floor(liquidity === BigInt(0) ? 1e13 : x * 1.003)));
+      const label = `move ${asset.symbol} to ${Math.round(level * 100)}% of its opening price`;
+      if (goal > now) {
+        const had = await balance(token);
+        await swap(label, await composePurchase({ ...common, inputTokenAddress: zeroAddress, inputAmountRaw: spend(Number(liquidity) * (goal - now)).toString(), legs: [{ address: token, symbol: asset.symbol, weightBps: 10_000 }] }, deps));
+        await mined('put what that bought aside', wallet.writeContract({ address: token, abi: erc20Abi, functionName: 'transfer', args: [keeper.address, (await balance(token)) - had] }));
+      } else {
+        const amount = spend(Number(liquidity) * (1 / goal - 1 / now));
+        await mined(`mint ${asset.symbol} to sell`, wallet.writeContract({ address: token, abi: parseAbi(['function mint(address,uint256)']), functionName: 'mint', args: [owner.address, amount] }));
+        await swap(label, await composeSweep({ ...common, inputs: [{ address: token, symbol: asset.symbol, amountRaw: amount.toString() }], outputTokenAddress: zeroAddress, nativeOutput: true }, deps));
+      }
+    }
+  };
 
   const db = await createTestDatabase({ mode: 'fresh' });
   try {
@@ -122,16 +161,17 @@ async function main() {
       assert.deepEqual(r.problems, []);
       return r;
     };
+    const anyView = async (id: Hex) => planView(d, (await store.get(id))!);
     const view = async (id: Hex) => {
-      const v = await planView(d, (await store.get(id))!);
+      const v = await anyView(id);
       assert(v.kind === 'DCA');
       return v;
     };
-    const start = async (label: string, limits: unknown) => {
-      const p = await preparePlan(d, session, bag.id, 'DCA', limits);
-      for (const a of p.approvals) await mined(`${label}: approve exactly ${formatUnits(a.amountRaw, config.stable.decimals)} ${a.symbol}`, wallet.writeContract({ address: a.token, abi: erc20Abi, functionName: 'approve', args: [a.spender, a.amountRaw] }));
+    const start = async (label: string, limits: unknown, kind: 'DCA' | 'REBALANCE' = 'DCA') => {
+      const p = await preparePlan(d, session, bag.id, kind, limits);
+      for (const a of p.approvals) await mined(`${label}: approve ${kind === 'DCA' ? 'exactly ' : ''}${formatUnits(a.amountRaw, kind === 'DCA' ? config.stable.decimals : 18)} ${a.symbol}`, wallet.writeContract({ address: a.token, abi: erc20Abi, functionName: 'approve', args: [a.spender, a.amountRaw] }));
       const signature = await owner.signTypedData(p.typedData as never);
-      const plan = await submitPlan(d, session, bag.id, 'DCA', p.authorization, signature);
+      const plan = await submitPlan(d, session, bag.id, kind, p.authorization, signature);
       console.log(`OK   ${label}: signed ${JSON.stringify({ ...p.summary, assets: undefined })}`);
       return plan;
     };
@@ -145,6 +185,48 @@ async function main() {
       throw new Error(`${what}: still ${JSON.stringify(await view(id))}`);
     };
     const holdings = () => Promise.all(assets.map((a) => balance(a.address as Hex)));
+
+    if (rebalanceUsd !== null) {
+      for (const a of assets) await setPrice(a, 1);
+      const buy = await start('BUY', { amountPerRun: String(rebalanceUsd * assets.length), runs: 2, period: 'DAILY', priceLimitPercent: 50 });
+      const bought = await until('the purchase', buy.id, (v) => v.history.some((h) => h.booked));
+      console.log(`OK   BUY: $${rebalanceUsd} of each asset  ${link(bought.history[0].hash)}`);
+      const done = await stopPlan(d, session, bag.id, buy.id);
+      await mined('BUY: stopped, and revoked on chain', wallet.sendTransaction({ to: done.revoke.to, data: done.revoke.data }));
+
+      const terms = { maxPerRunUsd: String(rebalanceUsd * assets.length), maxTotalUsd: String(rebalanceUsd * assets.length * 2), days: 30, cooldownHours: 24, minDriftPercent: 2, maxCostPercent: 10 };
+      const plan = await start('REBALANCE', terms, 'REBALANCE');
+      await pass();
+      const calm = (await store.get(plan.id))!;
+      console.log(`OK   REBALANCE: ${calm.state}, ${calm.detail}`);
+      assert.equal(calm.state, 'ON_TARGET');
+
+      // The first asset's price goes up and the others' go down.
+      for (const [i, a] of assets.entries()) await setPrice(a, i === 0 ? 1.17 : 0.85);
+      const before = await holdings();
+      const v = await (async () => {
+        for (let i = 0; i < 15; i++) {
+          await pass();
+          const x = await anyView(plan.id);
+          if (x.history.some((h) => h.booked)) return x;
+          await settle();
+        }
+        const p = (await store.get(plan.id))!;
+        throw new Error(`the rebalance: still ${p.state}, ${p.detail}`);
+      })();
+      const after = await holdings();
+      assert(after[0] < before[0] && after.slice(1).some((h, i) => h > before[i + 1]), 'the position did not move back');
+      console.log(`OK   REBALANCE: the bot sold ${formatUnits(before[0] - after[0], 18)} ${assets[0].symbol} and bought the others, BAG booked it  ${link(v.history[0].hash)}`);
+      await pass();
+      assert.deepEqual(await holdings(), after);
+      console.log(`OK   REBALANCE: ${(await store.get(plan.id))!.state}, not again before the wait is over`);
+      const over = await stopPlan(d, session, bag.id, plan.id);
+      await mined('REBALANCE: stopped, and revoked on chain', wallet.sendTransaction({ to: over.revoke.to, data: over.revoke.data }));
+      for (const a of assets) await setPrice(a, 1);
+      for (const t of [stable, ...assets.map((a) => a.address as Hex)]) assert.equal(await balance(t, config.rebalance!.address), BigInt(0));
+      console.log('OK   nothing was left in the contract');
+      return;
+    }
 
     // By time: bought at once, not again in the same period.
     const before = { stable: await balance(stable), held: await holdings() };

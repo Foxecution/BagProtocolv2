@@ -1,6 +1,6 @@
 import type { Hex } from 'viem';
 import { BAG_CHAINS, isBagChain, type BagChain } from '@/lib/config/chains';
-import { AUTOMATION_DEPLOYMENTS } from './deployments';
+import { AUTOMATION_DEPLOYMENTS, TESTNET_PRICE_FEEDS } from './deployments';
 import { parseChainlinkFeeds } from '@/lib/domain/basket-protocol/pricing/chainlink-feed-provider';
 
 // -----------------------------------------------------------------------------
@@ -27,8 +27,10 @@ export interface AutomationConfig {
   stable: { address: Hex; symbol: string; decimals: number };
   dca: ExecutorConfig | null;
   rebalance: ExecutorConfig | null;
-  /** asset (lowercase) → Chainlink token/USD feed. */
+  /** asset (lowercase) → Chainlink token/USD feed, the second check of automatic buying. */
   feeds: Record<string, Hex>;
+  /** The feeds rebalancing judges every run by: `feeds`, or the pool prices of BAG's test tokens when there are none. */
+  rebalanceFeeds: Record<string, Hex>;
 }
 
 type Env = Record<string, string | undefined>;
@@ -48,10 +50,10 @@ export function automationConfig(chain: string, env: Env = process.env): Automat
   const dca = executor(env, 'DCA', chain);
   const { chainId, sweepOutputToken } = BAG_CHAINS[chain];
   const feeds = parseChainlinkFeeds(chain === 'robinhood' ? env.ROBINHOOD_CHAINLINK_FEEDS : env[`CHAINLINK_FEEDS_${chain.toUpperCase()}`]);
-  // Rebalancing judges every run at feed prices: without feeds there is nothing to offer.
-  const rebalance = Object.keys(feeds).length > 0 ? executor(env, 'REBALANCE', chain) : null;
+  const rebalanceFeeds = Object.keys(feeds).length > 0 ? feeds : TESTNET_PRICE_FEEDS[chain];
+  const rebalance = executor(env, 'REBALANCE', chain);
   if (!dca && !rebalance) return null;
-  return { chain, chainId, keeper: keeper.toLowerCase() as Hex, stable: { ...sweepOutputToken, address: sweepOutputToken.address as Hex }, dca, rebalance, feeds };
+  return { chain, chainId, keeper: keeper.toLowerCase() as Hex, stable: { ...sweepOutputToken, address: sweepOutputToken.address as Hex }, dca, rebalance, feeds, rebalanceFeeds };
 }
 
 export function automationChains(env: Env = process.env): AutomationConfig[] {
