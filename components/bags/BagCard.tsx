@@ -13,7 +13,7 @@ import { assessRisk } from '@/lib/domain/discovery/bag-discovery';
 import { useWatchlist } from '@/lib/watchlist-store';
 import { allocationColor } from '@/lib/allocation-colors';
 
-// Loaded when Invest is opened: the purchase flow (LI.FI SDK, viem) stays out of every page that lists Bags.
+// Loaded when Invest is opened: the purchase flow (viem) stays out of every page that lists Bags.
 const PurchasePreviewModal = dynamic(() => import('@/components/app/PurchasePreviewModal').then((m) => m.PurchasePreviewModal), { ssr: false });
 
 interface BagCardProps {

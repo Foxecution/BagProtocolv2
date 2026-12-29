@@ -4,7 +4,7 @@ import { PAYMENT_TOKEN_BY_CHAIN } from './payment-assets';
 
 // -----------------------------------------------------------------------------
 // "Can a buyer actually get into this asset right now?" — probed with a
-// small LI.FI quote from the chain's payment token (USDG / USDC) into the
+// small live quote from the chain's payment token (USDG / USDC) into the
 // asset. Used by the Create page to warn about assets with no liquidity
 // (e.g. a Stock Token no market maker is quoting yet), so a creator finds
 // out before publishing a Bag nobody can buy.

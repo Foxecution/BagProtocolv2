@@ -12,7 +12,7 @@ import { parseDec } from '@/lib/domain/basket-protocol/accounting/decimal';
 const ATTESTOR_KEY = `0x${'22'.repeat(32)}` as const;
 const SETTLEMENT = '0x00000000000000000000000000000000000005e1';
 const PROXY = '0xad834b4de0295622a4042a3caa62ce5b961578e7';
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const AMKR = '0xdd356aa38f40a7b7076755ac854b6fbb1f0d305b';
 const SPY = '0x117cc2133c37b721f49de2a7a74833232b3b4c0c';
 const USER = '0xb193DE199EeB9bd1143607a11AD00999Ceb956b8';
@@ -123,7 +123,7 @@ vi.mock('@/lib/blockchain/composer', async (orig) => ({
     return {
       userProxy: finalProxy,
       approvals: [{ token: AMKR, spender: finalProxy, amountRaw: '20000000000000000' }],
-      transactionRequest: { to: finalProxy, data: `0xdeadbeef${SETTLEMENT.slice(2)}`, value: '0', chainId: 4663 },
+      transactionRequest: { to: finalProxy, data: `0xdeadbeef${SETTLEMENT.slice(2)}`, value: '0', chainId: 46630 },
       outputs: {},
     };
   },
@@ -242,7 +242,7 @@ describe('phase 2 — attestSettlement: re-check, sign, final transaction', () =
       minUserProceeds: plan.minUserProceedsRaw,
     });
     const recovered = await recoverTypedDataAddress({
-      domain: settlementDomain(4663, getAddress(SETTLEMENT)),
+      domain: settlementDomain(46630, getAddress(SETTLEMENT)),
       types: SETTLEMENT_TYPES,
       primaryType: 'Settlement',
       message: {

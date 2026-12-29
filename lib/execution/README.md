@@ -35,7 +35,7 @@ deployment (`bag_deployments.on_chain_bag_id`). Missing any of these → the
 provider is simply not registered and the next provider serves the purchase.
 Once registered, `supports()` still refuses any graph whose chain does not map
 (via `getEvmChainIdFor`) to the router's configured `chainId` (Robinhood Chain
-4663), any mixed-chain graph, and any leg not spending the single input token.
+46630), any mixed-chain graph, and any leg not spending the single input token.
 `LiFiComposerProvider` is registered only when `LIFI_API_KEY` is set;
 `LiFiSequentialProvider` is always registered as the catch-all.
 

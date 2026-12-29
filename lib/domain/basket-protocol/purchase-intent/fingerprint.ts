@@ -10,12 +10,12 @@ import { ExecutionPlan } from '@/types/basket-protocol';
 // not be treated as still describing the current Bag — this fingerprint is
 // what `/api/purchase-intent/[id]/execute` recomputes-and-compares against
 // the stored value to detect that drift, without needing to persist the
-// entire plan twice or re-call LI.FI just to check for staleness.
+// entire plan twice or quote again just to check for staleness.
 //
-// Deliberately built from `ExecutionPlan` ONLY (not the live LI.FI quote,
+// Deliberately built from `ExecutionPlan` ONLY (not the live quote,
 // which is expected to fluctuate run-to-run and is not what "stale" means
 // here) — see lib/blockchain/purchase-quote.ts for where the real,
-// wallet-bound LI.FI quote is fetched fresh, every time, independent of
+// wallet-bound quote is fetched fresh, every time, independent of
 // this fingerprint.
 // -----------------------------------------------------------------------------
 

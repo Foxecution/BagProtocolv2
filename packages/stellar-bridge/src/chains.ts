@@ -56,8 +56,8 @@ export const CHAINS: Record<Network, Chains> = {
       messageTransmitter: "CACMENFFJPJMSDAJQLX4R7K3SFZIW2LJSE3R2UMLGSWHFHS353FVXAZV",
       forwarder: "CBZL2IH7F6BIDAA3WBNXYKIXSATJGMSW7K5P5MJ6STX5RXN47TZJDF5T",
     },
-    base: { kind: "evm", name: "Base", chainId: 8453, domain: 6, fastSource: true, usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", ...EVM_MAINNET },
-    arbitrum: { kind: "evm", name: "Arbitrum", chainId: 42161, domain: 3, fastSource: true, usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", ...EVM_MAINNET },
+    base: { kind: "evm", name: "Base", chainId: 84532, domain: 6, fastSource: true, usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", ...EVM_MAINNET },
+    arbitrum: { kind: "evm", name: "Arbitrum", chainId: 421614, domain: 3, fastSource: true, usdc: "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d", ...EVM_MAINNET },
   },
   testnet: {
     stellar: {

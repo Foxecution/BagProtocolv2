@@ -5,7 +5,7 @@ import { PurchaseExecutionError } from '@/lib/server/purchase-execution';
 // Phase 17 — one place every purchase-intent route maps a typed
 // `PurchaseExecutionError` (lib/server/purchase-execution.ts) to an HTTP
 // status + JSON body, so the mapping can't drift between routes (spec
-// Aşama 16: "Error handling raw LI.FI/provider errorlarını client'a
+// Aşama 16: "Error handling raw provider errorlarını client'a
 // sızdırmayacak" — every message here is already a human-safe string by
 // the time it reaches this file; nothing here ever forwards a raw
 // error/stack trace).

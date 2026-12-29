@@ -8,8 +8,8 @@ import { PurchaseIntentFailureCode } from '@/types/purchase-intent';
 // bag-router-status.ts — the BAG Router counterpart to composer-status.ts.
 //
 // WHY THIS IS A SEPARATE FILE, NOT A BRANCH INSIDE composer-status.ts OR
-// step-status.ts: a BAG Router transaction is neither a LI.FI-quoted route
-// (step-status.ts's `getStatus()` has no idea it exists) nor a Composer
+// step-status.ts: a BAG Router transaction is neither one swap of one step
+// (step-status.ts) nor a Composer
 // transaction (composer-status.ts's generic "sum every Transfer log to the
 // recipient" check has no notion of `bagId`/`executionPlanHash`/plan
 // identity, and this router — unlike Composer — emits its own attestation

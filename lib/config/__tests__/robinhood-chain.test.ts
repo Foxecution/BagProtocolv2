@@ -8,7 +8,7 @@ import {
 
 describe('robinhood-chain config', () => {
   it('pins the verified chain id and reward token', () => {
-    expect(ROBINHOOD_CHAIN_ID).toBe(4663);
+    expect(ROBINHOOD_CHAIN_ID).toBe(46630);
     expect(ROBINHOOD_REWARD_TOKEN.symbol).toBe('USDG');
     expect(ROBINHOOD_REWARD_TOKEN.decimals).toBe(6);
   });

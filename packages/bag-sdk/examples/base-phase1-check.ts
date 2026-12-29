@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------
-// Base (8453) Phase 1 — LIVE, READ-ONLY check of the standard-EVM-asset matrix:
+// Base (84532) Phase 1 — LIVE, READ-ONLY check of the standard-EVM-asset matrix:
 //
 //   ETH → USDC · USDC → WETH · USDC → cbBTC · WETH → USDC · USDC → cbETH · USDC → wstETH
 //

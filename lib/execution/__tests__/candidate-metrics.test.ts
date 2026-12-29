@@ -28,7 +28,7 @@ function decimalsFor(map: Record<string, number>) {
 function makeCompiled(overrides: Partial<CompiledExecution> = {}): CompiledExecution {
   return {
     mode: 'MULTI_TX',
-    chainId: 8453,
+    chainId: 84532,
     transactions: [],
     expectedOutputs: [{ legId: 'leg_0', asset: ASSET_A, ...quoteWithFloor('1000000') }],
     providerId: 'lifi-sequential',

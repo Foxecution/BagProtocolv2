@@ -42,7 +42,7 @@ describe('receipt evidence RPC adapter', () => {
   it.each([0, 1, 2])('isolates transaction %i on the qualified Robinhood Nitro build', async index => {
     const transactions = [OTHER_TX, hex('8', 64), hex('9', 64)];
     transactions[index] = HASH;
-    const f = setup(transactions, nitro, 4663);
+    const f = setup(transactions, nitro, 46630);
     const result = await withReceiptEvidence(f.client, { balanceState: 'ROBINHOOD_NITRO_TRANSACTION_INDEX' }).getPurchaseBalanceChanges!(context);
     expect(result.scope).toBe('TRANSACTION');
     expect(result.balances).toEqual([{ token: TOKEN, beforeRaw: BigInt(10), afterRaw: BigInt(100) }]);
@@ -52,17 +52,17 @@ describe('receipt evidence RPC adapter', () => {
   });
 
   it('requires explicit Nitro opt-in and refuses a different network or unqualified build', async () => {
-    await expect(withReceiptEvidence(setup([HASH, OTHER_TX], nitro, 4663).client).getPurchaseBalanceChanges!(context)).rejects.toThrow('Busy block');
-    for (const [version, chainId] of [[nitro, 46630], [nitro, 42161], ['nitro/v3.12.2+70fa99a-build/linux', 4663], ['nitro/v3.12.1+different-build/linux', 4663], ['Geth/v1.16.5/linux', 4663]] as const) {
+    await expect(withReceiptEvidence(setup([HASH, OTHER_TX], nitro, 46630).client).getPurchaseBalanceChanges!(context)).rejects.toThrow('Busy block');
+    for (const [version, chainId] of [[nitro, 46630], [nitro, 421614], ['nitro/v3.12.2+70fa99a-build/linux', 46630], ['nitro/v3.12.1+different-build/linux', 46630], ['Geth/v1.16.5/linux', 46630]] as const) {
       const f = setup([HASH], version, chainId);
       await expect(withReceiptEvidence(f.client, { balanceState: 'ROBINHOOD_NITRO_TRANSACTION_INDEX' }).getPurchaseBalanceChanges!(context)).rejects.toThrow();
       expect(f.request.mock.calls.some(([call]) => call.method === 'debug_traceCall' || call.method === 'eth_call')).toBe(false);
     }
-    await expect(withReceiptEvidence(setup([HASH], nitro, 4663).client, { balanceState: 'GETH_TRANSACTION_INDEX' }).getPurchaseBalanceChanges!(context)).rejects.toThrow('Geth 1.16');
+    await expect(withReceiptEvidence(setup([HASH], nitro, 46630).client, { balanceState: 'GETH_TRANSACTION_INDEX' }).getPurchaseBalanceChanges!(context)).rejects.toThrow('Geth 1.16');
   });
 
   it.each(['error', 'wrong owner', 'wrong token', 'wrong input', 'malformed output', 'wrong receipt index', 'changed inclusion'])('refuses Nitro %s evidence', async kind => {
-    const f = setup([OTHER_TX, HASH, hex('8', 64)], nitro, 4663);
+    const f = setup([OTHER_TX, HASH, hex('8', 64)], nitro, 46630);
     const original = f.request.getMockImplementation()!;
     f.request.mockImplementation(async args => {
       const result = await original(args) as Record<string, unknown>;

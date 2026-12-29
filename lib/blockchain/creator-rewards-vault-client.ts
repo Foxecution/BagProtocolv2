@@ -10,7 +10,7 @@ import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_RPC_URL } from '@/lib/config/robi
 // `balanceOf`, and call `withdrawAll` themselves. Deliberately does NOT reuse
 // wallet-client.ts's multi-chain ROBINHOOD_CHAIN constant (that file
 // hardcodes a placeholder RPC, 'https://rpc.robinhood.chain', that was never
-// meant to be load-bearing since @lifi/sdk does its own routing/RPC calls —
+// meant to be load-bearing —
 // see that file's own comment). This module DOES make its own direct RPC
 // calls (balanceOf, withdrawAll), so it uses the verified RPC URL from
 // lib/config/robinhood-chain.ts instead.

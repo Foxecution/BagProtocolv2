@@ -48,7 +48,7 @@ vi.mock('@/lib/server/asset-repo', () => {
 vi.mock('@/lib/server/wallet-balances', () => ({ readBalancesAtBlock: async (_c: unknown, _o: string, assets: { address: string }[]) => assets.map((a) => chain.balances.get(a.address.toLowerCase()) ?? BigInt(0)) }));
 vi.mock('@/lib/blockchain/rpc/clients', () => {
   const client = {
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getBlockNumber: async () => BigInt(100),
     readContract: async (r: { address: string; functionName: string }) => (r.functionName === 'balanceOf' ? (chain.balances.get(r.address.toLowerCase()) ?? BigInt(0)) : false),
   };
@@ -74,7 +74,7 @@ vi.mock('@/lib/blockchain/composer', async (orig) => ({
   ...(await orig<object>()),
   buildComposerPurchase: async (r: { inputTokenAddress: string; inputAmountRaw: string; legs: { address: string; weightBps: number }[] }) => ({
     userProxy: PROXY,
-    transactionRequest: { to: PROXY, data: '0x12345678', value: '0', chainId: 4663 },
+    transactionRequest: { to: PROXY, data: '0x12345678', value: '0', chainId: 46630 },
     approvals: [{ token: r.inputTokenAddress, spender: PROXY, amountRaw: r.inputAmountRaw }],
     outputs: Object.fromEntries(
       r.legs.map((l, i) => [`swap_${i}.amountOut`, port((((BigInt(r.inputAmountRaw) * BigInt(l.weightBps)) / BigInt(10000)) * E18) / usd(chain.prices.get(l.address.toLowerCase())!), l.address)])
@@ -83,7 +83,7 @@ vi.mock('@/lib/blockchain/composer', async (orig) => ({
   }),
   buildComposerSweep: async (r: { inputs: { address: string; amountRaw: string }[] }) => ({
     userProxy: PROXY,
-    transactionRequest: { to: PROXY, data: '0x12345678', value: '0', chainId: 4663 },
+    transactionRequest: { to: PROXY, data: '0x12345678', value: '0', chainId: 46630 },
     approvals: [],
     outputs: Object.fromEntries(r.inputs.map((x, i) => [`sweep_${i}.amountOut`, port(worth(x.address, BigInt(x.amountRaw)), USDG)])),
     kept: r.inputs,
@@ -92,7 +92,7 @@ vi.mock('@/lib/blockchain/composer', async (orig) => ({
     chain.settle = r.settle;
     return {
       userProxy: PROXY,
-      transactionRequest: { to: PROXY, data: `0xdeadbeef${SETTLEMENT.slice(2)}`, value: '0', chainId: 4663 },
+      transactionRequest: { to: PROXY, data: `0xdeadbeef${SETTLEMENT.slice(2)}`, value: '0', chainId: 46630 },
       approvals: r.inputs.map((x) => ({ token: x.address, spender: PROXY, amountRaw: x.amountRaw })),
       outputs: {},
     };
@@ -163,7 +163,7 @@ describe('a fee-bearing basket bought and sold through the partner API (real Pos
 
     // Buy 1000 USDG: 60% BTC at 100, 40% ETH at 10.
     const buy = await call(routes.buy, { payToken: USDG, amountRaw: usd(1000).toString(), version: 1 }, bag.id);
-    expect(buy).toMatchObject({ spendRaw: '1000000000', transaction: { from: BUYER.address, chainId: 4663 } });
+    expect(buy).toMatchObject({ spendRaw: '1000000000', transaction: { from: BUYER.address, chainId: 46630 } });
     const buyer = (await db.admin.query('select id from users where wallet_address = $1', [BUYER.address.toLowerCase()])).rows[0].id as string;
     expect(await position(db, buyer, bag.id)).toBeUndefined(); // nothing is booked before the chain confirms
 

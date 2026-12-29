@@ -6,7 +6,7 @@ import { quoteDecimalToRewardTokenRaw, ROBINHOOD_REWARD_TOKEN, assertRobinhoodCh
 // had. Only handles the FORK ROYALTY path — performance fees settle
 // atomically via RedeemFeeRouter (contracts/RedeemFeeRouter.sol) at redeem
 // time and never touch this worker; see 0014's migration doc block for why
-// the two paths differ (fork royalty is resolved mid a cross-chain LI.FI
+// the two paths differ (fork royalty is resolved mid a cross-chain
 // purchase flow, which can't yet be made atomic with the vault call the way
 // a same-chain redeem swap can).
 //

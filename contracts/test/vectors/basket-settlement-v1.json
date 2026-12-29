@@ -99,12 +99,12 @@
   },
   "domains": [
     {
-      "chainId": 4663,
+      "chainId": 46630,
       "router": "0xb46b46b46b46b46b46b46b46b46b46b46b46b46b",
       "separator": "0xede0c10afddee8d6291a210cbe77f359a0a217e3f37c28ac0705dd51f8070e90"
     },
     {
-      "chainId": 8453,
+      "chainId": 84532,
       "router": "0xb46b46b46b46b46b46b46b46b46b46b46b46b46b",
       "separator": "0x47964773657a0791c5c223d254d6ed2e0fa59fada6c3ac9b3717ece7d471cf4a"
     }
@@ -119,7 +119,7 @@
         "strategyVersion": 1,
         "definitionHash": "0x089fc9ba2754f4180658c5f809986e606f8ec63d55430e3ab33da2046210a4fa",
         "compositionHash": "0x9afedd29f41eec7be08529b14500e49d49eedbf32cf4165a39d012ff8118aeaa",
-        "inputToken": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "inputToken": "0x7E955252E15c84f5768B83c41a71F9eba181802F",
         "maxInput": "3000000",
         "priceLimitsHash": "0xfcc91542a09e4abb6e49742af417665b0d681efbb5a8cfd0af928ac2c459d0c5",
         "maxIntegratorFeeBps": 30,
@@ -130,12 +130,12 @@
       "structHash": "0x9d116628e6d6de2366af9713f18fa870a7a9bef7d8ddb1caa325c56add33e891",
       "byDomain": [
         {
-          "chainId": 4663,
+          "chainId": 46630,
           "digest": "0x07b4e98d2a9f0cc05e2889085f0efab7569a120022afa0fa451b84d724262979",
           "signature": "0xa7c641d62bfb7213209f2574891369298205065cb01bda6ce20774acd6fa1d4a002d384712336aeeed5db3035ec025ddc66e1f469d21e3f4cd4b31369a17fab41b"
         },
         {
-          "chainId": 8453,
+          "chainId": 84532,
           "digest": "0xd620c2854e123075766b36df89b27b12cb126fb3f780e7c0733b47cf010381cb",
           "signature": "0x6bdd5cb539eea0cb9c10b0fefd65528188344ece5ec7cbcfe25ff60c6b74eee324e7cf67fd4357bf0747c4f24d4b0ebf044ede789a3fcfb4138cf90f84a3ee471c"
         }
@@ -150,7 +150,7 @@
         "strategyVersion": 4294967295,
         "definitionHash": "0x67561d4a82540bd677b83fa153f9cd9c937e16c9f185cc1a139c80231944ed81",
         "compositionHash": "0x171d8608e54d90d21aa47d2de0151f502c152549144f72efaa3413771415b493",
-        "inputToken": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "inputToken": "0x7E955252E15c84f5768B83c41a71F9eba181802F",
         "maxInput": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
         "priceLimitsHash": "0xe085c929117052613852a6e71c257503988ddc58ce94d4e62822924d462a45a1",
         "maxIntegratorFeeBps": 65535,
@@ -161,12 +161,12 @@
       "structHash": "0xc19406f4f4d98f242a0b02a90d7fd085c5f69f2116feab01d91433961cdbc732",
       "byDomain": [
         {
-          "chainId": 4663,
+          "chainId": 46630,
           "digest": "0xd9461ad9e8e974c71479c611272643dee4c9911695bbc6e4da4eca4ef7517854",
           "signature": "0xff80c55df1ab240ff98f2ff5a4f2f8a7a55e3f9a6875eade285554f97885a3bf6f264f35fe16c0aa776f2a366a647019a7e32ed6dd791012ee6c8bb3ffc2c3b91c"
         },
         {
-          "chainId": 8453,
+          "chainId": 84532,
           "digest": "0x1212b9f2c2763544dccab9b5b345b3ffe4b1421cd12437cc9c8d766f3c172a98",
           "signature": "0xaeaa5d04052554d3c69b08e03e2c8c462b0b1f37ccbe2cd6645777c00b26eb6f5b65d8b5f6b042e0589645893480fba0436227e70a30a3731b822dafba9796841b"
         }
@@ -182,7 +182,7 @@
         "strategyId": "0x1b6fcbb1dd7a90056683b3229d9eb2bf91a563ce4cf628a4370464f894fdeaee",
         "strategyVersion": 1,
         "holdingsHash": "0xffb6bd71ef3272bfdecf7e27ea4ab4cf3a1403d46104a650b9b6cb161ab58f8b",
-        "outputToken": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "outputToken": "0x7E955252E15c84f5768B83c41a71F9eba181802F",
         "minGrossOutput": "2900000",
         "nonce": "2",
         "deadline": "1800000000"

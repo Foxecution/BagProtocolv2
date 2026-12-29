@@ -27,12 +27,11 @@ import type { BagRouterLegBuilder, BuiltRouterLeg } from '../providers/bag-route
 // logic beside the router instead of inside it).
 //
 // Scope (first version, per spec):
-//   - Robinhood Chain (chainId 4663) only. Any other graph chainId is
+//   - Robinhood Chain (chainId 46630) only. Any other graph chainId is
 //     refused outright — no silent cross-chain behaviour.
 //   - Uniswap v3 SwapRouter02 `exactInputSingle` only (same target/ABI
 //     `lib/blockchain/robinhood-swap-builder.ts` already uses for the
 //     redeem path) — never an arbitrary/injected target.
-//   - No LI.FI dependency anywhere in this file.
 //   - Multi-leg baskets: this function is called once per leg by
 //     `BagRouterProvider.compile()`, which then combines every leg's
 //     calldata into ONE `BagExecutionRouter.execute()` transaction — so a
@@ -141,7 +140,7 @@ export interface RobinhoodUniswapLegBuilderConfig {
   quote: UniswapQuoter;
   /** Fee tiers to try, most-likely-first. Defaults to `COMMON_FEE_TIERS`. */
   feeTiers?: readonly number[];
-  /** Defaults to `ROBINHOOD_CHAIN_ID` (4663) — override only for tests. */
+  /** Defaults to `ROBINHOOD_CHAIN_ID` (46630) — override only for tests. */
   chainId?: number;
 }
 

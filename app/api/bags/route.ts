@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
       { status: 429 }
     );
   }
-  const bagChain: ChainId = isChainId(body.chain) ? body.chain : 'ethereum';
+  const bagChain: ChainId = isChainId(body.chain) ? body.chain : 'robinhood';
   const assetsByAddress = await buildAssetAddressLookup(admin, body.composition, bagChain);
   const input = mapCreateBagRequestToRecipeInput(body, auth.session.userId, assetsByAddress);
   const result = await createBag(admin, input);

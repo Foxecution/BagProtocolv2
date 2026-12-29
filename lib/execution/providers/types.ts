@@ -3,12 +3,9 @@ import { BagExecutionGraph, BagExecutionIntent, CompiledExecution } from '../typ
 // -----------------------------------------------------------------------------
 // lib/execution/providers/types.ts
 //
-// `BagExecutionProvider` — the interface every execution backend (LI.FI
-// Composer, plain LI.FI, a future direct-DEX adapter, the future BAG
-// Router) implements. `lib/execution/compiler.ts` only ever talks to THIS
-// interface — it never imports `@lifi/composer-sdk`, `@lifi/sdk`, or any
-// other provider-specific package directly (spec item 3: "Compiler hiçbir
-// zaman 'LI.FI kullan' diye hardcode edilmemeli").
+// `BagExecutionProvider` — the interface every execution backend implements.
+// `lib/execution/compiler.ts` only ever talks to THIS interface, never to a
+// provider directly.
 // -----------------------------------------------------------------------------
 
 /**
@@ -46,7 +43,7 @@ export interface ProviderQuote {
 }
 
 export interface BagExecutionProvider {
-  /** Stable machine-readable name (e.g. `'lifi-composer'`, `'lifi-sequential'`) — used for `providerId` on `CompiledExecution`, `providerHint` matching, and `constraints.allowedProviders`. Never shown to end users as-is. */
+  /** Stable machine-readable name (e.g. `'bag-router'`, `'bag-composer'`) — used for `providerId` on `CompiledExecution`, `providerHint` matching, and `constraints.allowedProviders`. Never shown to end users as-is. */
   identify(): string;
 
   getCapabilities(): ProviderCapabilities;
@@ -93,8 +90,8 @@ export interface BagExecutionProvider {
    *
    * The reason this seam exists at all: comparing routes must never trigger
    * whatever makes a provider's `compile()` step irreversible or
-   * security-sensitive. Most providers have no such step — LI.FI Composer
-   * and LI.FI Sequential only build calldata the CONNECTED WALLET signs
+   * security-sensitive. Most providers have no such step — Composer
+   * only builds calldata the CONNECTED WALLET signs
    * afterward, client-side, so quoting and compiling are the same safe
    * operation for them and they can simply omit `compileQuote` (the
    * compiler's fallback to `compile()` is exactly today's behavior for

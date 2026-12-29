@@ -21,7 +21,7 @@ function chain(o: { chainId?: number; hash?: string; down?: boolean } = {}) {
     reads,
     getChainId: async () => {
       if (o.down) throw new Error('HTTP request failed.');
-      return o.chainId ?? 4663;
+      return o.chainId ?? 46630;
     },
     getCode: async () => '0x6000' as const,
     readContract: async ({ address, functionName, args }: { address: string; functionName: string; args?: readonly unknown[] }) => {

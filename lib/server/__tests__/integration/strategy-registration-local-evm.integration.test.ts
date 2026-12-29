@@ -198,7 +198,7 @@ describe('StrategyRegistry registration (user-signed)', () => {
 
 describe('StrategyCompositions publication (user-signed, after registration)', () => {
   const withComp = () => ({ ...deps(), compositionsAddress: compositions });
-  const chainIdOf = (c: string) => (c === 'robinhood' ? 4663 : null);
+  const chainIdOf = (c: string) => (c === 'robinhood' ? 46630 : null);
 
   async function next(c: Awaited<ReturnType<typeof creator>>, bagId: string) {
     const prepared = await prepareStrategyRegistration(db.client, c.session, bagId, withComp());

@@ -105,8 +105,8 @@ describe('selectExecutionPath', () => {
 });
 
 describe('hasAtomicBatchCapability', () => {
-  const CHAIN = 8453;
-  const HEX = '0x2105';
+  const CHAIN = 84532;
+  const HEX = '0x14a34';
 
   it('true for EIP-5792 v2 atomic supported/ready and the older atomicBatch flag', () => {
     expect(hasAtomicBatchCapability({ [HEX]: { atomic: { status: 'supported' } } }, CHAIN)).toBe(true);
@@ -116,14 +116,14 @@ describe('hasAtomicBatchCapability', () => {
 
   it('counts the chain under a decimal or upper-case key and the all-chains entry', () => {
     expect(hasAtomicBatchCapability({ [String(CHAIN)]: { atomic: { status: 'supported' } } }, CHAIN)).toBe(true);
-    expect(hasAtomicBatchCapability({ '0X2105': { atomic: { status: 'supported' } } }, CHAIN)).toBe(true);
+    expect(hasAtomicBatchCapability({ '0x14a34': { atomic: { status: 'supported' } } }, CHAIN)).toBe(true);
     expect(hasAtomicBatchCapability({ '0x0': { atomic: { status: 'supported' } } }, CHAIN)).toBe(true);
   });
 
   it('false when unsupported, for another chain only, or malformed', () => {
     expect(hasAtomicBatchCapability({ [HEX]: { atomic: { status: 'unsupported' } } }, CHAIN)).toBe(false);
     expect(hasAtomicBatchCapability({ [HEX]: { atomicBatch: { supported: 'true' } } }, CHAIN)).toBe(false);
-    expect(hasAtomicBatchCapability({ '0xa4b1': { atomic: { status: 'supported' } } }, CHAIN)).toBe(false);
+    expect(hasAtomicBatchCapability({ '0x66eee': { atomic: { status: 'supported' } } }, CHAIN)).toBe(false);
     for (const caps of [null, undefined, 'supported', 1, [], { [HEX]: null }, { [HEX]: 'atomic' }]) expect(hasAtomicBatchCapability(caps, CHAIN)).toBe(false);
   });
 

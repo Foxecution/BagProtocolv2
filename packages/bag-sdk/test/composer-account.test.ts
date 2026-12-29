@@ -7,22 +7,22 @@ const address = (digit: string) => ('0x' + digit.repeat(40)) as Hex;
 const SIGNER = address('1'), FACTORY = address('2'), PROXY = address('3'), OTHER = address('4');
 const BLOCK = ('0x' + '5'.repeat(64)) as Hex;
 const CODE = '0x60006000' as Hex;
-const deployment = { chainId: 4663, factory: FACTORY, factoryCodeHash: keccak256(CODE) };
+const deployment = { chainId: 46630, factory: FACTORY, factoryCodeHash: keccak256(CODE) };
 function setup(deployed = true) {
   const client = {
-    getChainId: vi.fn(async () => 4663), getBlockNumber: vi.fn(async () => BigInt(100)),
+    getChainId: vi.fn(async () => 46630), getBlockNumber: vi.fn(async () => BigInt(100)),
     getBlock: vi.fn(async () => ({ hash: BLOCK })),
     getCode: vi.fn(async ({ address: a }: { address: Hex; blockNumber: bigint }) => a === FACTORY ? CODE : deployed ? '0x6001' as Hex : undefined),
     readContract: vi.fn(async ({ functionName }: { functionName: string; address: Hex; abi: readonly unknown[]; args?: readonly unknown[]; blockNumber: bigint }): Promise<unknown> => functionName === 'predictProxyAddress' ? PROXY : functionName === 'owner' ? SIGNER : FACTORY),
   } satisfies ComposerAccountClient;
-  const run = () => resolveLifiComposerAccount({ chainId: 4663, signer: SIGNER, deployment, client });
+  const run = () => resolveLifiComposerAccount({ chainId: 46630, signer: SIGNER, deployment, client });
   return { client, run };
 }
 describe('independent Composer account resolution', () => {
   it('pins the factory runtime, predicts the wallet proxy and checks its owner/factory at one block', async () => {
     const f = setup(); const result = await f.run();
     expect(result).toMatchObject({ signer: SIGNER, factory: FACTORY, proxy: PROXY, proxyDeployed: true, blockNumber: BigInt(100), blockHash: BLOCK });
-    expect(result.trust).toEqual({ chainId: 4663, allowedTransactionTargets: [PROXY], allowedApprovalSpenders: [PROXY] });
+    expect(result.trust).toEqual({ chainId: 46630, allowedTransactionTargets: [PROXY], allowedApprovalSpenders: [PROXY] });
     expect(f.client.readContract).toHaveBeenCalledWith(expect.objectContaining({ address: FACTORY, functionName: 'predictProxyAddress', args: [SIGNER], blockNumber: BigInt(100) }));
     expect(f.client.getCode.mock.calls.every(([args]) => args.blockNumber === BigInt(100))).toBe(true);
     expect(Object.isFrozen(result.trust.allowedTransactionTargets)).toBe(true);
@@ -63,7 +63,7 @@ describe('independent Composer account resolution', () => {
   it('validates the caller deployment pin before RPC access and propagates unavailable reads', async () => {
     const f = setup();
     for (const bad of [{ ...deployment, chainId: 1 }, { ...deployment, factory: address('0') }, { ...deployment, factoryCodeHash: '0x' as Hex }]) {
-      await expect(resolveLifiComposerAccount({ chainId: 4663, signer: SIGNER, deployment: bad, client: f.client })).rejects.toThrow('independently pinned');
+      await expect(resolveLifiComposerAccount({ chainId: 46630, signer: SIGNER, deployment: bad, client: f.client })).rejects.toThrow('independently pinned');
     }
     expect(f.client.getChainId).not.toHaveBeenCalled();
     f.client.getBlockNumber.mockRejectedValue(new Error('unavailable'));

@@ -6,7 +6,7 @@ import { isBagChain } from '@/lib/config/chains';
 import { checkRateLimit, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 import { quoteWalletBuy, BuyQuoteRequest } from '@/lib/server/wallet-holdings';
 
-// POST /api/wallet/buy-quote — compiles ONE LI.FI Composer transaction that
+// POST /api/wallet/buy-quote — compiles ONE composer transaction that
 // buys the chosen registry tokens on one chain for the signed-in wallet, paid
 // with ETH (no approval) or the chain's stablecoin. Nothing is signed here:
 // the wallet signs it in the browser. Body:

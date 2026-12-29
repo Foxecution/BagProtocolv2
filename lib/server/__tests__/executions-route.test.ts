@@ -26,7 +26,7 @@ const TX = '0x' + 'ab'.repeat(32);
 const intent = (id: string, userId: string, bagId: string, txHash: string | null = TX) => ({
   id, userId, walletAddress: '0xw', bagId, inputAsset: { chain: 'robinhood', address: '0x' + '11'.repeat(20) }, inputAmountRaw: '1', sharesRaw: '1', shareDecimals: 18,
   recipeVersion: 1, compositionHash: 'h1', steps: [{ stepIndex: 0, action: 'SWAP', inputAsset: { chain: 'robinhood', address: '0x' + '11'.repeat(20) }, outputAsset: { chain: 'robinhood', address: '0x' + '22'.repeat(20) }, sourceChain: 'robinhood', destinationChain: 'robinhood', inputAmountRaw: '1', outputAmountRaw: '1', outputDecimals: 18, minOutputRaw: '1', status: 'COMPLETED', approvalTxHash: null, txHash }],
-  composerTransaction: { to: '', data: '', value: '0', chainId: 4663, userProxy: '' }, bagRouterTransaction: null, providerId: null, executionPlanHash: null, fallback: null,
+  composerTransaction: { to: '', data: '', value: '0', chainId: 46630, userProxy: '' }, bagRouterTransaction: null, providerId: null, executionPlanHash: null, fallback: null,
   status: 'COMPLETED', createdAt: '2026-10-01T00:00:00Z', executedAt: null,
 });
 const call = (id = 'bag-1', query = '') => GET({ nextUrl: new URL(`http://x/api/bags/${id}/executions${query}`) } as never, { params: Promise.resolve({ id }) });

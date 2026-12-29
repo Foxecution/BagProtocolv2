@@ -8,8 +8,8 @@ import { RateLimiter, RobinhoodStockApi } from '@/lib/domain/basket-protocol/pri
 const CRWD = '0xea72ecca2d0f6bfa1394dbbcff85b52cd4233931';
 const registry = {
   assets: [
-    { id: '1', tokenSymbol: 'CRWD', tokenName: 'CrowdStrike • Robinhood Token', deployments: [{ contractAddress: CRWD, chainId: 4663 }], currentMultiplier: '4.0', pendingMultiplier: '4.5', status: 'ASSET_STATUS_ACTIVE', tokenDecimals: 18 },
-    { id: '2', tokenSymbol: 'DOWN', tokenName: 'Down', deployments: [{ contractAddress: '0x5555555555555555555555555555555555555555', chainId: 4663 }], currentMultiplier: '1', status: 'ASSET_STATUS_ACTIVE', tokenDecimals: 18 },
+    { id: '1', tokenSymbol: 'CRWD', tokenName: 'CrowdStrike • Robinhood Token', deployments: [{ contractAddress: CRWD, chainId: 46630 }], currentMultiplier: '4.0', pendingMultiplier: '4.5', status: 'ASSET_STATUS_ACTIVE', tokenDecimals: 18 },
+    { id: '2', tokenSymbol: 'DOWN', tokenName: 'Down', deployments: [{ contractAddress: '0x5555555555555555555555555555555555555555', chainId: 46630 }], currentMultiplier: '1', status: 'ASSET_STATUS_ACTIVE', tokenDecimals: 18 },
   ],
 };
 const fetchImpl = vi.fn(async (url: string) => {

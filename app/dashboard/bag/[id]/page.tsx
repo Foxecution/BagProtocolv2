@@ -31,6 +31,7 @@ import { CreatorAvatar } from '@/components/creator/CreatorAvatar';
 import { VersionTimeline } from '@/components/bags/VersionTimeline';
 import { StrategyPassportView } from '@/components/bags/StrategyPassportView';
 import { ExecutionHistory } from '@/components/bags/ExecutionHistory';
+import { AaveZapCard } from '@/components/bags/AaveZapCard';
 import { MyBagPosition } from '@/components/bags/MyBagPosition';
 import { DeployBagPanel } from '@/components/bags/DeployBagPanel';
 import { StrategyRegistryPanel } from '@/components/bags/StrategyRegistryPanel';
@@ -75,7 +76,7 @@ function rebalanceLabel(frequency: string): string {
   }
 }
 
-// Loaded when Invest / Sell is opened, so the purchase and sale flows (LI.FI SDK, viem) do not delay the page.
+// Loaded when Invest / Sell is opened, so the purchase and sale flows (viem) do not delay the page.
 const PurchasePreviewModal = dynamic(() => import('@/components/app/PurchasePreviewModal').then((m) => m.PurchasePreviewModal), { ssr: false });
 /** Second refetch after a trade: the wallet balance the RPC reports can lag the confirmed block. */
 const TRADE_REFRESH_RETRY_MS = 6000;
@@ -422,6 +423,7 @@ export default function BagDetailPage({ params }: BagDetailPageProps) {
           )}
           {/* Real position (bag_investor_positions + live NAV); refetched when the TVL changes after a purchase or redemption. */}
           <MyBagPosition bagId={bag.id} refreshKey={`${bag.tvl}:${tradeRefresh}`} />
+          <AaveZapCard bagId={bag.id} chain={bag.chains[0]} refreshKey={tradeRefresh} onMoved={refreshAfterTrade} />
           {bag.status === 'ACTIVE' && <RebalancePreviewCard
               bagId={bag.id}
               refreshKey={tradeRefresh}

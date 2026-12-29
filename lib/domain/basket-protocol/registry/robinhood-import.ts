@@ -23,7 +23,7 @@ import { LogoUpdate, planLogoUpdates, sanitizeLogoUrl } from './logo-url';
 //               GET https://api.robinhood.com/rhj/assets
 //                              |
 //                              v
-//               filter: deployment.chainId === 4663 (Robinhood Chain)
+//               filter: deployment.chainId === 46630 (Robinhood Chain)
 //                       && status === ASSET_STATUS_ACTIVE
 //                              |
 //                              v
@@ -55,13 +55,13 @@ import { LogoUpdate, planLogoUpdates, sanitizeLogoUrl } from './logo-url';
 //    boundary.
 // -----------------------------------------------------------------------------
 
-export const ROBINHOOD_CHAIN_ID = 4663;
+export const ROBINHOOD_CHAIN_ID = 46630;
 export const ROBINHOOD_ASSETS_URL = 'https://api.robinhood.com/rhj/assets';
 
 /**
  * Chain ids this importer will register a Stock Token deployment under,
  * beyond Robinhood Chain itself. Robinhood's Stock Tokens were originally
- * issued on Arbitrum One (chain id 42161) before Robinhood Chain's mainnet
+ * issued on Arbitrum One (chain id 421614) before Robinhood Chain's mainnet
  * launch, and the live `/rhj/assets` feed's `deployments[]` can still list
  * an Arbitrum One entry alongside (or instead of) a Robinhood Chain one for
  * a given asset — this is REAL data from Robinhood's own registry, not a
@@ -74,7 +74,7 @@ export const ROBINHOOD_ASSETS_URL = 'https://api.robinhood.com/rhj/assets';
  */
 export const ROBINHOOD_TRACKED_CHAIN_IDS: Partial<Record<ChainId, number>> = {
   robinhood: ROBINHOOD_CHAIN_ID,
-  arbitrum: 42161,
+  arbitrum: 421614,
 };
 const ACTIVE_STATUS = 'ASSET_STATUS_ACTIVE';
 const FETCH_TIMEOUT_MS = 10_000;
@@ -157,7 +157,7 @@ export async function fetchRobinhoodAssets(
   return data.assets;
 }
 
-/** The deployment on Robinhood Chain specifically, if this asset has one. An asset can list deployments on other chains too — only chainId 4663 is canonical for BAG's `chain: 'robinhood'`. */
+/** The deployment on Robinhood Chain specifically, if this asset has one. An asset can list deployments on other chains too — only chainId 46630 is canonical for BAG's `chain: 'robinhood'`. */
 export function robinhoodChainDeployment(asset: RobinhoodAsset): RobinhoodDeployment | undefined {
   return asset.deployments?.find((d) => d.chainId === ROBINHOOD_CHAIN_ID);
 }
@@ -309,7 +309,7 @@ export function planRobinhoodImportForChain(
   const alreadyRegistered = existingRobinhoodAssets.filter((a) =>
     remoteKeys.has(assetIdentityKey({ chain: a.chain, address: a.address }))
   );
-  // Stock rows only: crypto on the same chain (WETH, USDG — lifi-import.ts)
+  // Stock rows only: crypto on the same chain (WETH, USDG)
   // is never on Robinhood's Stock Token feed, so it is not "delisted".
   const possiblyDelisted = existingRobinhoodAssets.filter(
     (a) =>

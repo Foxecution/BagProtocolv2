@@ -3,9 +3,9 @@
 
 const PROVIDERS = [
   {
-    name: 'LI.FI',
-    role: 'Routing & crypto data',
-    items: ['Crypto token data and indicative prices', 'Route and execution quotes', 'Swaps and cross-chain execution'],
+    name: 'BAG Composer',
+    role: 'Routing & execution',
+    items: ['Best-route search across Uniswap pools', 'Many swaps in one transaction', 'A minimum enforced on every swap'],
   },
   {
     name: 'Robinhood Stock Token API',

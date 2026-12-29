@@ -170,10 +170,8 @@ export function usePurchaseExecution() {
   /**
    * Single-signature path (Phase 22): `intent.composerTransaction` is set
    * when `lib/blockchain/purchase-quote.ts`'s `tryBuildComposerSteps()`
-   * built every SWAP step as ONE shared LI.FI Composer transaction rather
-   * than N independent LI.FI routes. Sends that ONE transaction directly
-   * (not via `executeRoute()` — Composer's `transactionRequest` is plain
-   * `{to, data, value}` calldata, not a `LiFiStep`/`Route`) and reports the
+   * built every SWAP step as ONE shared Composer transaction. Sends that ONE
+   * transaction and reports the
    * SAME resulting tx hash for EVERY swap step index, since the server's
    * `/verify` endpoint still checks each step's `txHash` independently —
    * this keeps that check meaningful (one real receipt, looked up once per
@@ -202,8 +200,8 @@ export function usePurchaseExecution() {
           await ensureErc20AllowanceOnChain(walletAddress, composerTransaction.chainId, approval.token, approval.spender, approval.amountRaw);
         }
         // Older intents carry no approval list, and an empty list can't be
-        // told apart from "LI.FI omitted it". Composer's entry point is the
-        // transaction target (the LI.FI Diamond), so make sure it may pull the
+        // told apart from "the composer omitted it". Composer's entry point is the
+        // transaction target (BagComposer), so make sure it may pull the
         // purchase's input — a no-op when the allowance already covers it.
         // A native-ETH payment travels as the transaction value: there is no allowance to check.
         if (approvals.length === 0 && swapSteps.length > 0 && !isNativeAssetIdentity(swapSteps[0].inputAsset)) {

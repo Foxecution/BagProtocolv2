@@ -82,7 +82,7 @@ export interface BuildRecipeInput {
  */
 export function buildRecipeFromBag(input: BuildRecipeInput): BasketRecipe {
   const { bag } = input;
-  const chain = input.chain ?? (isChainId(bag.chains[0]) ? (bag.chains[0] as ChainId) : 'ethereum');
+  const chain = input.chain ?? (isChainId(bag.chains[0]) ? (bag.chains[0] as ChainId) : 'robinhood');
 
   return {
     id: `recipe_${bag.id}_v1`,

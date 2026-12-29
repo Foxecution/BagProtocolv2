@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // USD price is fixed on the intent when quoted, a sale that pays a performance fee stays in the settlement token,
 // and without a price there is no sale.
 
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const MSFT = '0x00000000000000000000000000000000000000a1';
 const WALLET = '0x1111111111111111111111111111111111111111';
 const PFE = '0x00000000000000000000000000000000000000f1';

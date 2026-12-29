@@ -6,7 +6,7 @@ import { DEPLOYED_CONTRACTS } from '@/lib/config/robinhood-chain';
 //
 //   fee > 0  →  RedeemSettlement (settlement-quote → settlement-attest) ONLY,
 //               once it is configured; the older RedeemFeeRouter can then no
-//               longer be signed for, and the legacy LI.FI / Composer paths
+//               longer be signed for, and the plain composer path
 //               (/execute) always refuse a fee (FEE_ROUTER_REQUIRED).
 //   fee = 0  →  the existing free path (/execute), unchanged.
 //

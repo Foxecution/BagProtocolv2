@@ -100,7 +100,7 @@ describe('deriveSigningExpectation — modes without a knowable count', () => {
     const e = deriveSigningExpectation({
       executionMode: null,
       steps: [swapStep(0), swapStep(1), swapStep(2)],
-      composerTransaction: { to: '0x0000000000000000000000000000000000000001', data: '0x', value: '0', chainId: 4663 } as never,
+      composerTransaction: { to: '0x0000000000000000000000000000000000000001', data: '0x', value: '0', chainId: 46630 } as never,
     });
     expect(e.mode).toBe('SINGLE_TX');
     expect(e.detail).not.toMatch(/one transaction per asset/);

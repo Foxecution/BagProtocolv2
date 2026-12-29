@@ -6,7 +6,7 @@ import { isBagChain } from '@/lib/config/chains';
 import { checkRateLimit, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 import { quoteWalletSweep, SweepQuoteRequest } from '@/lib/server/wallet-holdings';
 
-// POST /api/wallet/sweep-quote — compiles ONE LI.FI Composer transaction that
+// POST /api/wallet/sweep-quote — compiles ONE composer transaction that
 // sells the chosen tokens of the signed-in wallet, on one chain, for that
 // chain's stablecoin (USDG on Robinhood Chain, USDC on Ethereum/Arbitrum/Base).
 // Nothing is signed here: the wallet signs it in the browser. Body:

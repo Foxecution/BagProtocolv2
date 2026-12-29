@@ -21,9 +21,8 @@ import { checkRateLimit, rateLimitedResponseBody } from '@/lib/server/rate-limit
 // `insertPurchaseIntent()`.
 //
 // RATE LIMITED more tightly than `.../purchase-intent` (item 15: "one
-// comparison can create up to N provider compile operations, and LI.FI
-// Sequential itself may quote multiple legs" — this route's real cost per
-// call is a small multiple of that route's, not "1 network call"), same
+// comparison can create up to N provider compile operations", so this
+// route costs a small multiple of that one per call, not "1 network call"), same
 // per-authenticated-user key convention.
 // -----------------------------------------------------------------------------
 

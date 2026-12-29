@@ -14,7 +14,7 @@ const PATH = [
   { label: 'You', value: 'amount' },
   { label: 'Strategy', value: 'the Bag' },
   { label: 'Allocation', value: 'per-asset amounts' },
-  { label: 'Execution', value: 'BAG Router · LI.FI', hi: true },
+  { label: 'Execution', value: 'BAG Composer', hi: true },
   { label: 'Result', value: 'portfolio in your wallet' },
 ];
 
@@ -40,7 +40,7 @@ export default function HowItWorks() {
         ))}
       </ol>
 
-      <div className="exec-diagram" data-reveal role="img" aria-label="You, then the strategy, then the allocation, then execution through BAG Router or LI.FI, then the portfolio in your wallet">
+      <div className="exec-diagram" data-reveal role="img" aria-label="You, then the strategy, then the allocation, then execution through BAG Composer, then the portfolio in your wallet">
         {PATH.map((n, i) => (
           <div className="exec-seg" key={n.label}>
             <div className={`exec-node${n.hi ? ' hi' : ''}`}>

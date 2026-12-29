@@ -12,11 +12,11 @@ import { AAPL, CRWD, FEED, feedClient, harness, IMPOSTOR, NOW, quoteBody, USDG }
 // The unified router with every external source scripted: Robinhood /rhj
 // (fixture-shaped), a Chainlink feed, and LI.FI token lookups.
 
-const WETH_ARB = '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1';
-const USDC_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const WETH_ARB = '0x980B62Da83eFf3D4576C647993b0c1D7faf17c73';
+const USDC_BASE = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
 const WETH_ETH = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
-const WETH_RH = '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73';
-const CHAIN_IDS: Record<string, number> = { ethereum: 1, arbitrum: 42161, base: 8453, robinhood: 4663 };
+const WETH_RH = '0x7943e237c7F95DA44E0301572D358911207852Fa';
+const CHAIN_IDS: Record<string, number> = { ethereum: 1, arbitrum: 421614, base: 84532, robinhood: 46630 };
 
 type LiFiScript = Record<string, { priceUSD?: string; symbol?: string; decimals?: number } | 404 | 500>;
 function lifi(tokens: LiFiScript, now: () => number) {
@@ -104,15 +104,15 @@ describe('Crypto: LI.FI first, fallback only on a documented data gap', () => {
   it('prices crypto on every chain from LI.FI priceUSD', async () => {
     const { r } = router({ lifi: { [key('arbitrum', WETH_ARB)]: { priceUSD: '2500.12' }, [key('base', USDC_BASE)]: { priceUSD: '0.9999' }, [key('robinhood', WETH_RH)]: { priceUSD: '2500.10' } } });
     expect((await r.getPrice({ chain: 'arbitrum', address: WETH_ARB })).price).toBe('2500.12');
-    expect((await r.getPrice({ chain: 'base', address: USDC_BASE })).source).toBe('lifi:token:8453');
-    expect((await r.getPrice(rh(WETH_RH))).source).toBe('lifi:token:4663'); // not in the Stock Token registry → crypto
+    expect((await r.getPrice({ chain: 'base', address: USDC_BASE })).source).toBe('lifi:token:84532');
+    expect((await r.getPrice(rh(WETH_RH))).source).toBe('lifi:token:46630'); // not in the Stock Token registry → crypto
   });
 
   it('an address with a Stock Token ticker but unknown contract is priced as crypto, never as the Stock Token', async () => {
     const { r } = router({ prices: { AAPL: quoteBody('AAPL', '999', '999') }, lifi: { [key('robinhood', IMPOSTOR)]: { symbol: 'AAPL', priceUSD: '0.01' } } });
     const p = await r.getPrice(rh(IMPOSTOR));
     expect(p.price).toBe('0.01');
-    expect(p.source).toBe('lifi:token:4663');
+    expect(p.source).toBe('lifi:token:46630');
   });
 
   it('data gap (no priceUSD / unknown token) → configured fallback, labelled', async () => {

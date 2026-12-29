@@ -19,7 +19,7 @@ const { recheckUnmatchedComposerSales } = await import('@/lib/server/redeem-exec
 
 const OTHER = { chain: 'robinhood', address: '0x00000000000000000000000000000000000000b2', decimals: 18 };
 const USDG = '0x00000000000000000000000000000000000000c0';
-const COMPOSER_TX = { to: '0x' + '4'.repeat(40), data: '0xdeadbeef', value: '0', chainId: 4663, approvals: [] };
+const COMPOSER_TX = { to: '0x' + '4'.repeat(40), data: '0xdeadbeef', value: '0', chainId: 46630, approvals: [] };
 
 let db: TestDatabase;
 beforeAll(async () => {

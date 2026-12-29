@@ -65,7 +65,7 @@ describe('buildStrategyPassport', () => {
     expect(p.schemaVersion).toBe(1);
     expect(p.identity).toMatchObject({ bagId: 'bag-2', name: 'AI Infrastructure', status: 'ACTIVE' });
     expect(p.identity.sourceInfo).toEqual({ source: 'DATABASE', asOf: '2026-09-08T00:00:00Z', verifiableBy: 'NONE', readFromChainThisRequest: false });
-    expect(p.onchain).toMatchObject({ chainId: 4663, contractAddress: '0xcontract', onChainVersion: 2, deploymentBlock: 123 });
+    expect(p.onchain).toMatchObject({ chainId: 46630, contractAddress: '0xcontract', onChainVersion: 2, deploymentBlock: 123 });
     // An on-chain record is verifiable by tx hash, but this response did NOT re-read the chain.
     expect(p.onchain!.sourceInfo).toMatchObject({ source: 'ONCHAIN', verifiableBy: 'TX_HASH', readFromChainThisRequest: false });
     expect(p.onchain!.explorerUrl).toContain('/tx/0x2222');

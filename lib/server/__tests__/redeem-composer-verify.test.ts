@@ -70,7 +70,7 @@ const MSFT = '0x2222222222222222222222222222222222222222';
 const NVDA = '0x4444444444444444444444444444444444444444';
 const USDG = '0x3333333333333333333333333333333333333333';
 const HASH = `0x${'ab'.repeat(32)}`;
-const TX = { to: '0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae', data: '0xdeadbeef', value: '0', chainId: 4663, approvals: [] };
+const TX = { to: '0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae', data: '0xdeadbeef', value: '0', chainId: 46630, approvals: [] };
 
 function leg(stepIndex: number, input: string, amount: string, simulated: string): RedeemIntentStepRecord {
   return {

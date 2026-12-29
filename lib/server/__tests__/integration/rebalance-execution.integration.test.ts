@@ -24,7 +24,7 @@ const A = '0x00000000000000000000000000000000000000a1';
 const B = '0x00000000000000000000000000000000000000b2';
 const TX = '0x' + 'ab'.repeat(32);
 const TX2 = '0x' + 'cd'.repeat(32);
-const COMPOSER = { to: '0x' + 'c0'.repeat(20), data: '0xdeadbeef', value: '0', chainId: 4663, approvals: [] };
+const COMPOSER = { to: '0x' + 'c0'.repeat(20), data: '0xdeadbeef', value: '0', chainId: 46630, approvals: [] };
 
 async function holder() {
   const user = await newWallet(db);

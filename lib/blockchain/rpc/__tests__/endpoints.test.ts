@@ -4,12 +4,12 @@ import { BAG_CHAINS, bagChainByChainId } from '@/lib/config/chains';
 
 describe('central chain configuration', () => {
   it('chain ids, native tokens, asset types', () => {
-    expect([BAG_CHAINS.ethereum.chainId, BAG_CHAINS.arbitrum.chainId, BAG_CHAINS.base.chainId, BAG_CHAINS.robinhood.chainId]).toEqual([1, 42161, 8453, 4663]);
+    expect([BAG_CHAINS.ethereum.chainId, BAG_CHAINS.arbitrum.chainId, BAG_CHAINS.base.chainId, BAG_CHAINS.robinhood.chainId]).toEqual([1, 421614, 84532, 46630]);
     expect(BAG_CHAINS.robinhood.nativeCurrency.symbol).toBe('ETH');
     expect(BAG_CHAINS.robinhood.supportedAssetTypes).toEqual(['CRYPTO', 'STOCK_TOKEN']);
     expect(BAG_CHAINS.base.supportedAssetTypes).toEqual(['CRYPTO']);
-    expect(bagChainByChainId(4663)?.chain).toBe('robinhood');
-    expect(BAG_CHAINS.robinhood.viemChain.id).toBe(4663);
+    expect(bagChainByChainId(46630)?.chain).toBe('robinhood');
+    expect(BAG_CHAINS.robinhood.viemChain.id).toBe(46630);
   });
 });
 
@@ -18,7 +18,7 @@ describe('resolveRpcEndpoints', () => {
     expect(resolveRpcEndpoints('robinhood', { ALCHEMY_API_KEY: 'k', ROBINHOOD_TESTNET_RPC_URL_SECONDARY: 'https://qn.example/abc' })).toEqual([
       { tier: 'primary', provider: 'alchemy', url: 'https://robinhood-mainnet.g.alchemy.com/v2/k' },
       { tier: 'secondary', provider: 'custom', url: 'https://qn.example/abc' },
-      { tier: 'public', provider: 'public', url: 'https://rpc.mainnet.chain.robinhood.com' },
+      { tier: 'public', provider: 'public', url: 'https://rpc.testnet.chain.robinhood.com' },
     ]);
     expect(resolveRpcEndpoints('arbitrum', { ALCHEMY_API_KEY: 'k' })[0].url).toBe('https://arb-mainnet.g.alchemy.com/v2/k');
     expect(resolveRpcEndpoints('base', { ALCHEMY_API_KEY: 'k' })[0].url).toBe('https://base-mainnet.g.alchemy.com/v2/k');
@@ -33,11 +33,11 @@ describe('resolveRpcEndpoints', () => {
   it('Ethereum has no public fallback; public fallback can be disabled; duplicates removed', () => {
     expect(resolveRpcEndpoints('ethereum', {})).toEqual([]);
     expect(resolveRpcEndpoints('robinhood', { RPC_PUBLIC_FALLBACK: 'false' })).toEqual([]);
-    expect(resolveRpcEndpoints('robinhood', { ROBINHOOD_TESTNET_RPC_URL: 'https://rpc.mainnet.chain.robinhood.com' })).toHaveLength(1);
+    expect(resolveRpcEndpoints('robinhood', { ROBINHOOD_TESTNET_RPC_URL: 'https://rpc.testnet.chain.robinhood.com' })).toHaveLength(1);
   });
 
   it('redacts credentials for logging', () => {
     expect(redactRpcUrl('https://robinhood-mainnet.g.alchemy.com/v2/SECRET')).toBe('https://robinhood-mainnet.g.alchemy.com/…');
-    expect(redactRpcUrl('https://rpc.mainnet.chain.robinhood.com')).toBe('https://rpc.mainnet.chain.robinhood.com');
+    expect(redactRpcUrl('https://rpc.testnet.chain.robinhood.com')).toBe('https://rpc.testnet.chain.robinhood.com');
   });
 });

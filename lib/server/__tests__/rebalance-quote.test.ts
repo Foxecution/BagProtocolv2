@@ -35,7 +35,7 @@ function composer(produced: Record<string, { amountOut: string; amountOutMin: st
   const body = {
     data: {
       outputs: Object.fromEntries(Object.entries(produced).map(([k, v]) => [k, wireOut(v.amountOut, v.amountOutMin)])),
-      transactionRequest: { to: '0x0a6baefc776477c494ab8b0a288881a7b72196f7', chainId: 4663, data: '0xdeadbeef', value: '0' },
+      transactionRequest: { to: '0x0a6baefc776477c494ab8b0a288881a7b72196f7', chainId: 46630, data: '0xdeadbeef', value: '0' },
       userProxy: '0x0a6baefc776477c494ab8b0a288881a7b72196f7',
       priceImpact: { inputValueUsd: 10, outputValueUsd: 9.97, impactBps: 30, unpricedInputs: [], unpricedOutputs: [] },
       approvals: [{ token: TSLA, spender: '0x0a6baefc776477c494ab8b0a288881a7b72196f7', amount: (BigInt(10) * E18).toString() }],

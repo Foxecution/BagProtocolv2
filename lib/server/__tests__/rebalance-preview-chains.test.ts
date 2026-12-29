@@ -48,13 +48,13 @@ const client = (chainId: number, block: number, amounts = [60, 40]) => ({
 
 beforeEach(() => {
   m.chain = 'base';
-  m.rpc.mockReset().mockImplementation((chain: string) => chain === 'base' ? client(8453, 88) : client(4663, 77, [90, 10]));
+  m.rpc.mockReset().mockImplementation((chain: string) => chain === 'base' ? client(84532, 88) : client(46630, 77, [90, 10]));
 });
 
 describe('allocation preview across chains', () => {
-  it.each([['base', 8453], ['arbitrum', 42161]])('reads %s balances and its block, without mixing a same-address Robinhood holding', async (chain, chainId) => {
+  it.each([['base', 84532], ['arbitrum', 421614]])('reads %s balances and its block, without mixing a same-address Robinhood holding', async (chain, chainId) => {
     m.chain = chain;
-    m.rpc.mockImplementation((requested: string) => requested === chain ? client(chainId, 88) : client(4663, 77, [90, 10]));
+    m.rpc.mockImplementation((requested: string) => requested === chain ? client(chainId, 88) : client(46630, 77, [90, 10]));
     const body = await call();
     expect(body).toMatchObject({ blockNumber: '88', executionSupported: false, preview: { status: 'OK', navQuote: '100.000000000000000000', maxAbsDriftBps: 1000 } });
     expect(body.preview.allocations.map((a: { currentWeightBps: number }) => a.currentWeightBps)).toEqual([6000, 4000]);
@@ -63,13 +63,13 @@ describe('allocation preview across chains', () => {
   it('keeps Base readable when the other network is unavailable', async () => {
     m.rpc.mockImplementation((chain: string) => {
       if (chain === 'robinhood') throw new Error('offline');
-      return client(8453, 88);
+      return client(84532, 88);
     });
     expect(await call()).toMatchObject({ blockNumber: '88', preview: { status: 'OK' } });
   });
 
   it('does not display a false balance when the Base RPC serves the wrong chain', async () => {
-    m.rpc.mockReturnValue(client(4663, 77));
+    m.rpc.mockReturnValue(client(46630, 77));
     expect(await call()).toMatchObject({ blockNumber: null, executionSupported: false, preview: { status: 'UNREADABLE_BALANCES' } });
   });
 });

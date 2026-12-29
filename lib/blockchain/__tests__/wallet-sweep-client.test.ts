@@ -26,7 +26,7 @@ const A = '0x00000000000000000000000000000000000000a1';
 const B = '0x00000000000000000000000000000000000000b2';
 const SALE_HASH = `0x${'5'.repeat(64)}`;
 const plan: SweepTransactionPlan = {
-  transaction: { to: SPENDER, data: '0xdeadbeef', value: '0', chainId: 4663 },
+  transaction: { to: SPENDER, data: '0xdeadbeef', value: '0', chainId: 46630 },
   approvals: [
     { token: A, spender: SPENDER, amountRaw: '1000' },
     { token: B, spender: SPENDER, amountRaw: '2000' },
@@ -48,7 +48,7 @@ function wallet(opts: {
   const request = vi.fn(async ({ method, params }: { method: string; params?: unknown[] }) => {
     switch (method) {
       case 'eth_chainId':
-        return '0x1237';
+        return '0xb626';
       case 'eth_call': {
         const { to } = (params as [{ to: string }])[0];
         return uint(opts.allowances?.[to.toLowerCase()] ?? BigInt(0));
@@ -85,18 +85,18 @@ beforeEach(() => {
 
 describe('walletSupportsAtomicBatch', () => {
   it('true for EIP-5792 v2 atomic supported/ready, and the older atomicBatch flag', async () => {
-    for (const caps of [{ '0x1237': { atomic: { status: 'supported' } } }, { '0x1237': { atomic: { status: 'ready' } } }, { '0x1237': { atomicBatch: { supported: true } } }, { '0x0': { atomic: { status: 'supported' } } }]) {
+    for (const caps of [{ '0xb626': { atomic: { status: 'supported' } } }, { '0xb626': { atomic: { status: 'ready' } } }, { '0xb626': { atomicBatch: { supported: true } } }, { '0x0': { atomic: { status: 'supported' } } }]) {
       wallet({ caps });
-      expect(await walletSupportsAtomicBatch(prov(), WALLET, 4663)).toBe(true);
+      expect(await walletSupportsAtomicBatch(prov(), WALLET, 46630)).toBe(true);
     }
   });
   it('false when unsupported, for another chain only, or the wallet has no EIP-5792', async () => {
-    for (const caps of [{ '0x1237': { atomic: { status: 'unsupported' } } }, { '0x1': { atomic: { status: 'supported' } } }, {}, null]) {
+    for (const caps of [{ '0xb626': { atomic: { status: 'unsupported' } } }, { '0x1': { atomic: { status: 'supported' } } }, {}, null]) {
       wallet({ caps });
-      expect(await walletSupportsAtomicBatch(prov(), WALLET, 4663)).toBe(false);
+      expect(await walletSupportsAtomicBatch(prov(), WALLET, 46630)).toBe(false);
     }
     wallet({ capsThrows: true });
-    expect(await walletSupportsAtomicBatch(prov(), WALLET, 4663)).toBe(false);
+    expect(await walletSupportsAtomicBatch(prov(), WALLET, 46630)).toBe(false);
   });
 });
 
@@ -107,7 +107,7 @@ describe('sendSweepBatch', () => {
     expect(hash).toBe(SALE_HASH);
     const sent = sentCalls(request)!;
     expect(sent.atomicRequired).toBe(true);
-    expect(sent.chainId).toBe('0x1237');
+    expect(sent.chainId).toBe('0xb626');
     expect(sent.from).toBe(WALLET);
     expect(sent.calls).toHaveLength(3);
     const approve = (i: number) => {
@@ -140,7 +140,7 @@ describe('sendSweepBatch', () => {
 });
 
 describe('executeWalletSweep', () => {
-  const atomic = { '0x1237': { atomic: { status: 'supported' } } };
+  const atomic = { '0xb626': { atomic: { status: 'supported' } } };
 
   it('batching wallet: one wallet_sendCalls with only the approvals still short, no separate approvals or sale', async () => {
     const request = wallet({ caps: atomic, allowances: { [A]: BigInt(5000) } }); // A already approved enough
@@ -154,7 +154,7 @@ describe('executeWalletSweep', () => {
   });
 
   it('wallet without atomic batching: the sequential flow, unchanged', async () => {
-    const request = wallet({ caps: { '0x1237': { atomic: { status: 'unsupported' } } } });
+    const request = wallet({ caps: { '0xb626': { atomic: { status: 'unsupported' } } } });
     const steps: string[] = [];
     expect(await executeWalletSweep(WALLET, plan, (s) => steps.push(s))).toBe(SALE_HASH);
     expect(sentCalls(request)).toBeNull();
@@ -170,7 +170,7 @@ describe('executeWalletSweep', () => {
     expect(await executeWalletSweep(WALLET, plan, () => {}, { onApproval: (i, n, t) => void approvals.push([i, n, t]) })).toBe(SALE_HASH);
     expect(approvals).toEqual([[1, 1, B]]);
     expect(mocks.ensureAllowance).toHaveBeenCalledTimes(1);
-    expect(mocks.ensureAllowance).toHaveBeenCalledWith(WALLET, 4663, B, SPENDER, '2000');
+    expect(mocks.ensureAllowance).toHaveBeenCalledWith(WALLET, 46630, B, SPENDER, '2000');
   });
 
   it('wallet advertises batching but refuses it as unsupported: falls back to the sequential flow', async () => {
@@ -196,19 +196,19 @@ describe('executeWalletSweep', () => {
   });
 
   it('onSubmitted gets the sale hash: before the receipt wait on the sequential path, and for a batch', async () => {
-    wallet({ caps: { '0x1237': { atomic: { status: 'unsupported' } } } });
+    wallet({ caps: { '0xb626': { atomic: { status: 'unsupported' } } } });
     const order: string[] = [];
     await executeWalletSweep(WALLET, plan, (s) => order.push(s), { onSubmitted: (h) => void order.push(`submitted:${h}`) });
     expect(order).toEqual(['approving', 'simulating', 'signing', `submitted:${SALE_HASH}`, 'confirming']);
 
-    wallet({ caps: { '0x1237': { atomic: { status: 'supported' } } } });
+    wallet({ caps: { '0xb626': { atomic: { status: 'supported' } } } });
     const seen: string[] = [];
     await executeWalletSweep(WALLET, plan, () => {}, { onSubmitted: (h) => void seen.push(h) });
     expect(seen).toEqual([SALE_HASH]);
   });
 
   it('a failing onSubmitted (bookkeeping) never fails the sale', async () => {
-    wallet({ caps: { '0x1237': { atomic: { status: 'unsupported' } } } });
+    wallet({ caps: { '0xb626': { atomic: { status: 'unsupported' } } } });
     expect(await executeWalletSweep(WALLET, plan, () => {}, { onSubmitted: async () => { throw new Error('offline'); } })).toBe(SALE_HASH);
   });
 });

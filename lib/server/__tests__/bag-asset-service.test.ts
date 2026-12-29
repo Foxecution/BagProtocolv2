@@ -11,7 +11,7 @@ import { AAPL, CRWD, harness, IMPOSTOR, NOW, quoteBody, UNTRADABLE } from '@/lib
 // Unified normalizer, the /api/asset-prices route and the purchase-time
 // Stock Token guard, with every provider scripted.
 
-const WETH_ARB = '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1';
+const WETH_ARB = '0x980B62Da83eFf3D4576C647993b0c1D7faf17c73';
 const UNKNOWN_BASE = '0x9999999999999999999999999999999999999999';
 
 function service(opts: { registryStatus?: number; lifiFails?: 'NOT_FOUND' | 'OUTAGE'; priceFails?: boolean } = {}) {
@@ -27,7 +27,7 @@ function service(opts: { registryStatus?: number; lifiFails?: 'NOT_FOUND' | 'OUT
   const prices = {
     getPrice: vi.fn(async (a: AssetIdentity): Promise<AssetPrice> => {
       if (opts.priceFails) throw new PriceUnavailableError(a);
-      const source = a.chain === 'robinhood' && a.address.toLowerCase() === AAPL ? 'robinhood-api:prices:AAPL:mid×1' : 'lifi:token:42161';
+      const source = a.chain === 'robinhood' && a.address.toLowerCase() === AAPL ? 'robinhood-api:prices:AAPL:mid×1' : 'lifi:token:421614';
       return { asset: a, price: '1.5', quoteCurrency: 'USD', timestamp: new Date(NOW).toISOString(), source };
     }),
   };
@@ -39,8 +39,8 @@ describe('BagAssetService (BAG normalizer)', () => {
   it('Stock Token → Robinhood metadata + bid/ask block, STOCK_TOKEN, ROBINHOOD_STOCK_API price', async () => {
     const r = await service().svc.resolve({ chain: 'robinhood', address: AAPL });
     expect(r.ok && r.asset).toMatchObject({
-      id: `4663:${AAPL}`,
-      chainId: 4663,
+      id: `46630:${AAPL}`,
+      chainId: 46630,
       symbol: 'AAPL',
       assetType: 'STOCK_TOKEN',
       metadataSource: 'ROBINHOOD',
@@ -52,7 +52,7 @@ describe('BagAssetService (BAG normalizer)', () => {
 
   it('crypto on another chain → LI.FI metadata, CRYPTO, LIFI price', async () => {
     const r = await service().svc.resolve({ chain: 'arbitrum', address: WETH_ARB });
-    expect(r.ok && r.asset).toMatchObject({ id: `42161:${WETH_ARB.toLowerCase()}`, chainId: 42161, symbol: 'WETH', decimals: 18, assetType: 'CRYPTO', metadataSource: 'LIFI', priceSource: 'LIFI' });
+    expect(r.ok && r.asset).toMatchObject({ id: `421614:${WETH_ARB.toLowerCase()}`, chainId: 421614, symbol: 'WETH', decimals: 18, assetType: 'CRYPTO', metadataSource: 'LIFI', priceSource: 'LIFI' });
   });
 
   it('LI.FI down: a chain on BAG’s own engine reads the token from the chain, another chain does not list it', async () => {
@@ -76,7 +76,7 @@ describe('BagAssetService (BAG normalizer)', () => {
   it('LI.FI does not know the token → ERC-20 metadata read on-chain (ONCHAIN)', async () => {
     const s = service();
     const r = await s.svc.resolve({ chain: 'base', address: UNKNOWN_BASE });
-    expect(r.ok && r.asset).toMatchObject({ chainId: 8453, symbol: 'UNK', decimals: 6, metadataSource: 'ONCHAIN' });
+    expect(r.ok && r.asset).toMatchObject({ chainId: 84532, symbol: 'UNK', decimals: 6, metadataSource: 'ONCHAIN' });
     expect(s.readErc20).toHaveBeenCalledWith('base', UNKNOWN_BASE);
   });
 
@@ -115,7 +115,7 @@ describe('GET /api/asset-prices', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.assets.map((a: { symbol: string; assetType: string }) => `${a.symbol}:${a.assetType}`)).toEqual(['AAPL:STOCK_TOKEN', 'WETH:CRYPTO', 'UNK:CRYPTO']);
-    expect(body.assets.map((a: { chainId: number }) => a.chainId)).toEqual([4663, 42161, 1]);
+    expect(body.assets.map((a: { chainId: number }) => a.chainId)).toEqual([46630, 421614, 1]);
     expect(body.errors).toEqual({});
     for (const q of ['', '?assets=', '?assets=mars:0x1', `?assets=robinhood:${AAPL}:x`, `?assets=${Array.from({ length: 26 }, (_, i) => `base:0x${String(i).padStart(40, '0')}`).join(',')}`]) {
       expect((await GET(new NextRequest(`http://localhost/api/asset-prices${q}`))).status).toBe(400);

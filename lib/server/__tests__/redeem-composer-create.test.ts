@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // and no performance fee owed (or the creator's own Bag). Otherwise, and on a database without migration 0047,
 // the per-asset LI.FI quotes are used exactly as before.
 
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const MSFT = '0x00000000000000000000000000000000000000a1';
 const WALLET = '0x1111111111111111111111111111111111111111';
 
@@ -63,7 +63,7 @@ vi.mock('@/lib/bag-composer/compose', async (orig) => ({ ...(await orig<object>(
 
 const { createRedeemIntentForUser } = await import('../redeem-execution');
 
-const COMPOSER_TX = { to: '0xabc', data: '0x01', value: '0', chainId: 4663, approvals: [] };
+const COMPOSER_TX = { to: '0xabc', data: '0x01', value: '0', chainId: 46630, approvals: [] };
 const COMPOSER_STEPS = [{ stepIndex: 0, action: 'SWAP', status: 'PENDING' }];
 const SEQ_STEPS = [{ stepIndex: 0, action: 'SWAP', status: 'PENDING', lifiStep: {} }];
 

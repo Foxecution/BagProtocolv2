@@ -17,7 +17,7 @@ import { isValidDecimalString } from '@/lib/domain/basket-protocol/pricing/price
 import { checkRateLimit, getClientIp, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 
 // Production-hardening P1-10 — this POST is unauthenticated by design (spec:
-// no wallet needed to preview) and fans out to a REAL LI.FI quote per SWAP
+// no wallet needed to preview) and fans out to a live quote per SWAP
 // leg (bagExecutionAdapter above) — exactly the "expensive, public,
 // abusable" combination item 10 calls out. IP-based, since there is no
 // session to key on.
@@ -51,7 +51,7 @@ const IP_RATE_LIMIT = { windowSeconds: 60, maxRequests: 40 };
 // asked to route into it.
 //
 // Phase 14 — `POST .../purchase-preview?quotes=true` additionally quotes
-// the computed `executionPlan` against LI.FI (`bagExecutionAdapter`,
+// the computed `executionPlan` against the pools (`bagExecutionAdapter`,
 // lib/blockchain/swap-quote.ts) and attaches the result as
 // `preview.quotes`. Deliberately NOT a separate `/purchase-quote` route
 // (spec section 17 explicitly warns against needless duplication): the
@@ -61,9 +61,9 @@ const IP_RATE_LIMIT = { windowSeconds: 60, maxRequests: 40 };
 // every EXISTING caller of this route (any earlier Phase 12/13 client,
 // tests) keeps getting the same response it always has, with zero latency
 // or behavior change, unless it explicitly asks for live quotes. A quote
-// failure (LI.FI down, no route, etc.) never fails the whole preview
+// failure (node down, no route, etc.) never fails the whole preview
 // request — `preview.quotes` is simply `null` and `preview.quotesError`
-// carries the typed reason (see `mapLiFiError()`), because the
+// carries the typed reason (swap-quote.ts), because the
 // allocation/share preview above is still valid and useful on its own.
 // -----------------------------------------------------------------------------
 
@@ -245,7 +245,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   // Phase 14 — opt-in live quote (see module doc above). Never thrown out
-  // of this handler: a LI.FI failure degrades to `quotes: null` +
+  // of this handler: a quote failure degrades to `quotes: null` +
   // `quotesError`, it never turns a valid allocation preview into a 500.
   const wantsQuotes = req.nextUrl.searchParams.get('quotes') === 'true';
   let quotes: ExecutionResult | null = null;

@@ -13,7 +13,7 @@ import { ExecutionAdapter, ExecutionResult, ExecutionStepQuote, ExecutionStepRes
 // never be conflated, so this mock doesn't reach for either). It exists so
 // `ExecutionAdapter`'s shape can be exercised end-to-end — by tests, and
 // by a future UI preview — before a real router is wired in. A future
-// `LiFiExecutionAdapter` implementing the same interface is what supplies
+// `bagExecutionAdapter` implementing the same interface is what supplies
 // an actual, price-aware quantity (spec section 10).
 // -----------------------------------------------------------------------------
 
@@ -71,7 +71,7 @@ export const mockExecutionAdapter: ExecutionAdapter = {
   },
 };
 
-// Swap this export for a real adapter (e.g. LiFiExecutionAdapter) once
+// Swap this export for a real adapter (e.g. bagExecutionAdapter) once
 // route integration begins — nothing else in the codebase needs to
 // change. Mirrors mock-adapter.ts's own `blockchainAdapter` export
 // convention.

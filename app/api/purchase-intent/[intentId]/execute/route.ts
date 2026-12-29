@@ -16,11 +16,11 @@ const RATE_LIMIT = { windowSeconds: 60, maxRequests: 10 };
 // see `prepareExecution()`'s doc (lib/server/purchase-execution.ts) for the
 // full table. This endpoint's job is narrow: validate + advance the
 // intent's SERVER-SIDE status to `AWAITING_SIGNATURE` and hand back the
-// per-step LI.FI payload the client needs to actually sign/send — it never
+// transaction the client needs to actually sign/send — it never
 // signs or sends anything itself (spec Aşama 4/8: "Private key backend'e
 // EKLENMEYECEK", "Signing yalnızca kullanıcı wallet'ında yapılacak").
 //
-//   POST /api/purchase-intent/:intentId/execute -> PurchaseIntent (with steps[].lifiStep)
+//   POST /api/purchase-intent/:intentId/execute -> PurchaseIntent
 // -----------------------------------------------------------------------------
 
 export async function POST(_req: Request, { params }: { params: Promise<{ intentId: string }> }) {

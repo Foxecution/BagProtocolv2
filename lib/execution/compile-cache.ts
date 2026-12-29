@@ -12,7 +12,7 @@ import { BagExecutionProvider } from './providers/types';
 // exact same wallet/amount/graph. That second compile was often the longest
 // wait before the wallet prompt opened. With this cache the intent reuses
 // the result the comparison just produced — or joins it if it is still in
-// flight — instead of asking LI.FI again.
+// flight — instead of quoting again.
 //
 // Safety rules:
 //   - Only providers WITHOUT a separate `compileQuote()` are cached. For

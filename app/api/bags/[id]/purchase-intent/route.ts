@@ -34,7 +34,7 @@ interface CreatePurchaseIntentBody {
   /**
    * Item 11 — optional, set only after the client compared candidates via
    * `.../purchase-options` and the user tapped one. Just an id
-   * (`identify()` name, e.g. `'lifi-composer'`) — never a compiled
+   * (`identify()` name, e.g. `'bag-composer'`) — never a compiled
    * execution, calldata, a price, or a route (see
    * `createPurchaseIntentForUser`'s own doc on `selectedProviderId`: the
    * server re-derives and re-compiles everything from `inputAssetId`/`amount`

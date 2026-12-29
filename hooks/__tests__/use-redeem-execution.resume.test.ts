@@ -14,7 +14,7 @@ const sweep = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/blockchain/wallet-sweep-client', () => ({ executeWalletSweep: sweep }));
 
 const WALLET = '0x00000000000000000000000000000000000000aa';
-const TX = { to: '0x' + '7'.repeat(40), data: '0xdead', value: '0', chainId: 4663, approvals: [] };
+const TX = { to: '0x' + '7'.repeat(40), data: '0xdead', value: '0', chainId: 46630, approvals: [] };
 const HASH = '0x' + 'f'.repeat(64);
 const swapStep = { stepIndex: 0, action: 'SWAP', status: 'PENDING', txHash: null, inputAsset: { address: '0x1' } };
 

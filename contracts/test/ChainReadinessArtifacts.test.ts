@@ -66,7 +66,7 @@ describe('chain readiness — real artifacts and deployed code', () => {
     // The in-process chain id is 31337; present it as Base so the per-chain variables are read. Tokens are absent
     // here (gate A fails) — this test is about gate B.
     const client = {
-      getChainId: async () => 8453,
+      getChainId: async () => 84532,
       getCode: (a: { address: Hex }) => publicClient.getCode(a),
       readContract: (a: Parameters<ReadinessClient['readContract']>[0]) => publicClient.readContract(a as never),
       request: async () => {

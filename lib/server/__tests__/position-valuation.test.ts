@@ -13,7 +13,7 @@ function admin(rows: { bag_id: string; chain?: string; address: string; decimals
   const data = rows.map((r) => ({ chain: 'robinhood', decimals: 18, ...r }));
   return { from: () => ({ select: () => ({ eq: async () => ({ data, error: null }) }) }) } as never;
 }
-function client(balances: Record<string, bigint | 'fail'>, chainId = 4663, block = 77) {
+function client(balances: Record<string, bigint | 'fail'>, chainId = 46630, block = 77) {
   return {
     getChainId: async () => chainId,
     getBlockNumber: async () => BigInt(block),
@@ -25,7 +25,7 @@ function client(balances: Record<string, bigint | 'fail'>, chainId = 4663, block
 describe('observeUserHoldings / sellableHoldingsForBag', () => {
   it('keeps identical token addresses and block heights isolated across all three networks', async () => {
     const rows = ['robinhood', 'base', 'arbitrum'].map(chain => ({ bag_id: chain, chain, address: A, quantity_raw: '100' }));
-    const clients = { robinhood: client({ [A]: BigInt(10) }, 4663, 77), base: client({ [A]: BigInt(20) }, 8453, 88), arbitrum: client({ [A]: BigInt(30) }, 42161, 99) };
+    const clients = { robinhood: client({ [A]: BigInt(10) }, 46630, 77), base: client({ [A]: BigInt(20) }, 84532, 88), arbitrum: client({ [A]: BigInt(30) }, 421614, 99) };
     const o = await observeUserHoldings(admin(rows), (chain) => clients[chain as keyof typeof clients], user);
     expect(o.blockNumber).toBeNull();
     expect(o.blockNumbers).toEqual({ robinhood: '77', base: '88', arbitrum: '99' });
@@ -44,7 +44,7 @@ describe('observeUserHoldings / sellableHoldingsForBag', () => {
     const o = await observeUserHoldings(admin(rows), chain => {
       if (chain === 'robinhood') throw new Error('offline');
       // An Arbitrum URL accidentally serving Base must not be trusted.
-      return client({ [A]: BigInt(20) }, 8453, 88);
+      return client({ [A]: BigInt(20) }, 84532, 88);
     }, user);
     expect(sellableHoldingsForBag(o, 'robinhood')).toBeNull();
     expect(sellableHoldingsForBag(o, 'arbitrum')).toBeNull();

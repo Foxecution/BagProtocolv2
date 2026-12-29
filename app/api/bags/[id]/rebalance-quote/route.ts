@@ -6,7 +6,7 @@ import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
 import { checkRateLimit, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 import { quoteRebalance } from '@/lib/server/rebalance-quote';
 
-// POST /api/bags/:id/rebalance-quote — R2: a real LI.FI Composer route for
+// POST /api/bags/:id/rebalance-quote — R2: a real route for
 // rebalancing THIS investor's position back to the strategy's current version
 // (lib/server/rebalance-quote.ts). Returns what would be sold, what would
 // arrive (expected and enforced minimum), price impact and fees. No

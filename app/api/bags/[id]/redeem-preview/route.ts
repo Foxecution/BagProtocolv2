@@ -11,7 +11,7 @@ import { listAssets } from '@/lib/server/asset-repo';
 import { redeemOutputAssetsFor } from '@/lib/server/payment-assets';
 import { getDisplayPriceProvider } from '@/lib/server/price-provider';
 import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
-import { observeUserHoldings, sellableHoldingsForBag, valueUserPositions, assetKey } from '@/lib/server/position-valuation';
+import { hasDepositsNeededBy, observeUserHoldings, sellableHoldingsForBag, valueUserPositions, assetKey } from '@/lib/server/position-valuation';
 import { valuePosition } from '@/lib/domain/basket-protocol/accounting/position-value';
 import { ZeroRedeemAmountError } from '@/lib/domain/basket-protocol/shares/shares';
 import { InvalidRedeemFractionError, calculateRedeemAllocation } from '@/lib/domain/basket-protocol/redeem/allocation';
@@ -33,7 +33,7 @@ const RATE_LIMIT = { windowSeconds: 60, maxRequests: 20 };
 //   effectivePosition  the wallet's balance attributed to this strategy (what can be sold)
 // Estimated proceeds (after price impact and fees) are a fourth number that
 // only a real route quote can give — POST /api/bags/:id/redeem-intent returns
-// it with the signable route. This route never calls LI.FI.
+// it with the signable route. This route never quotes.
 //
 //   GET  /api/bags/:id/redeem-preview                              -> position value + verified output assets
 //   POST /api/bags/:id/redeem-preview  { fractionBps, outputAssetId } -> what that fraction sells, and its position value
@@ -143,6 +143,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     });
   } catch (err) {
     if (err instanceof InvalidRedeemFractionError) return NextResponse.json({ error: 'Choose how much of the position to sell (between 0.01% and 100%).' }, { status: 422 });
+    if (err instanceof ZeroRedeemAmountError && hasDepositsNeededBy(observed, id)) return NextResponse.json({ error: 'This position is in Aave. Withdraw it first, then sell.' }, { status: 422 });
     if (err instanceof ZeroRedeemAmountError) return NextResponse.json({ error: 'Your wallet holds nothing of this position that can be sold.' }, { status: 422 });
     throw err;
   }
@@ -203,6 +204,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   return NextResponse.json({
     preview: {
+      // Only what is in the wallet is sold; the rest of the position is still in Aave.
+      partlyInAave: hasDepositsNeededBy(observed, id),
       outputSymbol: outputAsset.symbol,
       fractionBps: body.fractionBps,
       sliceValueQuote: sliceValue.effectivePositionQuote,

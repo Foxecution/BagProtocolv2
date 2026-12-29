@@ -7,7 +7,7 @@ import { buildRedeemComposer, splitReceivedAcrossLegs } from '../redeem-composer
 const WALLET = '0x49da00000000000000000000000000000000fe46';
 const MSFT = '0x00000000000000000000000000000000000000a1';
 const NVDA = '0x00000000000000000000000000000000000000b2';
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const SPENDER = '0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae';
 
 const swap = (address: string, amountRaw: string, symbol: string): ExecutionStep => ({
@@ -35,7 +35,7 @@ function composeFetch(data: Record<string, unknown> = {}, ok = true) {
         'sweep_0.amountOut': wireOut('6000000', '5940000', USDG),
         'sweep_1.amountOut': wireOut('4000000', '3960000', USDG),
       },
-      transactionRequest: { to: SPENDER, chainId: 4663, data: '0xdeadbeef', value: '0' },
+      transactionRequest: { to: SPENDER, chainId: 46630, data: '0xdeadbeef', value: '0' },
       approvals: [
         { token: MSFT, spender: SPENDER, amount: '1000' },
         { token: NVDA, spender: SPENDER, amount: '2000' },
@@ -57,7 +57,7 @@ const request = (steps: ExecutionStep[], fetchImpl: typeof fetch) => ({
 });
 
 describe('buildRedeemComposer', () => {
-  it.each([['base', 8453], ['arbitrum', 42161]] as const)('binds a %s BAG sale to its own chain and refuses a mixed-chain KEEP leg', async (chain, chainId) => {
+  it.each([['base', 84532], ['arbitrum', 421614]] as const)('binds a %s BAG sale to its own chain and refuses a mixed-chain KEEP leg', async (chain, chainId) => {
     const step = swap(MSFT, '1000', 'A');
     step.route = { ...step.route, sourceChain: chain, destinationChain: chain, inputAsset: { chain, address: MSFT }, outputAsset: { chain, address: USDG } };
     const fetchImpl = composeFetch({ outputs: { 'sweep_0.amountOut': wireOut('10000', '9900', USDG, chainId) },
@@ -81,7 +81,7 @@ describe('buildRedeemComposer', () => {
       to: SPENDER,
       data: '0xdeadbeef',
       value: '0',
-      chainId: 4663,
+      chainId: 46630,
       approvals: [
         { token: MSFT, spender: SPENDER, amountRaw: '1000' },
         { token: NVDA, spender: SPENDER, amountRaw: '2000' },
@@ -111,7 +111,7 @@ describe('buildRedeemComposer', () => {
   });
 
   it('a sale that would also spend native ETH is refused', async () => {
-    expect(await buildRedeemComposer(request([swap(MSFT, '1000', 'MSFT')], composeFetch({ transactionRequest: { to: SPENDER, chainId: 4663, data: '0x', value: '1' } })))).toBeNull();
+    expect(await buildRedeemComposer(request([swap(MSFT, '1000', 'MSFT')], composeFetch({ transactionRequest: { to: SPENDER, chainId: 46630, data: '0x', value: '1' } })))).toBeNull();
   });
 });
 

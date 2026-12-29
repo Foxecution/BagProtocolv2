@@ -7,15 +7,14 @@ import { AssetIdentity, ChainId, ExecutionPlan } from '@/types/basket-protocol';
 // These sit ABOVE `ExecutionPlan`/`ExecutionStep` (types/basket-protocol.ts,
 // still the pure allocation-math output of `buildExecutionPlan()`) and
 // ABOVE `PurchaseIntent` (types/purchase-intent.ts, still the persisted,
-// LI.FI-shaped business record). Nothing here replaces either of those —
+// business record). Nothing here replaces either of those —
 // `lib/execution/plan.ts` builds a `BagExecutionGraph` FROM an
 // `ExecutionPlan`, and a later integration pass is what teaches
 // `lib/server/purchase-execution.ts` to go through the compiler below
 // instead of calling `purchase-quote.ts` directly (see README.md).
 //
 // Naming: "Bag" prefix throughout (`BagExecutionIntent`, `BagExecutionLeg`,
-// ...) to make clear these are BAG's OWN abstraction, not a LI.FI shape —
-// LI.FI is one provider among several behind `BagExecutionProvider`
+// ...): BAG's OWN abstraction. Every engine is one provider behind `BagExecutionProvider`
 // (providers/types.ts), never the center of this model.
 // -----------------------------------------------------------------------------
 
@@ -31,7 +30,7 @@ export interface BagExecutionTarget {
  * A provider-independent execution request. Distinct from `PurchaseIntent`
  * (types/purchase-intent.ts) by design:
  *
- *   `PurchaseIntent`      → persisted, LI.FI-shaped business/execution record
+ *   `PurchaseIntent`      → persisted business/execution record
  *                           (status machine, accounting flags, per-step tx
  *                           tracking — see that type's own module doc).
  *   `BagExecutionIntent`  → ephemeral, provider-independent execution
@@ -131,10 +130,10 @@ export interface ExecutableTransaction {
  * Where an `ExpectedOutput.quotedOutputRaw` figure came from. Two different
  * semantics that must never be compared as if they were one:
  *   - `PROVIDER_QUOTE` — a provider's price quote for the leg at current
- *     state, before slippage (LI.FI `estimate.toAmount`; Uniswap QuoterV2
+ *     state, before slippage (Uniswap QuoterV2
  *     `amountOut` for the BAG Router leg builder).
  *   - `SIMULATION`     — a simulated execution result of the whole composed
- *     transaction (LI.FI Composer `producedResources[..].simulated.amountOut`).
+ *     transaction (Composer `producedResources[..].simulated.amountOut`).
  */
 export const OUTPUT_QUOTE_BASES = ['PROVIDER_QUOTE', 'SIMULATION'] as const;
 export type OutputQuoteBasis = (typeof OUTPUT_QUOTE_BASES)[number];
@@ -150,10 +149,10 @@ export type OutputQuoteBasis = (typeof OUTPUT_QUOTE_BASES)[number];
  *   - `quotedOutputRaw`            — what the provider EXPECTS the leg to
  *     yield (see `quotedOutputBasis`). Never a promise.
  *   - `minimumGuaranteedOutputRaw` — the floor ENFORCED at execution time
- *     (the transaction reverts below it): LI.FI `estimate.toAmountMin`, or
+ *     (the transaction reverts below it):
  *     the BAG Router's on-chain `minOutputs`. `null` when the provider
  *     does not guarantee a floor for what reaches the wallet — Composer:
- *     its swaps do revert below LI.FI's `amountOutMin`, but that floor sits
+ *     its swaps do revert below their minimum, but that floor sits
  *     at the swap boundary inside the Composer proxy, so it is reported
  *     separately as `providerEnforcedMinOutputRaw` — never back-filled
  *     from the expected figure.
@@ -166,7 +165,7 @@ export interface ExpectedOutput {
   minimumGuaranteedOutputRaw: string | null;
   /**
    * A minimum the PROVIDER itself enforces on chain at its own swap
-   * boundary (today only Composer: LI.FI's swap reverts below it). Not
+   * boundary (today only Composer). Not
    * BAG's guarantee for what reaches the wallet — that is
    * `minimumGuaranteedOutputRaw` — and never used for verification.
    * Absent/null for providers that report none.

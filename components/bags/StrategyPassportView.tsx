@@ -52,7 +52,7 @@ const ENFORCEMENT_CLASS: Record<Enforcement, string> = {
   DECLARED_ONLY: 'border-white/15 bg-white/5 text-white/50',
 };
 const PROVIDER_LABEL: Record<ExecutionProviderKind, string> = { BAG_ROUTER: 'BAG Router', BAG_COMPOSER: 'BAG Composer', UNKNOWN: 'unknown provider' };
-const VALUE_SOURCE_LABEL: Record<RuleValueSource, string> = { CREATOR_RECIPE: 'set by creator', BAG_PROTOCOL: 'BAG protocol', BAG_COMPOSER: 'LI.FI default' };
+const VALUE_SOURCE_LABEL: Record<RuleValueSource, string> = { CREATOR_RECIPE: 'set by creator', BAG_PROTOCOL: 'BAG protocol', BAG_COMPOSER: 'composer default' };
 
 const pct = (bps: number) => `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
 const short = (v: string | null | undefined, n = 6) => (v ? `${v.slice(0, n)}…${v.slice(-4)}` : '—');

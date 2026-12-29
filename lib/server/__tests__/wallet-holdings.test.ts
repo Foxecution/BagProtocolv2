@@ -3,7 +3,7 @@ import type { PublicClient } from 'viem';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CanonicalAsset } from '@/types/basket-protocol';
 
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const AAPL = '0x00000000000000000000000000000000000000a1';
 const DOGE = '0x00000000000000000000000000000000000000d2';
 const NONE = '0x00000000000000000000000000000000000000e3';
@@ -14,7 +14,7 @@ function asset(address: string, symbol: string, decimals: number, assetType: 'st
 }
 const registry = [asset(USDG, 'USDG', 6), asset(AAPL, 'AAPL', 18, 'stock'), asset(DOGE, 'DOGE', 8), asset(NONE, 'NONE', 18)];
 
-const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const BASE_USDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
 const BASE_WETH = '0x00000000000000000000000000000000000000b4';
 const baseRegistry = [{ ...asset(BASE_USDC, 'USDC', 6), chain: 'base' as const }, { ...asset(BASE_WETH, 'WETH', 18), chain: 'base' as const }];
 const listAssets = vi.fn(async (_admin: unknown, filter: { chain: string }) => (filter.chain === 'base' ? baseRegistry : filter.chain === 'robinhood' ? registry : []));
@@ -118,7 +118,7 @@ describe('quoteWalletSweep', () => {
 
   it('returns one transaction with per-token and total expected / minimum USDG', async () => {
     buildComposerSweep.mockResolvedValue({
-      transactionRequest: { to: '0xVM', data: '0xabc', value: '0', chainId: 4663 },
+      transactionRequest: { to: '0xVM', data: '0xabc', value: '0', chainId: 46630 },
       approvals: [{ token: AAPL, spender: '0xVM', amountRaw: '500000000000000000' }],
       outputs: {
         'sweep_0.amountOut': out(115_000_000, 113_850_000),
@@ -137,7 +137,7 @@ describe('quoteWalletSweep', () => {
     const refused = await sell([{ address: DOGE, amountRaw: '1000000000' }]);
     expect(refused).toMatchObject({ ok: false, status: 422, composerFallback: { reason: 'PRICE_IMPACT', priceImpactBps: 820 } });
 
-    buildComposerSweep.mockResolvedValueOnce({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 4663 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
+    buildComposerSweep.mockResolvedValueOnce({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 46630 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
     await sell([{ address: DOGE, amountRaw: '1000000000' }], { acceptedPriceImpactBps: 820 });
     expect(buildComposerSweep.mock.calls[1][0]).toMatchObject({ maxPriceImpactBps: 920 });
   });
@@ -147,7 +147,7 @@ describe('Multi-sell: a token with no route', () => {
   const sell = (tokens: { address: string; amountRaw: string }[]) => quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens }, { apiKey: 'k' });
   it('asks Composer to skip unroutable tokens and reports what was left out; legs and totals cover only what is sold', async () => {
     buildComposerSweep.mockResolvedValue({
-      transactionRequest: { to: '0xVM', data: '0xabc', value: '0', chainId: 4663 },
+      transactionRequest: { to: '0xVM', data: '0xabc', value: '0', chainId: 46630 },
       approvals: [],
       outputs: { 'sweep_0.amountOut': out(1_200_000, 1_188_000) },
       kept: [{ address: DOGE }],
@@ -165,15 +165,15 @@ describe('other chains', () => {
   it('reads the chain\'s own registry and marks its stablecoin (USDC on Base) as the receive token', async () => {
     const { client } = fakeClient();
     const h = await getWalletHoldings(admin, client, priceProvider, WALLET, 'base');
-    expect(h).toMatchObject({ chain: 'base', chainId: 8453, outputToken: { address: BASE_USDC, symbol: 'USDC', decimals: 6 } });
+    expect(h).toMatchObject({ chain: 'base', chainId: 84532, outputToken: { address: BASE_USDC, symbol: 'USDC', decimals: 6 } });
     expect(h.tokens.map((t) => [t.symbol, t.sellable])).toEqual(expect.arrayContaining([['USDC', false], ['WETH', true]]));
     expect(priceProvider.getPrice).toHaveBeenCalledWith({ chain: 'base', address: BASE_WETH });
   });
 
   it('a sale on Base is compiled on Base, into USDC, and only for Base registry tokens', async () => {
-    buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 8453 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
+    buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 84532 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
     const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: BASE_WETH, amountRaw: '1000000000000000' }] }, { apiKey: 'k' }, 'base');
-    expect(r).toMatchObject({ ok: true, transaction: { chainId: 8453 }, outputToken: { symbol: 'USDC' } });
+    expect(r).toMatchObject({ ok: true, transaction: { chainId: 84532 }, outputToken: { symbol: 'USDC' } });
     expect(buildComposerSweep.mock.calls[0][0]).toMatchObject({ chain: 'base', outputTokenAddress: BASE_USDC });
     // A Robinhood token is unknown on Base; USDC is what you receive there.
     expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: AAPL, amountRaw: '1' }] }, { apiKey: 'k' }, 'base')).toMatchObject({ ok: false, status: 400 });
@@ -190,14 +190,14 @@ describe('other chains', () => {
 
 describe('receive native ETH', () => {
   it('sells into ETH: compiled with nativeOutput, the stablecoin is allowed as an input, ETH reported as what you receive', async () => {
-    buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 4663 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
+    buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 46630 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
     const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { receive: 'NATIVE', tokens: [{ address: USDG, amountRaw: '2500000' }, { address: AAPL, amountRaw: '1' }] }, { apiKey: 'k' });
     expect(r).toMatchObject({ ok: true, outputToken: { address: '0x0000000000000000000000000000000000000000', symbol: 'ETH', decimals: 18, native: true } });
     expect(buildComposerSweep.mock.calls[0][0]).toMatchObject({ nativeOutput: true });
   });
 
   it('the default stays the stablecoin, and an unknown receive value is refused', async () => {
-    buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 4663 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
+    buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 46630 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
     const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: AAPL, amountRaw: '1' }] }, { apiKey: 'k' });
     expect(r).toMatchObject({ ok: true, outputToken: { symbol: 'USDG', native: false } });
     expect(buildComposerSweep.mock.calls[0][0].nativeOutput).toBeUndefined();
@@ -208,7 +208,7 @@ describe('receive native ETH', () => {
 describe('quoteWalletBuy', () => {
   const ETH = BigInt('20000000000000000'); // fakeClient's native balance: 0.02 ETH
   const compiled = (value: string, approvals: unknown[] = []) => ({
-    transactionRequest: { to: '0xVM', data: '0xabc', value, chainId: 4663 },
+    transactionRequest: { to: '0xVM', data: '0xabc', value, chainId: 46630 },
     approvals,
     outputs: {
       'swap_0.amountOut': out(40, 39),
@@ -226,7 +226,7 @@ describe('quoteWalletBuy', () => {
     const r = await buy({ amountRaw: '10000000000000000', buys: [{ address: AAPL, weightBps: 5000 }, { address: DOGE, weightBps: 5000 }] });
     expect(r).toMatchObject({
       ok: true,
-      transaction: { value: '10000000000000000', chainId: 4663 },
+      transaction: { value: '10000000000000000', chainId: 46630 },
       approvals: [],
       payToken: { symbol: 'ETH', native: true },
       legs: [
@@ -278,8 +278,8 @@ describe('quoteWalletBuy', () => {
   });
 
   it('on Base, ETH pays for Base registry tokens; a Robinhood token is unknown there', async () => {
-    buildComposerPurchase.mockResolvedValue({ ...compiled('1000'), transactionRequest: { to: '0xVM', data: '0x', value: '1000', chainId: 8453 } });
-    expect(await buy({ amountRaw: '1000', buys: [{ address: BASE_WETH, weightBps: 10000 }] }, 'base')).toMatchObject({ ok: true, transaction: { chainId: 8453 } });
+    buildComposerPurchase.mockResolvedValue({ ...compiled('1000'), transactionRequest: { to: '0xVM', data: '0x', value: '1000', chainId: 84532 } });
+    expect(await buy({ amountRaw: '1000', buys: [{ address: BASE_WETH, weightBps: 10000 }] }, 'base')).toMatchObject({ ok: true, transaction: { chainId: 84532 } });
     expect(await buy({ amountRaw: '1000', buys: [{ address: AAPL, weightBps: 10000 }] }, 'base')).toMatchObject({ ok: false, status: 400 });
   });
 

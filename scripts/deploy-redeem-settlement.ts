@@ -1,5 +1,5 @@
 /**
- * Deploys contracts/RedeemSettlement.sol to Robinhood Chain (4663), then reads it back and checks every value.
+ * Deploys contracts/RedeemSettlement.sol to Robinhood Chain (46630), then reads it back and checks every value.
  * Runbook: docs/REDEEM_SETTLEMENT_DEPLOYMENT.md.
  *
  *   npx hardhat compile

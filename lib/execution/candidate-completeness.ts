@@ -6,7 +6,7 @@ import { CandidateFailureReason } from './candidate-types';
 //
 // Phase 1 / item 1's "IMPORTANT CURRENT BUG / INVARIANT": a `compile()` that
 // RESOLVES is not the same claim as "every leg has a real, executable
-// output". `LiFiSequentialProvider.compile()` (lifi-sequential-provider.ts)
+// output". A provider may answer for some legs only:
 // quotes every leg in parallel and reports a per-leg failure as
 // `{ ok: false, ... }` inside `providerMetadata.legResults` WITHOUT
 // throwing — by design, to match the pre-existing
@@ -21,9 +21,7 @@ import { CandidateFailureReason } from './candidate-types';
 // candidate the user can tap to select must be a route that can actually
 // execute end to end. This module is the generic (provider-neutral) check
 // that decides that — deliberately living HERE, in the candidate layer, and
-// NOT inside `compiler.ts`/`lifi-sequential-provider.ts` itself (spec item
-// 1: "Prefer implementing this validation in the new candidate layer rather
-// than making compiler.ts understand LI.FI-specific legResults") so the
+// NOT inside `compiler.ts` or a provider itself, so the
 // legacy `compileBagExecution()` path's behavior is completely unchanged —
 // this file is additive, read-only over its input, and only ever consulted
 // by `compileBagExecutionCandidates()`.
@@ -50,7 +48,7 @@ function isConsistentGuarantee(minimum: string | null, quoted: string): boolean 
  *      that silently dropped a leg (or added a phantom one) fails here
  *      before anything else is even inspected.
  *   2. Every graph leg id appears in `expectedOutputs` EXACTLY once — catches
- *      both a missing leg (LiFiSequentialProvider's per-leg failure case)
+ *      both a missing leg
  *      and a duplicate/malformed provider response.
  *   3. Each `ExpectedOutput.asset` matches the SAME leg's `targetAsset` —
  *      catches a provider that returned outputs in the wrong order/keying.

@@ -21,7 +21,7 @@ function fakeChain(o: { chainId?: number; code?: Record<string, Hex>; tokens?: R
   const code: Record<string, Hex> = { [WETH.toLowerCase()]: '0x01', [USDC.toLowerCase()]: '0x01', ...o.code };
   const tokens: Record<string, [string, number]> = { [WETH.toLowerCase()]: ['WETH', 18], [USDC.toLowerCase()]: ['USDC', 6], ...o.tokens };
   return {
-    getChainId: async () => o.chainId ?? 8453,
+    getChainId: async () => o.chainId ?? 84532,
     getCode: async ({ address }) => code[address.toLowerCase()],
     readContract: async ({ address, functionName }) => {
       const a = address.toLowerCase();
@@ -67,7 +67,7 @@ describe('checkChainReadiness (base)', () => {
   });
 
   it('a wrong-chain RPC stops everything after the chain id', async () => {
-    const checks = await checkChainReadiness({ chain: 'base', client: fakeChain({ chainId: 42161 }), env: {}, artifacts: {} });
+    const checks = await checkChainReadiness({ chain: 'base', client: fakeChain({ chainId: 421614 }), env: {}, artifacts: {} });
     expect(checks).toHaveLength(1);
     expect(checks[0]).toMatchObject({ name: 'RPC_CHAIN_ID', status: 'FAIL' });
   });

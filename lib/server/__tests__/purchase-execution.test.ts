@@ -660,8 +660,8 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () =>
 
   const bagRouterCompiled: CompiledExecution = {
     mode: 'SINGLE_TX',
-    chainId: 4663,
-    transactions: [{ to: '0xBagRouterAddress', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+    chainId: 46630,
+    transactions: [{ to: '0xBagRouterAddress', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
     expectedOutputs: [
       { legId: 'leg_0', asset: { chain: 'ethereum', address: NVDA_ADDRESS }, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
       { legId: 'leg_1', asset: { chain: 'ethereum', address: AAPL_ADDRESS }, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
@@ -698,7 +698,7 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () =>
       to: '0xBagRouterAddress',
       data: '0xexecutecalldata',
       value: '0',
-      chainId: 4663,
+      chainId: 46630,
       inputToken: USDC.address,
       inputAmountRaw: '100000000',
       bagOnChainId: '0xOnChainBagId1',
@@ -1668,7 +1668,7 @@ describe('verifyExecution — Bag Router execution hardening', () => {
     to: ROUTER_ADDRESS,
     data: '0xexecutecalldata',
     value: '0',
-    chainId: 4663,
+    chainId: 46630,
     inputToken: USDC.address,
     inputAmountRaw: '100000000',
     bagOnChainId: '0xOnChainBagId1',
@@ -2146,7 +2146,7 @@ describe('partialPurchaseShare', () => {
 // absent — same statuses, same persisted steps, same accounting — even when
 // the actual received amount is below it.
 describe('verifyExecution — providerEnforcedMinOutputRaw never changes the verification outcome', () => {
-  const COMPOSER_TX = { to: '0xComposerDiamond', data: '0xcomposercalldata', value: '0', chainId: 4663, userProxy: '0xProxy' };
+  const COMPOSER_TX = { to: '0xComposerDiamond', data: '0xcomposercalldata', value: '0', chainId: 46630, userProxy: '0xProxy' };
 
   function composerIntent(providerMins: [string | null, string | null] | null): PurchaseIntent {
     const leg = (i: 0 | 1, address: string) =>

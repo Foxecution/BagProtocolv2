@@ -9,8 +9,7 @@
 // existing test that doesn't explicitly set this env var, keeps running the
 // exact legacy path unchanged.
 //
-// Read via `process.env` at CALL time (not cached at module load), the same
-// convention `process.env.LIFI_API_KEY` already uses in purchase-execution.ts
+// Read via `process.env` at CALL time (not cached at module load)
 // — so a test can toggle it per-case with `vi.stubEnv()`/direct assignment
 // without needing to re-import the module.
 // -----------------------------------------------------------------------------

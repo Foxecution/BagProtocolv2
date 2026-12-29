@@ -11,7 +11,7 @@ import { ChainId, SUPPORTED_CHAINS } from '../types/basket-protocol';
 //   npx tsx scripts/refresh-asset-routes.ts            # every chain
 //   npx tsx scripts/refresh-asset-routes.ts robinhood  # one chain
 //
-// Needs Supabase (service role) and outbound access to LI.FI. Re-checks every
+// Needs Supabase (service role) and outbound access to the chain nodes. Re-checks every
 // asset regardless of when it was last checked.
 // -----------------------------------------------------------------------------
 

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // A4 on the sell path: a redemption sells a fraction of the EFFECTIVE holdings (tracked, limited by what the wallet
 // really holds), refuses when balances cannot be read, and re-checks before signing that every leg is still there.
 
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const MSFT = '0x00000000000000000000000000000000000000a1';
 const WALLET = '0x1111111111111111111111111111111111111111';
 

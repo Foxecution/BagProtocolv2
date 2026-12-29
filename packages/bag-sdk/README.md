@@ -232,9 +232,9 @@ Consequences:
 | Slug | EIP-155 chain id |
 |---|---|
 | `ethereum` | 1 |
-| `base` | 8453 |
-| `arbitrum` | 42161 |
-| `robinhood` | 4663 |
+| `base` | 84532 |
+| `arbitrum` | 421614 |
+| `robinhood` | 46630 |
 
 - The table is closed and defined once (`BAG_V1_CHAINS`). The hash covers the slug, so every reader maps it with this table.
 - Adding a chain changes what v1 accepts. It comes only with a controlled spec version.
@@ -247,7 +247,7 @@ Consequences:
 
 These three are separate on purpose. **Recognising a token does not mean it is safe or swappable.**
 
-- **`getChainProfile('base' | 8453)`** returns facts, not permissions:
+- **`getChainProfile('base' | 84532)`** returns facts, not permissions:
   - native coin;
   - wrapped native;
   - settlement stablecoin;
@@ -432,8 +432,8 @@ from the JSON, you only verify what the JSON claims.
 
 | Chain | Chain id | StrategyRegistry | Deployed at block |
 |---|---|---|---|
-| robinhood | 4663 | `0x907cc27d644c8ea1c24b8320ad09ecf2819209a8` | 85332074 |
-| base | 8453 | `0xcad829dcc30fa88b3d57cc0a6fa32bd56c9a5920` | 53499552 |
+| robinhood | 46630 | `0x907cc27d644c8ea1c24b8320ad09ecf2819209a8` | 85332074 |
+| base | 84532 | `0xcad829dcc30fa88b3d57cc0a6fa32bd56c9a5920` | 53499552 |
 
 No other chain has a registry; there, verification needs an address you trust.
 
@@ -460,7 +460,7 @@ import { lifiComposer } from '@bagprotocol/sdk/lifi';
 
 const provider = lifiComposer({ apiKey: process.env.LIFI_API_KEY!, baseUrl: 'https://composer.li.quest' });  // your own key
 const trust = {
-  chainId: 4663,
+  chainId: 46630,
   allowedTransactionTargets: ['0x…'], // contracts you have verified for this chain
   allowedApprovalSpenders: ['0x…'],   // contracts you have verified for this chain
 };
