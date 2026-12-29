@@ -2,9 +2,9 @@
 //   1. A payer sends tUSD to an order's address, where no contract exists yet.
 //   2. An unrelated account executes the order, and the bag reaches the owner.
 //   3. Circle's own test USDC sent to such an address can be refunded.
-// Reads app/public/deployment.json and adds the Arrival address to it.
+// Reads app/public/deployment.json, and adds Arrival to it and to DEPLOYMENT.md.
 // Needs `stellar contract build` and `npm run deploy:testnet` first.
-import { readFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import {
   Address, Asset, BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
@@ -97,4 +97,18 @@ await submit(owner, "refund", new Contract(arrival).call("refund", orderToScVal(
 if ((await client.balance(usdcId, owner.publicKey())) !== ONE) throw new Error("The refund is not complete");
 
 await writeFile(FILE, `${JSON.stringify({ ...d, arrival, transactions: [...d.transactions, ...txs] }, null, 2)}\n`);
-console.log(`Arrival ${arrival}, added to ${FILE}`);
+const link = (kind, value) => `[\`${value}\`](https://stellar.expert/explorer/testnet/${kind}/${value})`;
+await appendFile("DEPLOYMENT.md", `
+## Arrival
+
+Added by \`scripts/arrival.mjs\`. Buys a bag with money that arrives from another chain.
+
+| Contract | Address |
+| --- | --- |
+| Arrival | ${link("contract", arrival)} |
+
+| Transaction | Hash |
+| --- | --- |
+${txs.map((t) => `| ${t.label} | ${link("tx", t.hash)} |`).join("\n")}
+`);
+console.log(`Arrival ${arrival}, added to ${FILE} and DEPLOYMENT.md`);
