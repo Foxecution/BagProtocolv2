@@ -19,12 +19,12 @@ const clientFor = chain => createPublicClient({ transport: http(rpcFor(chain), {
 const configured = value => isAddress(value ?? '') && !/^0x0{40}$/i.test(value);
 const factoryArtifact = artifact('BagFactory');
 const reference = clientFor('robinhood');
-if (await reference.getChainId() !== 4663 || !configured(env.FACTORY_ADDRESS_ROBINHOOD)) throw Error('Invalid reference factory configuration');
+if (await reference.getChainId() !== 4663 || !configured(env.FACTORY_ADDRESS_ROBINHOOD_TESTNET)) throw Error('Invalid reference factory configuration');
 const referenceBlock = await reference.getBlockNumber();
 const names = ['owner', 'treasury', 'creationFee', 'creationFeeCap'];
-const args = await Promise.all(names.map(functionName => reference.readContract({ address: env.FACTORY_ADDRESS_ROBINHOOD, abi: factoryArtifact.abi, functionName, blockNumber: referenceBlock })));
+const args = await Promise.all(names.map(functionName => reference.readContract({ address: env.FACTORY_ADDRESS_ROBINHOOD_TESTNET, abi: factoryArtifact.abi, functionName, blockNumber: referenceBlock })));
 const report = { schema: 'bag-app-rollout-review/v1', createdAt: new Date().toISOString(), unsignedOnly: true, deployer,
-  reference: { chainId: 4663, factory: env.FACTORY_ADDRESS_ROBINHOOD, block: referenceBlock.toString(), parameters: Object.fromEntries(names.map((n, i) => [n, String(args[i])])) },
+  reference: { chainId: 4663, factory: env.FACTORY_ADDRESS_ROBINHOOD_TESTNET, block: referenceBlock.toString(), parameters: Object.fromEntries(names.map((n, i) => [n, String(args[i])])) },
   notes: ['Proposed factory settings copy the existing Robinhood factory; review them before signing.',
     'Nonce and predicted addresses are a snapshot. Regenerate if any deployer nonce changes.',
     'Gas estimates exclude additional L1 data fees; no final fee quote is claimed.',

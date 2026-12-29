@@ -58,7 +58,7 @@ describe('BagAssetService (BAG normalizer)', () => {
   it('LI.FI down: a chain on BAG’s own engine reads the token from the chain, another chain does not list it', async () => {
     const down = service({ lifiFails: 'OUTAGE' }).svc;
     expect(await down.resolve({ chain: 'base', address: UNKNOWN_BASE })).toEqual({ ok: false, error: 'TOKEN_UNAVAILABLE' });
-    vi.stubEnv('BAG_COMPOSER_ADDRESS_BASE', '0x00000000000000000000000000000000000c0de0');
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_BASE_TESTNET', '0x00000000000000000000000000000000000c0de0');
     try {
       const r = await down.resolve({ chain: 'base', address: UNKNOWN_BASE });
       expect(r.ok && r.asset).toMatchObject({ symbol: 'UNK', decimals: 6, metadataSource: 'ONCHAIN' });

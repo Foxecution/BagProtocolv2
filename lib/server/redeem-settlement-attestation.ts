@@ -158,7 +158,7 @@ interface SettlementState {
 
 function settlementAddress(): `0x${string}` {
   const a = DEPLOYED_CONTRACTS.redeemSettlement;
-  if (!a) throw new SettlementNotConfiguredError('REDEEM_SETTLEMENT_ADDRESS');
+  if (!a) throw new SettlementNotConfiguredError('REDEEM_SETTLEMENT_ADDRESS_TESTNET');
   return getAddress(a);
 }
 

@@ -227,7 +227,7 @@ export async function quoteWalletSweep(
   const receive: SweepReceive = request.receive ?? 'STABLE';
   if (receive !== 'STABLE' && receive !== 'NATIVE') return { ok: false, status: 400, error: 'receive must be STABLE or NATIVE.' };
   const outToken = sweepOutputFor(chain, receive);
-  const apiKey = composerApiKey(chain, options.apiKey);
+  const apiKey = composerApiKey(chain);
   if (!apiKey) return { ok: false, status: 503, error: 'Selling is not configured on this deployment (LIFI_API_KEY).' };
   if (!Array.isArray(request.tokens) || request.tokens.length === 0) return { ok: false, status: 400, error: 'Pick at least one token to sell.' };
   if (request.tokens.length > MAX_SWEEP_TOKENS) return { ok: false, status: 400, error: `At most ${MAX_SWEEP_TOKENS} tokens per sale.` };
@@ -365,7 +365,7 @@ export async function quoteWalletBuy(
   const pay: SweepReceive = request.pay ?? 'NATIVE';
   if (pay !== 'STABLE' && pay !== 'NATIVE') return { ok: false, status: 400, error: 'pay must be NATIVE or STABLE.' };
   const payToken = sweepOutputFor(chain, pay);
-  const apiKey = composerApiKey(chain, options.apiKey);
+  const apiKey = composerApiKey(chain);
   if (!apiKey) return { ok: false, status: 503, error: 'Buying is not configured on this deployment (LIFI_API_KEY).' };
   if (typeof request.amountRaw !== 'string' || !/^\d+$/.test(request.amountRaw) || BigInt(request.amountRaw) <= BigInt(0)) {
     return { ok: false, status: 400, error: 'Enter an amount to spend.' };

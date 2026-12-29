@@ -1,41 +1,29 @@
 // -----------------------------------------------------------------------------
-// Robinhood Chain — single, authoritative production chain configuration.
+// Robinhood Chain TESTNET (46630): the only Robinhood network BAG uses.
 //
-// VERIFICATION NOTE (do not remove): every value below was cross-checked
-// against Robinhood's own documentation (docs.robinhood.com/chain/contracts,
-// docs.robinhood.com/chain/protocol-contracts) at the time this file was
-// written, plus independent third-party confirmation for the reward-token
-// decimals (Robinhood's own docs page does not print decimals; four
-// unrelated third-party integration docs — none of which cite each other —
-// independently agree on 6). If Robinhood ever changes any of these
-// addresses, this is the ONLY file that needs to change; nothing else in
-// the codebase should hardcode a chain id, token address, or RPC URL.
-//
-// VERIFIED (this session): Uniswap's own official deployments page,
-// https://developers.uniswap.org/docs/protocols/v3/deployments/v3-robinhood-chain-deployments
-// — a first-party Uniswap Labs source, purpose-built for Robinhood Chain,
-// explicitly naming chainId 4663, using the same template Uniswap
-// publishes for every other chain (Arbitrum, Base, etc.), and internally
-// consistent with Robinhood's own Permit2 listing (identical canonical
-// address). This resolves the router-address blocker every prior pass
-// left open — do not revert to `null` without a real reason.
+// Chain id, RPC and explorer: docs.robinhood.com/chain/connecting. WETH and
+// Permit2: docs.robinhood.com/chain/protocol-contracts. Robinhood and Uniswap
+// publish no list of the test USDG or of Uniswap's contracts there; those were
+// found on chain on 2026-12-29 (the v3 factory is the one behind the busiest
+// WETH/USDG pool), so read them as "works today", not as an official list.
 // -----------------------------------------------------------------------------
 
-export const ROBINHOOD_CHAIN_ID = 4663;
-export const ROBINHOOD_CHAIN_ID_TESTNET = 46630;
+import { deployedAddress } from './deployments';
+
+export const ROBINHOOD_CHAIN_ID = 46630;
 
 /** The public, documented Robinhood Chain RPC. */
-export const ROBINHOOD_PUBLIC_RPC_URL = 'https://rpc.mainnet.chain.robinhood.com';
+export const ROBINHOOD_PUBLIC_RPC_URL = 'https://rpc.testnet.chain.robinhood.com';
 /**
  * The RPC every server-side Robinhood read uses (deploy/version verification,
- * TWAP pricing, quoter, router/vault clients): `ROBINHOOD_RPC_URL` (the name
+ * TWAP pricing, quoter, router/vault clients): `ROBINHOOD_TESTNET_RPC_URL` (the name
  * .env.example and lib/blockchain/rpc/endpoints.ts use), or the legacy
- * `RPC_URL_ROBINHOOD`, when set; otherwise the public one. Server-only env var —
+ * `RPC_URL_ROBINHOOD_TESTNET`, when set; otherwise the public one. Server-only env var —
  * in a client bundle it is undefined, so the browser falls back to the public RPC.
  */
-export const ROBINHOOD_RPC_URL =
-  process.env.ROBINHOOD_RPC_URL || process.env.RPC_URL_ROBINHOOD || ROBINHOOD_PUBLIC_RPC_URL;
-export const ROBINHOOD_EXPLORER_URL = 'https://robinhoodchain.blockscout.com';
+export const ROBINHOOD_TESTNET_RPC_URL =
+  process.env.ROBINHOOD_TESTNET_RPC_URL || process.env.RPC_URL_ROBINHOOD_TESTNET || ROBINHOOD_PUBLIC_RPC_URL;
+export const ROBINHOOD_EXPLORER_URL = 'https://explorer.testnet.chain.robinhood.com';
 
 export const ROBINHOOD_NATIVE_CURRENCY = {
   symbol: 'ETH',
@@ -43,81 +31,66 @@ export const ROBINHOOD_NATIVE_CURRENCY = {
 } as const;
 
 /**
- * The single settlement/reward token for the entire protocol. Verified as
- * "Global Dollar" (USDG) on Robinhood Chain's own Token Contracts page —
- * this is what the canonical Arbitrum bridge route delivers when a user
- * bridges USDC in (it arrives as USDG, not USDC — see bridging docs).
+ * The single settlement/reward token for the entire protocol. A test
+ * "USDG" on the Robinhood Chain testnet, worth nothing.
  * Decimals: 6 (third-party-confirmed; NOT the 18 decimals other Paxos
  * tokens like USDP/PAXG use — do not assume decimals from the issuer
  * family, always check the specific token).
  */
 export const ROBINHOOD_REWARD_TOKEN = {
-  address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168',
+  address: '0x7E955252E15c84f5768B83c41a71F9eba181802F',
   symbol: 'USDG',
   decimals: 6,
   name: 'Global Dollar',
 } as const;
 
-export const ROBINHOOD_WETH_ADDRESS = '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73';
+export const ROBINHOOD_WETH_ADDRESS = '0x7943e237c7F95DA44E0301572D358911207852Fa';
 
 /** Canonical Permit2 — same address on every chain that has it deployed, confirmed present on Robinhood Chain by Robinhood's own protocol-contracts page. */
 export const PERMIT2_ADDRESS = '0x000000000022D473030F116dDEE9F6B43aC78BA3';
 
 /**
- * VERIFIED — Uniswap v3 SwapRouter02 on Robinhood Chain, per
- * developers.uniswap.org's Robinhood Chain Deployments page (see file
- * header). This is the swap-execution target `RedeemFeeRouter` legs
- * allowlist and the deterministic swap builder
- * (`lib/blockchain/robinhood-swap-builder.ts`) encode calldata for.
- * SwapRouter02 (not UniversalRouter) was chosen deliberately: it exposes
- * plain, single-purpose functions (`exactInputSingle`) with a normal ABI
- * viem can encode directly, versus UniversalRouter's opaque
- * command-byte-array encoding — simpler to build correct, auditable
- * calldata for, at the cost of not supporting UniversalRouter-only
- * features (fee-on-transfer support, native ETH legs) this protocol
- * doesn't need for a Bag redemption (all Bag holdings are ERC-20s).
+ * Uniswap v3 SwapRouter02. Null: it was not found on the Robinhood Chain testnet, so the older paths that call it
+ * directly (RedeemFeeRouter, BagExecutionRouter) stay off. BagComposer talks to the pools itself and needs no router.
  */
-export const UNISWAP_ROUTER_ADDRESS: `0x${string}` | null = '0xCaf681a66D020601342297493863E78C959E5cb2';
+export const UNISWAP_ROUTER_ADDRESS: `0x${string}` | null = null as `0x${string}` | null;
 
-/** VERIFIED — Uniswap v3 UniversalRouter on Robinhood Chain, same source as above. Not used by `robinhood-swap-builder.ts` today (see UNISWAP_ROUTER_ADDRESS's doc) — kept here, verified, for any future caller that needs it rather than leaving it undocumented. */
-export const UNISWAP_UNIVERSAL_ROUTER_ADDRESS: `0x${string}` = '0x8876789976dEcBfCbBbe364623C63652db8C0904';
+/** Uniswap v3 factory found on chain (see the file header). */
+export const UNISWAP_V3_FACTORY_ADDRESS: `0x${string}` = '0xE8C912D1EAd9B8F47bB3a145e85bd2E570Cc37D5';
 
-/** VERIFIED — Uniswap v3 Factory on Robinhood Chain, same source as above. Needed to resolve a pool address (`getPool(tokenA, tokenB, fee)`) before building `exactInputSingle` calldata. */
-export const UNISWAP_V3_FACTORY_ADDRESS: `0x${string}` = '0x1f7d7550B1b028f7571E69A784071F0205FD2EfA';
-
-/** VERIFIED — Uniswap v3 QuoterV2 on Robinhood Chain, same source as above. Off-chain (staticcall/simulate) quoting, never itself part of an executed redemption transaction. */
-export const UNISWAP_QUOTER_V2_ADDRESS: `0x${string}` = '0x33e885eD0Ec9bF04EcfB19341582aADCb4c8A9E7';
+/** Uniswap v3 QuoterV2. Null: not found on the testnet (see UNISWAP_ROUTER_ADDRESS). */
+export const UNISWAP_QUOTER_V2_ADDRESS: `0x${string}` | null = null as `0x${string}` | null;
 
 /**
  * Deployed protocol contract addresses, read from env at call time (never
  * cached at module-load time — Next.js can load this module before env
  * vars are injected in some deployment setups, and re-reading is free).
- * `null` until `CREATOR_REWARDS_VAULT_ADDRESS`/`REDEEM_FEE_ROUTER_ADDRESS`
+ * `null` until `CREATOR_REWARDS_VAULT_ADDRESS_TESTNET`/`REDEEM_FEE_ROUTER_ADDRESS_TESTNET`
  * are set post-deployment (see scripts/deploy-creator-rewards.ts) — every
  * call site that needs one of these MUST handle `null` by failing closed,
  * never by falling back to a guessed/placeholder address.
  */
 export const DEPLOYED_CONTRACTS = {
   get creatorRewardsVault(): `0x${string}` | null {
-    return (process.env.CREATOR_REWARDS_VAULT_ADDRESS as `0x${string}` | undefined) || null;
+    return deployedAddress('creatorRewardsVault', 'robinhood', process.env.CREATOR_REWARDS_VAULT_ADDRESS_TESTNET);
   },
   get redeemFeeRouter(): `0x${string}` | null {
-    return (process.env.REDEEM_FEE_ROUTER_ADDRESS as `0x${string}` | undefined) || null;
+    return (process.env.REDEEM_FEE_ROUTER_ADDRESS_TESTNET as `0x${string}` | undefined) || null;
   },
   /** contracts/RedeemSettlement.sol — the settlement end of a fee-paying Composer redemption. Null until deployed. */
   get redeemSettlement(): `0x${string}` | null {
-    return (process.env.REDEEM_SETTLEMENT_ADDRESS as `0x${string}` | undefined) || null;
+    return deployedAddress('redeemSettlement', 'robinhood', process.env.REDEEM_SETTLEMENT_ADDRESS_TESTNET);
   },
   /**
    * Phase 19.X-1/2 — `contracts/BagExecutionRouter.sol`'s deployed address.
    * `null` (never a guessed/placeholder address) until
-   * `BAG_EXECUTION_ROUTER_ADDRESS` is set post-deployment. See
+   * `BAG_EXECUTION_ROUTER_ADDRESS_TESTNET` is set post-deployment. See
    * `lib/server/purchase-execution.ts`'s "no key, never attempted" rule:
    * `null` here means `BagRouterProvider` is simply never registered, the
    * same as an unset `LIFI_API_KEY` means Composer is never registered.
    */
   get bagExecutionRouter(): `0x${string}` | null {
-    return (process.env.BAG_EXECUTION_ROUTER_ADDRESS as `0x${string}` | undefined) || null;
+    return (process.env.BAG_EXECUTION_ROUTER_ADDRESS_TESTNET as `0x${string}` | undefined) || null;
   },
 } as const;
 
@@ -167,15 +140,15 @@ export function quoteDecimalToRewardTokenRaw(quoteAmount: string): bigint {
 }
 
 /**
- * Fails closed if the connected chain is not Robinhood Chain mainnet.
+ * Fails closed if the connected chain is not the Robinhood Chain testnet.
  * Call this immediately before any production settlement transaction
  * (settlement worker, deploy scripts) — section 49's "production guards":
  * never send a real settlement/deployment transaction to the wrong chain.
  */
-export function assertRobinhoodChainMainnetLike(chainId: number): void {
+export function assertRobinhoodChainTestnet(chainId: number): void {
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(
-      `Refusing to proceed: expected Robinhood Chain mainnet (chainId ${ROBINHOOD_CHAIN_ID}), got ${chainId}.`
+      `Refusing to proceed: expected Robinhood Chain Testnet (chainId ${ROBINHOOD_CHAIN_ID}), got ${chainId}.`
     );
   }
 }

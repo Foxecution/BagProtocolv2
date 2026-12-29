@@ -99,7 +99,7 @@ export interface ReadinessInput {
 
 export async function checkChainReadiness({ chain, client, env, artifacts }: ReadinessInput): Promise<ReadinessCheck[]> {
   const cfg = BAG_CHAINS[chain];
-  const K = chain.toUpperCase();
+  const K = `${chain.toUpperCase()}_TESTNET`;
   const out: ReadinessCheck[] = [];
   const push = (gate: ReadinessCheck['gate'], name: string, status: CheckStatus, detail: string) => out.push({ gate, name, status, detail });
   const safe = async <T>(f: () => Promise<T>): Promise<T | Error> => {

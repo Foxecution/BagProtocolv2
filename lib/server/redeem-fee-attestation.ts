@@ -135,7 +135,7 @@ export class FeeBasisUnavailableError extends Error {
 
 export class RouterNotConfiguredError extends Error {
   constructor() {
-    super('REDEEM_FEE_ROUTER_ADDRESS / CREATOR_REWARDS_VAULT_ADDRESS is not set — the router has not been deployed/configured yet.');
+    super('REDEEM_FEE_ROUTER_ADDRESS_TESTNET / CREATOR_REWARDS_VAULT_ADDRESS_TESTNET is not set — the router has not been deployed/configured yet.');
     this.name = 'RouterNotConfiguredError';
   }
 }

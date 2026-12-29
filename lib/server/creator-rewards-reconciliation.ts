@@ -1,4 +1,4 @@
-import { assertRobinhoodChainMainnetLike } from '@/lib/config/robinhood-chain';
+import { assertRobinhoodChainTestnet } from '@/lib/config/robinhood-chain';
 
 // -----------------------------------------------------------------------------
 // Section 34's "reconciliation job" — the independent check this codebase
@@ -79,7 +79,7 @@ export async function runReconciliation(
   now: () => number = Date.now,
   staleThresholdMs: number = DEFAULT_STALE_THRESHOLD_MS
 ): Promise<ReconciliationReport> {
-  assertRobinhoodChainMainnetLike(chain.chainId);
+  assertRobinhoodChainTestnet(chain.chainId);
 
   const issues: ReconciliationIssue[] = [];
 

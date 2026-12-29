@@ -60,9 +60,9 @@ describe('checkChainReadiness (base)', () => {
   });
 
   it("`.env.example`'s 0xdeployed-… placeholder is NOT_CONFIGURED; any other non-address is a FAIL", async () => {
-    const placeholder = await checkChainReadiness({ chain: 'base', client: fakeChain(), env: { FACTORY_ADDRESS_BASE: '0xdeployed-bagfactory-address-on-base' }, artifacts: {} });
+    const placeholder = await checkChainReadiness({ chain: 'base', client: fakeChain(), env: { FACTORY_ADDRESS_BASE_TESTNET: '0xdeployed-bagfactory-address-on-base' }, artifacts: {} });
     expect(byName(placeholder).BAGFACTORY_DEPLOYED).toBe('NOT_CONFIGURED');
-    const typo = await checkChainReadiness({ chain: 'base', client: fakeChain(), env: { FACTORY_ADDRESS_BASE: '0x1234' }, artifacts: {} });
+    const typo = await checkChainReadiness({ chain: 'base', client: fakeChain(), env: { FACTORY_ADDRESS_BASE_TESTNET: '0x1234' }, artifacts: {} });
     expect(byName(typo).BAGFACTORY_DEPLOYED).toBe('FAIL');
   });
 
@@ -78,7 +78,7 @@ describe('checkChainReadiness (base)', () => {
   });
 
   it('B: a configured contract must have code and match the artifact (metadata masked); a different one fails', async () => {
-    const env = { STRATEGY_REGISTRY_ADDRESS_BASE: REGISTRY, FACTORY_ADDRESS_BASE: FACTORY };
+    const env = { STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY, FACTORY_ADDRESS_BASE_TESTNET: FACTORY };
     const otherMeta = REGISTRY_CODE.replace('11'.repeat(34), '22'.repeat(34)) as Hex;
     const checks = await checkChainReadiness({
       chain: 'base',
@@ -90,7 +90,7 @@ describe('checkChainReadiness (base)', () => {
     const wrong = await checkChainReadiness({
       chain: 'base',
       client: fakeChain({ code: { [REGISTRY.toLowerCase()]: '0x6080604053' } }),
-      env: { STRATEGY_REGISTRY_ADDRESS_BASE: REGISTRY },
+      env: { STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY },
       artifacts: { StrategyRegistry: { deployedBytecode: REGISTRY_CODE } },
     });
     expect(byName(wrong).STRATEGYREGISTRY_BYTECODE).toBe('FAIL');
@@ -116,7 +116,7 @@ describe('checkChainReadiness (base)', () => {
 
   it('B_CORE vs B_APP: an SDK-only chain (registry + pin, no app contracts) is not blocked by the missing app contracts', async () => {
     const env = {
-      STRATEGY_REGISTRY_ADDRESS_BASE: REGISTRY,
+      STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY,
       COMPOSER_FACTORY_BASE: COMPOSER,
       COMPOSER_FACTORY_CODE_HASH_BASE: keccak256(COMPOSER_CODE),
       COMPOSER_TEST_SIGNER: SIGNER,
@@ -134,9 +134,9 @@ describe('checkChainReadiness (base)', () => {
   it('B_APP: a deployed app contract that is wrong blocks the app path, not the SDK path; compositions must point at this registry', async () => {
     const COMPOSITIONS = '0x000000000000000000000000000000000000b006' as Hex;
     const env = {
-      STRATEGY_REGISTRY_ADDRESS_BASE: REGISTRY,
-      FACTORY_ADDRESS_BASE: FACTORY, // no code there
-      STRATEGY_COMPOSITIONS_ADDRESS_BASE: COMPOSITIONS,
+      STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY,
+      FACTORY_ADDRESS_BASE_TESTNET: FACTORY, // no code there
+      STRATEGY_COMPOSITIONS_ADDRESS_BASE_TESTNET: COMPOSITIONS,
       COMPOSER_FACTORY_BASE: COMPOSER,
       COMPOSER_FACTORY_CODE_HASH_BASE: keccak256(COMPOSER_CODE),
       COMPOSER_TEST_SIGNER: SIGNER,

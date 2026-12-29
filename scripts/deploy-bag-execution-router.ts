@@ -62,7 +62,7 @@ import { isSupabaseConfigured, supabaseAdmin } from '../lib/supabase/server';
 // OUTPUT
 //   Deployed BagExecutionRouter address + confirmation of every allowlist
 //   entry set, with the exact env lines to paste into .env
-//   (BAG_EXECUTION_ROUTER_ADDRESS=...). BAG_ROUTER_PLAN_SIGNER_KEY is NOT
+//   (BAG_EXECUTION_ROUTER_ADDRESS_TESTNET=...). BAG_ROUTER_PLAN_SIGNER_KEY is NOT
 //   printed or generated here — that's a private key you manage yourself,
 //   this script only ever sees/uses the planSigner's public ADDRESS.
 // -----------------------------------------------------------------------------
@@ -184,7 +184,7 @@ async function main() {
   console.log('\n--- Deployed & configured ---');
   console.log(`BagExecutionRouter (${chain}): ${routerAddress}`);
   console.log('\nPaste into .env:');
-  console.log(`BAG_EXECUTION_ROUTER_ADDRESS=${routerAddress}`);
+  console.log(`BAG_EXECUTION_ROUTER_ADDRESS_TESTNET=${routerAddress}`);
   console.log('BAG_ROUTER_PLAN_SIGNER_KEY=<the private key for the planSigner address above — never printed by this script>');
   console.log('\nBefore enabling this in production, verify it is bound to the SAME BagFactory the app is configured');
   console.log('with (item 8 — a stale/mismatched factory makes every Bag Router purchase revert with UnknownBag):');

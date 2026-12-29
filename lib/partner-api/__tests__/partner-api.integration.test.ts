@@ -139,7 +139,7 @@ beforeAll(async () => {
   vi.stubEnv('SESSION_SECRET', 'x'.repeat(48));
   vi.stubEnv('APP_ORIGIN', 'https://bag.test');
   vi.stubEnv('LIFI_API_KEY', 'test-key');
-  vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS', SETTLEMENT);
+  vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS_TESTNET', SETTLEMENT);
   vi.stubEnv('REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY', ATTESTOR_KEY);
   vi.stubEnv('BAG_EXECUTION_COMPILER_ENABLED', '');
   db = await createTestDatabase({ mode: 'fresh' });

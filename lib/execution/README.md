@@ -29,7 +29,7 @@ string `true` enables it.
 
 **When `BagRouterProvider` is registered** (`lib/server/purchase-execution.ts`
 → `buildBagRouterProviderConfig()`): only on the compiler path (flag ON), and
-only when `BAG_EXECUTION_ROUTER_ADDRESS` **and** `BAG_ROUTER_PLAN_SIGNER_KEY`
+only when `BAG_EXECUTION_ROUTER_ADDRESS_TESTNET` **and** `BAG_ROUTER_PLAN_SIGNER_KEY`
 are both set **and** the Bag is on `robinhood` with a confirmed on-chain
 deployment (`bag_deployments.on_chain_bag_id`). Missing any of these → the
 provider is simply not registered and the next provider serves the purchase.

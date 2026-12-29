@@ -107,7 +107,7 @@ export async function trackBagRouterTransaction(input: TrackBagRouterTransaction
     return {
       kind: 'FAILED',
       failureCode: 'PROVIDER_ERROR',
-      message: `No RPC endpoint configured for ${input.chain} (${input.chain.toUpperCase()}_RPC_URL or ALCHEMY_API_KEY) — cannot verify this transaction.`,
+      message: `No RPC endpoint configured for ${input.chain} (${input.chain.toUpperCase()}_TESTNET_RPC_URL or ALCHEMY_API_KEY) — cannot verify this transaction.`,
     };
   }
 

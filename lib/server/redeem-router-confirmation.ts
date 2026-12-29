@@ -53,7 +53,7 @@ export class RouterTxVerificationError extends Error {
  *
  * Verification steps, each of which throws `RouterTxVerificationError` on
  * failure rather than silently proceeding:
- *   1. The tx was sent TO the currently-configured `REDEEM_FEE_ROUTER_ADDRESS`.
+ *   1. The tx was sent TO the currently-configured `REDEEM_FEE_ROUTER_ADDRESS_TESTNET`.
  *   2. The tx receipt status is 'success' (a reverted tx is never indexed).
  *   3. The receipt contains a `Redeemed` event.
  *   4. That event's `redemptionId` matches this intent's own deterministic
@@ -69,7 +69,7 @@ export async function verifyAndIndexRouterRedemption(
 ): Promise<void> {
   const routerAddress = DEPLOYED_CONTRACTS.redeemFeeRouter;
   if (!routerAddress) {
-    throw new RouterTxVerificationError('REDEEM_FEE_ROUTER_ADDRESS is not configured — cannot verify a router redemption.');
+    throw new RouterTxVerificationError('REDEEM_FEE_ROUTER_ADDRESS_TESTNET is not configured — cannot verify a router redemption.');
   }
 
   const intentResult = await getRedeemIntentForUser(admin, redeemIntentId, userId);

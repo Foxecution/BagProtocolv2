@@ -97,7 +97,7 @@ describe('StrategyRegistry registration (user-signed)', () => {
       expect(verifyBagJsonCommitment(doc, record).verified).toBe(true);
     }
 
-    vi.stubEnv('STRATEGY_REGISTRY_ADDRESS_ROBINHOOD', registry);
+    vi.stubEnv('STRATEGY_REGISTRY_ADDRESS_ROBINHOOD_TESTNET', registry);
     const status = await getRegistrationStatus(db.client, bag.id, c.session.userId);
     vi.unstubAllEnvs();
     expect(status).toMatchObject({ configured: true, viewerIsCreator: true, registryStrategyId: registryStrategyId(c.session.walletAddress, bag.id), fork: null });
@@ -233,8 +233,8 @@ describe('StrategyCompositions publication (user-signed, after registration)', (
     const v2 = await createBagVersion(db.client, { bagId: bag.id, createdBy: c.session.userId, reason: 'v2', recipe: otherRecipe() });
     if (!v2.ok) throw new Error(JSON.stringify(v2));
     expect((await next(c, bag.id)).prepared).toMatchObject({ kind: 'PUBLISH_VERSIONS', covers: [{ version: 2 }] });
-    vi.stubEnv('STRATEGY_REGISTRY_ADDRESS_ROBINHOOD', registry);
-    vi.stubEnv('STRATEGY_COMPOSITIONS_ADDRESS_ROBINHOOD', compositions);
+    vi.stubEnv('STRATEGY_REGISTRY_ADDRESS_ROBINHOOD_TESTNET', registry);
+    vi.stubEnv('STRATEGY_COMPOSITIONS_ADDRESS_ROBINHOOD_TESTNET', compositions);
     const pending = await getRegistrationStatus(db.client, bag.id, c.session.userId);
     expect(pending).toMatchObject({ compositionsAddress: compositions.toLowerCase(), compositionPending: true });
     expect(pending!.versions.map((v) => [v.version, v.compositionPublished])).toEqual([[1, true], [2, false]]);

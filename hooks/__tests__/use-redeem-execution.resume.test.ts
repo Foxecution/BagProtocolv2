@@ -57,10 +57,10 @@ function feeSaleRoutes(deadline: number, extra: Route[] = []): Route[] {
 describe('useRedeemExecution: declined fee-paying sale', () => {
   beforeEach(() => {
     sweep.mockReset();
-    process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS = '0x' + '5'.repeat(40);
+    process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET = '0x' + '5'.repeat(40);
   });
   afterEach(() => {
-    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS;
+    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET;
     vi.restoreAllMocks();
   });
 

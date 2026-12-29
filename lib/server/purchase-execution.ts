@@ -95,7 +95,7 @@ import type { DefaultProvidersConfig } from '@/lib/execution/registry';
 // Same "no key, never attempted" rule as `LIFI_API_KEY`: this builder
 // returns `undefined` — meaning `bagRouter` is omitted from
 // `DefaultProvidersConfig` entirely, so `BagRouterProvider` is never even
-// registered — unless BOTH `BAG_EXECUTION_ROUTER_ADDRESS` and
+// registered — unless BOTH `BAG_EXECUTION_ROUTER_ADDRESS_TESTNET` and
 // `BAG_ROUTER_PLAN_SIGNER_KEY` are set. A deployment missing either one is
 // byte-for-byte the same as before this wiring existed: LI.FI Composer /
 // sequential only, exactly as `registry.ts`'s own doc requires.

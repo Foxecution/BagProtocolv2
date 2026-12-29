@@ -24,18 +24,18 @@ afterEach(() => {
 
 describe('creator-reward scheduled functions', () => {
   it('skip without calling the route when the vault is not configured', async () => {
-    vi.stubEnv('CREATOR_REWARDS_VAULT_ADDRESS', '');
+    vi.stubEnv('CREATOR_REWARDS_VAULT_ADDRESS_TESTNET', '');
     vi.stubEnv('CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY', '');
     const settle = await settleCreatorRewards();
     expect(settle.status).toBe(200);
-    expect(await settle.text()).toBe('skipped: CREATOR_REWARDS_VAULT_ADDRESS, CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY not set');
+    expect(await settle.text()).toBe('skipped: CREATOR_REWARDS_VAULT_ADDRESS_TESTNET, CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY not set');
     const reconcile = await reconcileCreatorRewards();
-    expect(await reconcile.text()).toBe('skipped: CREATOR_REWARDS_VAULT_ADDRESS not set');
+    expect(await reconcile.text()).toBe('skipped: CREATOR_REWARDS_VAULT_ADDRESS_TESTNET not set');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('settlement also needs the settler key; reconciliation runs with the address alone', async () => {
-    vi.stubEnv('CREATOR_REWARDS_VAULT_ADDRESS', '0x' + '1'.repeat(40));
+    vi.stubEnv('CREATOR_REWARDS_VAULT_ADDRESS_TESTNET', '0x' + '1'.repeat(40));
     vi.stubEnv('CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY', '');
     expect(await (await settleCreatorRewards()).text()).toContain('CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY not set');
     expect(fetchMock).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ describe('creator-reward scheduled functions', () => {
   });
 
   it('call the route with the cron secret when configured', async () => {
-    vi.stubEnv('CREATOR_REWARDS_VAULT_ADDRESS', '0x' + '1'.repeat(40));
+    vi.stubEnv('CREATOR_REWARDS_VAULT_ADDRESS_TESTNET', '0x' + '1'.repeat(40));
     vi.stubEnv('CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY', 'set-in-netlify-only');
     const res = await settleCreatorRewards();
     expect(res.status).toBe(200);

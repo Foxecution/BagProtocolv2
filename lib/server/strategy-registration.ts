@@ -1,3 +1,5 @@
+import { deployedAddress } from '@/lib/config/deployments';
+import { isBagChain } from '@/lib/config/chains';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { decodeEventLog, encodeFunctionData, type Hex, type PublicClient } from 'viem';
 import { BagRecord } from '@/types/basket-protocol';
@@ -80,13 +82,13 @@ export interface RegistrationDeps {
 
 /** The registry for a chain from STRATEGY_REGISTRY_ADDRESS_<CHAIN>; null when not configured (or a placeholder). */
 export function registryAddressFor(chain: string): Hex | null {
-  const v = process.env[`STRATEGY_REGISTRY_ADDRESS_${chain.toUpperCase()}`];
+  const v = isBagChain(chain) ? deployedAddress('strategyRegistry', chain, process.env[`STRATEGY_REGISTRY_ADDRESS_${chain.toUpperCase()}_TESTNET`]) : null;
   return v && ADDRESS_RE.test(v) ? (v.toLowerCase() as Hex) : null;
 }
 
 /** StrategyCompositions for a chain from STRATEGY_COMPOSITIONS_ADDRESS_<CHAIN>; null when not configured. */
 export function compositionsAddressFor(chain: string): Hex | null {
-  const v = process.env[`STRATEGY_COMPOSITIONS_ADDRESS_${chain.toUpperCase()}`];
+  const v = isBagChain(chain) ? deployedAddress('strategyCompositions', chain, process.env[`STRATEGY_COMPOSITIONS_ADDRESS_${chain.toUpperCase()}_TESTNET`]) : null;
   return v && ADDRESS_RE.test(v) ? (v.toLowerCase() as Hex) : null;
 }
 

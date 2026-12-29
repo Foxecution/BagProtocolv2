@@ -36,7 +36,7 @@ import type { PurchaseIntent } from '../types/purchase-intent';
 //   npx tsx scripts/verify-purchase-e2e.ts --latest [--wallet 0x...]
 //
 // Needs Supabase (service role) and an RPC for the bag's chain
-// (ROBINHOOD_RPC_URL or ALCHEMY_API_KEY). A PASS here is evidence from real
+// (ROBINHOOD_TESTNET_RPC_URL or ALCHEMY_API_KEY). A PASS here is evidence from real
 // chain + database state, not a simulation.
 // -----------------------------------------------------------------------------
 
@@ -103,7 +103,7 @@ async function main() {
   if (hashes.length === 0) {
     record('chain', false, 'no transaction hash recorded on any swap step');
   } else if (!chain || !isBagChain(chain) || !hasRpcEndpoint(chain)) {
-    record('chain', null, `no RPC configured for ${chain ?? 'unknown chain'} — set ROBINHOOD_RPC_URL or ALCHEMY_API_KEY`);
+    record('chain', null, `no RPC configured for ${chain ?? 'unknown chain'} — set ROBINHOOD_TESTNET_RPC_URL or ALCHEMY_API_KEY`);
   } else {
     const client = getChainPublicClient(chain);
     for (const hash of hashes) {

@@ -6,7 +6,7 @@ import {
   ROBINHOOD_CHAIN_ID,
   ROBINHOOD_REWARD_TOKEN,
   DEPLOYED_CONTRACTS,
-  assertRobinhoodChainMainnetLike,
+  assertRobinhoodChainTestnet,
 } from '@/lib/config/robinhood-chain';
 import { VaultChainClient } from '@/lib/server/creator-rewards-settlement';
 import { VaultReadClient } from '@/lib/server/creator-rewards-reconciliation';
@@ -81,7 +81,7 @@ const robinhoodChain = BAG_CHAINS.robinhood.viemChain;
 function requireVaultAddress(): `0x${string}` {
   const address = DEPLOYED_CONTRACTS.creatorRewardsVault;
   if (!address) {
-    throw new Error('CREATOR_REWARDS_VAULT_ADDRESS is not set — CreatorRewardsVault has not been deployed/configured yet.');
+    throw new Error('CREATOR_REWARDS_VAULT_ADDRESS_TESTNET is not set — CreatorRewardsVault has not been deployed/configured yet.');
   }
   return address;
 }
@@ -102,7 +102,7 @@ function requireVaultAddress(): `0x${string}` {
  * that string match (and this comment) is the thing to update together.
  */
 export function createVaultChainClient(): VaultChainClient {
-  assertRobinhoodChainMainnetLike(ROBINHOOD_CHAIN_ID);
+  assertRobinhoodChainTestnet(ROBINHOOD_CHAIN_ID);
   const privateKey = process.env.CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY;
   if (!privateKey) {
     throw new Error('CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY is not set — cannot sign settlement transactions.');
@@ -150,7 +150,7 @@ export function createVaultChainClient(): VaultChainClient {
  * here is a plain `eth_call`.
  */
 export function createVaultReadClient(): VaultReadClient {
-  assertRobinhoodChainMainnetLike(ROBINHOOD_CHAIN_ID);
+  assertRobinhoodChainTestnet(ROBINHOOD_CHAIN_ID);
   const publicClient = getChainPublicClient('robinhood');
   const vaultAddress = requireVaultAddress();
 

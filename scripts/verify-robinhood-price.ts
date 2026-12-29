@@ -3,7 +3,7 @@
  * Read-only: no key, no transaction. Run where the Robinhood RPC is reachable:
  *
  *   ROBINHOOD_PRICE_POOLS='{"0x<asset>":"0x<pool>"}' \
- *   RPC_URL_ROBINHOOD=https://rpc.mainnet.chain.robinhood.com \
+ *   RPC_URL_ROBINHOOD_TESTNET=https://rpc.mainnet.chain.robinhood.com \
  *   npx tsx scripts/verify-robinhood-price.ts
  *
  * Prints, per configured asset, the TWAP price and its source/timestamp — or
@@ -11,11 +11,11 @@
  */
 import './load-env';
 import { createPublicClient, http } from 'viem';
-import { ROBINHOOD_CHAIN_ID, ROBINHOOD_REWARD_TOKEN, ROBINHOOD_RPC_URL, UNISWAP_V3_FACTORY_ADDRESS } from '../lib/config/robinhood-chain';
+import { ROBINHOOD_CHAIN_ID, ROBINHOOD_REWARD_TOKEN, ROBINHOOD_TESTNET_RPC_URL, UNISWAP_V3_FACTORY_ADDRESS } from '../lib/config/robinhood-chain';
 import { parseRobinhoodPricePools, RobinhoodTwapPriceProvider } from '../lib/domain/basket-protocol/pricing/robinhood-twap-provider';
 
 async function main() {
-  const rpcUrl = process.env.RPC_URL_ROBINHOOD || ROBINHOOD_RPC_URL;
+  const rpcUrl = process.env.RPC_URL_ROBINHOOD_TESTNET || ROBINHOOD_TESTNET_RPC_URL;
   const pools = parseRobinhoodPricePools(process.env.ROBINHOOD_PRICE_POOLS);
   const client = createPublicClient({ transport: http(rpcUrl) });
   const chainId = await client.getChainId().catch((e) => {

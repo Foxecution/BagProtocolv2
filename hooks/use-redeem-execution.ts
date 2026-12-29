@@ -19,7 +19,7 @@ import { describeWalletError } from '@/lib/blockchain/wallet-error';
 //
 // V11 — `start()` now prefers the RedeemFeeRouter execution path (server-
 // attested fee, one atomic on-chain redeem() call, real enforced creator
-// fee) whenever NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS is configured. Per
+// fee) whenever NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET is configured. Per
 // the V11 brief's explicit P0 requirement ("LI.FI redemption başarılı ama
 // Vault fee settlement yok — imkânsız olmalı"): once the router is
 // configured, the legacy LI.FI path (`runLegacyLiFiFlow`) is NEVER reached
@@ -32,7 +32,7 @@ import { describeWalletError } from '@/lib/blockchain/wallet-error';
 // when the wallet supports EIP-5792) instead of one LI.FI route per asset.
 //
 // A Bag with a performance fee is refused by `/execute` (FEE_ROUTER_REQUIRED):
-// when RedeemSettlement is configured (NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS),
+// when RedeemSettlement is configured (NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET),
 // the sale goes through the two-phase settlement attestation instead
 // (settlement-quote → settlement-attest), and the wallet signs the ONE
 // Composer transaction it returns — swaps, push to RedeemSettlement,
@@ -41,12 +41,12 @@ import { describeWalletError } from '@/lib/blockchain/wallet-error';
 // -----------------------------------------------------------------------------
 
 function getConfiguredRedeemFeeRouterAddress(): `0x${string}` | null {
-  const raw = process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS;
+  const raw = process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET;
   return raw ? (raw as `0x${string}`) : null;
 }
 
 function isRedeemSettlementConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS);
+  return Boolean(process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET);
 }
 
 /** `partial`: some legs sold and some failed (A4) — never reported as a completed sale. */

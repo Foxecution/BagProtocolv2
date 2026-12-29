@@ -12,9 +12,9 @@ const A = (n: string) => `0x${n.repeat(40)}`;
 afterEach(() => vi.unstubAllEnvs());
 
 function env(o: { settlement?: boolean; router?: boolean; vault?: boolean }) {
-  vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS', o.settlement ? A('5') : '');
-  vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS', o.router ? A('6') : '');
-  vi.stubEnv('CREATOR_REWARDS_VAULT_ADDRESS', o.vault ? A('7') : '');
+  vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS_TESTNET', o.settlement ? A('5') : '');
+  vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS_TESTNET', o.router ? A('6') : '');
+  vi.stubEnv('CREATOR_REWARDS_VAULT_ADDRESS_TESTNET', o.vault ? A('7') : '');
   vi.stubEnv('REDEEM_FEE_ATTESTOR_PRIVATE_KEY', `0x${'11'.repeat(32)}`);
 }
 

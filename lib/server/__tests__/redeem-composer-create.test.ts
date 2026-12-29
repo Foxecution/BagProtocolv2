@@ -73,7 +73,7 @@ const create = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('LIFI_API_KEY', 'k');
-  vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS', '');
+  vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS_TESTNET', '');
   bagMock.mockResolvedValue({ id: 'bag_1', chain: 'robinhood', creatorId: 'creator', performanceFeeBpsLocked: null });
   versionMock.mockResolvedValue({ recipe: { performanceFeeBps: 0 } });
   composerMock.mockResolvedValue({ steps: COMPOSER_STEPS, composerTransaction: COMPOSER_TX });
@@ -105,7 +105,7 @@ describe('createRedeemIntentForUser — one-transaction sale', () => {
   });
 
   it('a configured RedeemFeeRouter does not stop a free sale from being one transaction (it only settles fees)', async () => {
-    vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS', '0x00000000000000000000000000000000000000ff');
+    vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS_TESTNET', '0x00000000000000000000000000000000000000ff');
     await create();
     expect(composerMock).toHaveBeenCalledTimes(1);
     expect(sequentialMock).not.toHaveBeenCalled();
@@ -138,7 +138,7 @@ describe('createRedeemIntentForUser — one-transaction sale', () => {
 describe('createRedeemIntentForUser — on BAG’s own engine', () => {
   beforeEach(() => {
     vi.stubEnv('LIFI_API_KEY', '');
-    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD', '0x00000000000000000000000000000000000c0de0');
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', '0x00000000000000000000000000000000000c0de0');
     holdings = [holding(MSFT), holding(THIN)];
     unsellableMock.mockResolvedValue([]);
   });

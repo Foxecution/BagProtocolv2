@@ -1,6 +1,7 @@
 import { ChainId } from '@/types/basket-protocol';
-import { mainnet } from 'viem/chains';
+import type { Chain } from 'viem';
 import { BAG_CHAINS, BAG_CHAINS_LIST } from '@/lib/config/chains';
+import { deployedAddress } from '@/lib/config/deployments';
 import { resolveRpcEndpoints } from '@/lib/blockchain/rpc/endpoints';
 
 // -----------------------------------------------------------------------------
@@ -37,16 +38,16 @@ function isEvmChain(chain: ChainId): chain is EvmChainId {
 
 // Chain objects come from the central chain configuration (lib/config/chains.ts).
 const VIEM_CHAIN_BY_ID = Object.fromEntries(
-  EVM_CHAINS.map((c) => [c, BAG_CHAINS[c].viemChain as unknown as typeof mainnet])
-) as Record<EvmChainId, typeof mainnet>;
+  EVM_CHAINS.map((c) => [c, BAG_CHAINS[c].viemChain])
+) as Record<EvmChainId, Chain>;
 
 function envKey(chain: EvmChainId): string {
-  return chain.toUpperCase();
+  return `${chain.toUpperCase()}_TESTNET`;
 }
 
 export interface EvmChainConfig {
   chain: EvmChainId;
-  viemChain: typeof mainnet;
+  viemChain: Chain;
   rpcUrl: string;
   factoryAddress: `0x${string}`;
   explorerUrl?: string;
@@ -77,15 +78,15 @@ const FACTORY_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 export class ChainNotConfiguredError extends Error {
   constructor(chain: ChainId) {
     super(
-      `No EVM deployment config for chain "${chain}". Set an RPC (${chain.toUpperCase()}_RPC_URL or ALCHEMY_API_KEY) and ` +
-        `FACTORY_ADDRESS_${chain.toUpperCase()} (see .env.example) before deploying to it.`
+      `No EVM deployment config for chain "${chain}". Set an RPC (${chain.toUpperCase()}_TESTNET_RPC_URL or ALCHEMY_API_KEY) and ` +
+        `FACTORY_ADDRESS_${chain.toUpperCase()}_TESTNET (see .env.example) before deploying to it.`
     );
     this.name = 'ChainNotConfiguredError';
   }
 }
 
 /** Just the `viemChain` for an EVM chain, with no requirement that RPC_URL/FACTORY_ADDRESS be configured yet — for deploy scripts (which are establishing that config, not consuming it) and anything else that needs "what chain object is this" without needing a full `EvmChainConfig`. */
-export function getViemChainFor(chain: ChainId): typeof mainnet {
+export function getViemChainFor(chain: ChainId): Chain {
   if (!isEvmChain(chain)) {
     throw new ChainNotConfiguredError(chain);
   }
@@ -110,11 +111,10 @@ export function getEvmChainConfig(chain: ChainId): EvmChainConfig {
   }
   const key = envKey(chain);
   // First endpoint of the resilient RPC layer's list (explicit URL, else
-  // Alchemy from ALCHEMY_API_KEY, else the operator's public RPC where one
-  // exists — Ethereum has none). Server reads go through
+  // Alchemy from ALCHEMY_API_KEY, else the operator's public RPC). Server reads go through
   // lib/blockchain/rpc/clients.ts, which also fails over past this URL.
   const rpcUrl = resolveRpcEndpoints(chain)[0]?.url;
-  const factoryAddress = process.env[`FACTORY_ADDRESS_${key}`];
+  const factoryAddress = deployedAddress('factory', chain, process.env[`FACTORY_ADDRESS_${key}`]);
   if (!rpcUrl || !factoryAddress) {
     throw new ChainNotConfiguredError(chain);
   }
