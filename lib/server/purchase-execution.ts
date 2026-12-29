@@ -344,7 +344,7 @@ export interface CreatePurchaseIntentParams {
  * PurchaseIntent") and must keep working even while the user already has a
  * READY intent open from a previous comparison pass.
  */
-interface PreparedBagPurchaseContext {
+export interface PreparedBagPurchaseContext {
   bag: BagRecord;
   version: BagVersionRecord;
   outputIdentityKeys: Set<string>;
@@ -376,7 +376,7 @@ async function findUnroutableAssets(recipe: BasketRecipe, input: AssetIdentity):
   return targets.filter((_, i) => statuses[i] === 'NO_ROUTE').map((a) => ({ chain: a.chain, address: a.address }));
 }
 
-async function prepareBagPurchaseContext(
+export async function prepareBagPurchaseContext(
   admin: SupabaseClient,
   bagId: string,
   inputAssetId: string,
