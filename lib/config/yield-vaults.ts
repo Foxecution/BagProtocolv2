@@ -17,6 +17,8 @@ export interface YieldVault {
   asset: { address: `0x${string}`; symbol: string; decimals: number };
   /** Decimals of the vault SHARE token (not of the asset). */
   shareDecimals: number;
+  /** A block no later than the vault's first event: where a search of its history starts. */
+  fromBlock: number;
   protocol: string;
   curator: string;
   url: string;
@@ -31,6 +33,7 @@ export const YIELD_VAULTS: readonly YieldVault[] = [
     name: 'Steakhouse Prime USDC',
     asset: { address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', symbol: 'USDC', decimals: 6 },
     shareDecimals: 18,
+    fromBlock: 37_404_640,
     protocol: 'Morpho',
     curator: 'Steakhouse Financial',
     url: 'https://app.morpho.org/base/vault/0xbeef0e0834849aCC03f0089F01f4F1Eeb06873C9/steakhouse-prime-usdc',
@@ -42,6 +45,7 @@ export const YIELD_VAULTS: readonly YieldVault[] = [
     name: 'Steakhouse USDG',
     asset: { address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', symbol: 'USDG', decimals: 6 },
     shareDecimals: 18,
+    fromBlock: 22_721,
     protocol: 'Morpho',
     curator: 'Steakhouse Financial',
     url: 'https://app.morpho.org/robinhood-chain/vault/0xBeEff033F34C046626B8D0A041844C5d1A5409dd/steakhouse-usdg',
