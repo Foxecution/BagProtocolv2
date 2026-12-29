@@ -181,7 +181,7 @@ async function main() {
     owner, recipient: recipientAddr, inputToken: usdg, allowedCaller: keeperAddr,
     bag: { bagId, bagVersion: 1n, compositionHash: comp, definitionHash: keccak256(toHex('soak-definition')), strategyId: zeroHash, strategyVersion: 0 },
     assets: assetsBase.map((a, i) => ({ ...a, maxPriceRaw: (ceilings[i] * ceilingFactor) / ceilingDiv, priceFeed: DCA_NO_FEED })),
-    schedule: { amountPerRun: 10_000_000n, totalBudget: 10_000_000n * 40n, maxRuns: 40, startsAt, periodSeconds: PERIOD, expiresAt: startsAt + 40n * PERIOD },
+    schedule: { amountPerRun: 10_000_000n, totalBudget: 10_000_000n * 40n, maxRuns: 40, startsAt, periodSeconds: PERIOD, expiresAt: startsAt + 40n * PERIOD, minValueBps: 0 },
     route: { adapter, swapRouter: router }, guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce,
   });

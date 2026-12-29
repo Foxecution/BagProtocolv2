@@ -41,7 +41,7 @@ export function makeAuth(nonce = B(1)): DcaAuthorization {
     allowedCaller: KEEPER,
     bag: { bagId: `0x${'ab'.repeat(32)}`, bagVersion: B(1), compositionHash: dcaCompositionHash('robinhood', assets), definitionHash: `0x${'cd'.repeat(32)}`, strategyId: `0x${'00'.repeat(32)}`, strategyVersion: 0 },
     assets,
-    schedule: { amountPerRun: B(10_000_000), totalBudget: B(50_000_000), maxRuns: 5, startsAt: START, periodSeconds: DAY, expiresAt: START + B(5) * DAY },
+    schedule: { amountPerRun: B(10_000_000), totalBudget: B(50_000_000), maxRuns: 5, startsAt: START, periodSeconds: DAY, expiresAt: START + B(5) * DAY, minValueBps: 0 },
     route: { adapter: '0x00000000000000000000000000000000000000ad', swapRouter: '0xcaf681a66d020601342297493863e78c959e5cb2' },
     guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce,

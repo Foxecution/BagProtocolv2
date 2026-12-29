@@ -5,6 +5,7 @@ import {
   dcaAuthorizationTypedData,
   dcaLegAmounts,
   dcaRunDue,
+  dcaRunValue,
   dcaWindowAt,
   verifyDcaReceipt,
   type DcaAuthorization,
@@ -407,6 +408,15 @@ export class DcaKeeper {
       this.set(job, 'DUE', 'too close to the window boundary; next window', windowEnd);
       return nowMs + Number(windowEnd - t) * 1000 + 1_000;
     }
+    const waitForPrice = (p: { reason: 'WAITING_PRICE' | 'NO_ROUTE'; detail: string }) => {
+      // WAITING_PRICE: the market is above the owner's FIXED ceiling or price. The window is lost if it stays there.
+      this.set(job, p.reason, p.detail);
+      this.block(job, window, p.reason, p.detail);
+      return nowMs + this.o.retryMs;
+    };
+    // A plan that waits for a price looks at the price first: beforeRun must not move money for a run that is not coming.
+    let plan = auth.schedule.minValueBps > 0 ? await planRun(chain, job.deployment.executor, auth, this.o.slippageBps) : null;
+    if (plan && !plan.ok) return waitForPrice(plan);
     const gross = auth.schedule.amountPerRun;
     let funds = await chain.ownerFunds(auth, job.deployment.executor);
     if (funds.balance < gross && this.o.beforeRun) {
@@ -422,13 +432,8 @@ export class DcaKeeper {
       this.block(job, window, 'FUNDING_SHORTAGE', job.stateDetail);
       return nowMs + this.o.retryMs;
     }
-    const plan = await planRun(chain, job.deployment.executor, auth, this.o.slippageBps);
-    if (!plan.ok) {
-      // WAITING_PRICE: the market is above the owner's FIXED ceiling. The window is lost if it stays there.
-      this.set(job, plan.reason, plan.detail);
-      this.block(job, window, plan.reason, plan.detail);
-      return nowMs + this.o.retryMs;
-    }
+    plan ??= await planRun(chain, job.deployment.executor, auth, this.o.slippageBps);
+    if (!plan.ok) return waitForPrice(plan);
     const call: ExecuteCall = {
       authorization: auth,
       run: { authorizationId: job.id, window, deadline: t + this.o.deadlineSeconds, routes: plan.routes, minOutFloors: plan.floors },
@@ -513,5 +518,8 @@ export async function planRun(chain: Pick<KeeperChain, 'bestRoute' | 'currentMin
     floors.push(floor > mins[i] ? floor : mins[i]);
     quotes.push(best.amountOut);
   }
+  // An owner who asked for a price: the basket as a whole must be as cheap as signed, judged as the executor will.
+  const { value, required } = dcaRunValue(auth, quotes);
+  if (value < required) return { ok: false, reason: 'WAITING_PRICE', detail: `the basket costs ${(Number(((required - value) * BigInt(1000)) / (value || ONE) + ONE) / 10).toFixed(1)}% more than your target` };
   return { ok: true, routes, floors, quotes };
 }

@@ -123,7 +123,8 @@ beforeAll(async () => {
     routesFor: () => async (tokenIn, tokenOut, amountIn) => {
       const [i, o] = [tokenIn.toLowerCase(), tokenOut.toLowerCase()];
       const dec = (t: string) => big(10) ** big(t === c.usdg.address.toLowerCase() ? 6 : 18);
-      const out = (amountIn * usdPrice[i] * dec(o)) / (usdPrice[o] * dec(i));
+      const price = i === c.usdg.address.toLowerCase() ? market : big(100);
+      const out = (big(100) * amountIn * usdPrice[i] * dec(o)) / (price * usdPrice[o] * dec(i));
       return { routeData: encodeAbiParameters([{ type: 'uint256' }], [big(3000)]), amountOut: i === c.usdg.address.toLowerCase() && !rebalancing ? out : (out * big(9990)) / big(10_000) };
     },
     nativeUsd: async () => big(1) * E18,
@@ -133,6 +134,8 @@ beforeAll(async () => {
   clock = await time();
 });
 let rebalancing = false;
+/** What the assets cost now, in percent of their price at the start. */
+let market = BigInt(100);
 let clock = 0;
 afterAll(async () => {
   await db?.drop();
@@ -143,7 +146,7 @@ describe('automatic buying', () => {
   let planId: Hex;
 
   it('refuses limits BAG does not offer, terms that were changed, and a signature by someone else', async () => {
-    await expect(preparePlan(deps, session(), bagId, 'DCA', { ...input, amountPerRun: '1' })).rejects.toThrow(/smallest automatic purchase/);
+    await expect(preparePlan(deps, session(), bagId, 'DCA', { ...input, amountPerRun: '0.5' })).rejects.toThrow(/smallest automatic purchase/);
     await expect(preparePlan(deps, session(), bagId, 'DCA', { ...input, runs: 4000 })).rejects.toThrow(/number of purchases/);
     const p = await preparePlan(deps, session(), bagId, 'DCA', input);
     expect(p.approvals).toEqual([{ token: c.usdg.address, symbol: 'USDG', spender: c.executor.address.toLowerCase(), amountRaw: USDG(300) }]);
@@ -219,6 +222,54 @@ describe('automatic buying', () => {
     expect((await pass()).booked).toBe(1);
     expect((await holdings()).nvda).toBeGreaterThan(before.nvda);
     expect(await store.get(plan.id)).toMatchObject({ state: 'COMPLETED', active: false });
+  });
+
+  it('a plan by price waits, buys once the Bag is cheap enough, and waits again when it is not', async () => {
+    const setMarket = async (percent: number) => {
+      market = big(percent);
+      await c.router.write.setRate([c.nvda.address, E18, USDG(2 * percent)]);
+      await c.router.write.setRate([c.tsla.address, E18, USDG(4 * percent)]);
+      feedUsd[0] = 2 * percent;
+      feedUsd[1] = 4 * percent;
+      await later(60);
+    };
+    clock = await time();
+    const byPrice = { amountPerRun: '50', runs: 2, period: 'DAILY', priceDropPercent: 10, days: 60 };
+    await expect(preparePlan(deps, session(), bagId, 'DCA', { ...byPrice, priceDropPercent: 95 })).rejects.toThrow(/price drop/);
+    await expect(preparePlan(deps, session(), bagId, 'DCA', { ...byPrice, days: 1 })).rejects.toThrow(/number of purchases/);
+    await expect(preparePlan(deps, session(), bagId, 'DCA', { ...byPrice, days: 400 })).rejects.toThrow(/number of days/);
+    const prepared = await preparePlan(deps, session(), bagId, 'DCA', byPrice);
+    expect(prepared.summary).toMatchObject({ perRun: '50', total: '100', dropBps: 1000, targetCost: '45' });
+    const { authorization, signature } = await sign(prepared);
+    const longer = { ...(authorization as any), schedule: { ...(authorization as any).schedule, expiresAt: big(clock + 400 * DAY) } };
+    await expect(submitPlan(deps, session(), bagId, 'DCA', longer, signature)).rejects.toThrow(/not ones BAG offers/);
+    const plan = await submitPlan(deps, session(), bagId, 'DCA', authorization, signature);
+    const start = (await wallet()).usdg;
+
+    await later(60);
+    await pass();
+    expect(await store.get(plan.id)).toMatchObject({ state: 'WAITING_PRICE', active: true, detail: 'the basket costs 11.2% more than your target' });
+    await expect(runPlanNow(deps, session(), bagId, plan.id)).rejects.toThrow(/more than your target/); // the owner's own run is held to it too
+    await setMarket(92);
+    await pass();
+    expect((await wallet()).usdg).toBe(start);
+
+    await later(12 * DAY);
+    await setMarket(89);
+    expect(await pass()).toMatchObject({ problems: [] });
+    expect((await wallet()).usdg).toBe(start - USDG(50));
+    await mine(70);
+    await later(60);
+    expect((await pass()).booked).toBe(1);
+    expect((await wallet()).usdg).toBe(start - USDG(50)); // still cheap, but one purchase a day
+    expect(await planView(deps, (await store.get(plan.id))!)).toMatchObject({ runs: 1, missed: [], terms: { dropBps: 1000, targetCost: '45' } });
+
+    await setMarket(100);
+    await later(2 * DAY);
+    await pass();
+    expect((await wallet()).usdg).toBe(start - USDG(50));
+    const { revoke } = await stopPlan(deps, session(), bagId, plan.id);
+    await c.owner.sendTransaction({ to: revoke.to, data: revoke.data });
   });
 });
 

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { encodeFunctionData, erc20Abi, parseUnits, type Hex } from 'viem';
 import { BagSdkError } from '@/packages/bag-sdk/src/errors';
 import { splitByWeight } from '@/packages/bag-sdk/src/split';
-import { buildDcaAuthorization, dcaAuthorizationId, DCA_EXECUTOR_ABI, dcaRegisteredAssets, type DcaAuthorization } from '@/packages/bag-sdk/src/dca';
+import { buildDcaAuthorization, dcaAuthorizationId, DCA_EXECUTOR_ABI, dcaRegisteredAssets, dcaValueCondition, type DcaAuthorization } from '@/packages/bag-sdk/src/dca';
 import { buildRebalanceAuthorization, REBALANCE_EXECUTOR_ABI, rebalanceAuthorizationId, rebalancePosition, type RebalanceAuthorization } from '@/packages/bag-sdk/src/rebalance';
 import { getBagById } from '@/lib/server/bag-repo';
 import { getDeployment } from '@/lib/server/bag-deployment-repo';
@@ -35,8 +35,12 @@ export interface DcaInput {
   amountPerRun: string;
   runs: number;
   period: Period;
-  /** A purchase is skipped when any asset costs more than this above today's price. */
-  priceLimitPercent: number;
+  /** Buying on a calendar: a purchase is skipped when any asset costs more than this above today's price. */
+  priceLimitPercent?: number;
+  /** Buying at a price: only when the Bag as a whole costs this much less than today, at most once per `period`. */
+  priceDropPercent?: number;
+  /** Buying at a price: how long to wait for it. */
+  days?: number;
 }
 
 export interface RebalanceInput {
@@ -51,7 +55,9 @@ export interface RebalanceInput {
 
 const DAY = 86_400;
 const MAX_DAYS = 366;
-const MIN_RUN_AMOUNT = 5;
+const MIN_RUN_AMOUNT = 1;
+/** Buying at a price: no single asset may cost more than this above its price when the plan was made. */
+const PRICE_PLAN_LIMIT_BPS = 2_000;
 /** Against each Chainlink feed: the most a purchase may deliver below the feed's value. */
 const GUARD_BPS = 300;
 const BPS = BigInt(10_000);
@@ -120,6 +126,8 @@ interface DcaTerms {
   startsAt: bigint;
   maxPriceRaw: Record<string, bigint>;
   nonce: bigint;
+  /** Only a plan that waits for a price has these. */
+  condition?: { minValueBps: number; expiresAt: bigint };
 }
 
 function dcaAuthorization(c: AutomationContext, t: DcaTerms): DcaAuthorization {
@@ -128,7 +136,7 @@ function dcaAuthorization(c: AutomationContext, t: DcaTerms): DcaAuthorization {
     buildDcaAuthorization({
       bag: c.bag as never, owner: c.owner, inputToken: stable.address, inputTokenDecimals: stable.decimals, allowedCaller: keeper, registry: c.registry,
       amountPerRunRaw: t.amountPerRun, runs: t.runs, totalBudgetRaw: t.amountPerRun * BigInt(t.runs), startsAt: t.startsAt, periodSeconds: t.periodSeconds,
-      maxPriceRaw: t.maxPriceRaw, route: c.facts, priceFeeds: { feeds, maxDeviationBps: GUARD_BPS, maxAgeSeconds: FEED_MAX_AGE_SECONDS }, nonce: t.nonce,
+      maxPriceRaw: t.maxPriceRaw, route: c.facts, priceFeeds: { feeds, maxDeviationBps: GUARD_BPS, maxAgeSeconds: FEED_MAX_AGE_SECONDS }, nonce: t.nonce, ...t.condition,
     }),
   );
 }
@@ -140,31 +148,42 @@ export async function prepareDca(c: AutomationContext, input: DcaInput, nowSecon
   const amountPerRun = amount(input.amountPerRun, stable.decimals, 'The amount per purchase');
   if (amountPerRun < parseUnits(String(MIN_RUN_AMOUNT), stable.decimals)) refuse(`The smallest automatic purchase is ${MIN_RUN_AMOUNT} ${stable.symbol}.`, 400);
   const period = PERIODS[input.period] ?? refuse('Choose how often to buy.', 400);
-  const runs = integer(input.runs, 1, Math.floor((MAX_DAYS * DAY) / period), 'The number of purchases');
-  const limitBps = BigInt(percentBps(input.priceLimitPercent, 1, 100, 'The price limit'));
+  const dropBps = input.priceDropPercent === undefined ? null : percentBps(input.priceDropPercent, 1, 90, 'The price drop');
+  const days = dropBps === null ? MAX_DAYS : integer(input.days, 1, MAX_DAYS, 'The number of days');
+  const runs = integer(input.runs, 1, Math.max(1, Math.floor((days * DAY) / period)), 'The number of purchases');
+  const limitBps = BigInt(dropBps === null ? percentBps(input.priceLimitPercent, 1, 100, 'The price limit') : PRICE_PLAN_LIMIT_BPS);
   const routes = c.chain.routesFor(c.facts.swapRouter) ?? refuse('No route search is available for this network.', 503);
   // The price limit starts from what this purchase would really pay now, pool fees included.
   const legs = splitByWeight(amountPerRun, { assets: c.assets.map((a) => ({ chain: chain as 'robinhood', address: a.asset, decimals: a.decimals, weightBps: a.weightBps })) });
   const maxPriceRaw: Record<string, bigint> = {};
-  await Promise.all(
+  const quotes = await Promise.all(
     c.assets.map(async (a) => {
       const leg = legs.get(`${chain}:${a.asset.toLowerCase()}`)!;
       const quote = await routes(stable.address, a.asset, leg);
       if (!quote || quote.amountOut === BigInt(0)) return refuse(`${a.symbol} cannot be bought for this amount right now.`);
       maxPriceRaw[a.asset] = (leg * BigInt(10) ** BigInt(a.decimals) * (BPS + limitBps)) / (quote.amountOut * BPS) + BigInt(1);
+      return quote.amountOut;
     }),
   );
-  return dcaAuthorization(c, { amountPerRun, runs, periodSeconds: BigInt(period), startsAt: BigInt(nowSeconds), maxPriceRaw, nonce: newNonce() });
+  const condition = dropBps === null ? undefined : {
+    minValueBps: sdk(() => dcaValueCondition(c.assets.map((a) => ({ decimals: a.decimals, maxPriceRaw: maxPriceRaw[a.asset] })), amountPerRun, quotes, dropBps)),
+    expiresAt: BigInt(nowSeconds + days * DAY),
+  };
+  return dcaAuthorization(c, { amountPerRun, runs, periodSeconds: BigInt(period), startsAt: BigInt(nowSeconds), maxPriceRaw, nonce: newNonce(), condition });
 }
+
+/** How much cheaper than at signing a price plan waits for, or null for a calendar plan. */
+export const priceDropBps = (minValueBps: number): number | null => (minValueBps === 0 ? null : Math.round((1 - (10_000 + PRICE_PLAN_LIMIT_BPS) / minValueBps) * 1_000) * 10);
 
 /** Rebuilds the submitted terms from this server's own facts: anything the owner was not shown makes the id differ. */
 export function checkSubmittedDca(c: AutomationContext, a: DcaAuthorization, nowSeconds: number): DcaAuthorization {
   const s = a.schedule;
-  if (!(Object.values(PERIODS) as number[]).includes(Number(s.periodSeconds)) || Number(s.periodSeconds) * s.maxRuns > MAX_DAYS * DAY) refuse('These terms are not ones BAG offers.', 400);
+  if (!(Object.values(PERIODS) as number[]).includes(Number(s.periodSeconds)) || (s.minValueBps > 0 ? s.expiresAt - s.startsAt : s.periodSeconds * BigInt(s.maxRuns)) > BigInt(MAX_DAYS * DAY)) refuse('These terms are not ones BAG offers.', 400);
   fresh(s.startsAt, nowSeconds);
   const rebuilt = dcaAuthorization(c, {
     amountPerRun: s.amountPerRun, runs: s.maxRuns, periodSeconds: s.periodSeconds, startsAt: s.startsAt, nonce: a.nonce,
     maxPriceRaw: Object.fromEntries(a.assets.map((x) => [x.asset, x.maxPriceRaw])),
+    condition: s.minValueBps > 0 ? { minValueBps: s.minValueBps, expiresAt: s.expiresAt } : undefined,
   });
   const d = { chainId: c.chain.config.chainId, executor: c.executor };
   if (dcaAuthorizationId(rebuilt, d) !== dcaAuthorizationId(a, d)) refuse('These terms are not the ones BAG prepared. Start again.', 400);

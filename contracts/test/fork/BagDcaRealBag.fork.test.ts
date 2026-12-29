@@ -169,7 +169,7 @@ describe('BagDcaExecutor on a Robinhood Chain fork (REAL BagFactory, BAGs and St
           owner: owner.account.address, recipient: recipient.account.address, inputToken: A.USDG, allowedCaller: keeper.account.address,
           bag: { bagId: b.bagId, bagVersion: b.version, compositionHash: b.compositionHash, definitionHash: s?.definitionHash ?? keccak256(toHex(`definition:${b.uuid}`)), strategyId: s?.id ?? zeroHash, strategyVersion: s?.version ?? 0 },
           assets: assets.map(({ fee: _f, ...a }) => a),
-          schedule: { amountPerRun: perRun, totalBudget: perRun * 3n, maxRuns: 3, startsAt: t0 - 10n, periodSeconds: 86_400n, expiresAt: t0 + 3n * 86_400n },
+          schedule: { amountPerRun: perRun, totalBudget: perRun * 3n, maxRuns: 3, startsAt: t0 - 10n, periodSeconds: 86_400n, expiresAt: t0 + 3n * 86_400n, minValueBps: 0 },
           route: { adapter: adapter.address, swapRouter: A.SWAP_ROUTER02 }, guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
           nonce: over.nonce ?? 1n,
         },

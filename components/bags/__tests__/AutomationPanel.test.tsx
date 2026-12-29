@@ -18,7 +18,7 @@ import { AutomationPanel } from '../AutomationPanel';
 
 const ID = `0x${'a'.repeat(64)}`;
 const available = { dca: true, rebalance: false, chainId: 84532, symbol: 'USDC' };
-const terms = { perRun: '50', total: '600', symbol: 'USDC', runs: 12, periodSeconds: 604800, startsAt: 1_800_000_000, expiresAt: 1_807_000_000 };
+const terms = { perRun: '50', total: '600', symbol: 'USDC', runs: 12, periodSeconds: 604800, startsAt: 1_800_000_000, expiresAt: 1_807_000_000, dropBps: null, targetCost: null };
 const plan = { kind: 'DCA', id: ID, state: 'DONE_THIS_WINDOW', detail: null, active: true, revoked: null, createdAt: 'x', executor: '0xe', terms, runs: 3, spent: '150', nextAt: null, history: [], missed: [] };
 const prepared = {
   kind: 'DCA', id: ID, authorization: { budget: BigInt(600_000_000) }, typedData: { domain: {}, types: {}, primaryType: 'DcaAuthorization', message: {} },
@@ -71,6 +71,25 @@ describe('AutomationPanel', () => {
     expect(box.textContent).toMatch(/never an unlimited amount/);
     expect(box.textContent).toMatch(/not been audited/);
     expect(steps).toEqual([]);
+  });
+
+  it('buying by price: asks for the drop and the time, and says what it waits for', async () => {
+    answers['/prepare'] = { ...prepared, summary: { ...prepared.summary, dropBps: 1000, targetCost: '45' } };
+    render(<AutomationPanel bagId="b1" />);
+    fireEvent.click(await screen.findByText('Set up'));
+    fireEvent.click(screen.getByText('By price'));
+    fireEvent.click(screen.getByText('Review'));
+    const box = await screen.findByTestId('automation-review');
+    expect(posts[0].body.limits).toEqual({ amountPerRun: '50', runs: 12, period: 'WEEKLY', priceDropPercent: 10, days: 90 });
+    expect(box.textContent).toMatch(/when what 50 USDC buys now costs 45 USDC or less \(10% cheaper/);
+    expect(box.textContent).toMatch(/one every 7 days/);
+  });
+
+  it('a plan by price shows how far the price is from its target', async () => {
+    plans = [{ ...plan, state: 'WAITING_PRICE', detail: 'the basket costs 11.2% more than your target', terms: { ...terms, dropBps: 1000, targetCost: '45' } }];
+    render(<AutomationPanel bagId="b1" />);
+    expect((await screen.findByTestId('automation-state')).textContent).toBe('Waiting: the basket costs 11.2% more than your target');
+    expect(screen.getByText(/costs 45 USDC or less \(10% cheaper\)/)).toBeTruthy();
   });
 
   it('signs first, then approves exactly the prepared amount, then starts', async () => {

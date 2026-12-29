@@ -67,7 +67,7 @@ describe('BagDcaExecutor on a Robinhood Chain fork (synthetic BAG, real tokens a
       owner: owner.account.address, recipient: recipient.account.address, inputToken: A.USDG, allowedCaller: keeper.account.address,
       bag: { bagId, bagVersion: 1n, compositionHash: comp, definitionHash: keccak256(toHex('fork-definition')), strategyId: zeroHash, strategyVersion: 0 },
       assets,
-      schedule: { amountPerRun: 2n * leg, totalBudget: 6n * leg, maxRuns: 3, startsAt: t0 - 10n, periodSeconds: 86_400n, expiresAt: t0 - 10n + 3n * 86_400n },
+      schedule: { amountPerRun: 2n * leg, totalBudget: 6n * leg, maxRuns: 3, startsAt: t0 - 10n, periodSeconds: 86_400n, expiresAt: t0 - 10n + 3n * 86_400n, minValueBps: 0 },
       route: { adapter: adapter.address, swapRouter: A.SWAP_ROUTER02 }, guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
       nonce: 1n,
     };
