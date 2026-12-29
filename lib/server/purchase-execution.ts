@@ -1,3 +1,4 @@
+import { composerApiKey } from '@/lib/bag-composer/config';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { recordNavSnapshot } from '@/lib/server/bag-nav-snapshots';
 import { AssetIdentity, BagRecord, BagVersionRecord, BasketRecipe, CanonicalAsset, DEFAULT_UNROUTABLE_POLICY, NavResult } from '@/types/basket-protocol';
@@ -614,9 +615,10 @@ async function buildBagExecutionIntentAndProviders(
       ? await getDeployedOnChainBagId(admin, bag.id, bag.chain)
       : null;
 
+  const composerKey = composerApiKey(bag.chain);
   const providers = buildDefaultProviders({
-    ...(process.env.LIFI_API_KEY
-      ? { lifiComposer: { apiKey: process.env.LIFI_API_KEY, ...(maxPriceImpactBps !== undefined ? { maxPriceImpactBps } : {}) } }
+    ...(composerKey
+      ? { lifiComposer: { apiKey: composerKey, ...(maxPriceImpactBps !== undefined ? { maxPriceImpactBps } : {}) } }
       : {}),
     bagRouter: buildBagRouterProviderConfig(canonicalIdentityKeys, onChainBagId ? { bagId: bag.id, onChainBagId } : null),
   });
@@ -773,9 +775,10 @@ export async function createPurchaseIntentForUser(
     // tryBuildComposerSteps()'s own doc for every condition that causes a
     // fall-through. LIFI_API_KEY missing simply means this deposit never
     // attempts Composer, not an error.
-    const composerOptions = process.env.LIFI_API_KEY
+    const composerKey = composerApiKey(bag.chain);
+    const composerOptions = composerKey
       ? {
-          apiKey: process.env.LIFI_API_KEY,
+          apiKey: composerKey,
           slippageBps: bagSlippageBps(version),
           resolveOutputDecimals: buildOutputAssetDecimalsResolver(version, identity, inputAsset),
           ...(acceptedMaxPriceImpactBps !== undefined ? { maxPriceImpactBps: acceptedMaxPriceImpactBps } : {}),

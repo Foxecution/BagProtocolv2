@@ -1,3 +1,4 @@
+import { composerApiKey } from '@/lib/bag-composer/config';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { erc20Abi, formatUnits, parseUnits, type PublicClient } from 'viem';
 import { CanonicalAsset } from '@/types/basket-protocol';
@@ -226,7 +227,8 @@ export async function quoteWalletSweep(
   const receive: SweepReceive = request.receive ?? 'STABLE';
   if (receive !== 'STABLE' && receive !== 'NATIVE') return { ok: false, status: 400, error: 'receive must be STABLE or NATIVE.' };
   const outToken = sweepOutputFor(chain, receive);
-  if (!options.apiKey) return { ok: false, status: 503, error: 'Selling is not configured on this deployment (LIFI_API_KEY).' };
+  const apiKey = composerApiKey(chain, options.apiKey);
+  if (!apiKey) return { ok: false, status: 503, error: 'Selling is not configured on this deployment (LIFI_API_KEY).' };
   if (!Array.isArray(request.tokens) || request.tokens.length === 0) return { ok: false, status: 400, error: 'Pick at least one token to sell.' };
   if (request.tokens.length > MAX_SWEEP_TOKENS) return { ok: false, status: 400, error: `At most ${MAX_SWEEP_TOKENS} tokens per sale.` };
   if (request.acceptedPriceImpactBps !== undefined && !(Number.isInteger(request.acceptedPriceImpactBps) && request.acceptedPriceImpactBps >= 0 && request.acceptedPriceImpactBps <= MAX_ACCEPTABLE_PRICE_IMPACT_BPS)) {
@@ -276,7 +278,7 @@ export async function quoteWalletSweep(
       ...(outToken.native ? { nativeOutput: true } : {}),
       signerAddress: walletAddress,
       slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
-      apiKey: options.apiKey,
+      apiKey,
       fetchImpl: options.fetchImpl,
       ...(maxPriceImpactBps !== undefined ? { maxPriceImpactBps } : {}),
       skipUnroutable: true,
@@ -363,7 +365,8 @@ export async function quoteWalletBuy(
   const pay: SweepReceive = request.pay ?? 'NATIVE';
   if (pay !== 'STABLE' && pay !== 'NATIVE') return { ok: false, status: 400, error: 'pay must be NATIVE or STABLE.' };
   const payToken = sweepOutputFor(chain, pay);
-  if (!options.apiKey) return { ok: false, status: 503, error: 'Buying is not configured on this deployment (LIFI_API_KEY).' };
+  const apiKey = composerApiKey(chain, options.apiKey);
+  if (!apiKey) return { ok: false, status: 503, error: 'Buying is not configured on this deployment (LIFI_API_KEY).' };
   if (typeof request.amountRaw !== 'string' || !/^\d+$/.test(request.amountRaw) || BigInt(request.amountRaw) <= BigInt(0)) {
     return { ok: false, status: 400, error: 'Enter an amount to spend.' };
   }
@@ -413,7 +416,7 @@ export async function quoteWalletBuy(
       legs: legs.map((l) => ({ address: l.asset.address, weightBps: l.weightBps, symbol: l.asset.symbol })),
       signerAddress: walletAddress,
       slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
-      apiKey: options.apiKey,
+      apiKey,
       fetchImpl: options.fetchImpl,
       ...(maxPriceImpactBps !== undefined ? { maxPriceImpactBps } : {}),
     });

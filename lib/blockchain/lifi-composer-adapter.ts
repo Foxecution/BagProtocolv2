@@ -6,6 +6,8 @@ import { toLiFiChainId } from './lifi-config';
 import { packFeeRateAndDeadline } from '@/lib/blockchain/redeem-settlement-eip712';
 import { isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identity';
 import { planPartition } from '@/packages/bag-sdk/src';
+import { composePurchase, composeRebalance, composeSettlementRedeem, composeSweep } from '@/lib/bag-composer/compose';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 
 // -----------------------------------------------------------------------------
 // lifi-composer-adapter.ts — genuinely single-signature multi-asset purchase,
@@ -147,8 +149,9 @@ function partitionAcross(builder: PartitionBuilder, prefix: string, source: Bind
 
 /** Verified against the actual installed `@lifi/compose-spec@0.5.0` `ComposeCompileSuccessData` type before adding this — see this file's own header doc on not assuming a newer SDK. `inputValueUsd`/`outputValueUsd` are already USD; `impactBps` is the SDK's own computed price impact, never re-derived here. */
 export interface ComposerPriceImpact {
-  inputValueUsd: number;
-  outputValueUsd: number;
+  /** Null from BAG's own composer, which measures impact without USD prices. */
+  inputValueUsd: number | null;
+  outputValueUsd: number | null;
   impactBps: number;
   unpricedInputs: readonly string[];
   unpricedOutputs: readonly string[];
@@ -341,6 +344,8 @@ export async function buildComposerPurchase(request: ComposerPurchaseRequest): P
     );
   }
 
+  if (ownComposerAddress(request.chain)) return composePurchase(request);
+
   const chainId = toLiFiChainId(request.chain);
   const sdk = composerSdk(request);
 
@@ -485,6 +490,7 @@ export function sweepNodeId(index: number): string {
  * result refer to the REMAINING inputs, in their original order.
  */
 export async function buildComposerSweep(request: ComposerSweepRequest): Promise<ComposerPurchaseResult & { kept: ComposerSweepInput[] }> {
+  if (request.inputs.length > 0 && ownComposerAddress(request.chain)) return composeSweep(request);
   try {
     return { ...(await buildComposerSweepOnce(request)), kept: request.inputs };
   } catch (err) {
@@ -665,6 +671,7 @@ export async function buildComposerRebalance(request: ComposerRebalanceRequest):
     // The hub never appears as a basket trade here: a stablecoin holding would need its own no-swap leg.
     if (rebalanceShape(request.sells.length, request.buys.length, true) === 'HUB') throw new Error('The hub stablecoin cannot itself be sold or bought in a many-to-many rebalance.');
   }
+  if (ownComposerAddress(request.chain)) return composeRebalance(request, rebalanceShape(request.sells.length, request.buys.length, hubTraded));
 
   const chainId = toLiFiChainId(request.chain);
   const sdk = composerSdk(request);
@@ -795,6 +802,7 @@ export async function buildComposerSettlementRedeem(request: ComposerSettlementR
     if (!/^\d+$/.test(input.amountRaw) || BigInt(input.amountRaw) <= BigInt(0)) throw new Error(`${input.symbol}: amount must be a positive integer.`);
     seen.add(address);
   }
+  if (ownComposerAddress(request.chain)) return composeSettlementRedeem(request);
 
   const chainId = toLiFiChainId(request.chain);
   const sdk = composerSdk(request);
