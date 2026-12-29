@@ -4,6 +4,7 @@ import { ownComposerAddress } from '@/lib/bag-composer/config';
 import { fromBigJson, toBigJson } from '@/lib/automation/json';
 import { getBrowserWalletClientForChain, sendComposerTransaction, simulateTransactionOnChain } from '@/lib/blockchain/wallet-client';
 import { BatchUnsupportedError, sendAtomicCalls, walletSupportsAtomicBatch } from '@/lib/blockchain/wallet-sweep-client';
+import { deployedAddress } from '@/lib/config/deployments';
 import { BAG_CHAINS, type BagChain } from '@/lib/config/chains';
 import { getEthereumProvider } from '@/lib/wallet/eth-provider';
 import type { Position } from './ledger';
@@ -14,7 +15,14 @@ import type { StrategyCall } from './plan';
 
 const clients = new Map<BagChain, PublicClient>();
 
-export function strategyDeps(chain: BagChain): ComposeDeps {
+/** BagSteps, by network: opens a strategy in one transaction. */
+const STEPS_ENV: Record<BagChain, string | undefined> = {
+  robinhood: process.env.NEXT_PUBLIC_BAG_STEPS_ADDRESS_ROBINHOOD_TESTNET,
+  base: process.env.NEXT_PUBLIC_BAG_STEPS_ADDRESS_BASE_TESTNET,
+  arbitrum: process.env.NEXT_PUBLIC_BAG_STEPS_ADDRESS_ARBITRUM_TESTNET,
+};
+
+export function strategyDeps(chain: BagChain): ComposeDeps & { steps: Hex | null } {
   const composer = ownComposerAddress(chain);
   if (!composer) throw new Error(`Trading is not set up on ${BAG_CHAINS[chain].name}.`);
   let client = clients.get(chain);
@@ -23,7 +31,7 @@ export function strategyDeps(chain: BagChain): ComposeDeps {
     clients.set(chain, client);
   }
   // The second price opinion lives on the server; the pools' own round trip still guards every swap.
-  return { client, composer, search: routeSearch(chain, client), now: Date.now, referenceImpactBps: async () => null };
+  return { client, composer, steps: deployedAddress('steps', chain, STEPS_ENV[chain]), search: routeSearch(chain, client), now: Date.now, referenceImpactBps: async () => null };
 }
 
 const storageKey = (chain: BagChain, owner: string) => `bag-protocol:octopus:${chain}:${owner.toLowerCase()}`;

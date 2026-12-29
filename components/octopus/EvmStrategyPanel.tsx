@@ -7,11 +7,11 @@ import { BagComposerPriceImpactError } from '@/lib/bag-composer/errors';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 import { BAG_CHAINS, type BagChain } from '@/lib/config/chains';
 import { formatRawAmount, parseDecimalToRaw } from '@/lib/format';
-import { closePosition, openPosition } from '@/lib/strategy/actions';
+import { closePosition, openPosition, planOpening, type OpeningPlan } from '@/lib/strategy/actions';
 import { AAVE_ARM, bagArm, builtInArms, presetsFor, type Arm, type WeightedArm } from '@/lib/strategy/catalog';
 import { loadPositions, savePositions, strategyDeps } from '@/lib/strategy/client';
 import { isEmpty, payToken, type PayWith, type Position } from '@/lib/strategy/ledger';
-import { planClose, planOpen, type ClosePlan, type OpenPlan } from '@/lib/strategy/plan';
+import { planClose, type ClosePlan } from '@/lib/strategy/plan';
 import { aaveStatus, readHoldings, unrecordedLending, type Holdings } from '@/lib/strategy/reads';
 import { useWallet } from '@/lib/wallet-context';
 import type { Bag } from '@/types';
@@ -58,7 +58,7 @@ export function EvmStrategyPanel({ chain }: { chain: BagChain }) {
   const [pay, setPay] = useState<PayWith>('NATIVE');
   const [amount, setAmount] = useState('0.0001');
   const [balance, setBalance] = useState<bigint | null>(null);
-  const [plan, setPlan] = useState<{ key: string; value: OpenPlan } | null>(null);
+  const [plan, setPlan] = useState<{ key: string; value: OpeningPlan } | null>(null);
   const [planError, setPlanError] = useState<{ key: string; text: string; impactBps?: number } | null>(null);
   const [acceptedImpact, setAcceptedImpact] = useState<{ key: string; bps: number } | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
@@ -181,7 +181,7 @@ export function EvmStrategyPanel({ chain }: { chain: BagChain }) {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const value = await planOpen(deps, { chain, owner: quoteOwner, pay, amount: raw, arms: chosen, maxImpactBps });
+        const value = await planOpening(deps, { chain, owner: quoteOwner, pay, amount: raw, arms: chosen, maxImpactBps });
         if (!cancelled) setPlan({ key: planKey, value });
       } catch (err) {
         if (!cancelled) setPlanError({ key: planKey, text: explain(err), impactBps: err instanceof BagComposerPriceImpactError ? err.impactBps : undefined });

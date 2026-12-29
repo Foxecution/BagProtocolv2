@@ -4,8 +4,8 @@ The first part is about one network at a time (Robinhood Chain, Base, Arbitrum);
 
 One payment, in ETH or the network's stablecoin, spread over several arms and taken back the same way. Test networks only. The page is `/dashboard/octopus`; Stellar has its own contract and panel (`stellar/contracts/strategy`).
 
-## No contract
-Everything is done by the user's own wallet with contracts that already exist: `BagComposer` for all trades in one swap, Aave's pool, and an ERC-4626 vault. BAG never holds the tokens, aTokens or vault shares. A wallet that can batch (EIP-5792, atomic) asks once and all of it happens or none. Any other wallet confirms step by step; whatever is done by then belongs to the user and is recorded.
+## No custody
+Opening goes through `BagSteps` (`docs/STEPS.md`), which buys, swaps and deposits in one transaction and hands everything to the user: one confirmation with ETH, two with a stablecoin (`lib/strategy/once.ts`). Arms that lend two different tokens besides the payment do not fit, and are opened like positions are closed: by the user's own wallet calling `BagComposer`, Aave's pool and the vault. BAG never holds the tokens, aTokens or vault shares. For those calls, a wallet that can batch (EIP-5792, atomic) asks once and all of it happens or none. Any other wallet confirms step by step; whatever is done by then belongs to the user and is recorded.
 
 ## Arms
 | Arm | Robinhood | Base | Arbitrum |
@@ -25,7 +25,7 @@ Published Bags are offered too when the site has its database. If Aave is full, 
 
 ## Limits
 - The list of positions lives in one browser. In another browser, lending is found again on chain ("Add"), but what was paid for it is not known. Basket tokens are simply in the wallet.
-- Routes are quoted one by one, but run one after another. On thin pools the allowed slippage grows with the swap cost, up to 10%.
+- Taking money back is still one confirmation per step in a wallet that cannot batch: `BagSteps` has no withdrawals.
 - A sale is not refused for its cost: the value on screen already is what a sale pays, and a sale of an arm or of everything more than 5% under it is stopped.
 - Prices on test pools make no sense: a round trip can return a multiple of what went in.
 - Not audited.
@@ -44,4 +44,4 @@ Pay on one of the four networks, invest on up to four, and have the money come b
 
 Limits: the record lives in one browser, though the money is always in the user's own wallet or position. Each network needs a little ETH for fees. Paying from Stellar takes USDC only. Robinhood Chain is reached over LayerZero with a loss of 27% or more on test networks, so it is normally left out. A wallet that cannot batch confirms each step; the page says how many.
 
-Tried on 2026-12-29 through the page with stand-in wallets and real test network transactions: 0.001 ETH on Base went to Base, Arbitrum and Stellar in about 45 seconds. The Stellar branch stopped because its swap cost too much, was continued after a reload, and then everything came back to Base (Arbitrum over Across, Stellar over CCTP). A second one was closed while the money was on its way and continued in a new browser window. Paying 0.001 ETH on Robinhood Chain went to Robinhood Chain and Base over LayerZero, and came back through Arbitrum in two transfers. Paying from Arbitrum or Stellar, and going from Stellar to Robinhood Chain, were not tried. No real wallet extension was used.
+Tried on 2026-12-29 through the page with stand-in wallets and real test network transactions: 0.001 ETH on Base went to Base, Arbitrum and Stellar in about 45 seconds. The Stellar branch stopped because its swap cost too much, was continued after a reload, and then everything came back to Base (Arbitrum over Across, Stellar over CCTP). A second one was closed while the money was on its way and continued in a new browser window. Paying 0.001 ETH on Robinhood Chain went to Robinhood Chain and Base over LayerZero, and came back through Arbitrum in two transfers. Opening in one transaction was then tried on all three EVM networks and taken back on Base and Arbitrum: paying on Base for Base and Arbitrum took 7 confirmations instead of 15. Paying from Arbitrum or Stellar, and going from Stellar to Robinhood Chain, were not tried. No real wallet extension was used.

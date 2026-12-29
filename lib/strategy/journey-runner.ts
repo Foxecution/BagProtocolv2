@@ -5,14 +5,13 @@ import { composePurchase, composeSweep } from '@/lib/bag-composer/compose';
 import type { Call, Leg, QuoteRequest } from '@/lib/bridge-router/types';
 import { isEvmNetwork, networkName, type AppNetwork } from '@/lib/config/networks';
 import type { BagChain } from '@/lib/config/chains';
-import { closePosition, openPosition, type OnStep, type PositionBook } from './actions';
+import { closePosition, openPosition, planOpening, type OnStep, type PositionBook } from './actions';
 import { AAVE_ARM, builtInArms, presetsFor, type WeightedArm } from './catalog';
 import { TransactionRevertedError, loadPositions, savePositions, sendCalls, strategyDeps } from './client';
 import {
   MAX_TRANSFER_COST_BPS, advance, judgeBranch, nextStep, reshare, type Asset, type Branch, type BranchPlan, type Event, type Journey, type Money, type Step,
 } from './journey';
 import { applyReceipt, isEmpty, payToken } from './ledger';
-import { planOpen } from './plan';
 import { aaveStatus } from './reads';
 
 // Carries out the steps of lib/strategy/journey.ts in the browser: the only place where a strategy that spans networks
@@ -412,7 +411,7 @@ export async function previewJourney(input: {
         warnings.unshift(`You have no test ETH on ${networkName(chain)} for network fees. Add a little before the money arrives.`);
       }
       const arms = await armsOf(chain, share.strategy.id);
-      const opened = await planOpen(deps, { chain, owner: owner.evm as Hex, pay: payOf(arrives.asset), amount: arrives.amount, arms, maxImpactBps: 10_000 }).catch(() => null);
+      const opened = await planOpening(deps, { chain, owner: owner.evm as Hex, pay: payOf(arrives.asset), amount: arrives.amount, arms, maxImpactBps: 10_000 }).catch(() => null);
       opening = opened?.calls.length ?? null;
       highestCostBps = Math.max(highestCostBps, opened?.impactBps ?? 0);
       if (opening === null) warnings.push('The strategy could not be priced just now. The money would wait in your wallet there.');
