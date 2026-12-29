@@ -8,6 +8,10 @@ const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
 const MSFT = '0x00000000000000000000000000000000000000a1';
 const WALLET = '0x1111111111111111111111111111111111111111';
 
+const THIN = '0x00000000000000000000000000000000000000b2';
+const holding = (address: string) => ({ chain: 'robinhood', address, decimals: 18, quantityRaw: '1000', sellableRaw: '1000' });
+let holdings = [holding(MSFT)];
+
 const bagMock = vi.fn();
 const versionMock = vi.fn();
 const insertMock = vi.fn();
@@ -43,7 +47,7 @@ vi.mock('@/lib/server/bag-share-state-repo', () => ({ getShareSupply: async () =
 vi.mock('@/lib/server/bag-investor-position-repo', () => ({ getInvestorPosition: async () => ({ sharesRaw: '10', shareDecimals: 18 }) }));
 vi.mock('@/lib/server/position-valuation', () => ({
   observeUserHoldings: async () => ({ rows: [{ bagId: 'bag_1' }] }),
-  sellableHoldingsForBag: () => [{ chain: 'robinhood', address: MSFT, decimals: 18, quantityRaw: '1000', sellableRaw: '1000' }],
+  sellableHoldingsForBag: () => holdings,
 }));
 vi.mock('@/lib/blockchain/rpc/clients', () => ({ getChainPublicClient: () => ({}) }));
 vi.mock('@/lib/server/price-provider', () => ({ getPriceProvider: () => ({}) }));
@@ -53,6 +57,9 @@ vi.mock('@/lib/domain/basket-protocol/shares/shares', async (orig) => ({
 }));
 vi.mock('@/lib/server/redeem-composer', async (orig) => ({ ...(await orig<object>()), buildRedeemComposer: (...a: unknown[]) => composerMock(...a) }));
 vi.mock('@/lib/blockchain/lifi-purchase-quote', async (orig) => ({ ...(await orig<object>()), buildPurchaseIntentSteps: (...a: unknown[]) => sequentialMock(...a) }));
+
+const unsellableMock = vi.fn();
+vi.mock('@/lib/bag-composer/compose', async (orig) => ({ ...(await orig<object>()), findUnsellable: (...a: unknown[]) => unsellableMock(...a) }));
 
 const { createRedeemIntentForUser } = await import('../redeem-execution');
 
@@ -125,5 +132,41 @@ describe('createRedeemIntentForUser — one-transaction sale', () => {
     expect(insertMock).toHaveBeenCalledTimes(2);
     expect(insertMock.mock.calls[1][1]).toMatchObject({ steps: SEQ_STEPS });
     expect(insertMock.mock.calls[1][1].composerTransaction).toBeUndefined();
+  });
+});
+
+describe('createRedeemIntentForUser — on BAG’s own engine', () => {
+  beforeEach(() => {
+    vi.stubEnv('LIFI_API_KEY', '');
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD', '0x00000000000000000000000000000000000c0de0');
+    holdings = [holding(MSFT), holding(THIN)];
+    unsellableMock.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    holdings = [holding(MSFT)];
+  });
+  const soldAddresses = () => (composerMock.mock.calls[0][0] as { steps: { route: { inputAsset: { address: string } } }[] }).steps.map((s) => s.route.inputAsset.address);
+
+  it('sells the rest when one token cannot be sold, and says which one stays', async () => {
+    unsellableMock.mockResolvedValue([{ index: 1, symbol: 'THIN', reason: 'no pool can take it' }]);
+    const outcome = await create();
+    expect(soldAddresses()).toEqual([MSFT]);
+    expect(outcome).toMatchObject({ ok: true, value: { status: 'READY', leftInWallet: [{ symbol: 'THIN', reason: 'no pool can take it' }] } });
+    expect(insertMock.mock.calls[0][1]).not.toHaveProperty('leftInWallet');
+  });
+
+  it('refuses, by name, when nothing can be sold, and stores no sale', async () => {
+    unsellableMock.mockResolvedValue([0, 1].map((index) => ({ index, symbol: `T${index}`, reason: 'no pool can take it' })));
+    expect(await create()).toMatchObject({ ok: false, error: { kind: 'QUOTE_FAILED', failureCode: 'UNSUPPORTED_ROUTE', message: expect.stringMatching(/T0.*T1.*stay in your wallet/) } });
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
+  it('quotes a fee-paying sale itself, at the settlement limit, and keeps no transaction the fee could be skipped with', async () => {
+    versionMock.mockResolvedValue({ recipe: { performanceFeeBps: 1000 } });
+    const outcome = await create();
+    expect(outcome).toMatchObject({ ok: true, value: { status: 'READY', steps: COMPOSER_STEPS } });
+    expect(sequentialMock).not.toHaveBeenCalled();
+    expect(insertMock.mock.calls[0][1]).not.toHaveProperty('composerTransaction');
+    expect(unsellableMock.mock.calls[0][3]).toBe(500);
   });
 });

@@ -6,7 +6,8 @@ import { getLiFiClient, toLiFiChainId } from './lifi-config';
 import { mapLiFiError } from './lifi-execution-adapter';
 import { assetIdentitiesEqual, isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identity';
 import { getChainPublicClient, hasRpcEndpoint } from '@/lib/blockchain/rpc/clients';
-import { isBagChain } from '@/lib/config/chains';
+import { isBagChain, type BagChain } from '@/lib/config/chains';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 
 // -----------------------------------------------------------------------------
 // Server-side status tracking + verification for one LI.FI (sequential) step.
@@ -193,6 +194,10 @@ async function verifySameChainStepOnChain(input: TrackStepStatusInput): Promise<
  * pending" result — only a genuinely unexpected provider error is mapped.
  */
 export async function trackStepStatus(input: TrackStepStatusInput): Promise<TrackedStepOutcome> {
+  // On a chain that runs BAG's own engine, the chain itself says what happened; LI.FI is not asked.
+  if (input.sourceChain === input.destinationChain && ownComposerAddress(input.sourceChain) && hasRpcEndpoint(input.sourceChain as BagChain)) {
+    return (await verifySameChainStepOnChain(input)) ?? { kind: 'PENDING', substatus: null };
+  }
   const client = getLiFiClient();
 
   let response: StatusView;

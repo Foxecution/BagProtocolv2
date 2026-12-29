@@ -84,6 +84,8 @@ export interface RedeemIntent {
    * signing. Server-written only. Null for every intent that does not settle through RedeemSettlement.
    */
   settlementPlan?: RedeemSettlementPlan | null;
+  /** Only on the answer that creates a sale, never stored: tokens left out because they cannot be sold now. They stay in the wallet and the position. */
+  leftInWallet?: { symbol: string; reason: string }[];
   status: RedeemIntentStatus;
   failureCode: RedeemIntentFailureCode | null;
   createdAt: string;
