@@ -51,6 +51,7 @@ there is not deployed, and the feature that needs it stays off.
 |---|---|---|
 | `README.md` | CURRENT | Entry point |
 | `docs/STATUS.md` | CURRENT | This page |
+| `docs/AUTOMATION.md` | CURRENT | Automatic buying and rebalancing: settings, limits, costs. Not audited |
 | `docs/BAG_COMPOSER.md` | CURRENT | Own composer: design, limits, deployment, switching on and back |
 | `docs/ACCOUNTING_V2_DESIGN.md` | CURRENT | A1–A4 implemented (0048–0051) |
 | `docs/BAG_JSON_V1_DESIGN.md` | CURRENT | bag.json v1, `definitionHash` |

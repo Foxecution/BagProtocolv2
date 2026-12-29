@@ -105,7 +105,7 @@ Turn a BAG from a strategy people buy into a strategy they can continuously mana
 
 ### Smart DCA
 
-- [ ] Scheduled strategy purchases
+- [x] Scheduled strategy purchases (code and tests; not deployed, `docs/AUTOMATION.md`)
 - [ ] Strategy-aware DCA
 - [ ] Drift-aware allocation
 - [ ] Underweight-first execution
