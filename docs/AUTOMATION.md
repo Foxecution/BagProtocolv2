@@ -53,9 +53,8 @@ The manual rebalance has the same idea (`rebalanceCost` in `lib/server/rebalance
 
 ## What starts a run, and what it costs
 
-`.github/workflows/run-automation.yml` calls `/api/cron/run-automation` every 15 minutes once the repository has the
-variable `BAG_APP_URL` and the secret `CRON_SECRET`; on Netlify, `netlify/functions/run-automation.mts` does the same.
-Use one of them. One pass (`runAutomationPass`
+Something has to call `POST /api/cron/run-automation` every 15 minutes with `Authorization: Bearer <CRON_SECRET>`; any
+scheduler will do (`netlify/functions/run-automation.mts` is one). One pass (`runAutomationPass`
 in `lib/automation/runner.ts`) sends the due purchases, books finished runs into the investor's position once they are
 64 blocks deep, and sends the rebalances that are worth it.
 
