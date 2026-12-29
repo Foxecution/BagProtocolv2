@@ -273,6 +273,7 @@ export class StrategyClient {
       signer, this.address, "create",
       [arg.address(signer.address), arg.string(name), arg.address(base), xdr.ScVal.scvVec(encoded)],
       (roots) => expectSingleCall(roots, this.address, "create"),
+      "Strategy",
     );
   }
 

@@ -424,3 +424,26 @@ test("a refusal counts only when the plan contract itself gave it", () => {
   assert.equal(pilot.refusal(failed(POOL)), null);
   assert.equal(pilot.refusal(new Error("offline")), null);
 });
+
+test("a new bag leaves room for others published while the wallet is open", async () => {
+  const server = fakeServer();
+  const contract = Address.fromString(REGISTRY).toScAddress();
+  const entry = (name, n) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+    contract, key: vec([xdr.ScVal.scvSymbol(name), nativeToScVal(n, { type: "u32" })]), durability: xdr.ContractDataDurability.persistent,
+  }));
+  server.simulateTransaction = async () => ({
+    _parsed: true, id: "1", latestLedger: 1, events: [], minResourceFee: "100",
+    transactionData: new SorobanDataBuilder().setReadWrite([entry("Bag", 5), entry("Buys", 5)]),
+    result: { auth: [invocation(REGISTRY, "create_bag", [])].map((root) => new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(), rootInvocation: root,
+    })), retval: nativeToScVal(5, { type: "u32" }) },
+  });
+  const bag = new BagClient({ rpcUrl: "https://x.invalid", registry: REGISTRY, composer: COMPOSER, venues: [VENUE], server });
+  let signed;
+  const signer = keypairSigner(buyer);
+  await bag.createBag("Solo", [{ token: AAA, weightBps: 10_000 }], {
+    ...signer, signTransaction: (tx, network) => { signed = TransactionBuilder.fromXDR(tx, network); return signer.signTransaction(tx, network); },
+  });
+  const keys = new SorobanDataBuilder(signed.toEnvelope().v1.tx.ext.sorobanData).getReadWrite().map((k) => scValToNative(k.contractData.key));
+  assert.deepEqual(keys, [["Bag", 5], ["Buys", 5], ...[6, 7, 8, 9, 10, 11, 12, 13].map((n) => ["Bag", n])]);
+});

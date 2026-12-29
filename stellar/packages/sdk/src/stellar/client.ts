@@ -259,6 +259,7 @@ export class BagClient implements ChainQuoter {
         ),
       ],
       (roots) => expectSingleCall(roots, registry, "create_bag"),
+      "Bag",
     );
   }
 
@@ -348,6 +349,8 @@ export class BagClient implements ChainQuoter {
     method: string,
     args: xdr.ScVal[],
     checkAuth: (roots: InvocationTree[]) => void,
+    /** Name of the storage key that takes its number from a counter other people move too. */
+    numbered?: string,
   ): Promise<TxResult<T>> {
     const source = await this.#server.getAccount(signer.address);
     const raw = this.build(source, contract, method, args);
@@ -355,6 +358,7 @@ export class BagClient implements ChainQuoter {
     checkAuth(sim.result!.auth.map((entry) => buildInvocationTree(entry.rootInvocation)));
 
     addHeadroom(sim);
+    if (numbered) allowLaterNumbers(sim, numbered);
     const prepared = rpc.assembleTransaction(raw, sim).build();
     const signedXdr = await signer.signTransaction(prepared.toXDR(), this.#passphrase);
     const signed = TransactionBuilder.fromXDR(signedXdr, this.#passphrase);
@@ -416,6 +420,39 @@ function refusedBy(events: xdr.DiagnosticEvent[] = []): BagError["refusedBy"] {
     }
   }
   return undefined;
+}
+
+/** How many others may publish between a simulation and its transaction. */
+const LATER_NUMBERS = 8;
+/** Stroops per extra entry. More than the network asks; what is not used is refunded. */
+const ENTRY_FEE = 20_000n;
+/** The network counts every listed entry that exists by then as written, whole. A plan is about 800 bytes. */
+const ENTRY_BYTES = 2_000;
+
+/**
+ * A transaction may only write what it listed before signing. One that creates number 5
+ * would fail if someone else took 5 while the wallet was open, so it lists 6 and on too.
+ */
+function allowLaterNumbers(sim: rpc.Api.SimulateTransactionSuccessResponse, name: string): void {
+  const later = sim.transactionData.getReadWrite().flatMap((entry) => {
+    if (entry.type !== "contractData") return [];
+    const { contract, key, durability } = entry.contractData;
+    const [label, number] = key.type === "scvVec" ? (scValToNative(key) as unknown[]) : [];
+    if (label !== name || (typeof number !== "bigint" && typeof number !== "number")) return [];
+    return Array.from({ length: LATER_NUMBERS }, (_, i) => {
+      const next = typeof number === "bigint" ? arg.u64(Number(number) + i + 1) : arg.u32(number + i + 1);
+      return xdr.LedgerKey.contractData(
+        new xdr.LedgerKeyContractData({ contract, key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), next]), durability }),
+      );
+    });
+  });
+  const fee = BigInt(sim.minResourceFee) + ENTRY_FEE * BigInt(later.length);
+  const { instructions, diskReadBytes, writeBytes } = sim.transactionData.build().resources;
+  sim.transactionData
+    .appendFootprint([], later)
+    .setResources(instructions, diskReadBytes, writeBytes + ENTRY_BYTES * later.length)
+    .setResourceFee(fee);
+  sim.minResourceFee = fee.toString();
 }
 
 /** @internal */
