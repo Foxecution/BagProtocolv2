@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// When a redemption is built as ONE Composer transaction: only with a LI.FI key, no RedeemFeeRouter configured,
-// and no performance fee owed (or the creator's own Bag). Otherwise, and on a database without migration 0047,
-// the per-asset LI.FI quotes are used exactly as before.
+// A redemption is ONE Composer transaction or it is refused. A sale that owes a performance fee is quoted here and
+// signed later, through the settlement contract, so its transaction is not kept.
 
 const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const MSFT = '0x00000000000000000000000000000000000000a1';
@@ -16,7 +15,6 @@ const bagMock = vi.fn();
 const versionMock = vi.fn();
 const insertMock = vi.fn();
 const composerMock = vi.fn();
-const sequentialMock = vi.fn();
 
 vi.mock('@/lib/server/rebalance-execution', () => ({ hasOpenRebalance: async () => null }));
 vi.mock('@/lib/server/bag-repo', () => ({ getBagById: (...a: unknown[]) => bagMock(...a), getCurrentBagVersion: (...a: unknown[]) => versionMock(...a) }));
@@ -56,7 +54,6 @@ vi.mock('@/lib/domain/basket-protocol/shares/shares', async (orig) => ({
   getRedeemQuote: () => ({ sharesRaw: '10', shareDecimals: 18, sharePrice: '1', grossValue: '10' }),
 }));
 vi.mock('@/lib/server/redeem-composer', async (orig) => ({ ...(await orig<object>()), buildRedeemComposer: (...a: unknown[]) => composerMock(...a) }));
-vi.mock('@/lib/blockchain/lifi-purchase-quote', async (orig) => ({ ...(await orig<object>()), buildPurchaseIntentSteps: (...a: unknown[]) => sequentialMock(...a) }));
 
 const unsellableMock = vi.fn();
 vi.mock('@/lib/bag-composer/compose', async (orig) => ({ ...(await orig<object>()), findUnsellable: (...a: unknown[]) => unsellableMock(...a) }));
@@ -65,36 +62,32 @@ const { createRedeemIntentForUser } = await import('../redeem-execution');
 
 const COMPOSER_TX = { to: '0xabc', data: '0x01', value: '0', chainId: 46630, approvals: [] };
 const COMPOSER_STEPS = [{ stepIndex: 0, action: 'SWAP', status: 'PENDING' }];
-const SEQ_STEPS = [{ stepIndex: 0, action: 'SWAP', status: 'PENDING', lifiStep: {} }];
 
 const create = () =>
   createRedeemIntentForUser({ admin: {} as never, session: { userId: 'investor', walletAddress: WALLET } as never, bagId: 'bag_1', fractionBps: 10_000, outputAssetId: 'usdg' });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv('LIFI_API_KEY', 'k');
   vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS_TESTNET', '');
   bagMock.mockResolvedValue({ id: 'bag_1', chain: 'robinhood', creatorId: 'creator', performanceFeeBpsLocked: null });
   versionMock.mockResolvedValue({ recipe: { performanceFeeBps: 0 } });
   composerMock.mockResolvedValue({ steps: COMPOSER_STEPS, composerTransaction: COMPOSER_TX });
-  sequentialMock.mockResolvedValue({ steps: SEQ_STEPS, allSwapsQuoted: true, firstFailure: null, composerTransaction: null });
   insertMock.mockImplementation(async (_a: unknown, input: Record<string, unknown>) => ({ id: 'r1', ...input }));
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe('createRedeemIntentForUser — one-transaction sale', () => {
-  it('no fee owed: one Composer transaction, stored with the intent, no per-asset quotes', async () => {
+  it('no fee owed: one Composer transaction, stored with the intent', async () => {
     const outcome = await create();
     expect(outcome.ok).toBe(true);
-    expect(composerMock.mock.calls[0][0]).toMatchObject({ walletAddress: WALLET, outputAsset: { chain: 'robinhood', address: USDG }, outputDecimals: 6, apiKey: 'k' });
-    expect(sequentialMock).not.toHaveBeenCalled();
+    expect(composerMock.mock.calls[0][0]).toMatchObject({ walletAddress: WALLET, outputAsset: { chain: 'robinhood', address: USDG }, outputDecimals: 6 });
     expect(insertMock.mock.calls[0][1]).toMatchObject({ steps: COMPOSER_STEPS, composerTransaction: COMPOSER_TX, status: 'READY' });
   });
 
-  it('a performance fee owed: per-asset quotes as before (the fee path is the router)', async () => {
+  it('a performance fee owed: quoted, but the transaction is not kept (it would skip the fee)', async () => {
     versionMock.mockResolvedValue({ recipe: { performanceFeeBps: 1000 } });
-    await create();
-    expect(composerMock).not.toHaveBeenCalled();
+    expect((await create()).ok).toBe(true);
+    expect(insertMock.mock.calls[0][1]).toMatchObject({ steps: COMPOSER_STEPS, status: 'READY' });
     expect(insertMock.mock.calls[0][1].composerTransaction).toBeUndefined();
   });
 
@@ -108,36 +101,17 @@ describe('createRedeemIntentForUser — one-transaction sale', () => {
     vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS_TESTNET', '0x00000000000000000000000000000000000000ff');
     await create();
     expect(composerMock).toHaveBeenCalledTimes(1);
-    expect(sequentialMock).not.toHaveBeenCalled();
   });
 
-  it('no LI.FI key: per-asset quotes as before', async () => {
-    vi.stubEnv('LIFI_API_KEY', '');
-    await create();
-    expect(composerMock).not.toHaveBeenCalled();
-    expect(sequentialMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('Composer unavailable: per-asset quotes', async () => {
+  it('no route in one transaction: refused with a clear message, and only a FAILED record is stored', async () => {
     composerMock.mockResolvedValue(null);
-    await create();
-    expect(sequentialMock).toHaveBeenCalledTimes(1);
-    expect(insertMock.mock.calls[0][1]).toMatchObject({ steps: SEQ_STEPS });
-  });
-
-  it('database without migration 0047: the insert is retried as a per-asset sale', async () => {
-    insertMock.mockRejectedValueOnce(new Error('column "composer_transaction" does not exist'));
-    const outcome = await create();
-    expect(outcome.ok).toBe(true);
-    expect(insertMock).toHaveBeenCalledTimes(2);
-    expect(insertMock.mock.calls[1][1]).toMatchObject({ steps: SEQ_STEPS });
-    expect(insertMock.mock.calls[1][1].composerTransaction).toBeUndefined();
+    expect(await create()).toMatchObject({ ok: false, error: { kind: 'QUOTE_FAILED', failureCode: 'UNSUPPORTED_ROUTE', message: expect.stringMatching(/USDG is not available.*stay in your wallet/) } });
+    expect(insertMock.mock.calls[0][1]).toMatchObject({ status: 'FAILED', steps: [{ action: 'SWAP', status: 'FAILED' }] });
   });
 });
 
 describe('createRedeemIntentForUser — on BAG’s own engine', () => {
   beforeEach(() => {
-    vi.stubEnv('LIFI_API_KEY', '');
     vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', '0x00000000000000000000000000000000000c0de0');
     holdings = [holding(MSFT), holding(THIN)];
     unsellableMock.mockResolvedValue([]);
@@ -165,7 +139,6 @@ describe('createRedeemIntentForUser — on BAG’s own engine', () => {
     versionMock.mockResolvedValue({ recipe: { performanceFeeBps: 1000 } });
     const outcome = await create();
     expect(outcome).toMatchObject({ ok: true, value: { status: 'READY', steps: COMPOSER_STEPS } });
-    expect(sequentialMock).not.toHaveBeenCalled();
     expect(insertMock.mock.calls[0][1]).not.toHaveProperty('composerTransaction');
     expect(unsellableMock.mock.calls[0][3]).toBe(500);
   });

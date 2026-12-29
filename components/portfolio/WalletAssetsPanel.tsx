@@ -16,7 +16,7 @@ import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 // Base), read from the chain, one tab per chain with its total. Selling any of
 // them — one, or several at once like a dust sweeper — happens on that chain,
 // for that chain's stablecoin (USDG on Robinhood Chain, USDC elsewhere), in ONE
-// LI.FI Composer transaction. Used by the Swap page and Portfolio's Wallet section.
+// Composer transaction. Used by the Swap page and Portfolio's Wallet section.
 // -----------------------------------------------------------------------------
 
 interface SweepQuote {

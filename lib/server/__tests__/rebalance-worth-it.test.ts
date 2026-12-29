@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // "Is this rebalance worth its cost?": by default a plan that loses more than 2% of what it moves is refused and shown.
 
@@ -8,27 +8,32 @@ const E18 = BigInt(10) ** BigInt(18);
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/rebalance-preview', () => ({ loadRebalancePreview: load }));
+const composeRebalance = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/bag-composer/compose', () => ({ composeRebalance }));
 
-import { composeResponse, wireOut } from '@/lib/blockchain/__tests__/composer-fixtures';
+import { out, withComposerOn } from '@/lib/blockchain/__tests__/composer-fixtures';
 import { quoteRebalance, rebalanceCost } from '../rebalance-quote';
 
 const order = (address: string, side: 'BUY' | 'SELL') => ({ asset: { chain: 'robinhood', address }, symbol: address, side, value: '10', quantityRaw: (BigInt(10) * E18).toString(), decimals: 18 });
 /** Moves $10 and receives `outBps` of what $10 buys at the verified price. */
 const run = (outBps: number, acceptedPriceImpactBps?: number) => {
-  const out = ((BigInt(10) * E18 * BigInt(outBps)) / BigInt(10_000)).toString();
-  const response = {
-    data: {
-      outputs: { 'rb_buy_0.amountOut': wireOut(out, out), 'rb_sell_0.amountOut': wireOut(out, out) },
-      transactionRequest: { to: '0x0a6baefc776477c494ab8b0a288881a7b72196f7', chainId: 46630, data: '0xdeadbeef', value: '0' },
-      userProxy: '0x0a6baefc776477c494ab8b0a288881a7b72196f7',
-      priceImpact: { inputValueUsd: 10, outputValueUsd: 9.99, impactBps: 10, unpricedInputs: [], unpricedOutputs: [] },
-      approvals: [], fees: [],
-    },
-  };
-  return quoteRebalance({} as never, {} as never, {} as never, { userId: 'u', walletAddress: '0x49dadd8212128bdf6752351bf70f6a5d8b73fe46' }, 'b', { apiKey: 'k', acceptedPriceImpactBps, fetchImpl: (async () => composeResponse(response)) as never });
+  const received = (BigInt(10) * E18 * BigInt(outBps)) / BigInt(10_000);
+  const to = '0x0a6baefc776477c494ab8b0a288881a7b72196f7';
+  composeRebalance.mockResolvedValueOnce({
+    shape: 'ONE_SELL',
+    outputs: { 'rb_buy_0.amountOut': out(received, received), 'rb_sell_0.amountOut': out(received, received) },
+    transactionRequest: { to, chainId: 46630, data: '0xdeadbeef', value: '0' },
+    userProxy: to,
+    priceImpact: { impactBps: 10 },
+    approvals: [],
+  });
+  return quoteRebalance({} as never, {} as never, {} as never, { userId: 'u', walletAddress: '0x49dadd8212128bdf6752351bf70f6a5d8b73fe46' }, 'b', { acceptedPriceImpactBps });
 };
 
+afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
+  composeRebalance.mockReset();
+  withComposerOn('robinhood');
   load.mockReset();
   load.mockResolvedValue({
     ok: true,

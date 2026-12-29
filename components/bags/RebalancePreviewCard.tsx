@@ -374,7 +374,7 @@ export function RebalancePreviewCard({
                 ))}
               </p>
               <p className="text-xs text-white/50">
-                One LI.FI Composer transaction, {quote.slippageBps / 100}% max slippage per swap
+                One transaction, {quote.slippageBps / 100}% max slippage per swap
                 {quote.priceImpactBps !== null ? `, ${(quote.priceImpactBps / 100).toFixed(2)}% price impact` : ''}{quote.cost ? `, about ${formatDecimalStringUsd(quote.cost.costUsd)} of cost to move ${formatDecimalStringUsd(quote.cost.movedUsd)}` : ''}. &quot;Rebalance now&quot;
                 plans it again at live prices; your wallet shows exactly what it signs.
               </p>

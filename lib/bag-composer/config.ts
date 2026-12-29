@@ -80,11 +80,3 @@ export function ownComposerAddress(chain: string): Hex | null {
   if (!isAddress(value, { strict: false }) || value.toLowerCase() === zeroAddress) throw new Error(`${name} is not a contract address.`);
   return getAddress(value);
 }
-
-/**
- * What the flows that need "a composer" check for on `chain`: a value when BagComposer is deployed there. It needs no
- * API key, so the value only says it is there and is never sent anywhere.
- */
-export function composerApiKey(chain: string): string | undefined {
-  return ownComposerAddress(chain) ? 'bag-composer' : undefined;
-}

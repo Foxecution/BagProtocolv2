@@ -6,8 +6,7 @@ import { DEFAULT_MAX_PRICE_AGE_MS } from './staleness';
 import { getSqrtRatioAtTick, meanTickFromCumulatives, priceFromSqrtRatio } from './uniswap-v3-twap';
 
 // -----------------------------------------------------------------------------
-// Crypto prices read from the chain itself, on a chain that runs BAG's own
-// engine: the 30-minute average of the deepest Uniswap v3 pool between the asset
+// Crypto prices read from the chain itself: the 30-minute average of the deepest Uniswap v3 pool between the asset
 // and the chain's dollar stablecoin. No service is asked and none can stop it.
 //
 // The pool is found, not configured, so it has to earn trust:
@@ -128,21 +127,22 @@ export class OnchainTwapPriceProvider implements PriceProvider {
   }
 }
 
-/** The chain's own price where there is one; `other` only for what no deep pool prices, and for the other chains. */
+/** The averaged price where a deep pool gives one; `second` only for a token without such a pool. */
 export class OnchainFirstPriceProvider implements PriceProvider {
   constructor(
     private readonly onchain: Partial<Record<ChainId, PriceProvider>>,
-    private readonly other: PriceProvider
+    private readonly second: Partial<Record<ChainId, PriceProvider>>
   ) {}
 
   async getPrice(asset: AssetIdentity): Promise<AssetPrice> {
     const own = this.onchain[asset.chain];
-    if (!own) return this.other.getPrice(asset);
+    if (!own) throw new PriceDataGapError(asset, 'onchain', 'no price source on this chain');
     try {
       return await own.getPrice(asset);
     } catch (err) {
-      if (!(err instanceof PriceDataGapError)) throw err;
-      const p = await this.other.getPrice(asset);
+      const second = this.second[asset.chain];
+      if (!(err instanceof PriceDataGapError) || !second) throw err;
+      const p = await second.getPrice(asset);
       return { ...p, source: `${p.source}|fallback:${err.source}-data-gap` };
     }
   }

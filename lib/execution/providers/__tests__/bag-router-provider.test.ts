@@ -569,22 +569,11 @@ describe('BagRouterProvider — signing boundary through the real compiler (comp
 });
 
 describe('buildDefaultProviders — registry wiring', () => {
-  it('does NOT register the router when it is not configured (deployment is unchanged from before item 7)', () => {
-    const providers = buildDefaultProviders({});
-    expect(providers.map((p) => p.identify())).not.toContain(BAG_ROUTER_PROVIDER_ID);
-    expect(providers.map((p) => p.identify())).toEqual(['lifi-sequential']);
-  });
-
-  it('registers the router FIRST when configured, keeping LI.FI as the fallback tail', () => {
-    const providers = buildDefaultProviders({ bagRouter: makeConfig() });
-    expect(providers.map((p) => p.identify())).toEqual([BAG_ROUTER_PROVIDER_ID, 'lifi-sequential']);
-  });
-
-  it('keeps the existing Composer ordering intact when both are configured', () => {
-    const providers = buildDefaultProviders({
-      bagRouter: makeConfig(),
-      lifiComposer: { apiKey: 'test-key' },
-    });
-    expect(providers.map((p) => p.identify())).toEqual([BAG_ROUTER_PROVIDER_ID, 'lifi-composer', 'lifi-sequential']);
+  it('registers only what is configured, the router first', () => {
+    const names = (config: Parameters<typeof buildDefaultProviders>[0]) => buildDefaultProviders(config).map((p) => p.identify());
+    expect(names({})).toEqual([]);
+    expect(names({ composer: {} })).toEqual(['bag-composer']);
+    expect(names({ bagRouter: makeConfig() })).toEqual([BAG_ROUTER_PROVIDER_ID]);
+    expect(names({ composer: {}, bagRouter: makeConfig() })).toEqual([BAG_ROUTER_PROVIDER_ID, 'bag-composer']);
   });
 });

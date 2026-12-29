@@ -5,21 +5,16 @@ import { ChainId } from '@/types/basket-protocol';
 import { PurchaseIntentFailureCode } from '@/types/purchase-intent';
 
 // -----------------------------------------------------------------------------
-// composer-status.ts — the Composer counterpart to lifi-status.ts.
+// composer-status.ts — the Composer counterpart to step-status.ts.
 //
-// WHY THIS IS A SEPARATE FILE, NOT A BRANCH INSIDE lifi-status.ts:
-// lifi-status.ts's `trackStepStatus()` is built entirely around `@lifi/sdk`'s
-// `getStatus()` — LI.FI's OWN cross-chain bridge/swap status tracker, keyed
-// by a `tool`/route LI.FI itself quoted. A Composer transaction is not a
-// LI.FI-quoted route at all — it's a direct on-chain call to Composer's own
-// execution VM (see lifi-composer-adapter.ts) — so `getStatus()` has no way
-// to know about it and was never going to be the right tool for this,
-// regardless of how this module is organized. This checks the transaction
-// receipt directly instead, same-chain and atomic, so there is no
+// WHY THIS IS A SEPARATE FILE, NOT A BRANCH INSIDE step-status.ts:
+// step-status.ts checks one swap that ran as its own transaction. A composer
+// transaction carries every step of an intent at once. This checks the transaction
+// receipt directly, same-chain and atomic, so there is no
 // cross-chain bridge-completion polling to do in the first place — a
 // receipt is the final answer the moment it exists.
 //
-// WHAT "DONE" MEANS HERE: same principle as lifi-status.ts's own doc
+// WHAT "DONE" MEANS HERE: same principle as step-status.ts's own doc
 // comment — credit what was ACTUALLY received on-chain, never the
 // pre-execution simulated estimate. This decodes every ERC-20 `Transfer`
 // log in the receipt and sums the amounts sent TO the purchasing wallet,
@@ -27,7 +22,7 @@ import { PurchaseIntentFailureCode } from '@/types/purchase-intent';
 // against each step's expected `outputAsset` itself, the same
 // "asset actually received must match what the registry-verified step
 // expected, or it's VERIFICATION_FAILED, never silently accepted" rule
-// lifi-status.ts already enforces for the sequential path.
+// step-status.ts already enforces for the sequential path.
 // -----------------------------------------------------------------------------
 
 const TRANSFER_EVENT = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
@@ -139,8 +134,7 @@ export function trustedDelegationManagers(chain: ChainId): readonly string[] {
 }
 
 /**
- * Reads a Composer transaction's receipt directly (no LI.FI status API
- * involved) and reports what the recipient actually received, per token.
+ * Reads a Composer transaction's receipt directly and reports what the recipient actually received, per token.
  * `PENDING` covers both "not yet mined" and "RPC couldn't find it yet" —
  * this module doesn't try to distinguish those the way a bridge's
  * multi-chain status can meaningfully differ between them; a same-chain

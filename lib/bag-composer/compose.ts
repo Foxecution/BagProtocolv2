@@ -10,7 +10,7 @@ import type {
   ComposerSweepInput,
   ComposerSweepRequest,
   RebalanceShape,
-} from '@/lib/blockchain/lifi-composer-adapter';
+} from '@/lib/blockchain/composer';
 import { packFeeRateAndDeadline } from '@/lib/blockchain/redeem-settlement-eip712';
 import { BAG_CHAINS } from '@/lib/config/chains';
 import { BAG_COMPOSER_ABI, type Hop } from './abi';
@@ -21,18 +21,15 @@ import { findRoutes, type ExtraPool, type RoutePlan, type RouteSearch, type Swap
 import { referenceImpactBps } from './reference-price';
 
 // -----------------------------------------------------------------------------
-// The four things LI.FI Composer did for BAG, built by BAG: a purchase, a sale,
-// a rebalance and a fee-settled sale, each as one transaction to BagComposer.
-// Same requests and results as lib/blockchain/lifi-composer-adapter.ts, which
-// hands over to these functions on a chain whose BagComposer is configured, so
-// accounting, verification and the wallet code are the same for both.
+// A purchase, a sale, a rebalance and a fee-settled sale, each as one transaction
+// to BagComposer. The app calls them through lib/blockchain/composer.ts.
 //
 // Signs and sends nothing.
 // -----------------------------------------------------------------------------
 
 const ZERO = BigInt(0);
 const BPS = BigInt(10000);
-/** A higher cost than this is refused until the buyer accepts it. The limit LI.FI Composer applied. */
+/** A higher cost than this is refused until the buyer accepts it. */
 export const DEFAULT_MAX_PRICE_IMPACT_BPS = 500;
 /** Longer than any purchase or sale intent lives; the contract refuses the transaction afterwards. */
 export const TRANSACTION_TTL_SECONDS = 30 * 60;
@@ -59,7 +56,7 @@ export function routeSearch(chain: OwnComposerChain, client: Pick<PublicClient, 
 
 interface PlannedSwap extends SwapRequest {
   symbol: string;
-  /** Output port this swap reports under, as LI.FI's flows name them. */
+  /** Output port this swap reports under. */
   port: string;
   plan: RoutePlan;
 }
@@ -115,7 +112,7 @@ function outputPort(token: string, expected: bigint, minimum: bigint): Outputs[s
   return {
     resource: isNative(token) ? { kind: 'native' } : { kind: 'erc20', token },
     amount: { estimate: { value: expected }, minimum: { value: minimum } },
-  } as unknown as Outputs[string];
+  };
 }
 
 const sum = (values: bigint[]) => values.reduce((a, b) => a + b, ZERO);
@@ -143,9 +140,7 @@ async function result(
     userProxy: deps.composer,
     approvals: await missingApprovals(deps, input.owner, input.spends),
     outputs: input.outputs,
-    gasLimitRaw: null,
-    priceImpact: { inputValueUsd: null, outputValueUsd: null, impactBps: input.impactBps, unpricedInputs: [], unpricedOutputs: [] },
-    fees: [],
+    priceImpact: { impactBps: input.impactBps },
   };
 }
 

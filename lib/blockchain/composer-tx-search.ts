@@ -127,8 +127,8 @@ export interface FindTokenSaleInput {
 }
 
 /**
- * "Did the wallet send this per-asset swap?" — for a per-asset sale whose SUBMITTED report never arrived. The LI.FI
- * SDK re-quotes at execution, so the calldata is not known in advance; the swap is found by what it must do: a
+ * "Did the wallet send this per-asset swap?" — for an older per-asset sale whose SUBMITTED report never arrived. Its
+ * calldata was not recorded; the swap is found by what it must do: a
  * transaction sent BY the wallet that moves exactly `amountRaw` of `token` out of it, after the sale was created.
  * This only proposes a hash; the caller still verifies it through the provider (trackStepStatus) and claims it once.
  */

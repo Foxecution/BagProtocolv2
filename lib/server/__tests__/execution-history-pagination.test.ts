@@ -39,8 +39,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 const TX = (n: number) => '0x' + n.toString(16).padStart(64, '0');
 const step = (txHash: string | null) => ({
   stepIndex: 0, action: 'SWAP', inputAsset: { chain: 'robinhood', address: '0x' + '11'.repeat(20) }, outputAsset: { chain: 'robinhood', address: '0x' + '22'.repeat(20) },
-  sourceChain: 'robinhood', destinationChain: 'robinhood', inputAmountRaw: '1', outputAmountRaw: '1', outputDecimals: 18, minOutputRaw: '1',
-  lifiStep: null, status: 'COMPLETED', approvalTxHash: null, txHash,
+  sourceChain: 'robinhood', destinationChain: 'robinhood', inputAmountRaw: '1', outputAmountRaw: '1', outputDecimals: 18, minOutputRaw: '1', status: 'COMPLETED', approvalTxHash: null, txHash,
 });
 function purchase(n: number, createdAt: string, over: Partial<Row> = {}): Row {
   return {
@@ -53,7 +52,7 @@ function purchase(n: number, createdAt: string, over: Partial<Row> = {}): Row {
 function redeem(n: number, createdAt: string): Row {
   return {
     id: uuid(n), userId: 'alice', bagId: BAG, createdAt, status: 'COMPLETED', walletAddress: '0xw', sharesRaw: '1', shareDecimals: 18,
-    outputAsset: { chain: 'robinhood', address: '0x' + '22'.repeat(20) }, outputDecimals: 18, steps: [{ ...step(TX(n)), lifiStep: {} }], executedAt: null,
+    outputAsset: { chain: 'robinhood', address: '0x' + '22'.repeat(20) }, outputDecimals: 18, steps: [step(TX(n))], executedAt: null,
   };
 }
 const ids = (r: { executions: { executionId: string }[] }) => r.executions.map((e) => e.executionId);

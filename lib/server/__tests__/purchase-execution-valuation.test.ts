@@ -21,7 +21,7 @@ const getCurrentBagVersionMock = vi.fn();
 
 vi.mock('@/lib/server/bag-repo', () => ({ getBagById: async () => bagRecord(), getCurrentBagVersion: (...a: unknown[]) => getCurrentBagVersionMock(...a) }));
 vi.mock('@/lib/server/asset-repo', () => ({
-  getVerifiedIdentityKeys: async () => new Set(['ethereum:' + NVDA, 'ethereum:' + AAPL]),
+  getVerifiedIdentityKeys: async () => new Set(['base:' + NVDA, 'base:' + AAPL]),
   listAssets: (...a: unknown[]) => listAssetsMock(...a),
 }));
 vi.mock('@/lib/server/asset-route-check', () => ({ checkAssetRoute: async () => 'ROUTABLE' }));
@@ -32,7 +32,7 @@ vi.mock('@/lib/server/bag-nav', () => ({
   priceHoldingsIndividually: (...a: unknown[]) => priceHoldingsIndividuallyMock(...a),
 }));
 vi.mock('@/lib/server/bag-share-state-repo', () => ({ getShareSupply: async () => supply() }));
-vi.mock('@/lib/blockchain/lifi-purchase-quote', () => ({
+vi.mock('@/lib/blockchain/purchase-quote', () => ({
   buildPurchaseIntentSteps: (...a: unknown[]) => buildPurchaseIntentStepsMock(...a),
   DEFAULT_COMPOSER_SLIPPAGE_BPS: 100,
 }));
@@ -50,41 +50,41 @@ const AAPL = '0x2222222222222222222222222222222222222222';
 const OLD = '0x3333333333333333333333333333333333333333';
 const e18 = (n: number) => (BigInt(Math.round(n * 1e6)) * BigInt(1e12)).toString();
 const USDC: CanonicalAsset = {
-  id: 'asset_usdc', chain: 'ethereum', address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238', symbol: 'USDC', decimals: 6, name: 'USD Coin',
+  id: 'asset_usdc', chain: 'base', address: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', symbol: 'USDC', decimals: 6, name: 'USD Coin',
   status: 'VERIFIED', assetType: 'crypto', createdAt: '', updatedAt: '',
 };
 
 function recipe(over: Partial<BasketRecipe> = {}): BasketRecipe {
   return {
-    id: 'r', bagId: 'bag_1', name: 'AI', symbol: 'AI', description: '', chain: 'ethereum', strategyType: 'STATIC_BASKET',
+    id: 'r', bagId: 'bag_1', name: 'AI', symbol: 'AI', description: '', chain: 'base', strategyType: 'STATIC_BASKET',
     assets: [
-      { chain: 'ethereum', address: NVDA, symbol: 'NVDA', decimals: 18, weightBps: 6000 },
-      { chain: 'ethereum', address: AAPL, symbol: 'AAPL', decimals: 18, weightBps: 4000 },
+      { chain: 'base', address: NVDA, symbol: 'NVDA', decimals: 18, weightBps: 6000 },
+      { chain: 'base', address: AAPL, symbol: 'AAPL', decimals: 18, weightBps: 4000 },
     ],
     rebalanceRule: DEFAULT_REBALANCE_RULE, minInvestment: 1, maxAssets: 10, minWeightBps: 100, maxWeightBps: 8000, mutability: 'MUTABLE', version: 1, createdAt: '', ...over,
   };
 }
 function bagRecord(): BagRecord {
   return {
-    id: 'bag_1', slug: 'ai', name: 'AI', symbol: 'AI', description: '', creatorId: 'c', chain: 'ethereum', strategyType: 'STATIC_BASKET', mutability: 'MUTABLE',
+    id: 'bag_1', slug: 'ai', name: 'AI', symbol: 'AI', description: '', creatorId: 'c', chain: 'base', strategyType: 'STATIC_BASKET', mutability: 'MUTABLE',
     status: 'ACTIVE', currentVersion: 1, currentVersionId: 'v1', parentBagId: null, rootBagId: null, registryId: null, contractAddress: null, createdAt: '', updatedAt: '',
   };
 }
 const version = (r = recipe()): BagVersionRecord => ({ id: 'v1', bagId: 'bag_1', version: 1, compositionHash: 'h', recipe: r, createdBy: 'c', reason: '', createdAt: '' });
 const supply = (): ShareSupply => ({ bagId: 'bag_1', totalSharesRaw: e18(100), shareDecimals: 18, updatedAt: '' });
 const oracleNav = (gross = '1000'): NavResult => ({ asOf: new Date().toISOString(), quoteCurrency: 'USD', components: [], grossNav: gross, netNav: gross });
-const navDown = { ok: false, reason: 'PRICE_UNAVAILABLE', message: 'x', asset: { chain: 'ethereum', address: NVDA }, cause: 'MARKET_CLOSED_OR_HALTED' };
+const navDown = { ok: false, reason: 'PRICE_UNAVAILABLE', message: 'x', asset: { chain: 'base', address: NVDA }, cause: 'MARKET_CLOSED_OR_HALTED' };
 const holdings = (extra: AssetHolding[] = []): AssetHolding[] => [
-  { asset: { chain: 'ethereum', address: NVDA }, quantityRaw: e18(99), decimals: 18 },
-  { asset: { chain: 'ethereum', address: AAPL }, quantityRaw: e18(40), decimals: 18 },
+  { asset: { chain: 'base', address: NVDA }, quantityRaw: e18(99), decimals: 18 },
+  { asset: { chain: 'base', address: AAPL }, quantityRaw: e18(40), decimals: 18 },
   ...extra,
 ];
 
 function step(i: number, address: string, inputUsdc: number, minOut: number, over: Partial<PurchaseIntentStepRecord> = {}): PurchaseIntentStepRecord {
   return {
-    stepIndex: i, action: 'SWAP', targetSymbol: address === NVDA ? 'NVDA' : 'AAPL', inputAsset: { chain: 'ethereum', address: USDC.address }, outputAsset: { chain: 'ethereum', address },
-    sourceChain: 'ethereum', destinationChain: 'ethereum', inputAmountRaw: String(inputUsdc * 1e6), targetValueRaw: String(inputUsdc * 1e6),
-    outputAmountRaw: e18(minOut * 1.01), outputDecimals: 18, minOutputRaw: e18(minOut), route: 'x', lifiStep: {}, status: 'PENDING',
+    stepIndex: i, action: 'SWAP', targetSymbol: address === NVDA ? 'NVDA' : 'AAPL', inputAsset: { chain: 'base', address: USDC.address }, outputAsset: { chain: 'base', address },
+    sourceChain: 'base', destinationChain: 'base', inputAmountRaw: String(inputUsdc * 1e6), targetValueRaw: String(inputUsdc * 1e6),
+    outputAmountRaw: e18(minOut * 1.01), outputDecimals: 18, minOutputRaw: e18(minOut), route: 'x', status: 'PENDING',
     approvalTxHash: null, txHash: null, providerSubstatus: null, failureCode: null, ...over,
   } as PurchaseIntentStepRecord;
 }
@@ -98,7 +98,6 @@ beforeEach(() => {
   priceMock.mockImplementation(async () => {
     throw new Error('unused');
   });
-  delete process.env.LIFI_API_KEY;
   delete process.env.BAG_EXECUTION_COMPILER_ENABLED;
   stockGuardMock.mockResolvedValue({ ok: true });
   listAssetsMock.mockResolvedValue([USDC]);
@@ -136,8 +135,8 @@ describe('purchase when the oracle cannot value the Bag (A, E, F)', () => {
   });
 });
 
-describe('LI.FI Composer purchases (the production path)', () => {
-  // Composer steps leave BAG's own minOutputRaw null; the on-chain floor is LI.FI's amountOutMin
+describe('Composer purchases (the production path)', () => {
+  // Composer steps leave BAG's own minOutputRaw null; the on-chain floor is the engine's minimum
   // (providerEnforcedMinOutputRaw). Reproduces the live "Your shares can't be priced right now" failure.
   const composerStep = (i: number, address: string, inputUsdc: number, providerMin: number | null, simulated: number) =>
     step(i, address, inputUsdc, 0, { minOutputRaw: null, providerEnforcedMinOutputRaw: providerMin === null ? null : e18(providerMin), outputAmountRaw: e18(simulated) });
@@ -148,7 +147,7 @@ describe('LI.FI Composer purchases (the production path)', () => {
       steps: [composerStep(0, NVDA, 60, 9.9, 10), composerStep(1, AAPL, 40, 4, 4.04)],
       allSwapsQuoted: true,
       firstFailure: null,
-      composerTransaction: { to: '0xc', data: '0x', value: '0', chainId: 1, userProxy: '0xp' },
+      composerTransaction: { to: '0xc', data: '0x', value: '0', chainId: 84532, userProxy: '0xp' },
     });
     const outcome = await create();
     expect(outcome.ok).toBe(true);
@@ -163,7 +162,7 @@ describe('LI.FI Composer purchases (the production path)', () => {
       steps: [composerStep(0, NVDA, 60, null, 10), composerStep(1, AAPL, 40, null, 4.04)],
       allSwapsQuoted: true,
       firstFailure: null,
-      composerTransaction: { to: '0xc', data: '0x', value: '0', chainId: 1, userProxy: '0xp' },
+      composerTransaction: { to: '0xc', data: '0x', value: '0', chainId: 84532, userProxy: '0xp' },
     });
     expect((await create()).ok).toBe(true);
     // Simulated 10 NVDA / 4.04 AAPL would be 10.1% / 10%; the haircut floor keeps the buyer at or below 10%.
@@ -187,19 +186,19 @@ describe('purchase is blocked with an accurate reason (B, G, H)', () => {
 
   it('a holding the purchase does not buy and that has no price: VALUATION_UNAVAILABLE naming it, nothing written', async () => {
     getBagNavSafeMock.mockResolvedValue(navDown);
-    getBagAssetHoldingsMock.mockResolvedValue(holdings([{ asset: { chain: 'ethereum', address: OLD }, quantityRaw: e18(1), decimals: 18 }]));
+    getBagAssetHoldingsMock.mockResolvedValue(holdings([{ asset: { chain: 'base', address: OLD }, quantityRaw: e18(1), decimals: 18 }]));
     const outcome = await create();
-    expect(outcome).toEqual({ ok: false, error: { kind: 'VALUATION_UNAVAILABLE', assets: [{ chain: 'ethereum', address: OLD }], labels: ['0x3333…3333'] } });
-    expect(priceHoldingsIndividuallyMock).toHaveBeenCalledWith([{ asset: { chain: 'ethereum', address: OLD }, quantityRaw: e18(1), decimals: 18 }], expect.anything());
+    expect(outcome).toEqual({ ok: false, error: { kind: 'VALUATION_UNAVAILABLE', assets: [{ chain: 'base', address: OLD }], labels: ['0x3333…3333'] } });
+    expect(priceHoldingsIndividuallyMock).toHaveBeenCalledWith([{ asset: { chain: 'base', address: OLD }, quantityRaw: e18(1), decimals: 18 }], expect.anything());
     expect(createPurchaseIntentMock).not.toHaveBeenCalled();
   });
 
   it('…but if that holding has a real oracle price of its own, the purchase proceeds', async () => {
     getBagNavSafeMock.mockResolvedValue(navDown);
-    const old: AssetIdentity = { chain: 'ethereum', address: OLD };
+    const old: AssetIdentity = { chain: 'base', address: OLD };
     getBagAssetHoldingsMock.mockResolvedValue(holdings([{ asset: old, quantityRaw: e18(1), decimals: 18 }]));
     const price: AssetPrice = { asset: old, price: '5', quoteCurrency: 'USD', timestamp: new Date().toISOString(), source: 'oracle' };
-    priceHoldingsIndividuallyMock.mockResolvedValue({ prices: new Map([[`ethereum:${OLD}`, price]]), failures: [] });
+    priceHoldingsIndividuallyMock.mockResolvedValue({ prices: new Map([[`base:${OLD}`, price]]), failures: [] });
     expect((await create()).ok).toBe(true);
     expect(insertedShares()).toBeLessThan(BigInt(e18(10)));
   });
@@ -232,16 +231,16 @@ describe('oracle available: unchanged behaviour', () => {
 
 describe('paying with native ETH', () => {
   const NATIVE = '0x0000000000000000000000000000000000000000';
-  const WETH_MAINNET = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+  const WETH = '0x4200000000000000000000000000000000000006';
   const ethStep = (i: number, address: string, wei: string, minOut: number) =>
-    step(i, address, 0, minOut, { inputAsset: { chain: 'ethereum', address: NATIVE }, inputAmountRaw: wei, targetValueRaw: wei });
+    step(i, address, 0, minOut, { inputAsset: { chain: 'base', address: NATIVE }, inputAmountRaw: wei, targetValueRaw: wei });
   const buyWithEth = (amount: string) =>
-    createPurchaseIntentForUser({ admin: {} as never, session: { userId: 'u', walletAddress: '0xREALWALLET000000000000000000000000000001' }, bagId: 'bag_1', inputAssetId: 'native:ethereum', amount });
+    createPurchaseIntentForUser({ admin: {} as never, session: { userId: 'u', walletAddress: '0xREALWALLET000000000000000000000000000001' }, bagId: 'bag_1', inputAssetId: 'native:base', amount });
   const inserted = () => createPurchaseIntentMock.mock.calls[0][1] as { inputAsset: AssetIdentity; inputAmountRaw: string; depositAmount: string; sharesRaw: string; status: string };
 
   beforeEach(() => {
     priceMock.mockImplementation(async (asset: AssetIdentity): Promise<AssetPrice> => {
-      if (asset.address !== WETH_MAINNET) throw new Error(`unexpected price request ${asset.address}`);
+      if (asset.address !== WETH) throw new Error(`unexpected price request ${asset.address}`);
       return { asset, price: '3000', quoteCurrency: 'USD', timestamp: new Date().toISOString(), source: 'test' };
     });
     buildPurchaseIntentStepsMock.mockResolvedValue({
@@ -256,7 +255,7 @@ describe('paying with native ETH', () => {
     getBagNavSafeMock.mockResolvedValue({ ok: true, nav: oracleNav('1000') });
     expect((await buyWithEth('0.05')).ok).toBe(true);
     const row = inserted();
-    expect(row.inputAsset).toEqual({ chain: 'ethereum', address: NATIVE });
+    expect(row.inputAsset).toEqual({ chain: 'base', address: NATIVE });
     expect(row.inputAmountRaw).toBe('50000000000000000');
     expect(BigInt(row.sharesRaw)).toBe(BigInt(e18(15)));
     expect(row.depositAmount).toMatch(/^150(\.0+)?$/);

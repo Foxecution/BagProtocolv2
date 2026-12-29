@@ -6,7 +6,7 @@ import { DepositPlan, ExecutionPlan, ExecutionStep } from '@/types/basket-protoc
 // `buildExecutionPlan()` is the seam spec section 7 asks for: it turns a
 // `DepositPlan` (pure value split, no notion of "route" or "swap" yet)
 // into a router-agnostic `ExecutionPlan` — one `ExecutionRouteRequest` per
-// allocation that actually needs a trade. Nothing here calls LI.FI,
+// allocation that actually needs a trade. Nothing here quotes,
 // Robinhood Chain, ATLAS, or any other router (spec section 10/11) — that
 // is `ExecutionAdapter`'s job (lib/blockchain/execution-adapter.ts), which
 // consumes this file's OUTPUT and is the only later layer allowed to

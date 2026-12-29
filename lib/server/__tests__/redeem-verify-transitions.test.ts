@@ -44,7 +44,7 @@ vi.mock('@/lib/server/bag-repo', () => ({
   getBagById: async () => ({ id: 'bag_1', creatorId: 'creator_1', performanceFeeBpsLocked: null }),
   getCurrentBagVersion: async () => ({ recipe: { performanceFeeBps: 0 } }),
 }));
-vi.mock('@/lib/blockchain/lifi-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepStatusMock(...a) }));
+vi.mock('@/lib/blockchain/step-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepStatusMock(...a) }));
 vi.mock('@/lib/server/price-provider', () => ({ getPriceProvider: () => ({}) }));
 
 const { verifyRedeemExecution } = await import('../redeem-execution');
@@ -68,7 +68,6 @@ function leg(): RedeemIntentStepRecord {
     outputDecimals: 6,
     minOutputRaw: '980',
     route: 'uniswap',
-    lifiStep: null,
     status: 'SUBMITTED',
     approvalTxHash: null,
     txHash: `0x${'ab'.repeat(32)}`,

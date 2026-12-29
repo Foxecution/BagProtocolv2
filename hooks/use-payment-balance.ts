@@ -106,7 +106,7 @@ export function usePaymentBalance(asset: PaymentBalanceAsset | null, walletAddre
 //
 //   reserve = gasPrice × PURCHASE_GAS_LIMIT × GAS_RESERVE_MULTIPLIER
 //
-// - PURCHASE_GAS_LIMIT 3,000,000: a multi-leg LI.FI Composer purchase is one
+// - PURCHASE_GAS_LIMIT 3,000,000: a multi-leg purchase is one
 //   transaction with several swaps. On an Arbitrum Orbit chain such as
 //   Robinhood Chain the gas units also carry the L1 data cost, so a basket
 //   purchase can use well over 1M units; 3M covers a large basket with room.

@@ -6,9 +6,8 @@ import { purchaseExecutionErrorResponse } from '@/lib/server/purchase-intent-htt
 import { PURCHASE_INTENT_FAILURE_CODES, PurchaseIntentFailureCode } from '@/types/purchase-intent';
 import { checkRateLimit, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 
-// Production-hardening P1-10 — LI.FI's updateRouteHook can tick fairly
-// often per step (hooks/use-purchase-execution.ts dedupes most of it
-// client-side already), so this is generous per user+intent.
+// Reports arrive a few times per step (hooks/use-purchase-execution.ts), so this
+// is generous per user+intent.
 const RATE_LIMIT = { windowSeconds: 60, maxRequests: 60 };
 
 // -----------------------------------------------------------------------------

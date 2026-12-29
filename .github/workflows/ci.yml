@@ -37,9 +37,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Node 24: the production dependency @lifi/composer-sdk@0.11.3 (and its
-  # @lifi/compose-spec@0.11.3) declares `engines.node: ">=24"` — verified in
-  # package-lock.json. package.json `engines` and .nvmrc pin the same major
+  # Node 24: @lifi/composer-sdk, a development dependency for the tests of
+  # packages/bag-sdk's published adapter, declares `engines.node: ">=24"`. package.json `engines` and .nvmrc pin the same major
   # so local dev, CI and the production runtime (Vercel reads `engines.node`)
   # all run the version the dependency tree actually supports.
   NODE_VERSION: '24'

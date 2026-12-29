@@ -385,7 +385,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
     setPreviewError(null);
 
     // Two phases so the allocation shows up immediately: the plain preview
-    // (registry + NAV + allocation math) first, then the live LI.FI quotes,
+    // (registry + NAV + allocation math) first, then the live quotes,
     // which are the slow part. Purchase is enabled as soon as the allocation
     // is in: the quotes are display-only here — the purchase-intent compiles
     // its own route server-side (reusing the background purchase-options
@@ -1123,8 +1123,7 @@ const RANKING_LABELS: Record<string, string> = {
 };
 
 function providerDisplayName(providerId: string): string {
-  if (providerId === 'lifi-composer') return 'LI.FI Composer';
-  if (providerId === 'lifi-sequential') return 'LI.FI';
+  if (providerId === 'bag-composer') return 'BAG Composer';
   if (providerId === 'bag-router') return 'BAG Router';
   return providerId;
 }
@@ -1339,7 +1338,7 @@ function PurchaseExecutionPanel({
 }
 
 /**
- * Shown when LI.FI Composer refused the single-transaction route because of
+ * Shown when the composer refused the single-transaction route because of
  * price impact. Uses only the figures Composer reported. Continuing recompiles
  * the SAME single transaction with the accepted limit — a purchase never turns
  * into one transaction per asset. Nothing is signed until the buyer ticks the

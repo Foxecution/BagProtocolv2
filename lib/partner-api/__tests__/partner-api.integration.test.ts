@@ -70,7 +70,7 @@ vi.mock('@/lib/blockchain/redeem-settlement-event', () => ({ readSettlementResul
 const port = (value: bigint, token: string) => ({ resource: { kind: 'erc20', token }, amount: { estimate: { value }, minimum: { value: (value * BigInt(99)) / BigInt(100) } } });
 /** USDG (6 decimals) that `raw` of an 18-decimal token is worth at the test price. */
 const worth = (token: string, raw: bigint) => (raw * usd(chain.prices.get(token.toLowerCase())!)) / E18;
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
+vi.mock('@/lib/blockchain/composer', async (orig) => ({
   ...(await orig<object>()),
   buildComposerPurchase: async (r: { inputTokenAddress: string; inputAmountRaw: string; legs: { address: string; weightBps: number }[] }) => ({
     userProxy: PROXY,
@@ -79,7 +79,7 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
     outputs: Object.fromEntries(
       r.legs.map((l, i) => [`swap_${i}.amountOut`, port((((BigInt(r.inputAmountRaw) * BigInt(l.weightBps)) / BigInt(10000)) * E18) / usd(chain.prices.get(l.address.toLowerCase())!), l.address)])
     ),
-    priceImpact: null, gasLimitRaw: null, fees: [],
+    priceImpact: null,
   }),
   buildComposerSweep: async (r: { inputs: { address: string; amountRaw: string }[] }) => ({
     userProxy: PROXY,
@@ -98,14 +98,8 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
     };
   },
 }));
-// A fee-paying sale is first quoted per asset; those quotes come from the provider's API.
-vi.mock('@lifi/sdk', async (orig) => ({
-  ...(await orig<object>()),
-  getQuote: async (_c: unknown, q: { fromToken: string; fromAmount: string }) => {
-    const out = worth(q.fromToken, BigInt(q.fromAmount));
-    return { tool: 'test', action: { fromToken: undefined, toToken: { decimals: 6 } }, estimate: { toAmount: out.toString(), toAmountMin: ((out * BigInt(99)) / BigInt(100)).toString() } };
-  },
-}));
+// The test chain has no pools to ask.
+vi.mock('@/lib/bag-composer/compose', async (orig) => ({ ...(await orig<object>()), findUnsellable: async () => [] }));
 
 const routes = {
   request: (await import('@/app/api/v1/auth/request/route')).POST,
@@ -138,7 +132,7 @@ beforeAll(async () => {
   vi.stubEnv('BAG_PARTNER_API_ENABLED', 'true');
   vi.stubEnv('SESSION_SECRET', 'x'.repeat(48));
   vi.stubEnv('APP_ORIGIN', 'https://bag.test');
-  vi.stubEnv('LIFI_API_KEY', 'test-key');
+  vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', '0x00000000000000000000000000000000000c0de0');
   vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS_TESTNET', SETTLEMENT);
   vi.stubEnv('REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY', ATTESTOR_KEY);
   vi.stubEnv('BAG_EXECUTION_COMPILER_ENABLED', '');

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Routing invariant (lib/server/fee-redemption-path.ts): a sale with a fee goes through RedeemSettlement ONLY once it
 // is configured — the older RedeemFeeRouter can no longer be signed for, whatever else is configured — and the legacy
-// LI.FI / Composer paths always refuse a fee (redeem-fee-path.test.ts). A free sale keeps the existing path.
+// Composer paths always refuse a fee (redeem-fee-path.test.ts). A free sale keeps the existing path.
 
 const { feeRedemptionPath } = await import('../fee-redemption-path');
 const { signFeeAttestation, RouterNotConfiguredError } = await import('../redeem-fee-attestation');

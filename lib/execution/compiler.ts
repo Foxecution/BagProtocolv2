@@ -12,11 +12,10 @@ import { ExecutionCandidate, ExecutionCandidateSet } from './candidate-types';
 // `compileBagExecution()` — spec item 3's compiler. Takes a
 // provider-independent intent + graph and an ORDERED list of registered
 // providers, and returns a normalized `CompiledExecution`. Never imports or
-// references a specific provider package (LI.FI or otherwise) — see
+// references a specific provider package — see
 // providers/types.ts's module doc.
 //
-// Provider order IS the fallback policy (spec item 6: "Composer uygunsa
-// Composer provider, uygun değilse normal LI.FI provider, ..."). Callers
+// Provider order IS the fallback policy. Callers
 // wire that policy up by the ORDER they pass providers in — this file
 // itself has no opinion on which provider should come first; see
 // lib/execution/registry.ts for where BAG's own default order lives (not

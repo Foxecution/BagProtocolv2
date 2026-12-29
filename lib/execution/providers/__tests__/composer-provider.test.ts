@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BagExecutionGraph, BagExecutionIntent } from '../../types';
 
 const buildComposerPurchaseMock = vi.fn();
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/blockchain/composer')>();
   return { ...actual, buildComposerPurchase: (...a: unknown[]) => buildComposerPurchaseMock(...a) };
 });
 
-import { composeError, out } from '@/lib/blockchain/__tests__/composer-fixtures';
-const { LiFiComposerProvider } = await import('../lifi-composer-provider');
+import { out, priceImpactError, withComposerOn } from '@/lib/blockchain/__tests__/composer-fixtures';
+const { ComposerProvider } = await import('../composer-provider');
 
 const USDG = { chain: 'robinhood' as const, address: '0x7E955252E15c84f5768B83c41a71F9eba181802F' };
 const target = (address: string) => ({ chain: 'robinhood' as const, address });
@@ -29,8 +29,8 @@ function graph(): BagExecutionGraph {
   return { bagId: 'bag_1', wallet: '0xwallet', chainId: 'robinhood', inputAsset: USDG, inputAmountRaw: '1000000', legs, unallocatedRaw: '0' } as BagExecutionGraph;
 }
 
-describe('LiFiComposerProvider — providerEnforcedMinOutputRaw', () => {
-  it('maps each leg to the amountOutMin of its own swap node, and never claims a BAG-level guaranteed floor', async () => {
+describe('ComposerProvider — providerEnforcedMinOutputRaw', () => {
+  it('maps each leg to the minimum of its own swap, and never claims a BAG-level guaranteed floor', async () => {
     buildComposerPurchaseMock.mockResolvedValue({
       approvals: [],
       transactionRequest: { to: '0xdiamond', data: '0xdead', value: '0', chainId: 46630 },
@@ -40,12 +40,10 @@ describe('LiFiComposerProvider — providerEnforcedMinOutputRaw', () => {
         'swap_1.amountOut': out(2000, 1980),
         'swap_2.amountOut': out(3000, 2970),
       },
-      gasLimitRaw: null,
       priceImpact: null,
-      fees: [],
     });
 
-    const compiled = await new LiFiComposerProvider({ apiKey: 'k' }).compile({} as BagExecutionIntent, graph());
+    const compiled = await new ComposerProvider().compile({} as BagExecutionIntent, graph());
 
     expect(compiled.expectedOutputs.map((o) => [o.legId, o.asset.address, o.providerEnforcedMinOutputRaw, o.minimumGuaranteedOutputRaw])).toEqual([
       ['leg_0', '0xaaa', '990', null],
@@ -63,12 +61,13 @@ describe('LiFiComposerProvider — providerEnforcedMinOutputRaw', () => {
   });
 });
 
-describe('LiFiComposerProvider — native ETH input', () => {
+describe('ComposerProvider — native ETH input', () => {
   it('supports a native-ETH payment and compiles it as one transaction with the ETH as its value', async () => {
     const ETH = { chain: 'robinhood' as const, address: '0x0000000000000000000000000000000000000000' };
     const g = graph();
     const native = { ...g, inputAsset: ETH, legs: g.legs.map((l) => ({ ...l, sourceAsset: ETH })) } as BagExecutionGraph;
-    const provider = new LiFiComposerProvider({ apiKey: 'k' });
+    withComposerOn('robinhood');
+    const provider = new ComposerProvider();
     expect(provider.getCapabilities().nativeAsset).toBe(true);
     expect(provider.supports({} as BagExecutionIntent, native)).toBe(true);
     buildComposerPurchaseMock.mockResolvedValueOnce({
@@ -76,9 +75,7 @@ describe('LiFiComposerProvider — native ETH input', () => {
       transactionRequest: { to: '0xvm', data: '0xdead', value: '1000000', chainId: 46630 },
       userProxy: '0xproxy',
       outputs: {},
-      gasLimitRaw: null,
       priceImpact: null,
-      fees: [],
     });
     const compiled = await provider.compile({} as BagExecutionIntent, native);
     expect(buildComposerPurchaseMock).toHaveBeenLastCalledWith(expect.objectContaining({ inputTokenAddress: ETH.address, inputAmountRaw: '1000000' }));
@@ -87,12 +84,12 @@ describe('LiFiComposerProvider — native ETH input', () => {
   });
 });
 
-describe('LiFiComposerProvider — consent, slippage and refusals (same rules as the legacy path)', () => {
-  const ok = { approvals: [], transactionRequest: { to: '0xvm', data: '0x', value: '0', chainId: 46630 }, userProxy: '0xproxy', outputs: {}, gasLimitRaw: null, priceImpact: null, fees: [] };
+describe('ComposerProvider — consent, slippage and refusals (same rules as the legacy path)', () => {
+  const ok = { approvals: [], transactionRequest: { to: '0xvm', data: '0x', value: '0', chainId: 46630 }, userProxy: '0xproxy', outputs: {}, priceImpact: null };
 
   it('passes the buyer-accepted price-impact limit to Composer', async () => {
     buildComposerPurchaseMock.mockResolvedValueOnce(ok);
-    await new LiFiComposerProvider({ apiKey: 'k', maxPriceImpactBps: 920 }).compile({} as BagExecutionIntent, graph());
+    await new ComposerProvider({ maxPriceImpactBps: 920 }).compile({} as BagExecutionIntent, graph());
     expect(buildComposerPurchaseMock).toHaveBeenLastCalledWith(expect.objectContaining({ maxPriceImpactBps: 920 }));
   });
 
@@ -100,22 +97,22 @@ describe('LiFiComposerProvider — consent, slippage and refusals (same rules as
     const g = graph();
     const mixed = { ...g, legs: g.legs.map((l, i) => ({ ...l, slippageBps: i === 0 ? 100 : 300 })) } as BagExecutionGraph;
     buildComposerPurchaseMock.mockClear();
-    await expect(new LiFiComposerProvider({ apiKey: 'k' }).compile({} as BagExecutionIntent, mixed)).rejects.toThrow(/different slippage/);
+    await expect(new ComposerProvider().compile({} as BagExecutionIntent, mixed)).rejects.toThrow(/different slippage/);
     expect(buildComposerPurchaseMock).not.toHaveBeenCalled();
   });
 
   it('a whole-flow price-impact refusal becomes PRICE_IMPACT_REFUSED carrying the notice; other errors pass through', async () => {
-    buildComposerPurchaseMock.mockRejectedValueOnce(await composeError('price_impact_exceeded', 'Price impact 820 bps exceeds maximum 500 bps (input: $10.00, output: $9.18)'));
-    await expect(new LiFiComposerProvider({ apiKey: 'k' }).compile({} as BagExecutionIntent, graph())).rejects.toMatchObject({
+    buildComposerPurchaseMock.mockRejectedValueOnce(priceImpactError(820));
+    await expect(new ComposerProvider().compile({} as BagExecutionIntent, graph())).rejects.toMatchObject({
       code: 'PRICE_IMPACT_REFUSED',
       details: { composerFallback: { reason: 'PRICE_IMPACT', priceImpactBps: 820, maxPriceImpactBps: 500 } },
     });
-    buildComposerPurchaseMock.mockRejectedValueOnce(await composeError('simulation_revert', 'execution reverted'));
-    await expect(new LiFiComposerProvider({ apiKey: 'k' }).compile({} as BagExecutionIntent, graph())).rejects.toThrow('execution reverted');
+    buildComposerPurchaseMock.mockRejectedValueOnce(new Error('execution reverted'));
+    await expect(new ComposerProvider().compile({} as BagExecutionIntent, graph())).rejects.toThrow('execution reverted');
   });
 });
 
-describe('LiFiComposerProvider — legs planned by the SDK partition planner', () => {
+describe('ComposerProvider — legs planned by the SDK partition planner', () => {
   it('sends Composer only what the legs spend (a kept part is never swapped) and maps outputs back in planner order', async () => {
     const g = graph();
     // Legs in reverse address order, 400k + 300k + 200k of a 1M deposit: 100k stays in the input asset.
@@ -125,10 +122,10 @@ describe('LiFiComposerProvider — legs planned by the SDK partition planner', (
       { ...g.legs[2], id: 'leg_a', targetAsset: target('0xaaa'), amountRaw: '400000' },
     ];
     const outputs = Object.fromEntries(
-      ['400', '300', '200'].map((v, i) => [`swap_${i}.amountOut`, { role: 'terminal', resource: { kind: 'erc20', token: '0x', chainId: 46630 }, amount: { estimate: { basis: 'simulated', value: v }, minimum: { basis: 'op', value: v } } }])
+      ['400', '300', '200'].map((v, i) => [`swap_${i}.amountOut`, out(v, v)])
     );
-    buildComposerPurchaseMock.mockResolvedValue({ approvals: [], transactionRequest: { to: '0xvm', data: '0x', value: '0', chainId: 46630 }, userProxy: '0xproxy', outputs, gasLimitRaw: null, priceImpact: null, fees: [] });
-    const compiled = await new LiFiComposerProvider({ apiKey: 'k' }).compile({} as BagExecutionIntent, { ...g, legs } as BagExecutionGraph);
+    buildComposerPurchaseMock.mockResolvedValue({ approvals: [], transactionRequest: { to: '0xvm', data: '0x', value: '0', chainId: 46630 }, userProxy: '0xproxy', outputs, priceImpact: null });
+    const compiled = await new ComposerProvider().compile({} as BagExecutionIntent, { ...g, legs } as BagExecutionGraph);
     expect(buildComposerPurchaseMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
         inputAmountRaw: '900000',

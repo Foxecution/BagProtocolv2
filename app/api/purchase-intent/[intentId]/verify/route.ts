@@ -17,7 +17,7 @@ const RATE_LIMIT = { windowSeconds: 60, maxRequests: 60 };
 // SWAP step (and may call it repeatedly while polling — every call is safe
 // to repeat, see `verifyExecution()`'s doc). This is the ONLY path that can
 // ever move an intent to `COMPLETED` — it only does so after checking real
-// on-chain status via LI.FI's `getStatus()` and confirming the received
+// on-chain receipt itself and confirming the received
 // asset matches the registry-verified expected asset, never from the
 // client's own say-so.
 //

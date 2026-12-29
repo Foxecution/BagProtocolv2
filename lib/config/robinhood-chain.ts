@@ -87,7 +87,7 @@ export const DEPLOYED_CONTRACTS = {
    * `BAG_EXECUTION_ROUTER_ADDRESS_TESTNET` is set post-deployment. See
    * `lib/server/purchase-execution.ts`'s "no key, never attempted" rule:
    * `null` here means `BagRouterProvider` is simply never registered, the
-   * same as an unset `LIFI_API_KEY` means Composer is never registered.
+   * same as a chain without a BagComposer never registers the composer.
    */
   get bagExecutionRouter(): `0x${string}` | null {
     return (process.env.BAG_EXECUTION_ROUTER_ADDRESS_TESTNET as `0x${string}` | undefined) || null;

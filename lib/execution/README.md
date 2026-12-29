@@ -1,7 +1,7 @@
 # BAG execution layer — current status
 
 This directory is BAG’s provider-independent “Intent → Portfolio Execution”
-layer. It sits above the existing purchase-intent / LI.FI flow and provides a
+layer. It sits above the existing purchase-intent flow and provides a
 provider-neutral execution graph, ordered provider fallback, compilation, and
 a persistence bridge back into the existing `PurchaseIntent` shape.
 
@@ -11,7 +11,7 @@ Items **1–6 are implemented and wired behind** `BAG_EXECUTION_COMPILER_ENABLED
 The legacy path remains the default when the flag is absent or not `true`.
 
 **Live (2026-10-05):** the flag is not enabled on the V2 test site (purchases use
-the legacy path, LI.FI Composer), and the BAG Router is deliberately not deployed
+the legacy path, BAG Composer), and the BAG Router is deliberately not deployed
 until its plan-signer trust model is resolved — see `docs/STATUS.md` §1 and §3.
 
 ### Feature flag: `BAG_EXECUTION_COMPILER_ENABLED`
@@ -21,7 +21,7 @@ string `true` enables it.
 
 | | OFF (default / unset / anything but `true`) | ON (`true`) |
 |---|---|---|
-| Quote path | **Legacy**: `buildPurchaseIntentSteps()` directly (LI.FI Composer if `LIFI_API_KEY` is set and eligible, else per-leg LI.FI) | **Provider compiler**: `compileBagExecution()` over the registry order BAG Router → LI.FI Composer → LI.FI sequential |
+| Quote path | **Legacy**: `buildPurchaseIntentSteps()` directly (BAG Composer, one transaction) | **Provider compiler**: `compileBagExecution()` over the registry order BAG Router → BAG Composer |
 | `POST /api/bags/[id]/purchase-options` | `PROVIDER_SELECTION_UNAVAILABLE` | Candidate comparison (`compileBagExecutionCandidates()` + metrics + ranking) |
 | Client-selected provider | Rejected (`PROVIDER_SELECTION_UNAVAILABLE`) | Selected provider is re-compiled fresh (`compile()`, never the comparison quote) |
 | `execution_plan_hash` | `null` (legacy intents skip the check) | Persisted and re-verified at execute time |
@@ -36,8 +36,9 @@ provider is simply not registered and the next provider serves the purchase.
 Once registered, `supports()` still refuses any graph whose chain does not map
 (via `getEvmChainIdFor`) to the router's configured `chainId` (Robinhood Chain
 46630), any mixed-chain graph, and any leg not spending the single input token.
-`LiFiComposerProvider` is registered only when `LIFI_API_KEY` is set;
-`LiFiSequentialProvider` is always registered as the catch-all.
+`ComposerProvider` is registered only when BagComposer is deployed on the Bag's
+chain (`BAG_COMPOSER_ADDRESS_<CHAIN>_TESTNET`). There is no per-asset fallback:
+a purchase is one transaction or it is refused.
 
 | File | Role |
 |---|---|
@@ -46,13 +47,12 @@ Once registered, `supports()` still refuses any graph whose chain does not map
 | `plan.ts` | Existing `ExecutionPlan` → `BagExecutionGraph`, `PurchaseIntent` → `BagExecutionIntent`, graph validation + hashing |
 | `compiler.ts` | Provider capability filtering, ordered fallback, compile-error fallback, error mapping, final `executionPlanHash` stamping |
 | `providers/types.ts` | `BagExecutionProvider` interface + `ProviderCapabilities` |
-| `providers/lifi-composer-provider.ts` | Existing LI.FI Composer flow wrapped as a `SINGLE_TX` provider |
-| `providers/lifi-sequential-provider.ts` | Existing per-leg LI.FI quote flow wrapped as `MULTI_TX` / `CROSS_CHAIN` fallback |
-| `registry.ts` | Default provider order: BAG Router (when configured) → Composer → sequential LI.FI; Composer is omitted when its API key is unavailable |
+| `providers/composer-provider.ts` | BAG's own composer (`lib/bag-composer`) wrapped as a `SINGLE_TX` provider |
+| `registry.ts` | Default provider order: BAG Router (when configured) → Composer (when deployed on the Bag's chain) |
 | `purchase-intent-bridge.ts` | Converts provider-independent `CompiledExecution` back to the existing persisted `PurchaseIntent` step shape |
 | `lib/server/purchase-execution.ts` | Real feature-flagged integration; persists `executionPlanHash` and verifies it again at execute time |
 | `__tests__/compiler.test.ts` | Compiler selection, constraints, provider-throw fallback, hash behavior |
-| `lib/server/__tests__/purchase-execution.test.ts` | Live-path wiring, Composer/sequential mapping, failure persistence, legacy isolation, hash lifecycle |
+| `lib/server/__tests__/purchase-execution.test.ts` | Live-path wiring, Composer mapping, failure persistence, legacy isolation, hash lifecycle |
 
 ### Important fallback behavior
 
@@ -61,11 +61,6 @@ Once registered, `supports()` still refuses any graph whose chain does not map
 If Composer is eligible but `compile()` throws, the next eligible provider is
 attempted. Only when every eligible provider fails does the compiler return
 `PROVIDER_COMPILE_FAILED`.
-
-A sequential provider’s **individual leg quote failure is not a compiler-level
-provider failure**. The provider returns per-leg outcomes in
-`providerMetadata.legResults`, and the bridge recreates the existing per-step
-FAILED/quoted persistence semantics.
 
 ## Execution-plan integrity
 
@@ -81,14 +76,6 @@ a null hash and skip this compiler-layer check.
 The existing `routeFingerprint` and `compositionHash` checks remain in place;
 the graph hash is an additional compiler-layer integrity invariant, not a
 replacement for them.
-
-## Known limitation
-
-`LiFiSequentialProvider.compile()` deliberately returns `transactions: []`.
-Existing sequential LI.FI quotes carry an opaque `lifiStep` which the browser
-turns into executable/signed transactions through the existing
-`hooks/use-purchase-execution.ts` + `@lifi/sdk` flow. The compiler layer preserves
-that payload instead of duplicating the client-side route conversion server-side.
 
 ## Status of the remaining items
 

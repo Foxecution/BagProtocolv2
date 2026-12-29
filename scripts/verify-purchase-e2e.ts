@@ -80,7 +80,7 @@ async function main() {
   const admin = supabaseAdmin();
   const intent = await resolveIntent(admin);
   const swaps = intent.steps.filter((s) => s.action === 'SWAP');
-  const path = intent.bagRouterTransaction ? 'BAG Router' : intent.composerTransaction ? 'Composer (single tx)' : 'sequential LI.FI';
+  const path = intent.bagRouterTransaction ? 'BAG Router' : intent.composerTransaction ? 'Composer (single tx)' : 'unknown';
   console.log(`Purchase ${intent.id} · bag ${intent.bagId} · wallet ${intent.walletAddress}`);
   console.log(`status ${intent.status} · path ${path} · created ${intent.createdAt} · ${swaps.length} swap leg(s)\n`);
 

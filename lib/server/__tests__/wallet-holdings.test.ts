@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicClient } from 'viem';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CanonicalAsset } from '@/types/basket-protocol';
@@ -21,20 +21,19 @@ const listAssets = vi.fn(async (_admin: unknown, filter: { chain: string }) => (
 vi.mock('@/lib/server/asset-repo', () => ({ listAssets: (...a: [unknown, { chain: string }]) => listAssets(...a) }));
 const buildComposerSweep = vi.fn();
 const buildComposerPurchase = vi.fn();
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => {
-  const actual = await orig<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (orig) => {
+  const actual = await orig<typeof import('@/lib/blockchain/composer')>();
   return {
     buildComposerSweep: (...args: unknown[]) => buildComposerSweep(...args),
     buildComposerPurchase: (...args: unknown[]) => buildComposerPurchase(...args),
-    // The real readers and error classifier: the tests feed them 0.6-shaped `outputs` and typed errors.
+    // The real readers: the tests feed them `outputs`.
     sweepNodeId: actual.sweepNodeId,
     composerPortAmounts: actual.composerPortAmounts,
     composerLegSimulatedOutputRaw: actual.composerLegSimulatedOutputRaw,
     composerLegEnforcedMinOutputRaw: actual.composerLegEnforcedMinOutputRaw,
-    composeErrorOf: actual.composeErrorOf,
   };
 });
-const { composeError, out } = await import('@/lib/blockchain/__tests__/composer-fixtures');
+const { out, priceImpactError, withComposerOn } = await import('@/lib/blockchain/__tests__/composer-fixtures');
 
 import { getWalletHoldings, getWalletHoldingsAllChains, quoteWalletBuy, quoteWalletSweep, usdValueOf } from '../wallet-holdings';
 
@@ -73,7 +72,9 @@ const admin = {} as SupabaseClient;
 
 beforeEach(() => {
   buildComposerSweep.mockReset();
+  withComposerOn('robinhood', 'base', 'arbitrum');
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe('usdValueOf', () => {
   it('multiplies in integer math and rounds down to cents', () => {
@@ -104,15 +105,16 @@ describe('getWalletHoldings', () => {
 
 describe('quoteWalletSweep', () => {
   const sell = (tokens: { address: string; amountRaw: string }[], extra: object = {}) =>
-    quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens, ...extra }, { apiKey: 'k' });
+    quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens, ...extra });
 
-  it('refuses unknown tokens, the receive token, duplicates and amounts above the balance — before asking LI.FI', async () => {
+  it('refuses unknown tokens, the receive token, duplicates and amounts above the balance — before asking for a route', async () => {
     expect(await sell([{ address: '0x0000000000000000000000000000000000000bad', amountRaw: '1' }])).toMatchObject({ ok: false, status: 400 });
     expect(await sell([{ address: USDG, amountRaw: '1' }])).toMatchObject({ ok: false, error: expect.stringMatching(/receive/) });
     expect(await sell([{ address: DOGE, amountRaw: '1' }, { address: DOGE, amountRaw: '1' }])).toMatchObject({ ok: false, error: expect.stringMatching(/twice/) });
     expect(await sell([{ address: DOGE, amountRaw: '1000000001' }])).toMatchObject({ ok: false, error: expect.stringMatching(/Not enough DOGE/) });
     expect(await sell([{ address: DOGE, amountRaw: '1' }], { acceptedPriceImpactBps: 1600 })).toMatchObject({ ok: false, status: 400 });
-    expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: DOGE, amountRaw: '1' }] }, { apiKey: undefined })).toMatchObject({ ok: false, status: 503 });
+    vi.unstubAllEnvs();
+    expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: DOGE, amountRaw: '1' }] })).toMatchObject({ ok: false, status: 503 });
     expect(buildComposerSweep).not.toHaveBeenCalled();
   });
 
@@ -133,7 +135,7 @@ describe('quoteWalletSweep', () => {
   });
 
   it('reports a price-impact refusal so the user can accept it, with the accepted limit passed on the retry', async () => {
-    buildComposerSweep.mockRejectedValueOnce(await composeError('price_impact_exceeded', 'Price impact 820 bps exceeds maximum 500 bps (input: $10.00, output: $9.18)'));
+    buildComposerSweep.mockRejectedValueOnce(priceImpactError(820));
     const refused = await sell([{ address: DOGE, amountRaw: '1000000000' }]);
     expect(refused).toMatchObject({ ok: false, status: 422, composerFallback: { reason: 'PRICE_IMPACT', priceImpactBps: 820 } });
 
@@ -144,7 +146,7 @@ describe('quoteWalletSweep', () => {
 });
 
 describe('Multi-sell: a token with no route', () => {
-  const sell = (tokens: { address: string; amountRaw: string }[]) => quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens }, { apiKey: 'k' });
+  const sell = (tokens: { address: string; amountRaw: string }[]) => quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens });
   it('asks Composer to skip unroutable tokens and reports what was left out; legs and totals cover only what is sold', async () => {
     buildComposerSweep.mockResolvedValue({
       transactionRequest: { to: '0xVM', data: '0xabc', value: '0', chainId: 46630 },
@@ -172,12 +174,12 @@ describe('other chains', () => {
 
   it('a sale on Base is compiled on Base, into USDC, and only for Base registry tokens', async () => {
     buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 84532 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
-    const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: BASE_WETH, amountRaw: '1000000000000000' }] }, { apiKey: 'k' }, 'base');
+    const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: BASE_WETH, amountRaw: '1000000000000000' }] }, 'base');
     expect(r).toMatchObject({ ok: true, transaction: { chainId: 84532 }, outputToken: { symbol: 'USDC' } });
     expect(buildComposerSweep.mock.calls[0][0]).toMatchObject({ chain: 'base', outputTokenAddress: BASE_USDC });
     // A Robinhood token is unknown on Base; USDC is what you receive there.
-    expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: AAPL, amountRaw: '1' }] }, { apiKey: 'k' }, 'base')).toMatchObject({ ok: false, status: 400 });
-    expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: BASE_USDC, amountRaw: '1' }] }, { apiKey: 'k' }, 'base')).toMatchObject({ ok: false, status: 400 });
+    expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: AAPL, amountRaw: '1' }] }, 'base')).toMatchObject({ ok: false, status: 400 });
+    expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: BASE_USDC, amountRaw: '1' }] }, 'base')).toMatchObject({ ok: false, status: 400 });
   });
 
   it('all chains: each read independently; one failing chain reports its error and the others still load', async () => {
@@ -191,17 +193,17 @@ describe('other chains', () => {
 describe('receive native ETH', () => {
   it('sells into ETH: compiled with nativeOutput, the stablecoin is allowed as an input, ETH reported as what you receive', async () => {
     buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 46630 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
-    const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { receive: 'NATIVE', tokens: [{ address: USDG, amountRaw: '2500000' }, { address: AAPL, amountRaw: '1' }] }, { apiKey: 'k' });
+    const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { receive: 'NATIVE', tokens: [{ address: USDG, amountRaw: '2500000' }, { address: AAPL, amountRaw: '1' }] });
     expect(r).toMatchObject({ ok: true, outputToken: { address: '0x0000000000000000000000000000000000000000', symbol: 'ETH', decimals: 18, native: true } });
     expect(buildComposerSweep.mock.calls[0][0]).toMatchObject({ nativeOutput: true });
   });
 
   it('the default stays the stablecoin, and an unknown receive value is refused', async () => {
     buildComposerSweep.mockResolvedValue({ transactionRequest: { to: '0xVM', data: '0x', value: '0', chainId: 46630 }, approvals: [], outputs: {}, kept: [], priceImpact: null });
-    const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: AAPL, amountRaw: '1' }] }, { apiKey: 'k' });
+    const r = await quoteWalletSweep(admin, fakeClient().client, WALLET, { tokens: [{ address: AAPL, amountRaw: '1' }] });
     expect(r).toMatchObject({ ok: true, outputToken: { symbol: 'USDG', native: false } });
     expect(buildComposerSweep.mock.calls[0][0].nativeOutput).toBeUndefined();
-    expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { receive: 'BTC' as never, tokens: [{ address: AAPL, amountRaw: '1' }] }, { apiKey: 'k' })).toMatchObject({ ok: false, status: 400 });
+    expect(await quoteWalletSweep(admin, fakeClient().client, WALLET, { receive: 'BTC' as never, tokens: [{ address: AAPL, amountRaw: '1' }] })).toMatchObject({ ok: false, status: 400 });
   });
 });
 
@@ -217,7 +219,7 @@ describe('quoteWalletBuy', () => {
     priceImpact: { impactBps: 12 },
   });
   const buy = (req: Record<string, unknown>, chain: 'robinhood' | 'base' = 'robinhood') =>
-    quoteWalletBuy(admin, fakeClient().client, WALLET, req as never, { apiKey: 'k' }, chain);
+    quoteWalletBuy(admin, fakeClient().client, WALLET, req as never, chain);
 
   beforeEach(() => buildComposerPurchase.mockReset());
 
@@ -261,7 +263,7 @@ describe('quoteWalletBuy', () => {
     expect(await buy({ pay: 'STABLE', amountRaw: '1000000', buys: [{ address: USDG, weightBps: 10000 }] })).toMatchObject({ ok: false, status: 400 });
   });
 
-  it('refuses before asking LI.FI: no amount, unknown or duplicate tokens, shares not 100%, more than the wallet holds, a bad pay value', async () => {
+  it('refuses before asking for a route: no amount, unknown or duplicate tokens, shares not 100%, more than the wallet holds, a bad pay value', async () => {
     const one = [{ address: AAPL, weightBps: 10000 }];
     for (const req of [
       { amountRaw: '0', buys: one },
@@ -284,7 +286,7 @@ describe('quoteWalletBuy', () => {
   });
 
   it('a price-impact refusal is reported so the buyer can accept it', async () => {
-    buildComposerPurchase.mockRejectedValueOnce(await composeError('price_impact_exceeded', 'Price impact 820 bps exceeds maximum 500 bps (input: $10.00, output: $9.18)'));
+    buildComposerPurchase.mockRejectedValueOnce(priceImpactError(820));
     expect(await buy({ amountRaw: '1000', buys: [{ address: AAPL, weightBps: 10000 }] })).toMatchObject({ ok: false, status: 422, composerFallback: { priceImpactBps: 820 } });
   });
 });

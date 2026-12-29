@@ -18,8 +18,8 @@ const policy: StrategyPolicy = {
   maxAssets: rule(10, 'SERVER_ENFORCED'),
   minInvestmentUsd: { ...rule(0, 'SERVER_ENFORCED'), measuredAs: 'PAYMENT_TOKEN_AMOUNT' },
   maxSlippageBps: rule(100, 'ONCHAIN_ENFORCED'),
-  maxPriceImpactBps: { ...rule(500, 'COMPOSER_ENFORCED'), source: 'LIFI_COMPOSER', scope: { flows: ['PURCHASE'], providers: ['LIFI_COMPOSER'] } },
-  priceImpactConsentCeilingBps: { ...rule(1500, 'SERVER_ENFORCED'), source: 'BAG_PROTOCOL', scope: { flows: ['PURCHASE'], providers: ['LIFI_COMPOSER'] } },
+  maxPriceImpactBps: { ...rule(500, 'COMPOSER_ENFORCED'), source: 'BAG_COMPOSER', scope: { flows: ['PURCHASE'], providers: ['BAG_COMPOSER'] } },
+  priceImpactConsentCeilingBps: { ...rule(1500, 'SERVER_ENFORCED'), source: 'BAG_PROTOCOL', scope: { flows: ['PURCHASE'], providers: ['BAG_COMPOSER'] } },
   performanceFeeBps: { ...rule(1000, 'DATABASE_TRIGGER'), maxBps: 3000 },
   noRouteAssetPolicy: { ...rule('BLOCK' as const, 'SERVER_ENFORCED'), maxUnroutableWeightBps: 3000 },
   rebalanceRule: { ...rule({ frequency: 'MONTHLY' as const, driftThresholdBps: 500 }, 'DECLARED_ONLY'), status: 'NOT_EXECUTED' },
@@ -85,9 +85,9 @@ describe('StrategyPassportView', () => {
     const offchain = screen.getByText('Enforced off-chain, attested or declared').parentElement!;
     expect(within(offchain).getByText('Max single asset')).toBeTruthy();
     expect(within(offchain).getAllByText('BAG validated').length).toBeGreaterThan(0);
-    expect(within(offchain).getByText('LI.FI Composer enforced')).toBeTruthy();
+    expect(within(offchain).getByText('BAG Composer enforced')).toBeTruthy();
     // Price impact is Composer's limit, scoped to Composer purchases — never shown as an on-chain guarantee.
-    expect(within(offchain).getByText('Max price impact (LI.FI Composer purchases)')).toBeTruthy();
+    expect(within(offchain).getByText('Max price impact (BAG Composer purchases)')).toBeTruthy();
     expect(within(offchain).getByText('Most a buyer may accept')).toBeTruthy();
     expect(within(guaranteed).queryByText(/price impact/i)).toBeNull();
     expect(within(offchain).getAllByText('Database enforced').length).toBe(2);

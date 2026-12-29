@@ -65,8 +65,8 @@ export interface RedeemIntent {
   redeemValueQuote: string;
   steps: RedeemIntentStepRecord[];
   /**
-   * Non-null iff every SWAP leg is sold in ONE LI.FI Composer transaction
-   * (lib/server/redeem-composer.ts) instead of one LI.FI route per asset.
+   * Non-null iff every SWAP leg is sold in ONE composer transaction
+   * (lib/server/redeem-composer.ts).
    * The wallet signs this one transaction (after the listed exact-amount
    * approvals); its hash is reported for every SWAP step and verified
    * against exactly this sender/target/calldata/value (composer-status.ts).

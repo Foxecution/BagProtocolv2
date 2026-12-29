@@ -142,7 +142,7 @@ export async function createRebalanceIntent(
   priceProvider: PriceProvider,
   session: { userId: string; walletAddress: string },
   bagId: string,
-  options: { apiKey: string | undefined; fetchImpl?: typeof fetch; now?: Date; acceptedPriceImpactBps?: number }
+  options: { now?: Date; acceptedPriceImpactBps?: number } = {}
 ): Promise<CreateRebalanceOutcome> {
   const now = options.now ?? new Date();
   if (await openRebalanceFor(admin, session.userId, bagId, now)) {

@@ -127,7 +127,7 @@ export interface BagRouterTransactionInput {
  * built, signed-plan-embedding calldata from `bag-router-provider.ts`'s
  * `compile()`, threaded through unchanged (this module builds nothing new,
  * same "server compiles, wallet only signs/sends" boundary
- * `lifi-wallet-client.ts`'s module doc describes). Callers MUST have
+ * `wallet-client.ts`'s module doc describes). Callers MUST have
  * already run `ensureBagRouterAllowance()` — this function does not itself
  * check or set any allowance, so a missing one surfaces as a normal
  * on-chain revert, not a special case here.

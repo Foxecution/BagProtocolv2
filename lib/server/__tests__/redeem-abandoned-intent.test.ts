@@ -46,7 +46,7 @@ vi.mock('@/lib/blockchain/composer-tx-search', () => ({
   findComposerTransactionFromWallet: (...a: unknown[]) => searchMock(...a),
   findTokenSaleTransactionFromWallet: (...a: unknown[]) => tokenSaleSearchMock(...a),
 }));
-vi.mock('@/lib/blockchain/lifi-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepMock(...a) }));
+vi.mock('@/lib/blockchain/step-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepMock(...a) }));
 // An outflow recorded before 0057 cannot be classified: such a recovered sale is closed unbooked.
 vi.mock('@/lib/server/outflow-classification', () => ({ recoveryGate: async () => (outflowBooked ? 'LEGACY_OUTFLOW' : 'OK'), classifyOutflowsForSale: async () => BigInt(0) }));
 vi.mock('@/lib/blockchain/composer-status', () => ({ trackComposerTransaction: (...a: unknown[]) => trackComposerMock(...a) }));

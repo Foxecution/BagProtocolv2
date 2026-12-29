@@ -309,7 +309,7 @@ export function planRobinhoodImportForChain(
   const alreadyRegistered = existingRobinhoodAssets.filter((a) =>
     remoteKeys.has(assetIdentityKey({ chain: a.chain, address: a.address }))
   );
-  // Stock rows only: crypto on the same chain (WETH, USDG — lifi-import.ts)
+  // Stock rows only: crypto on the same chain (WETH, USDG)
   // is never on Robinhood's Stock Token feed, so it is not "delisted".
   const possiblyDelisted = existingRobinhoodAssets.filter(
     (a) =>
