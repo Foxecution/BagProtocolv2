@@ -102,7 +102,7 @@ export const BAG_COMPOSER_QUOTER_ABI = [
     type: 'function',
     name: 'quote',
     stateMutability: 'nonpayable',
-    inputs: [{ name: 'queries', type: 'tuple[]', components: [{ name: 'tokenIn', type: 'address' }, { name: 'amountIn', type: 'uint256' }, HOPS] }],
+    inputs: [{ name: 'queries', type: 'tuple[]', components: [{ name: 'tokenIn', type: 'address' }, { name: 'amountIn', type: 'uint256' }, HOPS] }, { name: 'inOrder', type: 'uint256' }],
     outputs: [{ name: 'amounts', type: 'uint256[]' }],
   },
 ] as const;
