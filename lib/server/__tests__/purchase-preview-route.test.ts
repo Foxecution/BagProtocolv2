@@ -17,12 +17,12 @@ import { ExecutionResult } from '@/lib/blockchain/execution-adapter';
 // `lib/server/__tests__/purchase-preview.test.ts` already exercises
 // `computePurchasePreview()` (the pure allocation math) in full — this file
 // does NOT re-test that. It only exercises what actually changed in Phase
-// 14 at the HTTP boundary: the route wires `liFiExecutionAdapter` in behind
+// 14 at the HTTP boundary: the route wires `bagExecutionAdapter` in behind
 // an opt-in `?quotes=true` flag, without breaking any existing (pre-Phase-14)
 // caller. Every repository module the route touches (bag-repo, asset-repo,
 // bag-nav, bag-share-state-repo, supabase/server) is mocked — no real
 // network or database call happens here, same "no real I/O in the unit
-// suite" rule `lifi-execution-adapter.test.ts` documents for LI.FI itself.
+// suite" rule `swap-quote.test.ts` documents for quotes.
 //
 // Placed under `lib/server/__tests__` (importing the route handler from its
 // real `app/api/...` path) rather than under `app/api/...`, since
@@ -75,9 +75,9 @@ vi.mock('@/lib/server/bag-share-state-repo', () => ({
   getShareSupply: (...args: unknown[]) => getShareSupplyMock(...args),
 }));
 
-vi.mock('@/lib/blockchain/lifi-execution-adapter', () => ({
-  liFiExecutionAdapter: {
-    name: 'lifi',
+vi.mock('@/lib/blockchain/swap-quote', () => ({
+  bagExecutionAdapter: {
+    name: 'bag-composer',
     isLive: true,
     quoteExecutionPlan: (...args: unknown[]) => quoteExecutionPlanMock(...args),
   },
@@ -218,9 +218,9 @@ afterEach(() => {
 
 describe('POST /api/bags/:id/purchase-preview', () => {
   // Production-hardening P1-10 — this route is unauthenticated by design
-  // and fans out to a real LI.FI quote per leg, so it's IP-rate-limited
+  // and fans out to a real quote per leg, so it's IP-rate-limited
   // rather than per-user.
-  it('is rate limited per IP — 429, no repository/LI.FI call ever happens', async () => {
+  it('is rate limited per IP — 429, no repository/quote call ever happens', async () => {
     checkRateLimitMock.mockResolvedValue({ allowed: false, retryAfterSeconds: 14 });
 
     const res = await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }), { params: Promise.resolve({ id: 'bag_1' }) });
@@ -237,7 +237,7 @@ describe('POST /api/bags/:id/purchase-preview', () => {
     );
   });
 
-  it('backward compatible: without ?quotes=true, response has no quotes field and LI.FI is never called', async () => {
+  it('backward compatible: without ?quotes=true, response has no quotes field and no quote is asked for', async () => {
     const res = await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }), { params: Promise.resolve({ id: 'bag_1' }) });
     const json = await res.json();
 
@@ -250,7 +250,7 @@ describe('POST /api/bags/:id/purchase-preview', () => {
     expect(json.preview.executionPlan).toBeDefined();
   });
 
-  it('quotes=true: calls liFiExecutionAdapter.quoteExecutionPlan with the computed executionPlan and attaches the result', async () => {
+  it('quotes=true: calls bagExecutionAdapter.quoteExecutionPlan with the computed executionPlan and attaches the result', async () => {
     const res = await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }, '?quotes=true'), {
       params: Promise.resolve({ id: 'bag_1' }),
     });
@@ -265,7 +265,7 @@ describe('POST /api/bags/:id/purchase-preview', () => {
   });
 
   it('quotes=true degrades gracefully: a rejected quote call never turns a valid preview into a 500', async () => {
-    quoteExecutionPlanMock.mockRejectedValueOnce(new Error('LI.FI is unreachable'));
+    quoteExecutionPlanMock.mockRejectedValueOnce(new Error('The network is unreachable'));
 
     const res = await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }, '?quotes=true'), {
       params: Promise.resolve({ id: 'bag_1' }),
@@ -275,7 +275,7 @@ describe('POST /api/bags/:id/purchase-preview', () => {
     expect(res.status).toBe(200);
     expect(json.preview.ok).toBe(true);
     expect(json.preview.quotes).toBeNull();
-    expect(json.preview.quotesError).toBe('LI.FI is unreachable');
+    expect(json.preview.quotesError).toBe('The network is unreachable');
   });
 
   it('no transaction/signing/approval: the route never imports or calls anything beyond quoteExecutionPlan on the adapter', async () => {

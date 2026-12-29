@@ -1,32 +1,16 @@
 'use client';
 
 import { getEthereumProvider } from '@/lib/wallet/eth-provider';
-import { createClient, SDKClient } from '@lifi/sdk';
-import { EthereumProvider, EthereumSDKProvider } from '@lifi/sdk-provider-ethereum';
 import { createPublicClient, createWalletClient, custom, erc20Abi, type Chain, type WalletClient } from 'viem';
 import { BAG_CHAINS, bagChainByChainId } from '@/lib/config/chains';
 
 // -----------------------------------------------------------------------------
-// Phase 17 — spec Aşama 1/4/6: THE ONLY place a real transaction gets built
-// and signed. This module runs entirely in the browser ('use client'), talks
-// only to `window.ethereum` (the same EIP-1193 provider lib/wallet-context.tsx
-// already connects), and never imports anything server-only. No private
-// key, seed phrase, or server-issued credential of any kind is read here —
-// every signature comes from the wallet extension's own UI.
-//
-// Deliberately separate from lib/blockchain/lifi-config.ts (the SERVER's
-// memoized `@lifi/sdk` client, used for quoting only) — that module is
-// imported from API routes and must never see this file's browser-only
-// EthereumProvider setup, and this file must never import that module's
-// `LIFI_API_KEY`-reading `getLiFiClient()` (server-only secret).
+// The one place a transaction reaches the user's wallet. Runs in the browser,
+// talks only to the connected EIP-1193 provider, and imports nothing from the
+// server. No key or credential is read here: every signature comes from the
+// wallet's own screen.
 // -----------------------------------------------------------------------------
 
-// Mirrors lib/blockchain/lifi-config.ts's ChainId -> numeric mapping, but
-// as a viem `Chain` object (id + native currency + a fallback RPC) rather
-// than a bare number — needed here because viem's `WalletClient` uses this
-// for signing-domain/typed-data validation. `custom(window.ethereum)` is
-// what actually SENDS requests, so `rpcUrls` below is only ever a fallback
-// viem itself may consult, never load-bearing for signing.
 // Chain ids, names, public RPCs and explorers come from lib/config/chains.ts only.
 const VIEM_CHAINS_BY_NUMERIC_ID: Record<number, Chain> = Object.fromEntries(Object.values(BAG_CHAINS).map((c) => [c.chainId, c.viemChain]));
 
@@ -84,7 +68,7 @@ export function isUnknownChainError(err: unknown): boolean {
   return /unrecognized chain|unknown chain|chain .*not (been )?added|not added|try adding the chain/i.test(message);
 }
 
-/** Requests the wallet switch to `targetNumericChainId` (EIP-3326) and returns a fresh `WalletClient` bound to it — passed to `@lifi/sdk-provider-ethereum` as its `switchChain` hook, so LI.FI's own `executeRoute()` drives "Switch Network" prompts itself rather than this app pre-guessing which chain a route needs. */
+/** Asks the wallet to switch to `targetNumericChainId` (EIP-3326), adding the chain first when it does not know it, and returns a client bound to it. */
 async function switchChainAndRebuildClient(walletAddress: string, targetNumericChainId: number): Promise<WalletClient> {
   const provider = requireInjectedProvider();
   const rejected = (err: unknown) => err && typeof err === 'object' && 'code' in err && Number((err as { code: unknown }).code) === 4001;
@@ -109,17 +93,7 @@ async function switchChainAndRebuildClient(walletAddress: string, targetNumericC
   return buildWalletClient(walletAddress, targetNumericChainId);
 }
 
-/**
- * Public counterpart to `getBrowserLiFiClient()` for the ONE thing that
- * needs a raw viem `WalletClient` instead of a LI.FI SDK client: sending
- * an already-compiled LI.FI Composer transaction
- * (lib/blockchain/lifi-composer-adapter.ts's `transactionRequest` —
- * plain `{to, data, value}` calldata, not a `LiFiStep`/`Route` LI.FI's own
- * `executeRoute()` knows how to drive). Switches chain first if the
- * wallet isn't already on `numericChainId` — same EIP-3326 path
- * `switchChainAndRebuildClient()` already uses for LI.FI route execution,
- * reused here rather than duplicated.
- */
+/** A wallet client on `numericChainId`, switching the wallet first when it is elsewhere. */
 export async function getBrowserWalletClientForChain(walletAddress: string, numericChainId: number): Promise<WalletClient> {
   const provider = requireInjectedProvider();
   const currentChainId = parseInt((await provider.request({ method: 'eth_chainId' })) as string, 16);
@@ -129,77 +103,12 @@ export async function getBrowserWalletClientForChain(walletAddress: string, nume
   return switchChainAndRebuildClient(walletAddress, numericChainId);
 }
 
-let cachedSdkClient: SDKClient | null = null;
-let cachedEvmProvider: EthereumSDKProvider | null = null;
-let cachedForAddress: string | null = null;
-
-/**
- * Returns the browser-side LI.FI SDK client, configured to sign/send with
- * `walletAddress`'s CURRENT wallet client. Memoized per address — a
- * changed `walletAddress` (account switch — lib/wallet-context.tsx's
- * `accountsChanged` listener) rebuilds the provider's `getWalletClient`
- * hook rather than reusing a stale one bound to the previous account.
- */
-export function getBrowserLiFiClient(walletAddress: string): SDKClient {
-  if (cachedEvmProvider && cachedForAddress === walletAddress) {
-    return cachedSdkClient as SDKClient;
-  }
-
-  const evmProvider = EthereumProvider({
-    getWalletClient: () => buildWalletClient(walletAddress),
-    switchChain: (chainId) => switchChainAndRebuildClient(walletAddress, chainId),
-  });
-
-  if (!cachedSdkClient) {
-    cachedSdkClient = createClient({
-      integrator: process.env.NEXT_PUBLIC_LIFI_INTEGRATOR ?? 'bag-protocol',
-      providers: [evmProvider],
-    });
-  } else {
-    cachedSdkClient.setProviders([evmProvider]);
-  }
-
-  cachedEvmProvider = evmProvider;
-  cachedForAddress = walletAddress;
-  return cachedSdkClient;
-}
-
-/** Test-only: drop every memoized client/provider — mirrors lib/blockchain/lifi-config.ts's `resetLiFiClientForTests()`. */
-export function resetBrowserLiFiClientForTests(): void {
-  cachedSdkClient = null;
-  cachedEvmProvider = null;
-  cachedForAddress = null;
-}
-
-/**
- * Sends ONE already-compiled transaction as-is — the Composer counterpart
- * to `getBrowserLiFiClient()` + `executeRoute()` above. Composer
- * (lib/blockchain/lifi-composer-adapter.ts) returns plain `{to, data,
- * value}` calldata, not a LI.FI `LiFiStep`/route, so there is nothing for
- * `@lifi/sdk`'s `executeRoute()` to do here — this just signs and
- * broadcasts exactly what the server already compiled, the same "one
- * place a real transaction gets built and signed" boundary this file's
- * header comment describes, extended to a second kind of transaction
- * rather than bypassed by building one somewhere else.
- *
- * Switches the wallet to `tx.chainId` first if it isn't already there
- * (same `wallet_switchEthereumChain` flow `executeRoute()` itself drives
- * for a LI.FI route, via `switchChainAndRebuildClient` above) — a
- * same-chain Composer flow still needs the wallet ON that chain to sign
- * correctly, this just isn't automatic the way it is inside
- * `executeRoute()`.
- */
+/** Signs and sends one transaction the server already built, on its own chain. */
 export async function sendComposerTransaction(
   walletAddress: string,
   tx: { to: string; data: string; value: string; chainId: number }
 ): Promise<`0x${string}`> {
-  const provider = requireInjectedProvider();
-  const currentChainId = parseInt((await provider.request({ method: 'eth_chainId' })) as string, 16);
-  const client =
-    currentChainId === tx.chainId
-      ? await buildWalletClient(walletAddress, tx.chainId)
-      : await switchChainAndRebuildClient(walletAddress, tx.chainId);
-
+  const client = await getBrowserWalletClientForChain(walletAddress, tx.chainId);
   if (!client.chain) {
     throw new Error(`Your wallet is on an unsupported network. Switch to chain id ${tx.chainId} and try again.`);
   }

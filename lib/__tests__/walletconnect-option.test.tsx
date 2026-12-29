@@ -61,7 +61,7 @@ describe('WalletConnect picker entry', () => {
 
     await waitFor(() => expect(result.current.walletAddress).toBe('0xcccc000000000000000000000000000000000003'));
     expect(init).toHaveBeenCalledTimes(1);
-    expect(init.mock.calls[0][0]).toMatchObject({ projectId: 'test-project', optionalChains: [46630], showQrModal: true });
+    expect(init.mock.calls[0][0]).toMatchObject({ projectId: 'test-project', optionalChains: [46630, 421614, 84532], showQrModal: true });
     expect(window.localStorage.getItem('bag-protocol:wallet-id')).toBe('walletconnect');
 
     // Disconnecting ends the WalletConnect session too, so the phone is not left paired.

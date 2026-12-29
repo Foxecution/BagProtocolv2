@@ -42,4 +42,8 @@ export default defineConfig({
       nodejs: 'contracts/test',
     },
   },
+  networks: {
+    // A local copy of a test network; scripts/testnet-composer.ts fills in which one. No accounts, never a broadcast.
+    testnetFork: { type: 'edr-simulated', chainType: 'l1' },
+  },
 });

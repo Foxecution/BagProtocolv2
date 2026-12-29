@@ -6,7 +6,7 @@ import { AssetRouteStatus, checkAssetRoute } from './asset-route-check';
 // -----------------------------------------------------------------------------
 // Background liquidity refresh for the asset registry (0043). Picks the
 // VERIFIED assets checked longest ago (never-checked first), probes each
-// with the same small LI.FI quote the Create page uses (asset-route-check.ts)
+// with the same small live quote the Create page uses (asset-route-check.ts)
 // and stores ROUTABLE / NO_ROUTE. A transient provider error (UNKNOWN) leaves
 // the stored status alone so the next run retries it.
 //

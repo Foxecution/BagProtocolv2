@@ -124,6 +124,8 @@ the earliest next run by that much. The keeper stops sending `inclusionSlackSeco
 
 ## 7. Evidence
 
+The two FORK tests ran on a copy of the main network and were removed when BAG moved to test networks (last at commit `5050f72`).
+
 | Class | What | Status |
 |---|---|---|
 | LOCAL | Hardhat in-process EVM, real BagFactory/Bag/StrategyRegistry code, mock Uniswap and hostile tokens | run, passing |

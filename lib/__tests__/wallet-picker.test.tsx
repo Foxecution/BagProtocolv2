@@ -82,7 +82,7 @@ describe('wallet picker', () => {
     expect(metamask.request).not.toHaveBeenCalledWith({ method: 'eth_requestAccounts' });
     // Every signing path now talks to the wallet the user picked.
     expect(getEthereumProvider()).toBe(rabby);
-    expect(result.current.chainName).toBe('Robinhood Chain');
+    expect(result.current.chainName).toBe('Robinhood Testnet');
     expect(screen.queryByRole('dialog', { name: 'Connect a wallet' })).toBeNull();
     expect(window.localStorage.getItem('bag-protocol:wallet-id')).toBe('io.rabby');
   });

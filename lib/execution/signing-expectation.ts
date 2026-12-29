@@ -10,7 +10,7 @@ import { isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identi
 // MULTI_TX". Before this, `CompiledExecution.mode` was computed and then
 // dropped, and `PurchasePreviewModal` told every user the same singular
 // sentence ("signs and sends a real transaction") regardless of whether the
-// purchase was one Composer transaction or a sequential LI.FI plan needing
+// purchase was one transaction or several with
 // an approval plus a swap per leg.
 //
 // Deliberately a PURE function over data the intent already carries — no
@@ -58,7 +58,7 @@ function countSwapSteps(steps: PurchaseIntentStepRecord[]): number {
  * which the server cannot know at quote time. Callers that have checked
  * an allowance can pass `false`; the default is `true` because
  * over-preparing a user for one extra confirmation is a far smaller harm
- * than surprising them with one — and both LI.FI paths and the BAG router
+ * than surprising them with one — and both the composer and the BAG router
  * pull funds via `transferFrom`, so an approval is the common case.
  */
 export function deriveSigningExpectation(

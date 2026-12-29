@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Asset } from '@/lib/create-assets-data';
 
 /**
- * The token's own logo (registry `logoUrl`, published by Robinhood / LI.FI)
+ * The token's own logo (registry `logoUrl`, published by Robinhood)
  * when there is one; otherwise — or if the image fails to load — the first
  * letters of its symbol, never a generic emoji that looks the same for
  * every token.

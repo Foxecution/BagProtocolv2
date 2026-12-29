@@ -77,7 +77,7 @@ function rebalanceLabel(frequency: string): string {
   }
 }
 
-// Loaded when Invest / Sell is opened, so the purchase and sale flows (LI.FI SDK, viem) do not delay the page.
+// Loaded when Invest / Sell is opened, so the purchase and sale flows (viem) do not delay the page.
 const PurchasePreviewModal = dynamic(() => import('@/components/app/PurchasePreviewModal').then((m) => m.PurchasePreviewModal), { ssr: false });
 /** Second refetch after a trade: the wallet balance the RPC reports can lag the confirmed block. */
 const TRADE_REFRESH_RETRY_MS = 6000;

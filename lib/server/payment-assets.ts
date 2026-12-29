@@ -85,7 +85,7 @@ function otherOptionsFor(assets: CanonicalAsset[], chain: ChainId): CanonicalAss
 /**
  * What a buyer can pay with on `chain`: the settlement token first (so the default purchase stays exactly as
  * before), then the native token where it is enabled, then any other verified token (not on
- * SETTLEMENT_AND_NATIVE_ONLY_CHAINS). LI.FI Composer routes from each into the Bag's assets; a token that is itself
+ * SETTLEMENT_AND_NATIVE_ONLY_CHAINS). Composer routes from each into the Bag's assets; a token that is itself
  * a Bag asset is kept as is (KEEP leg).
  */
 export function purchaseInputAssetsFor(assets: CanonicalAsset[], chain: ChainId): CanonicalAsset[] {

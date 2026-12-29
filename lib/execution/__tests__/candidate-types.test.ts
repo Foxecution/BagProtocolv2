@@ -13,8 +13,8 @@ import { toExecutionCandidateView, ExecutionCandidate } from '../candidate-types
 
 function makeFailedCandidate(message: string): ExecutionCandidate {
   return {
-    id: 'lifi-sequential',
-    providerId: 'lifi-sequential',
+    id: 'quoting-provider',
+    providerId: 'quoting-provider',
     compile: { status: 'FAILED', failureReason: { kind: 'PROVIDER_ERROR', message } },
     executionMode: null,
     metrics: null,
@@ -25,12 +25,12 @@ function makeFailedCandidate(message: string): ExecutionCandidate {
 
 describe('toExecutionCandidateView', () => {
   it('never includes the raw failureReason.message, even when the internal candidate carries a sensitive/internal error string', () => {
-    const internal = makeFailedCandidate('Internal LI.FI upstream 502 at https://internal-lifi-proxy.example/v2/quote?key=SECRET');
+    const internal = makeFailedCandidate('Internal upstream 502 at https://internal-node-proxy.example/v2/quote?key=SECRET');
     const view = toExecutionCandidateView(internal);
     const serialized = JSON.stringify(view);
     expect(serialized).not.toContain('SECRET');
-    expect(serialized).not.toContain('internal-lifi-proxy');
-    expect(serialized).not.toContain('Internal LI.FI upstream 502');
+    expect(serialized).not.toContain('internal-node-proxy');
+    expect(serialized).not.toContain('Internal upstream 502');
   });
 
   it('preserves only the coarse failure category (failureReasonKind), not a free-text message field at all', () => {

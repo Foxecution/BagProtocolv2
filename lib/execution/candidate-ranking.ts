@@ -33,7 +33,7 @@ import { ExecutionCandidate } from './candidate-types';
 //     (all PROVIDER_QUOTE, or all SIMULATION). A quote is never raced
 //     against a simulation.
 //   There is deliberately no generic "bestOutput" any more: it used to rank
-//   one field that meant "slippage floor" for LI.FI/BAG Router and
+//   one field that meant "slippage floor" for the BAG Router and
 //   "simulation" for Composer, so the winner mostly reflected which
 //   semantic a provider happened to report.
 //

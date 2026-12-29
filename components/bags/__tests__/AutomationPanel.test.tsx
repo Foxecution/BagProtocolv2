@@ -7,7 +7,7 @@ const steps: string[] = [];
 const signTypedData = vi.fn();
 const send = vi.fn();
 vi.mock('@/lib/wallet-context', () => ({ useWallet: () => ({ authUser: { id: 'u1', walletAddress: WALLET, displayName: null } }) }));
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({
+vi.mock('@/lib/blockchain/wallet-client', () => ({
   getBrowserWalletClientForChain: async () => ({ signTypedData }),
   ensureErc20AllowanceOnChain: async (_w: string, _c: number, token: string, spender: string, amount: string) => void steps.push(`approve ${token} ${spender} ${amount}`),
   sendComposerTransaction: (...a: unknown[]) => send(...a),

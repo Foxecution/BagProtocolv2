@@ -16,7 +16,7 @@ import { ZeroRedeemAmountError } from '../shares/shares';
 // ----------------------------- Why per-user holdings, not the recipe ------
 //
 // This protocol has NO pooled custody (see lib/blockchain/
-// lifi-purchase-quote.ts's module doc: every swap's `toAddress` is the
+// purchase-quote.ts's module doc: every swap's `toAddress` is the
 // depositor's OWN wallet, not a bag-owned vault). A Bag's `bag_holdings` is
 // an aggregate SUM across every depositor's own, separately-held tokens —
 // there is no shared pot a redemption could draw from. The only assets a
@@ -163,7 +163,7 @@ export function sharesToBurnForFraction(sharesRaw: string, fractionBps: number):
  * Turns `RedeemAllocation[]` into `ExecutionStep[]` — the same
  * router-agnostic shape `buildExecutionPlan()` produces for a deposit,
  * reused as-is by `buildPurchaseIntentSteps()` (lib/blockchain/
- * lifi-purchase-quote.ts, refactored in this phase to take `ExecutionStep[]`
+ * purchase-quote.ts, refactored in this phase to take `ExecutionStep[]`
  * directly rather than a whole `ExecutionPlan` — that function never read
  * any OTHER field off the plan, so this is a pure simplification, not a
  * behavior change for the deposit path that already called it).

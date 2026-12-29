@@ -1,18 +1,16 @@
-import { ownComposerAddress } from '@/lib/bag-composer/config';
 import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 import { AssetIdentity, ExecutionStep } from '@/types/basket-protocol';
 import { RedeemIntent, RedeemIntentStepRecord } from '@/types/redeem-intent';
-import { buildComposerSweep, composerPortAmounts, sweepNodeId } from '@/lib/blockchain/lifi-composer-adapter';
-import type { Outputs } from '@lifi/compose-spec';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/lifi-purchase-quote';
+import { buildComposerSweep, ComposerOutputs, composerPortAmounts, sweepNodeId } from '@/lib/blockchain/composer';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/purchase-quote';
 import { BAG_CHAINS, isBagChain } from '@/lib/config/chains';
 import { isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identity';
 
 // -----------------------------------------------------------------------------
 // One-transaction redemption: every SWAP leg of a redemption (each sells one of
 // the depositor's own holdings into the chosen output token) compiled as ONE
-// LI.FI Composer transaction, the same flow the wallet sweep uses
-// (buildComposerSweep: per-swap minimum output from config.slippage, Composer's price-impact limit,
+// composer transaction, the same flow the wallet sweep uses
+// (buildComposerSweep: per-swap minimum output from config.slippage, the price-impact limit,
 // approvals only for the tokens being sold and never above the amount sold,
 // no native ETH spent, output swept back to the signer).
 //
@@ -24,8 +22,8 @@ import { isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identi
 // transaction (sender, target, calldata, value), that it succeeded, that each
 // sold token left the wallet in full, and that the output token arrived.
 //
-// Never throws: returns null when Composer does not apply or refuses, and the
-// caller keeps the per-asset LI.FI quotes.
+// Never throws: returns null when the composer does not apply or refuses; the
+// sale is then refused, with the reason in the log.
 // -----------------------------------------------------------------------------
 
 export interface RedeemComposerBuild {
@@ -38,11 +36,9 @@ export interface RedeemComposerRequest {
   walletAddress: string;
   outputAsset: AssetIdentity;
   outputDecimals: number;
-  apiKey: string;
-  fetchImpl?: typeof fetch;
 }
 
-function legAmounts(outputs: Outputs, legIndex: number) {
+function legAmounts(outputs: ComposerOutputs, legIndex: number) {
   const { expected, min } = composerPortAmounts(outputs, `${sweepNodeId(legIndex)}.amountOut`);
   return { out: expected, min };
 }
@@ -59,7 +55,6 @@ export async function buildRedeemComposer(request: RedeemComposerRequest): Promi
 
   let compiled;
   try {
-    // The deadline is on the request itself (COMPOSER_COMPILE_TIMEOUT_MS in lifi-composer-adapter.ts).
     compiled = await buildComposerSweep({
       chain,
       inputs: swaps.map((s) => ({ address: s.route.inputAsset.address, amountRaw: s.route.inputAmountRaw, symbol: s.targetSymbol || s.route.inputAsset.address })),
@@ -68,20 +63,17 @@ export async function buildRedeemComposer(request: RedeemComposerRequest): Promi
       nativeOutput: isNativeAssetIdentity(request.outputAsset),
       signerAddress: request.walletAddress,
       slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
-      // BAG's own composer has no per-asset path to fall back to, and a holder must be able to leave a thin position:
-      // it gets the highest limit a user can accept. The expected and minimum amounts are shown before signing.
-      ...(ownComposerAddress(chain) ? { maxPriceImpactBps: MAX_ACCEPTABLE_PRICE_IMPACT_BPS } : {}),
-      apiKey: request.apiKey,
-      fetchImpl: request.fetchImpl,
+      // A holder must be able to leave a thin position: the highest limit a user can accept applies. The expected and
+      // minimum amounts are shown before signing.
+      maxPriceImpactBps: MAX_ACCEPTABLE_PRICE_IMPACT_BPS,
     });
   } catch (err) {
-    // Falls back to one transaction per asset; say why, or nobody can tell a dead route from a misconfiguration.
-    console.warn(`[redeem] one-transaction sale unavailable, falling back to per-asset swaps: ${err instanceof Error ? err.message : String(err)}`);
+    console.warn(`[redeem] sale could not be built: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
 
   const resources = compiled.outputs;
-  if (compiled.transactionRequest.chainId !== undefined && compiled.transactionRequest.chainId !== chainId) return null;
+  if (compiled.transactionRequest.chainId !== chainId) return null;
   const steps: RedeemIntentStepRecord[] = request.steps.map((step, stepIndex) => {
     const base = {
       stepIndex,
@@ -93,7 +85,6 @@ export async function buildRedeemComposer(request: RedeemComposerRequest): Promi
       inputAmountRaw: step.route.inputAmountRaw,
       targetValueRaw: step.route.targetValueRaw,
       route: null,
-      lifiStep: null,
       approvalTxHash: null,
       txHash: null,
       providerSubstatus: null,

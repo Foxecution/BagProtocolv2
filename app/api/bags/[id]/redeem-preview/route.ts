@@ -33,7 +33,7 @@ const RATE_LIMIT = { windowSeconds: 60, maxRequests: 20 };
 //   effectivePosition  the wallet's balance attributed to this strategy (what can be sold)
 // Estimated proceeds (after price impact and fees) are a fourth number that
 // only a real route quote can give — POST /api/bags/:id/redeem-intent returns
-// it with the signable route. This route never calls LI.FI.
+// it with the signable route. This route never quotes.
 //
 //   GET  /api/bags/:id/redeem-preview                              -> position value + verified output assets
 //   POST /api/bags/:id/redeem-preview  { fractionBps, outputAssetId } -> what that fraction sells, and its position value

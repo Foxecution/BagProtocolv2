@@ -10,25 +10,11 @@ import type { PurchaseIntent, PurchaseIntentStepRecord } from '@/types/purchase-
 // side (lib/server/purchase-execution.ts, the state machine, the fingerprint
 // re-check) already had its own tests before this file existed.
 //
-// `@lifi/sdk`'s `executeRoute`/`convertQuoteToRoute` and this app's
-// lib/blockchain/lifi-wallet-client.ts are both mocked — no real wallet, no
-// real network, no real transaction. This proves the hook's OWN
-// orchestration logic (which HTTP calls happen in what order, how a LI.FI
-// action tick maps to a step-report event, dedup, sequential-not-parallel
-// step execution, and the terminal-phase mapping) is correct; it does not
-// and cannot prove `executeRoute()` itself, a real wallet's signing
-// behavior, or LI.FI's real API respond the way these mocks assume.
+// lib/blockchain/wallet-client.ts is mocked: no real wallet, network or
+// transaction. This proves the hook's OWN orchestration (which HTTP calls
+// happen in what order, what each step reports, the terminal-phase mapping),
+// not how a real wallet signs.
 // -----------------------------------------------------------------------------
-
-const executeRouteMock = vi.fn<
-  (client: unknown, route: unknown, opts: { updateRouteHook: (route: unknown) => void }) => Promise<void>
->();
-const convertQuoteToRouteMock = vi.fn((step: unknown) => ({ __fromStep: step }));
-
-vi.mock('@lifi/sdk', () => ({
-  executeRoute: (...args: Parameters<typeof executeRouteMock>) => executeRouteMock(...args),
-  convertQuoteToRoute: (...args: Parameters<typeof convertQuoteToRouteMock>) => convertQuoteToRouteMock(...args),
-}));
 
 const sendTransactionMock = vi.fn<(args: unknown) => Promise<string>>();
 const getBrowserWalletClientForChainMock = vi.fn(async () => ({ sendTransaction: sendTransactionMock }));
@@ -37,10 +23,9 @@ const ensureErc20AllowanceOnChainMock = vi.fn<(...args: unknown[]) => Promise<`0
 
 const simulateTransactionOnChainMock = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {});
 
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({
+vi.mock('@/lib/blockchain/wallet-client', () => ({
   ensureErc20AllowanceOnChain: (...args: unknown[]) => ensureErc20AllowanceOnChainMock(...args),
   simulateTransactionOnChain: (...args: unknown[]) => simulateTransactionOnChainMock(...args),
-  getBrowserLiFiClient: vi.fn(() => ({ __fakeLiFiClient: true })),
   getBrowserWalletClientForChain: (...args: unknown[]) =>
     (getBrowserWalletClientForChainMock as unknown as (...a: unknown[]) => unknown)(...args),
 }));
@@ -57,23 +42,23 @@ const { usePurchaseExecution } = await import('../use-purchase-execution');
 
 const WALLET_ADDRESS = '0x000000000000000000000000000000000000aa';
 const BAG_ID = 'bag_1';
+const COMPOSER_TX = { to: '0xComposerVM', data: '0xdeadbeef', value: '0', chainId: 46630, userProxy: '0xComposerVM', approvals: [] };
 
 function baseStep(overrides: Partial<PurchaseIntentStepRecord> = {}): PurchaseIntentStepRecord {
   return {
     stepIndex: 0,
     action: 'SWAP',
     targetSymbol: 'NVDA',
-    inputAsset: { chain: 'ethereum', address: '0xusdc' },
+    inputAsset: { chain: 'robinhood', address: '0xusdc' },
     outputAsset: { chain: 'robinhood', address: '0xnvda' },
-    sourceChain: 'ethereum',
+    sourceChain: 'robinhood',
     destinationChain: 'robinhood',
     inputAmountRaw: '100000000',
     targetValueRaw: '100000000',
     outputAmountRaw: '1000000000000000000',
     outputDecimals: 18,
     minOutputRaw: '990000000000000000',
-    route: 'relay',
-    lifiStep: { __rawLifiStep: true },
+    route: 'BAG Composer',
     status: 'PENDING',
     approvalTxHash: null,
     txHash: null,
@@ -89,7 +74,7 @@ function baseIntent(overrides: Partial<PurchaseIntent> = {}): PurchaseIntent {
     userId: 'user_1',
     walletAddress: WALLET_ADDRESS,
     bagId: BAG_ID,
-    inputAsset: { chain: 'ethereum', address: '0xusdc' },
+    inputAsset: { chain: 'robinhood', address: '0xusdc' },
     inputAmountRaw: '100000000',
     sharesRaw: '1000000000000000000',
     shareDecimals: 18,
@@ -128,8 +113,6 @@ function jsonResponse(status: number, body: unknown): Response {
 let fetchMock: ReturnType<typeof vi.fn<(url: string, init?: RequestInit) => Promise<Response>>>;
 
 beforeEach(() => {
-  executeRouteMock.mockReset();
-  convertQuoteToRouteMock.mockClear();
   sendTransactionMock.mockReset();
   getBrowserWalletClientForChainMock.mockClear();
   ensureBagRouterAllowanceMock.mockReset();
@@ -166,201 +149,26 @@ function wireHttp(opts: {
 }
 
 describe('usePurchaseExecution', () => {
-  it('happy path: create -> prepare -> execute the one SWAP step -> poll verify -> completed', async () => {
-    const created = baseIntent({ status: 'DRAFT' });
+  it('a purchase with swaps but no transaction is never signed: it fails with a clear message', async () => {
     const prepared = baseIntent({ status: 'READY', steps: [baseStep()] });
-    const completed = baseIntent({ status: 'COMPLETED', steps: [baseStep({ status: 'COMPLETED', txHash: '0xtx1' })] });
-
-    wireHttp({ created, prepared, onVerify: () => completed });
-
-    executeRouteMock.mockImplementation(async (_client, _route, { updateRouteHook }) => {
-      updateRouteHook({
-        steps: [{ execution: { actions: [{ type: 'SWAP', status: 'PENDING', txHash: '0xtx1' }] } }],
-      });
-      updateRouteHook({
-        steps: [{ execution: { actions: [{ type: 'SWAP', status: 'DONE', txHash: '0xtx1' }] } }],
-      });
-    });
-
-    const { result } = renderHook(() => usePurchaseExecution());
-
-    await act(async () => {
-      await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
-    });
-
-    expect(result.current.state.phase).toBe('completed');
-    expect(convertQuoteToRouteMock).toHaveBeenCalledWith(baseStep().lifiStep);
-    expect(executeRouteMock).toHaveBeenCalledTimes(1);
-    // The SUBMITTED tick must have been reported to the server.
-    const reportCalls = fetchMock.mock.calls.filter(([url]: [string, RequestInit?]) => url.includes('/step/0/report'));
-    expect(reportCalls.length).toBeGreaterThan(0);
-    const lastReportBody = JSON.parse((reportCalls[reportCalls.length - 1][1] as RequestInit).body as string);
-    expect(lastReportBody).toEqual({ type: 'SUBMITTED', txHash: '0xtx1' });
-  });
-
-  it('KEEP steps are never sent to executeRoute/convertQuoteToRoute', async () => {
-    const created = baseIntent({ status: 'DRAFT' });
-    const prepared = baseIntent({
-      status: 'READY',
-      steps: [baseStep({ action: 'KEEP', lifiStep: null, stepIndex: 0 }), baseStep({ stepIndex: 1 })],
-    });
-    const completed = baseIntent({ status: 'COMPLETED' });
-
-    wireHttp({ created, prepared, onVerify: () => completed });
-    executeRouteMock.mockImplementation(async (_client, _route, { updateRouteHook }) => {
-      updateRouteHook({ steps: [{ execution: { actions: [{ type: 'SWAP', status: 'DONE', txHash: '0xtx1' }] } }] });
-    });
+    wireHttp({ created: baseIntent(), prepared, onVerify: () => baseIntent({ status: 'FAILED' }) });
 
     const { result } = renderHook(() => usePurchaseExecution());
     await act(async () => {
       await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
     });
 
-    // Exactly one SWAP step in the plan -> exactly one executeRoute call,
-    // never one for the KEEP step too.
-    expect(executeRouteMock).toHaveBeenCalledTimes(1);
-    expect(convertQuoteToRouteMock).toHaveBeenCalledTimes(1);
+    expect(sendTransactionMock).not.toHaveBeenCalled();
+    expect(result.current.state).toMatchObject({ phase: 'failed', error: 'This purchase has no transaction to sign. Please try again.' });
   });
 
-  it('a mid-signing wallet rejection ends in phase "failed" with the USER_REJECTED-mapped state, and reports REJECTED to the server', async () => {
-    const created = baseIntent({ status: 'DRAFT' });
-    const prepared = baseIntent({ status: 'READY', steps: [baseStep()] });
-    const failedIntent = baseIntent({ status: 'FAILED', failureCode: 'USER_REJECTED' });
-
-    wireHttp({ created, prepared, onVerify: () => failedIntent });
-    executeRouteMock.mockImplementation(async (_client, _route, { updateRouteHook }) => {
-      updateRouteHook({
-        steps: [
-          {
-            execution: {
-              actions: [{ type: 'SWAP', status: 'FAILED', error: { code: 4001, message: 'User rejected the request.' } }],
-            },
-          },
-        ],
-      });
-      throw new Error('User rejected the request.');
-    });
-
-    const { result } = renderHook(() => usePurchaseExecution());
-    await act(async () => {
-      await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
-    });
-
-    await waitFor(() => expect(result.current.state.phase).toBe('failed'));
-    const reportCalls = fetchMock.mock.calls.filter(([url]: [string, RequestInit?]) => url.includes('/step/0/report'));
-    const bodies = reportCalls.map(([, init]: [string, RequestInit?]) => JSON.parse((init as RequestInit).body as string));
-    expect(bodies).toContainEqual({ type: 'REJECTED' });
-  });
-
-  it('a reverted transaction: client-side error alone is NOT trusted — the hook falls through to /verify and adopts the SERVER-VERIFIED failureCode', async () => {
-    const created = baseIntent({ status: 'DRAFT' });
-    const prepared = baseIntent({ status: 'READY', steps: [baseStep()] });
-    const failedIntent = baseIntent({ status: 'FAILED', failureCode: 'TRANSACTION_REVERTED' });
-
-    wireHttp({ created, prepared, onVerify: () => failedIntent });
-    executeRouteMock.mockImplementation(async (_client, _route, { updateRouteHook }) => {
-      updateRouteHook({
-        steps: [
-          { execution: { actions: [{ type: 'SWAP', status: 'FAILED', error: { message: 'execution reverted' } }] } },
-        ],
-      });
-      throw new Error('execution reverted');
-    });
-
-    const { result } = renderHook(() => usePurchaseExecution());
-    await act(async () => {
-      await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
-    });
-
-    await waitFor(() => expect(result.current.state.phase).toBe('failed'));
-    // The client only ever saw a generic "execution reverted" message with
-    // no failureCode attached — the TRANSACTION_REVERTED code came from
-    // the server's own on-chain check via /verify, proving the fall-through
-    // (not an immediate client-side fail) actually happened.
-    expect(result.current.state.failureCode).toBe('TRANSACTION_REVERTED');
-    const verifyCalls = fetchMock.mock.calls.filter(([url]: [string, RequestInit?]) => url.endsWith('/verify'));
-    expect(verifyCalls.length).toBeGreaterThan(0);
-  });
-
-  it('dedupes repeated identical action ticks — the same PENDING/txHash tick reported only once even if updateRouteHook fires it twice', async () => {
-    const created = baseIntent({ status: 'DRAFT' });
-    const prepared = baseIntent({ status: 'READY', steps: [baseStep()] });
-    const completed = baseIntent({ status: 'COMPLETED' });
-
-    wireHttp({ created, prepared, onVerify: () => completed });
-    executeRouteMock.mockImplementation(async (_client, _route, { updateRouteHook }) => {
-      const tick = { steps: [{ execution: { actions: [{ type: 'SWAP', status: 'PENDING', txHash: '0xtx1' }] } }] };
-      updateRouteHook(tick);
-      updateRouteHook(tick); // identical tick fired again — LI.FI's hook can do this
-    });
-
-    const { result } = renderHook(() => usePurchaseExecution());
-    await act(async () => {
-      await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
-    });
-
-    const reportCalls = fetchMock.mock.calls.filter(([url]: [string, RequestInit?]) => url.includes('/step/0/report'));
-    const submittedReports = reportCalls.filter(([, init]: [string, RequestInit?]) => {
-      const body = JSON.parse((init as RequestInit).body as string);
-      return body.type === 'SUBMITTED' && body.txHash === '0xtx1';
-    });
-    expect(submittedReports).toHaveLength(1);
-  });
-
-  it('two SWAP steps execute sequentially, not in parallel — the second executeRoute call only happens after the first resolves', async () => {
-    const created = baseIntent({ status: 'DRAFT' });
-    const prepared = baseIntent({
-      status: 'READY',
-      steps: [baseStep({ stepIndex: 0, targetSymbol: 'NVDA' }), baseStep({ stepIndex: 1, targetSymbol: 'AAPL' })],
-    });
-    const completed = baseIntent({ status: 'COMPLETED' });
-    wireHttp({ created, prepared, onVerify: () => completed });
-
-    const callOrder: number[] = [];
-    let resolveFirst!: () => void;
-    const firstGate = new Promise<void>((res) => {
-      resolveFirst = res;
-    });
-
-    executeRouteMock
-      .mockImplementationOnce(async (_client, _route, { updateRouteHook }) => {
-        callOrder.push(0);
-        updateRouteHook({ steps: [{ execution: { actions: [{ type: 'SWAP', status: 'DONE', txHash: '0xa' }] } }] });
-        await firstGate; // don't resolve until the test says so
-      })
-      .mockImplementationOnce(async (_client, _route, { updateRouteHook }) => {
-        callOrder.push(1);
-        updateRouteHook({ steps: [{ execution: { actions: [{ type: 'SWAP', status: 'DONE', txHash: '0xb' }] } }] });
-      });
-
-    const { result } = renderHook(() => usePurchaseExecution());
-    // Deliberately not awaited immediately — this test needs to observe
-    // in-flight state (only step 0 has started) before the gate resolves
-    // and step 1 begins. React logs a benign "act() not awaited" warning
-    // here as a result; `await startPromise` below still ensures every
-    // state update this hook makes is flushed before the test ends.
-    const startPromise = act(async () => {
-      await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
-    });
-
-    // While the first step is still gated, the second must not have started.
-    await waitFor(() => expect(executeRouteMock).toHaveBeenCalledTimes(1));
-    expect(callOrder).toEqual([0]);
-
-    resolveFirst();
-    await startPromise;
-
-    expect(callOrder).toEqual([0, 1]);
-    expect(executeRouteMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('composerTransaction set: sends ONE transaction and reports SUBMITTED with the same hash for every SWAP step — no executeRoute call at all', async () => {
+  it('composerTransaction set: sends ONE transaction and reports SUBMITTED with the same hash for every SWAP step, never for a KEEP step', async () => {
     const composerTransaction = { to: '0xComposerVM', data: '0xdeadbeef', value: '0', chainId: 1, userProxy: '0xProxy' };
     const created = baseIntent({ status: 'DRAFT' });
     const prepared = baseIntent({
       status: 'READY',
       composerTransaction,
-      steps: [baseStep({ stepIndex: 0 }), baseStep({ stepIndex: 1 })],
+      steps: [baseStep({ stepIndex: 0 }), baseStep({ stepIndex: 1 }), baseStep({ stepIndex: 2, action: 'KEEP' })],
     });
     const completed = baseIntent({
       status: 'COMPLETED',
@@ -381,14 +189,13 @@ describe('usePurchaseExecution', () => {
     });
 
     expect(result.current.state.phase).toBe('completed');
-    expect(executeRouteMock).not.toHaveBeenCalled();
-    expect(convertQuoteToRouteMock).not.toHaveBeenCalled();
     expect(getBrowserWalletClientForChainMock).toHaveBeenCalledWith(WALLET_ADDRESS, 1);
     expect(sendTransactionMock).toHaveBeenCalledTimes(1);
     expect(sendTransactionMock).toHaveBeenCalledWith(
       expect.objectContaining({ to: '0xComposerVM', data: '0xdeadbeef', value: BigInt(0) })
     );
 
+    expect(fetchMock.mock.calls.some(([url]: [string, RequestInit?]) => url.includes('/step/2/report'))).toBe(false);
     // Both step indices must have been reported SUBMITTED with the SAME hash.
     for (const idx of [0, 1]) {
       const reportCalls = fetchMock.mock.calls.filter(([url]: [string, RequestInit?]) => url.includes(`/step/${idx}/report`));
@@ -431,7 +238,7 @@ describe('usePurchaseExecution', () => {
   });
 
   it('composerTransaction with NO approval list: still makes sure the Composer target may pull the total input, then dry-runs, then sends', async () => {
-    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '0', chainId: 46630, userProxy: '0xProxy' };
+    const composerTransaction = { to: '0xComposerVM', data: '0xdeadbeef', value: '0', chainId: 46630, userProxy: '0xProxy' };
     const created = baseIntent({ status: 'DRAFT' });
     const steps = [baseStep({ stepIndex: 0, inputAmountRaw: '60000000' }), baseStep({ stepIndex: 1, inputAmountRaw: '40000000' })];
     const prepared = baseIntent({ status: 'READY', composerTransaction, steps });
@@ -456,13 +263,13 @@ describe('usePurchaseExecution', () => {
       await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
     });
 
-    expect(ensureErc20AllowanceOnChainMock).toHaveBeenCalledWith(WALLET_ADDRESS, 46630, steps[0].inputAsset.address, '0xLiFiDiamond', '100000000');
+    expect(ensureErc20AllowanceOnChainMock).toHaveBeenCalledWith(WALLET_ADDRESS, 46630, steps[0].inputAsset.address, '0xComposerVM', '100000000');
     expect(order).toEqual(['approve', 'simulate', 'send']);
   });
 
   it('native-ETH Composer purchase: no allowance step at all, one transaction carrying the ETH as its value', async () => {
     const NATIVE = { chain: 'robinhood' as const, address: '0x0000000000000000000000000000000000000000' };
-    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '1000000000000000', chainId: 46630, userProxy: '0xProxy', approvals: [] };
+    const composerTransaction = { to: '0xComposerVM', data: '0xdeadbeef', value: '1000000000000000', chainId: 46630, userProxy: '0xProxy', approvals: [] };
     const created = baseIntent({ status: 'DRAFT' });
     const steps = [
       baseStep({ stepIndex: 0, inputAsset: NATIVE, inputAmountRaw: '600000000000000' }),
@@ -485,7 +292,7 @@ describe('usePurchaseExecution', () => {
   });
 
   it('a Composer transaction that would revert is never sent', async () => {
-    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '0', chainId: 46630, userProxy: '0xProxy', approvals: [] };
+    const composerTransaction = { to: '0xComposerVM', data: '0xdeadbeef', value: '0', chainId: 46630, userProxy: '0xProxy', approvals: [] };
     const created = baseIntent({ status: 'DRAFT' });
     const prepared = baseIntent({ status: 'READY', composerTransaction, steps: [baseStep({ stepIndex: 0 })] });
     const failed = baseIntent({ status: 'FAILED', composerTransaction, steps: prepared.steps });
@@ -580,8 +387,7 @@ describe('usePurchaseExecution', () => {
     });
 
     expect(result.current.state.phase).toBe('completed');
-    // Never the Composer/executeRoute paths.
-    expect(executeRouteMock).not.toHaveBeenCalled();
+    // Never the Composer path.
     expect(sendTransactionMock).not.toHaveBeenCalled();
     expect(ensureBagRouterAllowanceMock).toHaveBeenCalledWith('0xusdc', WALLET_ADDRESS, '0xBagRouterAddress', BigInt('100000000'));
     expect(sendBagRouterTransactionMock).toHaveBeenCalledTimes(1);
@@ -721,12 +527,10 @@ describe('usePurchaseExecution', () => {
 
   it('reset() clears phase/intent back to idle and clears the dedup cache', async () => {
     const created = baseIntent({ status: 'DRAFT' });
-    const prepared = baseIntent({ status: 'READY', steps: [baseStep()] });
+    const prepared = baseIntent({ status: 'READY', composerTransaction: COMPOSER_TX, steps: [baseStep()] });
     const completed = baseIntent({ status: 'COMPLETED' });
     wireHttp({ created, prepared, onVerify: () => completed });
-    executeRouteMock.mockImplementation(async (_client, _route, { updateRouteHook }) => {
-      updateRouteHook({ steps: [{ execution: { actions: [{ type: 'SWAP', status: 'DONE', txHash: '0xa' }] } }] });
-    });
+    sendTransactionMock.mockResolvedValue('0xa');
 
     const { result } = renderHook(() => usePurchaseExecution());
     await act(async () => {
@@ -742,7 +546,7 @@ describe('usePurchaseExecution', () => {
     expect(result.current.state.intent).toBeNull();
   });
 
-  it('an HTTP-level rejection at intent creation (e.g. 400 ROUTE_EXPIRED) fails immediately without ever calling executeRoute', async () => {
+  it('an HTTP-level rejection at intent creation (e.g. 400 ROUTE_EXPIRED) fails immediately and signs nothing', async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (url === `/api/bags/${BAG_ID}/purchase-intent`) {
         return jsonResponse(400, { error: 'This route has expired.', failureCode: 'ROUTE_EXPIRED' });
@@ -757,7 +561,7 @@ describe('usePurchaseExecution', () => {
 
     expect(result.current.state.phase).toBe('failed');
     expect(result.current.state.failureCode).toBe('ROUTE_EXPIRED');
-    expect(executeRouteMock).not.toHaveBeenCalled();
+    expect(sendTransactionMock).not.toHaveBeenCalled();
   });
 });
 
@@ -765,13 +569,11 @@ describe('usePurchaseExecution — background-prepared intent', () => {
   const farFuture = () => new Date(Date.now() + 4 * 60_000).toISOString();
 
   function onChainSwap() {
-    executeRouteMock.mockImplementation(async (_client, _route, { updateRouteHook }) => {
-      updateRouteHook({ steps: [{ execution: { actions: [{ type: 'SWAP', status: 'DONE', txHash: '0xtx1' }] } }] });
-    });
+    sendTransactionMock.mockResolvedValue('0xtx1');
   }
 
   it('goes straight to the wallet with a still-valid prepared intent — no create/execute calls on click', async () => {
-    const prepared = baseIntent({ status: 'AWAITING_SIGNATURE', expiresAt: farFuture() });
+    const prepared = baseIntent({ status: 'AWAITING_SIGNATURE', composerTransaction: COMPOSER_TX, expiresAt: farFuture() });
     const completed = baseIntent({ status: 'COMPLETED', steps: [baseStep({ status: 'COMPLETED', txHash: '0xtx1' })] });
     wireHttp({ created: prepared, prepared, onVerify: () => completed });
     onChainSwap();
@@ -785,7 +587,7 @@ describe('usePurchaseExecution — background-prepared intent', () => {
     const urls = fetchMock.mock.calls.map(([url]: [string, RequestInit?]) => url);
     expect(urls).not.toContain(`/api/bags/${BAG_ID}/purchase-intent`);
     expect(urls).not.toContain(`/api/purchase-intent/${prepared.id}/execute`);
-    expect(executeRouteMock).toHaveBeenCalledTimes(1);
+    expect(sendTransactionMock).toHaveBeenCalledTimes(1);
   });
 
   it('prepares on click when the prepared intent is about to expire, failed, or missing', async () => {
@@ -795,9 +597,9 @@ describe('usePurchaseExecution — background-prepared intent', () => {
       null,
     ]) {
       fetchMock.mockReset();
-      executeRouteMock.mockReset();
+      sendTransactionMock.mockReset();
       const created = baseIntent({ status: 'READY' });
-      const prepared = baseIntent({ status: 'AWAITING_SIGNATURE' });
+      const prepared = baseIntent({ status: 'AWAITING_SIGNATURE', composerTransaction: COMPOSER_TX });
       const completed = baseIntent({ status: 'COMPLETED', steps: [baseStep({ status: 'COMPLETED', txHash: '0xtx1' })] });
       wireHttp({ created, prepared, onVerify: () => completed });
       onChainSwap();
@@ -851,7 +653,7 @@ describe('usePurchaseExecution — Composer price-impact refusal (never one tx p
 
     expect(result.current.state.phase).toBe('awaiting_price_impact_confirmation');
     expect(result.current.state.priceImpactNotice).toEqual(notice);
-    expect(executeRouteMock).not.toHaveBeenCalled();
+    expect(sendTransactionMock).not.toHaveBeenCalled();
 
     await act(async () => {
       await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS, undefined, undefined, { acceptedPriceImpactBps: 551 });
@@ -859,8 +661,7 @@ describe('usePurchaseExecution — Composer price-impact refusal (never one tx p
 
     expect(bodies[1]).toMatchObject({ acceptedPriceImpactBps: 551 });
     expect(result.current.state.phase).toBe('completed');
-    // One shared transaction — the per-asset route executor is never used.
-    expect(executeRouteMock).not.toHaveBeenCalled();
+    expect(sendTransactionMock).toHaveBeenCalledTimes(1);
   });
 
   it('a non price-impact Composer refusal fails with its message instead of falling back', async () => {
@@ -880,6 +681,6 @@ describe('usePurchaseExecution — Composer price-impact refusal (never one tx p
     });
     expect(result.current.state.phase).toBe('failed');
     expect(result.current.state.error).toBe('network down');
-    expect(executeRouteMock).not.toHaveBeenCalled();
+    expect(sendTransactionMock).not.toHaveBeenCalled();
   });
 });

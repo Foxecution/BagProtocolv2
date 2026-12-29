@@ -9,15 +9,16 @@ vi.mock('@/lib/yield/client', () => ({ authorizeYieldForDca }));
 import { PlanYield } from '../PlanYield';
 
 const n = BigInt;
+const BASE_VAULT = YIELD_VAULTS.find((v) => v.chain === 'base')!;
 const schedule = { amountPerRun: n(5), totalBudget: n(50), expiresAt: n(9) };
-const offer = { vaultAddress: YIELD_VAULTS[0].address, topUp: '0x01', caller: '0x02', schedule };
+const offer = { vaultAddress: BASE_VAULT.address, topUp: '0x01', caller: '0x02', schedule };
 let attached = false;
 const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
   if (init?.method === 'POST') attached = true;
   if (init?.method === 'DELETE') attached = false;
   return new Response(toBigJson({ offer, attached }));
 });
-const show = (chainId = 8453) => render(<PlanYield url="/y" wallet="0xabc" chainId={chainId} />);
+const show = (chainId = 84532) => render(<PlanYield url="/y" wallet="0xabc" chainId={chainId} />);
 
 beforeEach(() => {
   attached = false;
@@ -36,7 +37,7 @@ it('signs this plan’s limits, sends them, and can be turned off', async () => 
   show();
   fireEvent.click(await screen.findByRole('button', { name: /Fund purchases/ }));
   const off = await screen.findByRole('button', { name: /Stop using/ });
-  expect(authorizeYieldForDca).toHaveBeenCalledWith({ vault: YIELD_VAULTS[0], owner: '0xabc', topUp: '0x01', keeper: '0x02', schedule });
+  expect(authorizeYieldForDca).toHaveBeenCalledWith({ vault: BASE_VAULT, owner: '0xabc', topUp: '0x01', keeper: '0x02', schedule });
   const post = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')!;
   expect(fromBigJson(post[1]!.body as string)).toEqual({ authorization: { nonce: n(7) }, signature: '0x99' });
   fireEvent.click(off);
@@ -52,7 +53,7 @@ it('sends nothing when the wallet refuses', async () => {
 });
 
 it('shows nothing when off, or for a vault of another network', async () => {
-  show(4663);
+  show(46630);
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   expect(screen.queryByTestId('plan-yield')).toBeNull();
   cleanup();

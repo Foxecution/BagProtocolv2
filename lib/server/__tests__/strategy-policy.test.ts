@@ -41,15 +41,15 @@ describe('deriveStrategyPolicy', () => {
     const p = deriveStrategyPolicy(recipe(), ctx);
     expect(p.maxPriceImpactBps).toEqual({
       value: 500,
-      scope: { flows: ['PURCHASE'], providers: ['LIFI_COMPOSER'] },
-      source: 'LIFI_COMPOSER',
+      scope: { flows: ['PURCHASE'], providers: ['BAG_COMPOSER'] },
+      source: 'BAG_COMPOSER',
       enforcement: 'COMPOSER_ENFORCED',
       enforcedAt: ['COMPOSER_COMPILE'],
       status: 'ACTIVE',
     });
     expect(p.priceImpactConsentCeilingBps).toEqual({
       value: 1500,
-      scope: { flows: ['PURCHASE'], providers: ['LIFI_COMPOSER'] },
+      scope: { flows: ['PURCHASE'], providers: ['BAG_COMPOSER'] },
       source: 'BAG_PROTOCOL',
       enforcement: 'SERVER_ENFORCED',
       enforcedAt: ['PURCHASE_CREATE'],

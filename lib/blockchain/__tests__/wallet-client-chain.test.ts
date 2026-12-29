@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ provider: null as null | { request: ReturnType<typeof vi.fn> } }));
 vi.mock('@/lib/wallet/eth-provider', () => ({ getEthereumProvider: () => mocks.provider }));
 
-import { addEthereumChainParams, getBrowserWalletClientForChain, isUnknownChainError } from '../lifi-wallet-client';
+import { addEthereumChainParams, getBrowserWalletClientForChain, isUnknownChainError } from '../wallet-client';
 import { ROBINHOOD_EXPLORER_URL, ROBINHOOD_PUBLIC_RPC_URL } from '@/lib/config/robinhood-chain';
 
 const WALLET = '0x49da00000000000000000000000000000000fe46';
@@ -39,7 +39,7 @@ describe('addEthereumChainParams', () => {
   it('Robinhood Chain from lib/config: public RPC and explorer only', () => {
     expect(addEthereumChainParams(46630)).toEqual({
       chainId: '0xb626',
-      chainName: 'Robinhood Chain',
+      chainName: 'Robinhood Chain Testnet',
       nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
       rpcUrls: [ROBINHOOD_PUBLIC_RPC_URL],
       blockExplorerUrls: [ROBINHOOD_EXPLORER_URL],

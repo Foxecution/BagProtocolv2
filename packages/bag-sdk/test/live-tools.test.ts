@@ -19,22 +19,22 @@ const FEETEST_HASH = '0x089fc9ba2754f4180658c5f809986e606f8ec63d55430e3ab33da204
 const FEETEST_UUID = '170e5e72-d5d5-4f16-b180-24b3dc525b37';
 const FEETEST_CREATOR = '0x49Dadd8212128bDf6752351bf70f6A5D8b73FE46';
 const FEETEST_REGISTRY_ID = '0x2518fc2191cd250b9dea7fec6c4e8a6c31e897881255cd5ef0af4dbe085f0326';
-const REGISTRY = '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8';
+const REGISTRY = '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3';
 const ZERO = '0x' + '0'.repeat(40);
 const ZERO32 = '0x' + '0'.repeat(64);
 
 describe('StrategyRegistry deployment', () => {
   it('Robinhood Chain: full address, chain id from the chain table, deployment block', () => {
-    expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood).toEqual({ chainId: BAG_V1_CHAINS.robinhood, address: REGISTRY, deployedAtBlock: 85332074 });
+    expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood).toEqual({ chainId: BAG_V1_CHAINS.robinhood, address: REGISTRY, deployedAtBlock: 170042427 });
     expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood!.chainId).toBe(46630);
     expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood!.address).toMatch(/^0x[0-9a-f]{40}$/);
     // No registry is claimed where none was deployed.
-    expect(Object.keys(STRATEGY_REGISTRY_DEPLOYMENTS)).toEqual(['robinhood', 'base']);
+    expect(Object.keys(STRATEGY_REGISTRY_DEPLOYMENTS)).toEqual(['robinhood', 'base', 'arbitrum']);
     expect(Object.isFrozen(STRATEGY_REGISTRY_DEPLOYMENTS)).toBe(true);
   });
 
   it('Base: full address, chain id 84532, deployment block', () => {
-    expect(STRATEGY_REGISTRY_DEPLOYMENTS.base).toEqual({ chainId: 84532, address: '0xcad829dcc30fa88b3d57cc0a6fa32bd56c9a5920', deployedAtBlock: 53499552 });
+    expect(STRATEGY_REGISTRY_DEPLOYMENTS.base).toEqual({ chainId: 84532, address: '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3', deployedAtBlock: 77957870 });
     expect(STRATEGY_REGISTRY_DEPLOYMENTS.base!.chainId).toBe(BAG_V1_CHAINS.base);
     expect(Object.isFrozen(STRATEGY_REGISTRY_DEPLOYMENTS.base)).toBe(true);
   });

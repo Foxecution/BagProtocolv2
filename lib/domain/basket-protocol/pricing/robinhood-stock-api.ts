@@ -8,7 +8,7 @@ import { fetchRobinhoodAssets, ROBINHOOD_CHAIN_ID, RobinhoodAsset } from '../reg
 // Robinhood's first-party, keyless, read-only Stock Token API
 // (docs.robinhood.com/chain/stock-token-apis). The ONLY source of Stock Token
 // identity, metadata, multipliers, trading capabilities, corporate actions and
-// bid/ask in BAG. LI.FI never replaces it.
+// bid/ask in BAG. Nothing replaces it.
 //
 //   GET /rhj/assets             {"assets":[{id, tokenSymbol, tokenName,
 //        deployments:[{contractAddress, chainId, networkName}],

@@ -21,8 +21,8 @@ import { toProtocolPrice } from '@/lib/domain/basket-protocol/pricing/price-prec
 //
 // The floor is the lowest output the purchase can end up with, strictest
 // source first: BAG's own verified minimum (`minOutputRaw`: BAG Router,
-// sequential LI.FI); else the provider's on-chain-enforced minimum
-// (`providerEnforcedMinOutputRaw`: LI.FI Composer's `amountOutMin`, which
+// BAG Router); else the provider's on-chain-enforced minimum
+// (`providerEnforcedMinOutputRaw`: the composer's minimum, which
 // reverts the whole transaction below it); else the simulated output reduced
 // by the slippage tolerance the transaction is built with. Valuing against a
 // floor, and rounding the division UP, makes the existing holdings worth at
@@ -42,9 +42,9 @@ export interface ExecutionLeg {
   action: 'KEEP' | 'SWAP';
   outputAsset: AssetIdentity;
   inputAmountRaw: string;
-  /** BAG's verified minimum output for the leg (BAG Router, sequential LI.FI); null on Composer legs and unquoted legs. */
+  /** BAG's verified minimum output for the leg (BAG Router); null on Composer legs and unquoted legs. */
   minOutputRaw: string | null;
-  /** The provider's on-chain-enforced minimum (LI.FI Composer `amountOutMin`), when reported. */
+  /** The provider's on-chain-enforced minimum (the composer's), when reported. */
   providerEnforcedMinOutputRaw?: string | null;
   /** Quoted / simulated output; only used reduced by `expectedHaircutBps` when no minimum is reported. */
   outputAmountRaw?: string | null;

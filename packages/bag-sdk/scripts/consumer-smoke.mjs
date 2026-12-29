@@ -44,7 +44,7 @@ assert.ok(parsed.ok, JSON.stringify(parsed.issues));
 assert.equal(validateBag(parsed.bag).valid, true);
 assert.equal(hashBag(parsed.bag), parsed.bag.definitionHash);
 assert.equal(registryStrategyId('0x49Dadd8212128bDf6752351bf70f6A5D8b73FE46', parsed.bag.ref.strategyId), '0x2518fc2191cd250b9dea7fec6c4e8a6c31e897881255cd5ef0af4dbe085f0326');
-assert.deepEqual(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood, { chainId: 46630, address: '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8', deployedAtBlock: 85332074 });
+assert.deepEqual(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood, { chainId: 46630, address: '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3', deployedAtBlock: 170042427 });
 
 const ROUTER = '0x' + '7'.repeat(40);
 const stub = { name: 'stub', async compile(q) {

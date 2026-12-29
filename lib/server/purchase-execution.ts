@@ -1,4 +1,4 @@
-import { composerApiKey } from '@/lib/bag-composer/config';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { recordNavSnapshot } from '@/lib/server/bag-nav-snapshots';
 import { AssetIdentity, BagRecord, BagVersionRecord, BasketRecipe, CanonicalAsset, DEFAULT_UNROUTABLE_POLICY, NavResult } from '@/types/basket-protocol';
@@ -40,8 +40,8 @@ import {
   assertValidPurchaseIntentStepTransition,
   isValidPurchaseIntentStepTransition,
 } from '@/lib/domain/basket-protocol/purchase-intent/state-machine';
-import { buildPurchaseIntentSteps, DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/lifi-purchase-quote';
-import { trackStepStatus } from '@/lib/blockchain/lifi-status';
+import { buildPurchaseIntentSteps, DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/purchase-quote';
+import { trackStepStatus } from '@/lib/blockchain/step-status';
 import { trackComposerTransaction } from '@/lib/blockchain/composer-status';
 import { splitDecimal } from '@/lib/domain/basket-protocol/accounting/decimal';
 import { trackBagRouterTransaction } from '@/lib/blockchain/bag-router-status';
@@ -91,22 +91,15 @@ import { createBagRouterPlanSigner } from '@/lib/blockchain/bag-execution-router
 import type { DefaultProvidersConfig } from '@/lib/execution/registry';
 
 // -----------------------------------------------------------------------------
-// PHASE 19.X-2 — wires `BagRouterProvider` (item 7) into the SAME
-// `buildDefaultProviders()` call the Composer/LI.FI path already uses.
-// Same "no key, never attempted" rule as `LIFI_API_KEY`: this builder
-// returns `undefined` — meaning `bagRouter` is omitted from
-// `DefaultProvidersConfig` entirely, so `BagRouterProvider` is never even
-// registered — unless BOTH `BAG_EXECUTION_ROUTER_ADDRESS_TESTNET` and
-// `BAG_ROUTER_PLAN_SIGNER_KEY` are set. A deployment missing either one is
-// byte-for-byte the same as before this wiring existed: LI.FI Composer /
-// sequential only, exactly as `registry.ts`'s own doc requires.
-// -----------------------------------------------------------------------------
+// BagRouterProvider's configuration: `undefined`, so the router is never even
+// registered, unless both the router's address and `BAG_ROUTER_PLAN_SIGNER_KEY`
+// are set.
 //
 // The plan's `bagId` is the Bag's REAL on-chain id — the creator-bound value
 // `BagFactory` emitted at deploy time and lib/server/bag-deployment-repo.ts
 // persisted (`bag_deployments.on_chain_bag_id`). It is NEVER re-derived here:
 // `onChainBag` is `null` for a Bag with no CONFIRMED deployment, in which case
-// `bagRouter` is omitted (LI.FI Composer / sequential only) exactly as when the
+// `bagRouter` is omitted exactly as when the
 // router or plan signer is unconfigured — a Bag that is not deployed is not
 // routable through the Bag Router, full stop.
 function buildBagRouterProviderConfig(
@@ -181,7 +174,6 @@ function buildAllFailedSteps(
         outputDecimals: inputDecimals,
         minOutputRaw: null,
         route: null,
-        lifiStep: null,
         status: 'NOT_NEEDED',
         approvalTxHash: null,
         txHash: null,
@@ -203,7 +195,6 @@ function buildAllFailedSteps(
       outputDecimals: null,
       minOutputRaw: null,
       route: null,
-      lifiStep: null,
       status: 'FAILED',
       approvalTxHash: null,
       txHash: null,
@@ -615,11 +606,8 @@ async function buildBagExecutionIntentAndProviders(
       ? await getDeployedOnChainBagId(admin, bag.id, bag.chain)
       : null;
 
-  const composerKey = composerApiKey(bag.chain);
   const providers = buildDefaultProviders({
-    ...(composerKey
-      ? { lifiComposer: { apiKey: composerKey, ...(maxPriceImpactBps !== undefined ? { maxPriceImpactBps } : {}) } }
-      : {}),
+    ...(ownComposerAddress(bag.chain) ? { composer: maxPriceImpactBps !== undefined ? { maxPriceImpactBps } : {} } : {}),
     bagRouter: buildBagRouterProviderConfig(canonicalIdentityKeys, onChainBagId ? { bagId: bag.id, onChainBagId } : null),
   });
 
@@ -691,7 +679,7 @@ export async function createPurchaseIntentForUser(
   } | null = null;
   // Explicit, persisted provider identity (Bag Router execution hardening,
   // item 1) — never re-derived from `executionMode`/`mode`, which is
-  // `SINGLE_TX` for BOTH `bag-router` and `lifi-composer` and therefore
+  // `SINGLE_TX` for BOTH `bag-router` and `bag-composer` and therefore
   // cannot tell them apart on its own. `null` for the legacy path, which
   // has no compiler-determined provider.
   let providerId: string | null = null;
@@ -769,27 +757,11 @@ export async function createPurchaseIntentForUser(
       }
     }
   } else {
-    // Phase 22 — attempts a single-signature LI.FI Composer transaction
-    // first (composerOptions), falling back to the sequential per-step path
-    // whenever Composer isn't configured/eligible/available — see
-    // tryBuildComposerSteps()'s own doc for every condition that causes a
-    // fall-through. LIFI_API_KEY missing simply means this deposit never
-    // attempts Composer, not an error.
-    const composerKey = composerApiKey(bag.chain);
-    const composerOptions = composerKey
-      ? {
-          apiKey: composerKey,
-          slippageBps: bagSlippageBps(version),
-          resolveOutputDecimals: buildOutputAssetDecimalsResolver(version, identity, inputAsset),
-          ...(acceptedMaxPriceImpactBps !== undefined ? { maxPriceImpactBps: acceptedMaxPriceImpactBps } : {}),
-        }
-      : undefined;
-    const legacy = await buildPurchaseIntentSteps(
-      outcome.executionPlan.steps,
-      session.walletAddress,
-      inputAsset.decimals,
-      composerOptions
-    );
+    const legacy = await buildPurchaseIntentSteps(outcome.executionPlan.steps, session.walletAddress, inputAsset.decimals, {
+      slippageBps: bagSlippageBps(version),
+      resolveOutputDecimals: buildOutputAssetDecimalsResolver(version, identity, inputAsset),
+      ...(acceptedMaxPriceImpactBps !== undefined ? { maxPriceImpactBps: acceptedMaxPriceImpactBps } : {}),
+    });
     steps = legacy.steps;
     allSwapsQuoted = legacy.allSwapsQuoted;
     firstFailure = legacy.firstFailure;
@@ -976,8 +948,8 @@ export async function getPurchaseOptionsForUser(
 
   // Item 2 (sanitize before it ever reaches the client): the raw
   // `ExecutionCandidate[]` carries each provider's full `compiled`
-  // (transactions/calldata, LI.FI's raw per-leg step objects, a SIGNED Bag
-  // Router plan when that provider is a candidate) — none of which the
+  // (transactions/calldata, a SIGNED Bag Router plan when that provider is a
+  // candidate) — none of which the
   // comparison screen needs, and selecting a candidate re-compiles it from
   // scratch server-side regardless (see `ExecutionCandidateView`'s own
   // doc). `winners[].candidateId`/`providerId` reference ids already
@@ -1450,7 +1422,7 @@ export async function verifyExecution(
   }
 
   // Phase 22 — a Composer-executed intent has ONE shared receipt to check,
-  // not N independent LI.FI-tracked routes: fetch it once here rather than
+  // not one per step: fetch it once here rather than
   // once per step inside the map below (same on-chain answer either way,
   // this just avoids N redundant RPC calls for what is, atomically, one
   // transaction).
@@ -1550,12 +1522,7 @@ export async function verifyExecution(
         return { ...step, status: 'COMPLETED', providerSubstatus: 'COMPLETED', outputAmountRaw: received };
       }
 
-      // Composer path — see composer-status.ts's own doc for why this is a
-      // direct receipt check, not LI.FI's getStatus(). Same
-      // "VERIFICATION_FAILED on any asset mismatch, credit only what was
-      // actually received" rule as the sequential path below, just
-      // sourced from an on-chain Transfer log instead of a LI.FI status
-      // response.
+      // Composer path: credit only what the receipt's Transfer logs show was received (composer-status.ts).
       if (composerOutcome) {
         if (composerOutcome.kind === 'PENDING') {
           return { ...step, status: 'CONFIRMING' };
@@ -1577,7 +1544,6 @@ export async function verifyExecution(
         txHash: step.txHash,
         sourceChain: step.sourceChain,
         destinationChain: step.destinationChain,
-        tool: step.route,
         expectedOutputAsset: step.outputAsset,
         expectedWallet: intent.walletAddress,
         expectedInputAsset: step.inputAsset,
@@ -1709,7 +1675,7 @@ export async function verifyExecution(
  * genuinely completed on-chain (verified by `trackStepStatus()` inside
  * `verifyExecution()` above — never a client-reported success) plus any
  * KEEP allocations (never routed/never failable — see
- * lib/blockchain/lifi-execution-adapter.ts's module doc), for an intent
+ * lib/blockchain/swap-quote.ts's module doc), for an intent
  * that ended in a mixed COMPLETED/FAILED outcome. Deliberately does NOT
  * mint any shares — see `RECONCILIATION_REQUIRED`'s doc comment on
  * `PURCHASE_INTENT_STATUSES` (types/purchase-intent.ts) for why inventing
@@ -1862,7 +1828,7 @@ async function applyAccountingIdempotently(admin: SupabaseClient, intent: Purcha
   // routed anywhere, so they credit bag_holdings directly with the exact
   // portion of the deposit this step allocated. `outputDecimals` is set at
   // intent-creation time to the INPUT asset's decimals for every KEEP step
-  // (see lib/blockchain/lifi-purchase-quote.ts — a KEEP step's
+  // (see lib/blockchain/purchase-quote.ts — a KEEP step's
   // outputAsset === inputAsset by construction), so this never guesses.
   const keepHoldings = intent.steps
     .filter((s) => s.action === 'KEEP' && s.outputDecimals !== null)
@@ -1951,7 +1917,6 @@ export async function bookAutomatedPurchase(admin: SupabaseClient, p: AutomatedP
     outputDecimals: f.decimals,
     minOutputRaw: f.minOutputRaw,
     route: BAG_DCA_PROVIDER_ID,
-    lifiStep: null,
     status: 'COMPLETED',
     approvalTxHash: null,
     txHash: p.txHash,

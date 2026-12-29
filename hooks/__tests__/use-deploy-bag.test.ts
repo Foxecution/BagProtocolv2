@@ -5,7 +5,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 const sendTransactionMock = vi.fn<(args: unknown) => Promise<string>>();
 const getBrowserWalletClientForChainMock = vi.fn(async () => ({ chain: { id: 46630 }, sendTransaction: sendTransactionMock }));
 
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({
+vi.mock('@/lib/blockchain/wallet-client', () => ({
   getBrowserWalletClientForChain: (...args: unknown[]) => (getBrowserWalletClientForChainMock as unknown as (...a: unknown[]) => unknown)(...args),
 }));
 

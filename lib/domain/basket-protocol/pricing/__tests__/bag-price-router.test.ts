@@ -5,46 +5,44 @@ import { PriceDataGapError, PriceProvider, PriceUnavailableError } from '../prov
 import { RobinhoodApiPriceProvider } from '../robinhood-stock-api';
 import { ChainlinkFeedPriceProvider, FeedReadClient } from '../chainlink-feed-provider';
 import { BagPriceRouter, PriceSourceDisagreementError } from '../bag-price-router';
-import { LiFiPriceProvider, LiFiTokenData } from '@/lib/blockchain/lifi-token-data';
 import { calculateNav, StalePriceError } from '../../nav/nav';
 import { AAPL, CRWD, FEED, feedClient, harness, IMPOSTOR, NOW, quoteBody, USDG } from './robinhood-harness';
 
 // The unified router with every external source scripted: Robinhood /rhj
-// (fixture-shaped), a Chainlink feed, and LI.FI token lookups.
+// (fixture-shaped), a Chainlink feed, and the chain's own pools.
 
 const WETH_ARB = '0x980B62Da83eFf3D4576C647993b0c1D7faf17c73';
 const USDC_BASE = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
-const WETH_ETH = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
 const WETH_RH = '0x7943e237c7F95DA44E0301572D358911207852Fa';
-const CHAIN_IDS: Record<string, number> = { ethereum: 1, arbitrum: 421614, base: 84532, robinhood: 46630 };
 
-type LiFiScript = Record<string, { priceUSD?: string; symbol?: string; decimals?: number } | 404 | 500>;
-function lifi(tokens: LiFiScript, now: () => number) {
-  const fetchToken = vi.fn(async (chainId: number, address: string) => {
-    const t = tokens[`${chainId}:${address.toLowerCase()}`];
-    if (t === undefined || t === 404) throw Object.assign(new Error('Token not found'), { cause: { status: 404 } });
-    if (t === 500) throw Object.assign(new Error('Internal'), { status: 500 });
-    return { chainId, address, symbol: t.symbol ?? 'TKN', name: t.symbol ?? 'Token', decimals: t.decimals ?? 18, priceUSD: t.priceUSD, logoURI: 'https://static.li.fi/x.png' };
-  });
-  return { data: new LiFiTokenData({ fetchToken, now }), fetchToken };
+type PoolScript = Record<string, string | 'gap' | 'outage'>;
+function pools(prices: PoolScript, now: () => Date) {
+  return {
+    getPrice: vi.fn(async (asset: AssetIdentity): Promise<AssetPrice> => {
+      const price = prices[key(asset.chain, asset.address)] ?? 'gap';
+      if (price === 'gap') throw new PriceDataGapError(asset, 'pool-spot', 'no pool with liquidity');
+      if (price === 'outage') throw new PriceUnavailableError(asset, 'SOURCE_UNAVAILABLE');
+      return { asset, price, quoteCurrency: 'USD', timestamp: now().toISOString(), source: `uniswap-v3-spot:${asset.chain}` };
+    }),
+  };
 }
-const key = (chain: string, address: string) => `${CHAIN_IDS[chain]}:${address.toLowerCase()}`;
+const key = (chain: string, address: string) => `${chain}:${address.toLowerCase()}`;
 
 function router(opts: {
   prices?: Parameters<typeof harness>[0];
   registryStatus?: number;
   feed?: FeedReadClient;
   feeds?: Record<string, Hex>;
-  lifi?: LiFiScript;
+  pools?: PoolScript;
   fallbacks?: Partial<Record<ChainId, PriceProvider>>;
 }) {
   const h = harness(opts.prices ?? {}, { registryStatus: opts.registryStatus });
-  const l = lifi(opts.lifi ?? {}, () => h.now().getTime());
+  const l = pools(opts.pools ?? {}, h.now);
   const r = new BagPriceRouter({
     stockApi: h.api,
     stockPrices: new RobinhoodApiPriceProvider({ api: h.api, now: h.now }),
     chainlink: new ChainlinkFeedPriceProvider({ client: opts.feed ?? feedClient(), feeds: opts.feeds ?? {}, now: h.now }),
-    crypto: new LiFiPriceProvider(l.data),
+    crypto: l,
     cryptoFallbacks: opts.fallbacks,
     usdgAddress: USDG,
   });
@@ -88,10 +86,10 @@ describe('Stock Tokens: Robinhood API first, Chainlink verifies', () => {
     await expect(r.getPrice(rh(CRWD))).rejects.toThrow(PriceUnavailableError);
   });
 
-  it('LI.FI is never asked for a Stock Token price', async () => {
-    const { r, l } = router({ prices: { AAPL: quoteBody('AAPL', '1', '1') }, lifi: { [key('robinhood', AAPL)]: { priceUSD: '999' } } });
+  it('a pool is never asked for a Stock Token price', async () => {
+    const { r, l } = router({ prices: { AAPL: quoteBody('AAPL', '1', '1') }, pools: { [key('robinhood', AAPL)]: '999' } });
     await r.getPrice(rh(AAPL));
-    expect(l.fetchToken).not.toHaveBeenCalled();
+    expect(l.getPrice).not.toHaveBeenCalled();
   });
 
   it('a feed configured for a non-registry address is refused', async () => {
@@ -100,79 +98,79 @@ describe('Stock Tokens: Robinhood API first, Chainlink verifies', () => {
   });
 });
 
-describe('Crypto: LI.FI first, fallback only on a documented data gap', () => {
-  it('prices crypto on every chain from LI.FI priceUSD', async () => {
-    const { r } = router({ lifi: { [key('arbitrum', WETH_ARB)]: { priceUSD: '2500.12' }, [key('base', USDC_BASE)]: { priceUSD: '0.9999' }, [key('robinhood', WETH_RH)]: { priceUSD: '2500.10' } } });
+describe('Crypto: the pools first, fallback only on a documented data gap', () => {
+  it('prices crypto on every chain from its pools', async () => {
+    const { r } = router({ pools: { [key('arbitrum', WETH_ARB)]: '2500.12', [key('base', USDC_BASE)]: '0.9999', [key('robinhood', WETH_RH)]: '2500.10' } });
     expect((await r.getPrice({ chain: 'arbitrum', address: WETH_ARB })).price).toBe('2500.12');
-    expect((await r.getPrice({ chain: 'base', address: USDC_BASE })).source).toBe('lifi:token:84532');
-    expect((await r.getPrice(rh(WETH_RH))).source).toBe('lifi:token:46630'); // not in the Stock Token registry → crypto
+    expect((await r.getPrice({ chain: 'base', address: USDC_BASE })).source).toBe('uniswap-v3-spot:base');
+    expect((await r.getPrice(rh(WETH_RH))).source).toBe('uniswap-v3-spot:robinhood'); // not in the Stock Token registry → crypto
   });
 
   it('an address with a Stock Token ticker but unknown contract is priced as crypto, never as the Stock Token', async () => {
-    const { r } = router({ prices: { AAPL: quoteBody('AAPL', '999', '999') }, lifi: { [key('robinhood', IMPOSTOR)]: { symbol: 'AAPL', priceUSD: '0.01' } } });
+    const { r } = router({ prices: { AAPL: quoteBody('AAPL', '999', '999') }, pools: { [key('robinhood', IMPOSTOR)]: '0.01' } });
     const p = await r.getPrice(rh(IMPOSTOR));
     expect(p.price).toBe('0.01');
-    expect(p.source).toBe('lifi:token:46630');
+    expect(p.source).toBe('uniswap-v3-spot:robinhood');
   });
 
-  it('data gap (no priceUSD / unknown token) → configured fallback, labelled', async () => {
+  it('data gap (no pool) → configured fallback, labelled', async () => {
     const twap = stub('uniswap-v3-twap:0xpool:1800s:USDG', '2499');
-    const { r } = router({ lifi: { [key('robinhood', WETH_RH)]: {} }, fallbacks: { robinhood: twap } });
+    const { r } = router({ pools: { [key('robinhood', WETH_RH)]: 'gap' }, fallbacks: { robinhood: twap } });
     const p = await r.getPrice(rh(WETH_RH));
     expect(p.price).toBe('2499');
-    expect(p.source).toBe('uniswap-v3-twap:0xpool:1800s:USDG|fallback:lifi-data-gap');
+    expect(p.source).toBe('uniswap-v3-twap:0xpool:1800s:USDG|fallback:pool-spot-data-gap');
   });
 
   it('data gap with no fallback for that chain → PriceDataGapError', async () => {
-    const { r } = router({ lifi: { [key('ethereum', WETH_ETH)]: 404 } });
-    await expect(r.getPrice({ chain: 'ethereum', address: WETH_ETH })).rejects.toThrow(PriceDataGapError);
+    const { r } = router({ pools: { [key('arbitrum', WETH_ARB)]: 'gap' } });
+    await expect(r.getPrice({ chain: 'arbitrum', address: WETH_ARB })).rejects.toThrow(PriceDataGapError);
   });
 
-  it('LI.FI OUTAGE never switches to a fallback', async () => {
+  it('an unreadable chain never switches to a fallback', async () => {
     const cg = stub('coingecko');
-    const { r } = router({ lifi: { [key('ethereum', WETH_ETH)]: 500 }, fallbacks: { ethereum: cg } });
-    await expect(r.getPrice({ chain: 'ethereum', address: WETH_ETH })).rejects.toThrow(PriceUnavailableError);
-    await expect(r.getPrice({ chain: 'ethereum', address: WETH_ETH })).rejects.not.toThrow(PriceDataGapError);
+    const { r } = router({ pools: { [key('arbitrum', WETH_ARB)]: 'outage' }, fallbacks: { arbitrum: cg } });
+    await expect(r.getPrice({ chain: 'arbitrum', address: WETH_ARB })).rejects.toThrow(PriceUnavailableError);
+    await expect(r.getPrice({ chain: 'arbitrum', address: WETH_ARB })).rejects.not.toThrow(PriceDataGapError);
     expect(cg.getPrice).not.toHaveBeenCalled();
   });
 });
 
 describe('Robinhood registry unavailable', () => {
   it('only USDG (known non-stock) can be priced; everything else on Robinhood fails closed', async () => {
-    const { r } = router({ registryStatus: 503, lifi: { [key('robinhood', USDG)]: { priceUSD: '1.0001' }, [key('robinhood', WETH_RH)]: { priceUSD: '2500' } } });
+    const { r } = router({ registryStatus: 503, pools: { [key('robinhood', USDG)]: '1.0001', [key('robinhood', WETH_RH)]: '2500' } });
     expect((await r.getPrice(rh(USDG))).price).toBe('1.0001');
     await expect(r.getPrice(rh(AAPL))).rejects.toThrow(PriceUnavailableError);
     await expect(r.getPrice(rh(WETH_RH))).rejects.toThrow(PriceUnavailableError);
     // other chains are unaffected
-    const { r: r2 } = router({ registryStatus: 503, lifi: { [key('arbitrum', WETH_ARB)]: { priceUSD: '2500' } } });
+    const { r: r2 } = router({ registryStatus: 503, pools: { [key('arbitrum', WETH_ARB)]: '2500' } });
     expect((await r2.getPrice({ chain: 'arbitrum', address: WETH_ARB })).price).toBe('2500');
   });
 });
 
 describe('multi-chain, mixed crypto + Stock Token valuation', () => {
   const holdings = [
-    { asset: { chain: 'ethereum' as const, address: WETH_ETH }, quantityRaw: '100000000000000000', decimals: 18 }, // 0.1 ETH
+    { asset: { chain: 'arbitrum' as const, address: WETH_ARB }, quantityRaw: '100000000000000000', decimals: 18 }, // 0.1 ETH
     { asset: { chain: 'base' as const, address: USDC_BASE }, quantityRaw: '250000000', decimals: 6 }, // 250 USDC
     { asset: rh(AAPL), quantityRaw: '1000000000000000000', decimals: 18 }, // 1 AAPL token
     { asset: rh(CRWD), quantityRaw: '500000000000000000', decimals: 18 }, // 0.5 CRWD token
   ];
-  const lifiTokens = { [key('ethereum', WETH_ETH)]: { priceUSD: '2500' }, [key('base', USDC_BASE)]: { priceUSD: '1', decimals: 6 } };
+  const poolPrices = { [key('arbitrum', WETH_ARB)]: '2500', [key('base', USDC_BASE)]: '1' };
 
   it('values each asset from its own authority and sums exactly', async () => {
-    const { r, h } = router({ prices: { AAPL: quoteBody('AAPL', '200', '200'), CRWD: quoteBody('CRWD', '100', '100') }, lifi: lifiTokens });
+    const { r, h } = router({ prices: { AAPL: quoteBody('AAPL', '200', '200'), CRWD: quoteBody('CRWD', '100', '100') }, pools: poolPrices });
     const nav = await calculateNav(holdings, r, { now: h.now() });
     // 0.1×2500 + 250×1 + 1×(200×1.000566080061092436) + 0.5×(100×4)
     expect(nav.grossNav).toBe('900.113216012218487200');
-    expect(nav.components.map((c) => c.price.source.split(':')[0])).toEqual(['lifi', 'lifi', 'robinhood-api', 'robinhood-api']);
+    expect(nav.components.map((c) => c.price.source.split(':')[0])).toEqual(['uniswap-v3-spot', 'uniswap-v3-spot', 'robinhood-api', 'robinhood-api']);
   });
 
   it('one provider failing fails the whole valuation (no partial NAV)', async () => {
-    const { r, h } = router({ prices: { AAPL: 503, CRWD: quoteBody('CRWD', '100', '100') }, lifi: lifiTokens });
+    const { r, h } = router({ prices: { AAPL: 503, CRWD: quoteBody('CRWD', '100', '100') }, pools: poolPrices });
     await expect(calculateNav(holdings, r, { now: h.now() })).rejects.toThrow(PriceUnavailableError);
   });
 
   it('stale data is rejected by the valuation', async () => {
-    const { r, h } = router({ prices: { AAPL: quoteBody('AAPL', '200', '200'), CRWD: quoteBody('CRWD', '100', '100') }, lifi: lifiTokens });
+    const { r, h } = router({ prices: { AAPL: quoteBody('AAPL', '200', '200'), CRWD: quoteBody('CRWD', '100', '100') }, pools: poolPrices });
     await expect(calculateNav(holdings, r, { now: new Date(h.now().getTime() + 10 * 60 * 1000), maxPriceAgeMs: 60_000 })).rejects.toThrow(StalePriceError);
   });
 });

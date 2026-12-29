@@ -21,7 +21,7 @@ import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 //               (POST /api/wallet/buy-quote).
 //   Multi-sell: several wallet tokens, each 25/50/75% or all of it → the chain's
 //               stablecoin or ETH (POST /api/wallet/sweep-quote).
-// Either way ONE LI.FI Composer transaction on one chain, compiled by the
+// Either way ONE composer transaction on one chain, compiled by the
 // server and signed only by the user's wallet; with a MetaMask smart account,
 // any approvals and the swap are confirmed together (EIP-5792).
 // -----------------------------------------------------------------------------

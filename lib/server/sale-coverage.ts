@@ -7,7 +7,7 @@ import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
 
 // -----------------------------------------------------------------------------
 // Accounting V2 / A4 hardening — the ONE pre-sign check every sell path runs
-// (legacy LI.FI / Composer: prepareRedeemExecution; RedeemFeeRouter:
+// (composer: prepareRedeemExecution; RedeemFeeRouter:
 // signFeeAttestation). Between quote and signature the wallet can change
 // (tokens moved out) and so can the books (another fill settled). Right
 // before anything is signed, re-read both at one block and require every leg

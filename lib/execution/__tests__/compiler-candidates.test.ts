@@ -173,16 +173,16 @@ describe('compileBagExecutionCandidates', () => {
   });
 
   it('2 providers: Composer-like SUCCESS + Sequential-like FAILURE returns TWO candidates, one of each status (spec example)', async () => {
-    const composerLike = makeProvider({ id: 'lifi-composer' });
+    const composerLike = makeProvider({ id: 'bag-composer' });
     const sequentialLike = makeProvider({
-      id: 'lifi-sequential',
+      id: 'quoting-provider',
       // Partial result: expectedOutputs shorter than the graph's one leg — see next test for the real multi-leg case.
       compileResult: { expectedOutputs: [] },
     });
     const result = await compileBagExecutionCandidates(makeIntent(), makeGraph(), [composerLike, sequentialLike]);
     expect(result.candidates).toHaveLength(2);
-    expect(result.candidates.find((c) => c.providerId === 'lifi-composer')?.compile.status).toBe('COMPILED');
-    expect(result.candidates.find((c) => c.providerId === 'lifi-sequential')?.compile.status).toBe('FAILED');
+    expect(result.candidates.find((c) => c.providerId === 'bag-composer')?.compile.status).toBe('COMPILED');
+    expect(result.candidates.find((c) => c.providerId === 'quoting-provider')?.compile.status).toBe('FAILED');
   });
 
   it('a partial/incomplete compiled execution (a missing leg) becomes FAILED via the completeness check, not COMPILED', async () => {
@@ -334,7 +334,7 @@ describe('compileBagExecutionCandidates — compileQuote() vs compile() selectio
     expect(result.candidates[0].compile.status).toBe('COMPILED');
   });
 
-  it('falls back to compile() when a provider has no compileQuote — existing providers (LI.FI Composer/Sequential) are unaffected', async () => {
+  it('falls back to compile() when a provider has no compileQuote — such providers are unaffected', async () => {
     const compile = vi.fn(async () => ({
       mode: 'MULTI_TX' as const,
       chainId: 1,

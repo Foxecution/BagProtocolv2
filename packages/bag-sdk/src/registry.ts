@@ -37,7 +37,11 @@ export interface StrategyRegistryDeployment {
  * Known StrategyRegistry deployments, by v1 chain. A chain without an entry has no registry: verification there
  * needs an address the caller trusts. Test networks only.
  */
-export const STRATEGY_REGISTRY_DEPLOYMENTS: Readonly<Partial<Record<BagChain, StrategyRegistryDeployment>>> = Object.freeze({});
+export const STRATEGY_REGISTRY_DEPLOYMENTS: Readonly<Partial<Record<BagChain, StrategyRegistryDeployment>>> = Object.freeze({
+  robinhood: Object.freeze({ chainId: BAG_V1_CHAINS.robinhood, address: '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3' as Hex, deployedAtBlock: 170042427 }),
+  base: Object.freeze({ chainId: BAG_V1_CHAINS.base, address: '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3' as Hex, deployedAtBlock: 77957870 }),
+  arbitrum: Object.freeze({ chainId: BAG_V1_CHAINS.arbitrum, address: '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3' as Hex, deployedAtBlock: 342039582 }),
+});
 
 /** offChainRef of a BAG strategy UUID: the 16 UUID bytes, left-padded to bytes32. */
 export function offChainRefOf(strategyUuid: string): Hex {

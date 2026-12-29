@@ -6,12 +6,12 @@ import { createPublicClient, createWalletClient, custom, http, type Chain } from
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_RPC_URL } from '@/lib/config/robinhood-chain';
 
 // -----------------------------------------------------------------------------
-// Browser-only counterpart to lib/blockchain/lifi-wallet-client.ts, scoped to
+// Browser-only counterpart to lib/blockchain/wallet-client.ts, scoped to
 // exactly two things a creator needs: read their CreatorRewardsVault
 // `balanceOf`, and call `withdrawAll` themselves. Deliberately does NOT reuse
-// lifi-wallet-client.ts's multi-chain ROBINHOOD_CHAIN constant (that file
+// wallet-client.ts's multi-chain ROBINHOOD_CHAIN constant (that file
 // hardcodes a placeholder RPC, 'https://rpc.robinhood.chain', that was never
-// meant to be load-bearing since @lifi/sdk does its own routing/RPC calls —
+// meant to be load-bearing —
 // see that file's own comment). This module DOES make its own direct RPC
 // calls (balanceOf, withdrawAll), so it uses the verified RPC URL from
 // lib/config/robinhood-chain.ts instead.
@@ -66,7 +66,7 @@ export async function fetchClaimableRewardBalance(
  * matching `CreatorRewardsVault.withdrawAll`'s own no-intermediary guarantee.
  * Requires the wallet to already be connected and on (or able to switch to)
  * Robinhood Chain; the wallet extension itself prompts for the network
- * switch if needed, the same way lib/blockchain/lifi-wallet-client.ts leaves
+ * switch if needed, the same way lib/blockchain/wallet-client.ts leaves
  * that prompt to the wallet rather than pre-guessing.
  */
 export async function claimAllCreatorRewards(

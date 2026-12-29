@@ -44,7 +44,7 @@ function fakeAdmin(openRow: Record<string, unknown> | null) {
   };
   return { admin: admin as never, inserted };
 }
-const create = (admin: never) => createRebalanceIntent(admin, {} as never, {} as never, session, 'bag1', { apiKey: 'k', now: NOW });
+const create = (admin: never) => createRebalanceIntent(admin, {} as never, {} as never, session, 'bag1', { now: NOW });
 
 beforeEach(() => {
   planMock.mockReset().mockResolvedValue(PLAN);

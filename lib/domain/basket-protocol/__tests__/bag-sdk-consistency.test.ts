@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { V1_DEFAULTS, V1_LIMITS, BAG_V1_CHAINS, splitByWeight, V1_EXECUTION_TOLERANCE_BPS, planPartitionLegs, PartitionError } from '@/packages/bag-sdk/src';
-import { simulatePartition } from '@/lib/blockchain/lifi-composer-adapter';
+import { simulatePartition } from '@/packages/bag-sdk/src';
 import { distributeExactByWeight } from '../exact-allocation';
 import { assetIdentityKey } from '../asset-identity';
 import {
@@ -12,7 +12,7 @@ import {
   MAX_PERFORMANCE_FEE_BPS,
   defaultMaxAssets,
 } from '@/types/basket-protocol';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/lifi-purchase-quote';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/purchase-quote';
 import { MAX_VALIDATE_ASSETS } from '@/lib/server/validate-bag';
 import { validateWeightInvariants } from '../validation';
 import type { BasketRecipe } from '@/types/basket-protocol';
@@ -73,7 +73,7 @@ describe('bag.json v1 (SDK) ↔ BAG app', () => {
 
   it('BAG’s Composer purchase (core.partition) stays within the v1 execution bound of the exact target', () => {
     // Exact target amounts → the SDK partition planner (largest-remainder bps, canonical order; what
-    // lifi-purchase-quote.ts calls) → what core.partition delivers (simulatePartition), up to the 100-asset limit.
+    // purchase-quote.ts calls) → what core.partition delivers (simulatePartition), up to the 100-asset limit.
     let seed = 11;
     const rand = (m: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % m);
     let worst = 0;

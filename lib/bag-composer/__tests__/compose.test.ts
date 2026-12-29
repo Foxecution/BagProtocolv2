@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeFunctionData, getAddress, zeroAddress, type Hex } from 'viem';
-import { buildComposerPurchase } from '@/lib/blockchain/lifi-composer-adapter';
-import { quoteSwapStep } from '@/lib/blockchain/lifi-execution-adapter';
-import { composerFallbackFrom } from '@/lib/blockchain/lifi-purchase-quote';
+import { buildComposerPurchase } from '@/lib/blockchain/composer';
+import { quoteSwapStep } from '@/lib/blockchain/swap-quote';
+import { composerFallbackFrom } from '@/lib/blockchain/purchase-quote';
 import { BAG_COMPOSER_ABI } from '../abi';
-import { composePurchase, composeRebalance, composeSweep, findUnsellable, splitByBps, type ComposeDeps } from '../compose';
-import { COMPOSER_VENUES, composerApiKey, ownComposerAddress } from '../config';
+import { composePurchase, composeRebalance, composeSettlementRedeem, composeSweep, findUnsellable, splitByBps, type ComposeDeps } from '../compose';
+import { COMPOSER_VENUES, ownComposerAddress } from '../config';
 import { BagComposerPriceImpactError } from '../errors';
 import type { QuoteRoutes } from '../quoter';
 
@@ -34,7 +34,7 @@ const deps = (quote: QuoteRoutes, over: Partial<ComposeDeps> = {}): ComposeDeps 
   referenceImpactBps: async () => null,
   ...over,
 });
-const common = { chain: 'robinhood' as const, signerAddress: USER, slippageBps: 100, apiKey: '' };
+const common = { chain: 'robinhood' as const, signerAddress: USER, slippageBps: 100 };
 const purchase = { ...common, inputTokenAddress: venues.stable, inputAmountRaw: '1000000', legs: [{ address: A, weightBps: 3333, symbol: 'A' }, { address: B, weightBps: 6667, symbol: 'B' }] };
 const decode = (data: string) => decodeFunctionData({ abi: BAG_COMPOSER_ABI, data: data as Hex });
 
@@ -48,7 +48,6 @@ describe('compose', () => {
     expect(legs[0].minOut).toBe((((BigInt(333300) * BigInt(9970)) / BigInt(10000)) * BigInt(9900)) / BigInt(10000));
     expect(deadline).toBe(BigInt(1000) + BigInt(1800));
     expect(built.approvals).toEqual([{ token: venues.stable, spender: COMPOSER, amountRaw: '1000000' }]);
-    expect(built.fees).toEqual([]);
   });
 
   it('sends ETH as value and asks for no approval', async () => {
@@ -102,6 +101,34 @@ describe('compose', () => {
     expect((args as unknown as [unknown, unknown, { minOut: bigint }[]])[2][0].minOut).toBe(BigInt(1960200));
   });
 
+  it('sells into ETH without asking for any, and refuses selling a token twice, for itself, or for nothing', async () => {
+    const x = (address: string, amountRaw = '5000') => ({ address, amountRaw, symbol: 'X' });
+    const sale = { ...common, outputTokenAddress: venues.stable };
+    const built = await composeSweep({ ...sale, inputs: [x(A), x(venues.stable)], nativeOutput: true }, deps(flat(30)));
+    expect(built.transactionRequest).toMatchObject({ to: COMPOSER, value: '0' });
+    expect(built.outputs['sweep_0.amountOut'].resource).toEqual({ kind: 'native' });
+    expect(built.approvals.map((a) => [a.token, a.amountRaw])).toEqual([[A, '5000'], [venues.stable, '5000']]);
+    await expect(composeSweep({ ...sale, inputs: [x(venues.stable)] }, deps(flat(30)))).rejects.toThrow(/output token/);
+    await expect(composeSweep({ ...sale, inputs: [x(A), x(A.toLowerCase())] }, deps(flat(30)))).rejects.toThrow(/listed twice/);
+    await expect(composeSweep({ ...sale, inputs: [x(A, '0')] }, deps(flat(30)))).rejects.toThrow(/positive integer/);
+  });
+
+  it('settles a fee-paying sale with the attested values, handing over held stablecoin unswapped', async () => {
+    const bytes = (b: string) => `0x${b.repeat(32)}` as Hex;
+    const settle = { redemptionId: bytes('aa'), user: USER as Hex, creator: t(0xc1), rootCreator: t(0xa1), contextHash: bytes('cc'), consumedBasis: BigInt(2_000_000), lossCarry: BigInt(0), feeRateBps: BigInt(1000), minUserProceeds: BigInt(990_000), deadline: BigInt(1_791_221_521), r: bytes('11'), vs: bytes('22') };
+    const request = { ...common, inputs: [{ address: A, amountRaw: '1000000', symbol: 'A' }, { address: venues.stable, amountRaw: '500', symbol: 'USDG' }], outputTokenAddress: venues.stable, settlementAddress: t(0x5e1), settle };
+    const built = await composeSettlementRedeem(request, deps(flat(30)));
+    const { functionName, args } = decode(built.transactionRequest.data);
+    const [legs, settlement, attested] = args as unknown as [{ amountIn: bigint; minOut: bigint; hops: unknown[] }[], string, Record<string, unknown>];
+    expect(functionName).toBe('sellAndSettle');
+    expect(settlement).toBe(t(0x5e1));
+    expect(legs.map((l) => [l.amountIn, l.hops.length])).toEqual([[BigInt(1000000), 1], [BigInt(500), 0]]);
+    expect(legs[1].minOut).toBe(BigInt(500));
+    expect(attested).toMatchObject({ creator: t(0xc1), rootCreator: t(0xa1), minUserProceeds: BigInt(990_000), feeRateAndDeadline: (BigInt(1_791_221_521) << BigInt(16)) | BigInt(1000) });
+    expect(built.userProxy).toBe(COMPOSER);
+    await expect(composeSettlementRedeem({ ...request, settle: { ...settle, user: t(0xbad) } }, deps(flat(30)))).rejects.toThrow(/user it pays/);
+  });
+
   it('splits by whole bps with the remainder on the last share', () => {
     expect(splitByBps(BigInt(100), [3333, 3333, 3334])).toEqual([BigInt(33), BigInt(33), BigInt(34)]);
     expect(() => splitByBps(BigInt(100), [5000, 4999])).toThrow();
@@ -114,17 +141,15 @@ describe('the switch', () => {
 
   it('is off without an address, on per chain with one, and refuses a malformed one', () => {
     expect(ownComposerAddress('robinhood')).toBeNull();
-    expect(composerApiKey('robinhood')).toBeUndefined();
     vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', COMPOSER);
     expect(ownComposerAddress('robinhood')).toBe(COMPOSER);
     expect(ownComposerAddress('base')).toBeNull();
     expect(ownComposerAddress('arbitrum')).toBeNull();
-    expect(composerApiKey('robinhood')).toBe('bag-composer');
     vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', 'nope');
     expect(() => ownComposerAddress('robinhood')).toThrow(/BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET/);
   });
 
-  it('keeps LI.FI out of a chain it is on for: a purchase and a quote reach the node, never LI.FI', async () => {
+  it('asks only the chain’s node: a purchase and a quote reach nothing else', async () => {
     vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', COMPOSER);
     vi.stubEnv('ROBINHOOD_TESTNET_RPC_URL', 'http://node.test');
     const urls: string[] = [];
@@ -133,12 +158,12 @@ describe('the switch', () => {
       throw new Error('offline');
     });
     try {
-      await expect(buildComposerPurchase({ ...purchase, apiKey: 'unused' })).rejects.toThrow();
+      await expect(buildComposerPurchase(purchase)).rejects.toThrow();
       const asset = (address: string) => ({ chain: 'robinhood', address }) as never;
       const quoted = await quoteSwapStep(asset(venues.stable), asset(A), 'robinhood' as never, 'robinhood' as never, '1000', 100);
       expect(quoted.error?.code).toBe('PROVIDER_ERROR');
       expect(urls.length).toBeGreaterThan(0);
-      expect(urls.filter((u) => /li\.fi|li\.quest/.test(u))).toEqual([]);
+      expect(urls.map((u) => new URL(u).host).filter((h) => h !== 'node.test' && h !== 'rpc.testnet.chain.robinhood.com')).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }

@@ -32,7 +32,6 @@ import type { BagRouterLegBuilder, BuiltRouterLeg } from '../providers/bag-route
 //   - Uniswap v3 SwapRouter02 `exactInputSingle` only (same target/ABI
 //     `lib/blockchain/robinhood-swap-builder.ts` already uses for the
 //     redeem path) — never an arbitrary/injected target.
-//   - No LI.FI dependency anywhere in this file.
 //   - Multi-leg baskets: this function is called once per leg by
 //     `BagRouterProvider.compile()`, which then combines every leg's
 //     calldata into ONE `BagExecutionRouter.execute()` transaction — so a
