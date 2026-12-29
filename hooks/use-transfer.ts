@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 import { quote, status, type QuoteRequest, type RouteOption } from '@/lib/bridge-router';
 import { StillOnTheWay, followTransfer, startTransfer, type Transfer, type TransferDeps, type TransferEnd } from '@/lib/bridge-router/transfer';
+import { retryBasket, settleBasket, startBasket, takeBack, type BasketAsk } from '@/lib/bridge-router/basket';
 import { loadTransfer, storeTransfer } from '@/lib/bridge-router/saved';
 import { sendWithWallet } from '@/lib/bridge-router/wallets';
 import { useStellarWallet } from '@/lib/stellar/wallet-context';
@@ -47,7 +48,7 @@ export function useTransfer() {
       setEnd(null);
       setStep('Preparing…');
       try {
-        const done = await job({
+        const deps: TransferDeps = {
           quote,
           status,
           send: (call) => sendWithWallet(call, latest.current),
@@ -55,7 +56,9 @@ export function useTransfer() {
           step: setStep,
           sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
           cancelled: () => gone.current,
-        });
+          settle: (transfer, basket, hash) => settleBasket(deps, transfer, basket, hash),
+        };
+        const done = await job(deps);
         setEnd(done);
         return done;
       } catch (err) {
@@ -75,11 +78,19 @@ export function useTransfer() {
     const transfer = loadTransfer() ?? saved;
     return transfer ? run((deps) => followTransfer(deps, transfer)) : Promise.resolve(null);
   }, [run, saved]);
+  const buy = useCallback((ask: BasketAsk, option: RouteOption) => run((deps) => startBasket(deps, ask, option)), [run]);
+  /** For a basket whose money arrived without the purchase. */
+  const onHeld = (job: (deps: TransferDeps, transfer: Transfer) => Promise<TransferEnd>) => {
+    const transfer = loadTransfer() ?? saved;
+    return transfer?.basket ? run((deps) => job(deps, transfer)) : Promise.resolve(null);
+  };
+  const buyAgain = () => onHeld(retryBasket);
+  const moneyBack = () => onHeld(takeBack);
   const forget = useCallback(() => save(null), [save]);
   const clear = useCallback(() => {
     setEnd(null);
     setError(null);
   }, []);
 
-  return { saved, step, busy: step !== null, error, end, start, resume, forget, clear };
+  return { saved, step, busy: step !== null, error, end, start, resume, buy, buyAgain, moneyBack, forget, clear };
 }

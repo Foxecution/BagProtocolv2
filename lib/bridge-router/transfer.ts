@@ -1,5 +1,5 @@
 import type { Hex } from 'viem';
-import { nameOf } from './networks';
+import { nameOf, type EvmId } from './networks';
 import { BridgeRouterError, type Asset, type Call, type Leg, type NetworkId, type QuoteRequest, type QuoteResult, type RouteOption, type TransferRef, type TransferStatus } from './types';
 
 // Carries a chosen route out: signs, waits, claims, and goes on from a middle network. Where the money is gets saved
@@ -14,9 +14,29 @@ export interface Transfer {
   at: { ref: TransferRef } | { rest: { network: NetworkId; asset: Asset; amountRaw: string } };
   /** What the user agreed to lose, in 1/100 of a percent. A later step may not cost more than this. */
   acceptedBps: number;
+  /** The payment buys this basket on arrival (./basket.ts). */
+  basket?: BasketOrder;
+  /** The money is there, but the basket could not be bought. Its owner decides: try again, or take the money. */
+  held?: boolean;
 }
 
-export type TransferEnd = { state: 'arrived'; asset: Asset; amountRaw: string; hash: string | null } | { state: 'refunded'; hash: string | null };
+/** An order for BagArrival, planned by BAG's server for one Bag. */
+export interface BasketOrder {
+  bagId: string;
+  network: EvmId;
+  order: Hex;
+  vault: Hex;
+}
+
+type Arrived = { state: 'arrived'; asset: Asset; amountRaw: string; hash: string | null };
+export type TransferEnd =
+  | Arrived
+  | { state: 'refunded'; hash: string | null }
+  /** `note`: it is in the wallet, but something about BAG's own records needs saying. */
+  | { state: 'bought'; network: NetworkId; hash: string; note: string | null }
+  | { state: 'held' }
+  /** The owner took the money of a basket that was not bought. */
+  | { state: 'returned'; network: NetworkId; hash: string };
 
 export interface TransferDeps {
   quote(request: QuoteRequest): Promise<QuoteResult>;
@@ -28,6 +48,8 @@ export interface TransferDeps {
   sleep(ms: number): Promise<void>;
   /** The screen is gone: stop asking for signatures and stop polling. */
   cancelled(): boolean;
+  /** What happens to a payment for a basket once it has arrived. */
+  settle(transfer: Transfer, basket: BasketOrder, hash: string | null): Promise<TransferEnd>;
 }
 
 export class RevertedError extends Error {}
@@ -37,19 +59,37 @@ export class StillOnTheWay extends Error {}
 const POLL_MS = 5_000;
 const MAX_POLLS = 180;
 /** How much a route may get more expensive between the quote on screen and the signature. */
-const DRIFT_BPS = 50;
+export const DRIFT_BPS = 50;
+
+/** The same route at today's price. Refuses one that is gone or got clearly more expensive than what was shown. */
+export function stillGood(options: readonly RouteOption[], shown: RouteOption): RouteOption {
+  const now = options.find((o) => o.id === shown.id);
+  if (!now) throw new BridgeRouterError('This route is not available any more. Nothing was sent. Pick another one.');
+  if (now.costBps > shown.costBps + DRIFT_BPS) throw new BridgeRouterError(`This route now costs ${(now.costBps / 100).toFixed(2)}%. Nothing was sent. Look at the new prices first.`);
+  return now;
+}
 
 const stopIfCancelled = (deps: TransferDeps) => {
   if (deps.cancelled()) throw new StillOnTheWay('Stopped.');
 };
 
-/** Signs a leg's transactions in order. The last one is the payment; its hash is saved before anything else happens. */
-async function pay(deps: TransferDeps, leg: Leg, transfer: Omit<Transfer, 'at'>): Promise<Transfer> {
-  for (const [i, call] of leg.calls.entries()) {
+/**
+ * Signs a leg's transactions in order. The last one is the payment; its hash is saved before anything else happens.
+ * `again` prices the leg once more right before the payment.
+ */
+export async function pay(deps: TransferDeps, leg: Leg, transfer: Omit<Transfer, 'at'>, again?: () => Promise<Leg>): Promise<Transfer> {
+  const count = leg.calls.length;
+  for (let i = 0; i < count; i++) {
     stopIfCancelled(deps);
-    deps.step(`${call.label} on ${nameOf(call.network)}: confirm in your wallet (${i + 1} of ${leg.calls.length})…`);
+    // The price is only good for a minute or two, and approving can take longer. The approval itself stays good.
+    if (again && i > 0 && i === count - 1) {
+      deps.step('Checking the price once more…');
+      leg = await again();
+    }
+    const call = leg.calls[i];
+    deps.step(`${call.label} on ${nameOf(call.network)}: confirm in your wallet (${i + 1} of ${count})…`);
     const { hash, mined } = await deps.send(call);
-    if (i < leg.calls.length - 1) {
+    if (i < count - 1) {
       await mined;
       continue;
     }
@@ -73,9 +113,7 @@ async function pay(deps: TransferDeps, leg: Leg, transfer: Omit<Transfer, 'at'>)
 export async function startTransfer(deps: TransferDeps, request: QuoteRequest, shown: RouteOption): Promise<TransferEnd> {
   deps.step('Checking the price once more…');
   const { options } = await deps.quote(request);
-  const now = options.find((o) => o.id === shown.id);
-  if (!now) throw new BridgeRouterError('This route is not available any more. Nothing was sent. Pick another one.');
-  if (now.costBps > shown.costBps + DRIFT_BPS) throw new BridgeRouterError(`This route now costs ${(now.costBps / 100).toFixed(2)}%. Nothing was sent. Look at the new prices first.`);
+  const now = stillGood(options, shown);
   const sent = await pay(deps, now.legs[0], { to: request.to, recipient: request.recipient, middle: request.middle, acceptedBps: shown.costBps + DRIFT_BPS });
   return followTransfer(deps, sent);
 }
@@ -94,6 +132,7 @@ export async function followTransfer(deps: TransferDeps, start: Transfer): Promi
     }
     const { ref } = transfer.at;
     const end = await arrive(deps, ref);
+    if (end.state === 'arrived' && transfer.basket) return deps.settle(transfer, transfer.basket, end.hash);
     if (end.state === 'refunded' || ref.to === transfer.to.network) {
       deps.save(null);
       return end;
@@ -105,7 +144,7 @@ export async function followTransfer(deps: TransferDeps, start: Transfer): Promi
   }
 }
 
-async function arrive(deps: TransferDeps, ref: TransferRef): Promise<TransferEnd> {
+async function arrive(deps: TransferDeps, ref: TransferRef): Promise<Arrived | { state: 'refunded'; hash: string | null }> {
   for (let i = 0; i < MAX_POLLS; i++) {
     stopIfCancelled(deps);
     deps.step(`On the way to ${nameOf(ref.to)}. You can close this and continue later under Swap, Move money.`);

@@ -918,6 +918,7 @@ button.swap-arrow { cursor: pointer; margin: -10px auto; }
 .bring-money { margin-bottom: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; }
 .bring-money > p { margin: 6px 0 10px; color: var(--ink-soft); line-height: 1.5; }
 .bring-money > p:first-child { margin: 0; }
+.bring-money > .bring-other { margin: 10px 0 0; }
 .transfer-saved { margin-top: 14px; padding: 14px; border: 1px solid var(--gold); border-radius: 14px; background: var(--gold-tint); font-size: 13px; }
 .transfer-saved p { margin: 6px 0 0; color: var(--ink-soft); }
 @media (max-width: 900px) { .move-grid { grid-template-columns: minmax(0, 1fr); } }

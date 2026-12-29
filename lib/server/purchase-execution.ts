@@ -1891,18 +1891,21 @@ export interface AutomatedPurchase {
   txHash: string;
   chain: AssetIdentity['chain'];
   input: { address: string; decimals: number; symbol: string; amountRaw: string; usd: string };
+  /** Who carried it out. BAG_DCA_PROVIDER_ID unless given. */
+  providerId?: string;
   fills: { address: string; symbol: string; decimals: number; inputRaw: string; outputRaw: string; minOutputRaw: string }[];
 }
 
 export const BAG_DCA_PROVIDER_ID = 'bag-dca';
 
 /**
- * Books a purchase BagDcaExecutor already made and that was read back from its receipt. Same row, same shares rule
+ * Books a purchase a contract of BAG's (BagDcaExecutor, BagArrival) already made and that was read back from its receipt. Same row, same shares rule
  * and same atomic RPC as a purchase signed in the app. Shares are priced at the oracle NAV, or at the run's own
  * execution prices when a holding has none. Throws when it cannot be valued yet; the caller tries again later.
  */
 export async function bookAutomatedPurchase(admin: SupabaseClient, p: AutomatedPurchase): Promise<void> {
   const inputAsset: AssetIdentity = { chain: p.chain, address: p.input.address };
+  const providerId = p.providerId ?? BAG_DCA_PROVIDER_ID;
   const steps: PurchaseIntentStepRecord[] = p.fills.map((f, stepIndex) => ({
     stepIndex,
     action: 'SWAP',
@@ -1916,7 +1919,7 @@ export async function bookAutomatedPurchase(admin: SupabaseClient, p: AutomatedP
     outputAmountRaw: f.outputRaw,
     outputDecimals: f.decimals,
     minOutputRaw: f.minOutputRaw,
-    route: BAG_DCA_PROVIDER_ID,
+    route: providerId,
     status: 'COMPLETED',
     approvalTxHash: null,
     txHash: p.txHash,
@@ -1958,7 +1961,7 @@ export async function bookAutomatedPurchase(admin: SupabaseClient, p: AutomatedP
       input_amount_raw: p.input.amountRaw,
       shares_raw: quoted.depositQuote.sharesRaw,
       share_decimals: quoted.depositQuote.shareDecimals,
-      route_fingerprint: BAG_DCA_PROVIDER_ID,
+      route_fingerprint: providerId,
       recipe_version: p.recipeVersion,
       composition_hash: p.compositionHash,
       nav_gross: quoted.nav.grossNav,
@@ -1967,7 +1970,7 @@ export async function bookAutomatedPurchase(admin: SupabaseClient, p: AutomatedP
       share_price_at_quote: quoted.depositQuote.sharePrice,
       deposit_amount: p.input.usd,
       steps,
-      provider_id: BAG_DCA_PROVIDER_ID,
+      provider_id: providerId,
       // Already mined and read back; only the accounting below is left. Never SUBMITTED: that is polled for a route.
       status: 'COMPLETED',
       expires_at: now,
