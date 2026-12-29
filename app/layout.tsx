@@ -6,7 +6,7 @@ import "@fontsource-variable/jost";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
-import { DENSITY_BOOT_SCRIPT, THEME_BOOT_SCRIPT } from "@/components/ui/boot-scripts";
+import { DENSITY_BOOT_SCRIPT, THEME_BOOT_SCRIPT } from "@/lib/boot-scripts";
 
 export const metadata: Metadata = {
   title: "Bag Protocol — Programmable portfolios for onchain assets",

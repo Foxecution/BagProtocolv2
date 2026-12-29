@@ -1,3 +1,5 @@
+import { STELLAR } from '@/lib/config/stellar';
+import { isHiddenBag } from '@/stellar/app/src/hidden-bags';
 import { bagClient } from '@/lib/stellar/client';
 import type { StellarBagRecord } from '@/lib/stellar/bag-view';
 
@@ -11,7 +13,9 @@ let cached: { at: number; bags: Promise<StellarBagRecord[]> } | null = null;
 
 async function read(): Promise<StellarBagRecord[]> {
   const count = await bagClient.bagCount();
-  const ids = Array.from({ length: Math.min(count, NEWEST) }, (_, i) => count - 1 - i);
+  const ids = Array.from({ length: count }, (_, i) => count - 1 - i)
+    .filter((id) => !isHiddenBag(id, STELLAR.registry))
+    .slice(0, NEWEST);
   return Promise.all(
     ids.map(async (id) => {
       const [bag, buys] = await Promise.all([bagClient.getBag(id), bagClient.buys(id)]);

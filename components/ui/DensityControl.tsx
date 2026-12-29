@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { DENSITY_STORAGE_KEY } from './boot-scripts';
+import { DENSITY_STORAGE_KEY } from '@/lib/boot-scripts';
 
 // How much the app shows at once on a wide screen, like the browser's zoom but only for the app (the landing page
 // is left alone) and only above 1100px wide (phones and tablets never shrink). "Auto" picks by screen width:
