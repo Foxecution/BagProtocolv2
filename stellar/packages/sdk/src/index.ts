@@ -21,3 +21,4 @@ export {
 export * from "./stellar/strategy.js";
 export * from "./stellar/autopilot.js";
 export { arrivalAddress, orderFromBytes, orderToBytes, orderToScVal, type ArrivalOrder } from "./stellar/arrival.js";
+export type { ContractSigner } from "./stellar/contract-signer.js";

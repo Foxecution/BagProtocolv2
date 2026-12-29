@@ -1,0 +1,30 @@
+{
+  "network": "testnet",
+  "ranAt": "2026-12-29T02:32:27.255Z",
+  "account": "CB2KU672S2DUDYW4RKOITOHSMKQRHZHHE7OVZYR3UGOX4P752ZJ72ZCS",
+  "feePayer": "GATBKA76CR3VLHKZJABP5TNU3BVGPEZ44XUTAZQRGYRSTXLM46THWDGJ",
+  "algorithm": "ML-DSA-65",
+  "steps": [
+    {
+      "label": "upload account code",
+      "hash": "9d1711a5775dc86ad6fd98b2f845f9c4f7ea2a16196a7cb08ee6d3164df08cb0",
+      "feeXlm": 0.0010782
+    },
+    {
+      "label": "create quantum account",
+      "hash": "047d330e206d698b3544708ce603b694689950141703c9577eac0cb8efd51283",
+      "feeXlm": 0.0366094
+    },
+    {
+      "label": "claim test dollars",
+      "hash": "b7f3b1723056ae2627b9ceec289865b7d5de0428099ff575c56a6672d96a6d81",
+      "feeXlm": 0.0223553
+    },
+    {
+      "label": "buy bag: 100 tUSD",
+      "hash": "99478e65333fb18c05516b64c7b409a76394eaeed0cb6abbcb4e9db6f4340c2e",
+      "feeXlm": 0.0684681
+    }
+  ],
+  "otherKeyRefusedWith": "Error(Auth, InvalidAction)"
+}

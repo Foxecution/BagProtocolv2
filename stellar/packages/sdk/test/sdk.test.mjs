@@ -205,14 +205,16 @@ const invocation = (contract, fn, args, sub = []) =>
     subInvocations: sub,
   });
 
-function fakeServer({ steal = false, status = "SUCCESS" } = {}) {
-  const sent = [];
+function fakeServer({ steal = false, status = "SUCCESS", account } = {}) {
+  const [sent, simulated] = [[], []];
+  const owner = account ?? user;
   const answer = (retval, auth = []) => ({
     _parsed: true, id: "1", latestLedger: 1, events: [], minResourceFee: "100",
     transactionData: new SorobanDataBuilder(), result: { auth, retval },
   });
   return {
     sent,
+    simulated,
     getAccount: async (a) => new Account(a, "1"),
     async simulateTransaction(tx) {
       const { contractAddress, functionName, args } = tx.operations[0].func.value ?? tx.operations[0].func.invokeContract;
@@ -226,13 +228,19 @@ function fakeServer({ steal = false, status = "SUCCESS" } = {}) {
       if (fn === "split") return answer(vec([i128(600_000n), i128(400_000n)]));
       if (fn === "quote") return answer(args[2]);
       assert.equal(fn, "buy_bag");
-      const transfer = (n) => invocation(USD, "transfer", [addr(user), addr(POOL), i128(n)]);
+      simulated.push(tx);
+      const transfer = (n) => invocation(USD, "transfer", [addr(owner), addr(POOL), i128(n)]);
       const swapInv = (n) => invocation(VENUE, "swap_exact_tokens_for_tokens", [], [transfer(n)]);
       const root = invocation(REGISTRY, "buy_bag", args, [
-        invocation(COMPOSER, "compose", [addr(user)], [swapInv(600_000n), swapInv(steal ? 999_999n : 400_000n)]),
+        invocation(COMPOSER, "compose", [addr(owner)], [swapInv(600_000n), swapInv(steal ? 999_999n : 400_000n)]),
       ]);
       return answer(xdr.ScVal.scvVoid(), [new xdr.SorobanAuthorizationEntry({
-        credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(), rootInvocation: root,
+        credentials: account
+          ? xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
+              address: new Address(account).toScAddress(), nonce: 7n, signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid(),
+            }))
+          : xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+        rootInvocation: root,
       })]);
     },
     async sendTransaction(tx) { sent.push(tx); return { status: "PENDING", hash: "abc" }; },
@@ -277,6 +285,34 @@ test("client rejects altered transactions, old quotes and failed results", async
   assert.equal(server.sent.length, 0);
   await assert.rejects(bag.buyBag({ ...quote, deadline: 1 }, keypairSigner(buyer)), code("QUOTE_EXPIRED"));
   await assert.rejects(bag.buyBag(quote, keypairSigner(buyer)), (e) => code("TRANSACTION_FAILED")(e) && e.txHash === "abc");
+});
+
+const contractSigner = (address, signPayload) => ({ address, signPayload, feePayer: keypairSigner(buyer) });
+
+test("a contract account signs the purchase and another account pays the fee", async () => {
+  const account = id(8);
+  const server = fakeServer({ account });
+  const bag = client(server);
+  const payloads = [];
+  const signer = contractSigner(account, async (p) => (payloads.push(p), nativeToScVal(new Uint8Array(3309), { type: "bytes" })));
+  await bag.buyBag(await bag.quoteBag(0, USD, 1_000_000n), signer);
+  assert.deepEqual(payloads.map((p) => p.length), [32]);
+  // Simulated again with the signature, so that the network checks and prices it.
+  assert.equal(server.simulated.length, 2);
+  const [tx] = server.sent;
+  assert.equal(tx.source, user);
+  assert.equal(tx.sequence, "2");
+  assert.equal(tx.operations[0].auth.length, 1);
+  assert.equal(scValToNative(tx.operations[0].auth[0].credentials.address.signature).length, 3309);
+});
+
+test("a contract account never signs more than the quote, or for someone else", async () => {
+  const refuse = async () => assert.fail("signed");
+  const greedy = client(fakeServer({ account: id(8), steal: true }));
+  await assert.rejects(greedy.buyBag(await greedy.quoteBag(0, USD, 1_000_000n), contractSigner(id(8), refuse)), code("UNSAFE_AUTHORIZATION"));
+  // The simulation asks the fee payer instead of the contract account.
+  const wrongPayer = client(fakeServer());
+  await assert.rejects(wrongPayer.buyBag(await wrongPayer.quoteBag(0, USD, 1_000_000n), contractSigner(id(8), refuse)), code("UNSAFE_AUTHORIZATION"));
 });
 
 test("an order's address is fixed by everything in the order", () => {

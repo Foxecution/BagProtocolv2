@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" data-wallet="quantum">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Testnet trial: buy a basket of assets from an account with a quantum-resistant key." />
+  <title>BAG quantum wallet (testnet)</title>
+  <link rel="icon" href="./logo.png" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header>
+    <a class="brand" href="./quantum.html"><img src="./logo.png" alt="" width="28" height="28" />BAG</a>
+    <span class="tag">Stellar and Base testnets</span>
+    <button id="connect" class="quiet" type="button">Open quantum wallet</button>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>A basket behind a quantum-resistant key.</h1>
+      <p>This page makes test accounts that only a post-quantum signature can spend from. On Stellar, open it, take test dollars and buy a bag. On Base, further down, it needs a little test ETH first. There is nothing to install.</p>
+      <p class="warning"><strong>Testnet only.</strong> Never send real money here. The key is kept unencrypted in this browser.</p>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+    <div class="layout">
+      <div class="lists">
+      <section id="strategies-section" aria-labelledby="strategies-title" hidden>
+        <div class="row"><h2 id="strategies-title">Strategies</h2><button id="new-strategy" class="quiet" type="button">Create a strategy</button></div>
+        <div id="strategies" class="bags"></div>
+      </section>
+      <section aria-labelledby="bags-title">
+        <div class="row"><h2 id="bags-title">Bags</h2><button id="new-bag" class="quiet" type="button">Create a bag</button></div>
+        <div id="bags" class="bags"><p class="muted">Loading bags…</p></div>
+      </section>
+      </div>
+      <section id="panel" class="panel" aria-live="polite"><p class="muted">Select a bag to get a quote.</p></section>
+    </div>
+    <section id="payments" hidden>
+      <h2>Payments from other chains</h2>
+      <ul id="payment-list" class="payments"></ul>
+    </section>
+    <section id="wallet" hidden>
+      <div class="row"><h2>Your Stellar wallet</h2><button id="faucet" class="quiet" type="button">Get 1,000 tUSD</button></div>
+      <dl id="balances" class="balances"></dl>
+      <p class="account">Account: <a id="account" target="_blank" rel="noopener"></a></p>
+    </section>
+    <section id="base" aria-labelledby="base-title">
+      <div class="row"><h2 id="base-title">On Base Sepolia</h2><button id="base-open" type="button" disabled>Open Base account</button></div>
+      <p class="muted">The same recovery code, with its own key (leanSPHINCS) and its own account. It buys equal parts of three test stocks with test ETH.</p>
+      <p id="base-status" class="status" role="status" aria-live="polite" hidden></p>
+      <div id="base-panel" class="panel" hidden>
+        <p id="base-fund" hidden>Send test ETH on Base Sepolia to the address below, then check again. 0.001 is plenty. <a href="https://portal.cdp.coinbase.com/products/faucet" target="_blank" rel="noopener">Coinbase faucet</a></p>
+        <p class="account">Add test ETH here: <span id="base-payer" class="code"></span> <button id="base-copy" class="quiet" type="button">Copy</button></p>
+        <form id="base-form">
+          <label>Amount in test ETH<input id="base-amount" inputmode="decimal" autocomplete="off" value="0.00003" /></label>
+          <div id="base-quote"></div>
+          <button id="base-buy" type="submit">Buy</button>
+        </form>
+        <dl id="base-balances" class="balances"></dl>
+        <p class="account">Quantum account: <a id="base-account" target="_blank" rel="noopener"></a></p>
+      </div>
+    </section>
+    <details id="recovery-box" hidden>
+      <summary>Recovery code</summary>
+      <p class="muted">Anyone with this code controls both accounts. Without it, clearing this browser's data loses them.</p>
+      <output id="recovery"></output>
+    </details>
+    <details id="restore">
+      <summary>Restore another account</summary>
+      <form id="restore-form">
+        <label>Recovery code<input id="restore-code" autocomplete="off" spellcheck="false" required pattern="\s*[0-9a-fA-F]{64}\s*" title="64 characters, 0-9 and a-f" /></label>
+        <p class="muted">This replaces the accounts in this browser, on both networks. Save its recovery code first if you still need it.</p>
+        <button id="restore-button" class="quiet" type="submit" disabled>Restore</button>
+      </form>
+    </details>
+  </main>
+  <footer>
+    <p>Test tokens have no value and do not track real prices. Contracts are unaudited. Network fees are paid by a separate ordinary test account.</p>
+    <p id="contracts"></p>
+  </footer>
+  <script type="module" src="/src/quantum-wallet.ts"></script>
+  <script type="module" src="/src/quantum-base.ts"></script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

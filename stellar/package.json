@@ -8,9 +8,11 @@
     "test": "npm test -w packages/sdk",
     "deploy:testnet": "npm run build -w packages/sdk && node scripts/deploy.mjs",
     "arrival:testnet": "npm run build -w packages/sdk && node scripts/arrival.mjs",
+    "quantum:testnet": "npm run build -w packages/sdk && node scripts/quantum.mjs",
     "strategy:testnet": "npm run build -w packages/sdk && node scripts/strategy.mjs",
     "autopilot:testnet": "npm run build -w packages/sdk && node scripts/autopilot.mjs",
     "dev": "npm run build -w packages/sdk && npm run dev -w app"
   },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=22" },
+  "devDependencies": { "@noble/post-quantum": "0.8.1" }
 }

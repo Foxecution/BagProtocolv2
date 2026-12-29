@@ -1,11 +1,10 @@
-import { BagClient, BagError, StrategyClient, parseUnits, type Bag, type BagQuote, type Signer } from "@bagprotocol/stellar";
+import { BagClient, BagError, StrategyClient, parseUnits, type Bag, type BagQuote, type ContractSigner, type Signer } from "@bagprotocol/stellar";
 import {
   SOURCES, USDC, closePayment, collect, findArrival, leastArriving, openPayments, payFrom, type Payment, type Source,
 } from "./cross-pay";
 import { mountStrategies, type StrategyView } from "./strategies";
 import { isHiddenBag } from "./hidden-bags";
 import { bar, el, percent, show } from "./ui";
-import { connectWallet } from "./wallet";
 
 interface Token { symbol: string; name: string; address: string; faucet: boolean }
 interface Deployment {
@@ -17,10 +16,16 @@ interface Deployment {
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** quantum.html is this same app with the built-in testnet wallet instead of an extension. It only buys and creates bags. */
+const QUANTUM = document.documentElement.dataset.wallet === "quantum";
+const confirming = (what: string) => QUANTUM ? `Signing ${what} with your quantum-resistant key…` : `Confirm ${what} in your wallet…`;
+
 let deployment: Deployment;
 let client: BagClient;
 let cash: Token;
-let signer: Signer | undefined;
+let signer: Signer | ContractSigner | undefined;
+/** The signer when it is an extension: other chains and strategies need one. */
+const extension = () => (signer && !("signPayload" in signer) ? signer : undefined);
 let bags: { bag: Bag; buys: number }[] = [];
 let selected: number | undefined;
 let quote: BagQuote | undefined;
@@ -192,14 +197,14 @@ async function collectWhenReady(payment: Pick<Payment, "source" | "hash">, walle
 }
 
 function renderPayments() {
-  const list = openPayments();
+  const list = QUANTUM ? [] : openPayments();
   $("payments").hidden = !list.length;
   $("payment-list").replaceChildren(...list.map(({ source: from, hash, bag, amount }) => el("li", {},
     el("span", {}, `${amount} USDC on ${SOURCES[from].chain.name} for ${bag} `, el("a", { href: `${SOURCES[from].explorer}/tx/${hash}`, target: "_blank", rel: "noopener" }, "View payment")),
     el("span", { className: "actions" },
       ...[false, true].map((refund) => el("button", { type: "button", className: refund ? "quiet" : "", disabled: busy, onclick: () => {
-        if (!signer) return void connect();
-        const wallet = signer;
+        const wallet = extension();
+        if (!wallet) return void connect();
         void act("Looking for your payment…", () => collectWhenReady({ source: from, hash }, wallet, refund));
       } }, refund ? "Refund" : "Collect")),
       el("button", { type: "button", className: "quiet", disabled: busy, onclick: () => {
@@ -213,9 +218,9 @@ function buy() {
   if (!signer) return connect();
   const current = quote;
   if (!current) return;
-  const wallet = signer;
-  if (source) return buyFrom(source, wallet, current);
-  return act("Confirm the purchase in your wallet…", async () => {
+  const [wallet, external] = [signer, extension()];
+  if (source && external) return buyFrom(source, external, current);
+  return act(confirming("the purchase"), async () => {
     // Fail before the wallet opens when the balance is short.
     if ((await client.balance(cash.address, wallet.address)) < current.amountIn) {
       throw new Error(`You do not have enough ${cash.symbol}. Get some from the faucet below.`);
@@ -254,7 +259,7 @@ function openCreate() {
       if (!signer) return void connect();
       const wallet = signer;
       const assets = inputs.filter((i) => i.bps() > 0).map((i) => ({ token: i.token.address, weightBps: i.bps() }));
-      void act("Confirm the new bag in your wallet…", async () => {
+      void act(confirming("the new bag"), async () => {
         const { hash, value } = await client.createBag(name.value.trim(), assets, wallet);
         await loadBags();
         if (bags.some((b) => b.bag.id === value)) select(value);
@@ -269,8 +274,9 @@ function openCreate() {
 }
 
 function connect() {
-  return act("Waiting for your wallet…", async () => {
-    signer = await connectWallet(deployment.networkPassphrase);
+  return act(QUANTUM ? "Opening your quantum wallet. The first time takes about half a minute…" : "Waiting for your wallet…", async () => {
+    const { connectWallet } = QUANTUM ? await import("./quantum-wallet") : await import("./wallet");
+    signer = await connectWallet(deployment.networkPassphrase, deployment.rpcUrl);
     await Promise.all([loadBalances(), strategies?.refresh().catch(console.error)]);
     return { message: "Wallet connected." };
   });
@@ -278,12 +284,12 @@ function connect() {
 
 function render() {
   $<HTMLButtonElement>("connect").disabled = busy;
-  $("connect").textContent = signer ? `${signer.address.slice(0, 4)}…${signer.address.slice(-4)}` : "Connect wallet";
+  $("connect").textContent = signer ? `${signer.address.slice(0, 4)}…${signer.address.slice(-4)}` : QUANTUM ? "Open quantum wallet" : "Connect wallet";
   $("wallet").hidden = !signer;
   $<HTMLButtonElement>("faucet").disabled = busy;
   const button = document.getElementById("buy") as HTMLButtonElement | null;
   if (button) {
-    button.textContent = !signer ? "Connect Stellar wallet to buy" : source ? `Pay on ${SOURCES[source].chain.name}` : "Buy";
+    button.textContent = !signer ? (QUANTUM ? "Open quantum wallet to buy" : "Connect Stellar wallet to buy") : source ? `Pay on ${SOURCES[source].chain.name}` : "Buy";
     button.disabled = busy || (Boolean(signer) && !quote);
   }
   renderPayments();
@@ -318,11 +324,12 @@ async function start() {
     return;
   }
   deployment = await response.json() as Deployment;
+  if (QUANTUM) deployment = { ...deployment, arrival: undefined, strategies: undefined };
   cash = deployment.tokens.find((t) => t.faucet)!;
   client = new BagClient({ ...deployment, venues: [deployment.venue.address], hubs: [cash.address] });
   $("connect").onclick = () => { if (!signer) void connect(); };
   $("new-bag").onclick = openCreate;
-  $("faucet").onclick = () => signer && act("Confirm the faucet in your wallet…", async () => {
+  $("faucet").onclick = () => signer && act(confirming("the faucet claim"), async () => {
     const { hash } = await client.claimFaucet(cash.address, signer!);
     await loadBalances();
     return { message: `1,000 ${cash.symbol} added.`, hash };
@@ -336,7 +343,7 @@ async function start() {
     $("contracts").append(", ", link("Strategy", plan.address), ", ", ...plan.pools.map((p) => link(p.name, p.address)));
     strategies = mountStrategies({
       client: new StrategyClient(client, plan.address), base: plan.base, pools: plan.pools, symbolOf, explain, act, connect,
-      signer: () => signer, busy: () => busy, bags: () => bags.map((b) => b.bag),
+      signer: extension, busy: () => busy, bags: () => bags.map((b) => b.bag),
       takePanel: leaveBags, showPanel, refreshBalances: loadBalances,
     });
     // The bags above keep working even if this section cannot load.

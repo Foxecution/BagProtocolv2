@@ -55,6 +55,17 @@ th:first-child, td:first-child { text-align: left; }
 .status.bad, .bad { color: var(--bad); }
 .status.good { color: var(--good); }
 footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; display: grid; gap: 6px; }
+.warning { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; }
+.intro .warning { color: var(--text); }
+.account { margin: 16px 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+details { margin-top: 12px; }
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--accent); }
+details form { display: grid; gap: 12px; max-width: 560px; }
+#base { margin-top: 36px; }
+#base > .muted { margin-bottom: 16px; }
+#base .balances { margin-top: 20px; }
+.code { font-family: ui-monospace, monospace; }
+#recovery { display: block; margin-top: 8px; font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap: anywhere; user-select: all; }
 .position { display: grid; gap: 14px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
 .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; }
 .figures dt { color: var(--muted); font-size: 0.875rem; }
