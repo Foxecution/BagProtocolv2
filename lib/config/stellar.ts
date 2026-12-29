@@ -22,6 +22,9 @@ export interface StellarDeployment {
   tokens: { address: string; symbol: string; decimals: number }[];
 }
 
+/** Stellar's network id in the portfolio. */
+export const STELLAR_NETWORK_ID = 'stellar-testnet';
+
 /** Every Stellar asset contract BAG uses has 7 decimals. */
 export const STELLAR_DECIMALS = 7;
 

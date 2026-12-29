@@ -6,20 +6,20 @@ import type { PortfolioPosition } from '@/lib/portfolio/types';
 import { PortfolioOverviewView } from '../PortfolioOverviewView';
 
 const pos = (id: string, network: string, over: Partial<PortfolioPosition> = {}): PortfolioPosition => ({
-  id, name: `Bag ${id}`, symbol: id, href: `/dashboard/bag/${id}`, networks: [network], testnet: false, closed: false,
+  id, name: `Bag ${id}`, symbol: id, href: `/dashboard/bag/${id}`, networks: [network], closed: false,
   assets: [{ network, address: '0xabcdef0123456789', symbol: null, quantity: '2', price: '55', exposure: '110', value: '110', costBasis: '100', state: 'IN_SYNC' }],
   exposure: '110', value: '110', costBasis: '100', realizedPnl: '0', interest: '0', ...over,
 });
 const data = buildOverview(
   [{
     networks: [
-      { id: 'robinhood', name: 'Robinhood Chain', testnet: false, status: 'OK' },
-      { id: 'base', name: 'Base', testnet: false, status: 'OK' },
-      { id: 'arbitrum', name: 'Arbitrum One', testnet: false, status: 'ERROR', note: 'Your baskets here could not be loaded right now.' },
-      { id: 'stellar-testnet', name: 'Stellar testnet', testnet: true, status: 'OK' },
+      { id: 'robinhood', name: 'Robinhood Chain', status: 'OK' },
+      { id: 'base', name: 'Base', status: 'OK' },
+      { id: 'arbitrum', name: 'Arbitrum One', status: 'ERROR', note: 'Your baskets here could not be loaded right now.' },
+      { id: 'stellar-testnet', name: 'Stellar testnet', status: 'OK' },
     ],
-    positions: [pos('R', 'robinhood'), pos('B', 'base', { closed: true, assets: [], exposure: null, value: null, costBasis: null, realizedPnl: '-4' }), pos('S', 'stellar-testnet', { testnet: true, href: null, value: '999' })],
-    yields: [{ id: 'v', network: 'base', testnet: false, name: 'USDC vault', assetSymbol: 'USDC', value: '20', earned: null }],
+    positions: [pos('R', 'robinhood'), pos('B', 'base', { closed: true, assets: [], exposure: null, value: null, costBasis: null, realizedPnl: '-4' }), pos('S', 'stellar-testnet', { href: null, value: '999' })],
+    yields: [{ id: 'v', network: 'base', name: 'USDC vault', assetSymbol: 'USDC', value: '20', earned: null }],
   }],
   '2026-12-29T00:00:00Z'
 );
@@ -28,10 +28,11 @@ const show = (stellar?: { address: string | null; onChange: (a: string | null) =
 const stat = (label: string) => screen.getByText(label, { selector: '.l' }).parentElement!;
 
 describe('PortfolioOverviewView', () => {
-  it('shows every network together, keeps test money out of the total and says what could not be read', () => {
+  it('adds every network together, calls it test money and says what could not be read', () => {
     show();
-    expect(stat('Total value').textContent).toContain('$130.00*');
-    expect(stat('Profit / loss').textContent).toContain('+$6.00*');
+    expect(stat('Total value').textContent).toContain('$1,129.00*');
+    expect(stat('Total value').textContent).toContain('Test money');
+    expect(stat('Profit / loss').textContent).toContain('+$16.00*');
     expect(screen.getByRole('alert').textContent).toContain('Arbitrum One');
     expect(screen.getByText('Bag S')).toBeTruthy();
     expect(screen.getByText('Sold', { selector: '.pf-tag' })).toBeTruthy();
@@ -49,8 +50,22 @@ describe('PortfolioOverviewView', () => {
     expect(screen.queryByText('USDC vault')).toBeNull();
   });
 
+  it('Stellar bags are in the list, and the network can be chosen like any other', () => {
+    show({ address: `G${'A'.repeat(55)}`, onChange: () => {} });
+    expect(screen.queryByText(/No bags found for this address/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Stellar testnet/ }));
+    expect(screen.getByText('Bag S')).toBeTruthy();
+    expect(screen.queryByText('Bag R')).toBeNull();
+  });
+
+  it('says so when a Stellar address has no bags', () => {
+    const o = buildOverview([{ networks: [{ id: 'stellar-testnet', name: 'Stellar testnet', status: 'OK' }], positions: [], yields: [] }], 'x');
+    render(<PortfolioOverviewView data={o} loading={false} onReload={() => {}} stellar={{ address: `G${'A'.repeat(55)}`, onChange: () => {} }} />);
+    expect(screen.getByText('No bags found for this address.')).toBeTruthy();
+  });
+
   it('shows Aave interest only for bags that have some', () => {
-    const o = buildOverview([{ networks: [{ id: 'base', name: 'Base', testnet: false, status: 'OK' }], positions: [pos('A', 'base', { interest: '1.5' }), pos('N', 'base')], yields: [] }], 'x');
+    const o = buildOverview([{ networks: [{ id: 'base', name: 'Base', status: 'OK' }], positions: [pos('A', 'base', { interest: '1.5' }), pos('N', 'base')], yields: [] }], 'x');
     render(<PortfolioOverviewView data={o} loading={false} onReload={() => {}} />);
     expect(screen.getAllByText(/Aave interest/).map((e) => e.textContent)).toEqual(['Aave interest +$1.50']);
     expect(stat('Profit / loss').textContent).toContain('Interest +$1.50');
