@@ -1,9 +1,9 @@
 import { decodeAbiParameters, encodeAbiParameters, type Hex } from 'viem';
 import { findRoutes, type RouteSearch } from '../bag-composer/router';
 
-// Orders for BagArrival (contracts/arrival/BagArrival.sol): a basket bought with USDC that arrives from another chain.
-// Every order has its own address there. The order itself travels in the hook data of the CCTP burn, so the burn's
-// hash is enough to find it again and no database is involved.
+// Orders for BagArrival (contracts/arrival/BagArrival.sol): a basket bought with money that arrives from another chain.
+// Every order has its own address there. The order itself is part of the payment (the hook data of a CCTP burn, or
+// BagCourier's log), so the payment's hash is enough to find it again and no database is involved.
 
 const HOPS = {
   name: 'hops',
@@ -40,6 +40,35 @@ export const BAG_ARRIVAL_ABI = [
   { type: 'error', name: 'NotArrived', inputs: [{ name: 'balance', type: 'uint256' }, { name: 'required', type: 'uint256' }] },
   { type: 'error', name: 'NothingToRefund', inputs: [] },
   { type: 'error', name: 'OnlyOwnerBeforeDeadline', inputs: [] },
+] as const;
+
+const LEG = {
+  name: 'leg',
+  type: 'tuple',
+  components: [{ name: 'tokenIn', type: 'address' }, { name: 'amountIn', type: 'uint256' }, { name: 'tokenOut', type: 'address' }, { name: 'minOut', type: 'uint256' }, HOPS],
+} as const;
+const DELIVERY = [
+  { name: 'dstEid', type: 'uint32' },
+  { name: 'courier', type: 'address' },
+  { name: 'to', type: 'address' },
+  { name: 'amount', type: 'uint128' },
+  { name: 'order', type: 'bytes' },
+] as const;
+
+/** contracts/arrival/BagCourier.sol: ETH to an order's address through LayerZero, where Circle's CCTP does not reach. */
+export const BAG_COURIER_ABI = [
+  { type: 'function', name: 'quote', stateMutability: 'view', inputs: DELIVERY, outputs: [{ type: 'uint256' }] },
+  { type: 'function', name: 'sendNative', stateMutability: 'payable', inputs: DELIVERY, outputs: [] },
+  { type: 'function', name: 'sendToken', stateMutability: 'payable', inputs: [...DELIVERY, LEG, { name: 'deadline', type: 'uint256' }], outputs: [] },
+  { type: 'event', name: 'Sent', inputs: [
+    { name: 'payer', type: 'address', indexed: true },
+    { name: 'to', type: 'address', indexed: true },
+    { name: 'guid', type: 'bytes32', indexed: true },
+    { name: 'dstEid', type: 'uint32', indexed: false },
+    { name: 'amount', type: 'uint256', indexed: false },
+    { name: 'order', type: 'bytes', indexed: false },
+  ] },
+  { type: 'error', name: 'NotEnough', inputs: [{ name: 'available', type: 'uint256' }, { name: 'required', type: 'uint256' }] },
 ] as const;
 
 export interface ArrivalShare {

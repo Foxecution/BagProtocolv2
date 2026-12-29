@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { DENSITY_BOOT_SCRIPT, DENSITY_STORAGE_KEY } from '../boot-scripts';
 import { DensityControl, autoDensity } from '../DensityControl';
+import { DENSITY_BOOT_SCRIPT, DENSITY_STORAGE_KEY } from '@/lib/boot-scripts';
 
 afterEach(() => {
   cleanup();

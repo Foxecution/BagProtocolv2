@@ -16,3 +16,6 @@ export const OCTOPUS_NETWORKS: OctopusNetwork[] = [
   { id: 'arbitrum', Panel: dynamic(() => import('./EvmStrategyPanel').then((m) => m.ArbitrumStrategyPanel), { ssr: false }) },
   { id: 'stellar', Panel: dynamic(() => import('./StellarStrategyPanel').then((m) => m.StellarStrategyPanel), { ssr: false }) },
 ];
+
+/** The entry to show for a chosen network: the first one when Octopus is not there yet. */
+export const octopusNetwork = (network: AppNetwork) => OCTOPUS_NETWORKS.find((n) => n.id === network) ?? OCTOPUS_NETWORKS[0];

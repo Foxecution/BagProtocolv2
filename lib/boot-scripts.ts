@@ -1,6 +1,5 @@
-// Inline scripts for <head>: a saved theme and density apply before the first paint, so nobody sees a flash of the
-// default page. Kept out of the 'use client' files: a server component that imports a string from one of those gets a
-// reference instead of the string, and the script breaks.
+// Inline scripts for <head>: they apply a saved theme and density before the first paint. They must stay outside
+// 'use client' files: the server renders a client export as a stub that throws in the browser.
 
 export const THEME_STORAGE_KEY = 'bag-protocol:theme';
 export const DENSITY_STORAGE_KEY = 'bag-protocol:density';

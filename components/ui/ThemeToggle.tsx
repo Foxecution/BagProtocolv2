@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { THEME_STORAGE_KEY } from './boot-scripts';
+import { THEME_STORAGE_KEY } from '@/lib/boot-scripts';
 
 export type Theme = 'dark' | 'light';
 

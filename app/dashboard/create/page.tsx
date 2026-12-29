@@ -5,6 +5,8 @@ import { formatUSD, type Asset } from '@/lib/create-assets-data';
 import { AssetSelector } from '@/components/create/AssetSelector';
 import { AllocationEditor } from '@/components/create/AllocationEditor';
 import { NetworkSelector } from '@/components/create/NetworkSelector';
+import { isAppNetwork } from '@/lib/config/networks';
+import { useAppNetwork } from '@/lib/network-store';
 import { useActivity } from '@/lib/activity-store';
 import { useNotifications } from '@/lib/notifications-store';
 import { useWallet } from '@/lib/wallet-context';
@@ -14,6 +16,7 @@ import { MAX_PERFORMANCE_FEE_BPS, MAX_UNROUTABLE_WEIGHT_BPS, performanceFeeAllow
 import { Save, Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { AssetIcon } from '@/components/create/AssetIcon';
 import { DeployBagPanel } from '@/components/bags/DeployBagPanel';
@@ -77,7 +80,32 @@ function rebalance(
   return next;
 }
 
+const StellarCreate = dynamic(() => import('@/components/stellar/StellarCreate').then((m) => m.StellarCreate), { ssr: false });
+
+/** Bags on Stellar are published by the creator's Stellar wallet, without a draft or a sign-in, so they have their own form. */
 export default function CreatePage() {
+  const [remembered, remember] = useAppNetwork();
+  const [network, setNetwork] = useState<string>('robinhood');
+  const choose = (next: string) => {
+    setNetwork(next);
+    if (isAppNetwork(next)) remember(next);
+  };
+  // Opens on the network used last, or on Stellar from a Stellar Bag's Fork button. Other forks bring their own network.
+  useEffect(() => {
+    const fork = new URLSearchParams(window.location.search).get('fork');
+    if (fork?.startsWith('stellar-')) choose('stellar');
+    else if (!fork) setNetwork(remembered);
+    else if (remembered === 'stellar') choose('robinhood');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on opening
+  }, []);
+  return network === 'stellar' ? (
+    <StellarCreate onNetworkChange={choose} />
+  ) : (
+    <EvmCreate key={network} initialNetwork={network} onNetwork={(next) => (next === 'stellar' ? choose(next) : isAppNetwork(next) && remember(next))} />
+  );
+}
+
+function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNetwork: (network: string) => void }) {
   const router = useRouter();
   const { addActivity } = useActivity();
   const { addNotification } = useNotifications();
@@ -108,7 +136,7 @@ export default function CreatePage() {
   // multi-chain on the Review step. Now a single value, matching what
   // `NetworkSelector`/`handlePublish` actually do with it.
   // Robinhood Chain is where BAG's contracts live; other networks open up once a BagFactory is configured for them.
-  const [selectedNetworkId, setSelectedNetworkId] = useState<string>('robinhood');
+  const [selectedNetworkId, setSelectedNetworkId] = useState<string>(initialNetwork);
   const [deployableChains, setDeployableChains] = useState<string[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -218,6 +246,8 @@ export default function CreatePage() {
   // rather than discarding their work with no explanation.
   const handleNetworkChange = (networkId: string) => {
     if (networkId === selectedNetworkId) return;
+    onNetwork(networkId);
+    if (networkId === 'stellar') return;
     setRegistryAssets([]);
     setRegistryAssetsLoading(true);
     setSelectedNetworkId(networkId);

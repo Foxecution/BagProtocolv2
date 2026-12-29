@@ -15,7 +15,7 @@ function read(): AppNetwork {
     const saved = window.localStorage.getItem(KEY);
     if (isAppNetwork(saved)) return saved;
   } catch {
-    // Storage is off: remembered until the page is closed.
+    // See useAppNetwork().
   }
   return 'robinhood';
 }
@@ -28,11 +28,10 @@ const subscribe = (listener: () => void) => {
 export function useAppNetwork(): [AppNetwork, (next: AppNetwork) => void] {
   const network = useSyncExternalStore(subscribe, read, () => 'robinhood' as const);
   const choose = useCallback((next: AppNetwork) => {
-    memory = next;
     try {
       window.localStorage.setItem(KEY, next);
     } catch {
-      // See read().
+      memory = next; // Storage is off: remembered until the page is closed.
     }
     listeners.forEach((l) => l());
   }, []);
