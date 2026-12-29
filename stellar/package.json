@@ -1,0 +1,13 @@
+{
+  "name": "bag-stellar",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/sdk", "app"],
+  "scripts": {
+    "build": "npm run build -w packages/sdk && npm run build -w app",
+    "test": "npm test -w packages/sdk",
+    "deploy:testnet": "npm run build -w packages/sdk && node scripts/deploy.mjs",
+    "dev": "npm run build -w packages/sdk && npm run dev -w app"
+  },
+  "engines": { "node": ">=22" }
+}
