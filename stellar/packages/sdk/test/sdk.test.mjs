@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr, Address } from "@stellar/stellar-sdk";
 import {
-  BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedArms, assertOnlyExpectedTransfers, candidatePaths,
-  formatUnits, keypairSigner, lendingRate, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute, quoteInOrder,
+  AutopilotClient, BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedApprovals, assertOnlyExpectedArms, assertOnlyExpectedTransfers, candidatePaths, formatUnits, keypairSigner, lendingRate, nextRunAt, orderFromBytes, orderToBytes, parseUnits, planTrades, quoteBestRoute, quoteInOrder, waitingFor,
 } from "../dist/index.js";
 
 const id = (n) => StrKey.encodeContract(new Uint8Array(32).fill(n));
@@ -366,4 +365,62 @@ test("the owner can refund an order, and an expired one cannot be executed", asy
   assert.equal(server.sent.length, 1);
   await assert.rejects(bag.executeOrder(paid({ deadline: 1 }), keypairSigner(buyer)), code("QUOTE_EXPIRED"));
   await assert.rejects(client(server).executeOrder(paid(), keypairSigner(buyer)), code("INVALID_INPUT"));
+});
+
+const PILOT = id(10);
+const approve = (o = {}) =>
+  call(o.token ?? USD, o.fn ?? "approve", [o.from ?? user, o.spender ?? PILOT, o.amount ?? 100n, 999], o.children);
+
+test("plan guard accepts allowances for the plan and nothing else", () => {
+  const want = { user, contract: PILOT, method: "create_dca", first: user, approvals: new Map([[USD, 100n]]) };
+  const create = (...children) => [call(PILOT, "create_dca", [user], children)];
+  assertOnlyExpectedApprovals(create(approve()), want);
+  assertOnlyExpectedApprovals([call(PILOT, "cancel", [3n], [approve({ amount: 0n })])], { ...want, method: "cancel", first: 3n });
+  const bad = {
+    "a larger allowance": create(approve({ amount: 101n })),
+    "another token": create(approve({ token: AAA })),
+    "another spender": create(approve({ spender: POOL })),
+    "a transfer": create(approve({ fn: "transfer" })),
+    "two allowances": create(approve(), approve()),
+    "a nested call": create(approve({ children: [approve()] })),
+    "another method": [call(PILOT, "cancel", [user], [])],
+    "another contract": [call(POOL, "create_dca", [user], [])],
+    "a second authorization": [...create(approve()), approve()],
+    nothing: [],
+  };
+  for (const [name, roots] of Object.entries(bad)) {
+    assert.throws(() => assertOnlyExpectedApprovals(roots, want), code("UNSAFE_AUTHORIZATION"), name);
+  }
+});
+
+test("a plan is due once per period, counted from its start", () => {
+  const plan = { kind: "dca", createdAt: 1_000, runs: 0, lastRunAt: 0, cancelled: false, terms: { runs: 3, period: 100, expiresAt: 1_300 } };
+  assert.equal(waitingFor(plan, 1_000), null);
+  const later = { ...plan, runs: 1, lastRunAt: 1_190 };
+  assert.equal(nextRunAt(later), 1_200);
+  assert.equal(waitingFor(later, 1_199), "TooEarly");
+  assert.equal(waitingFor(later, 1_200), null);
+  assert.equal(waitingFor(later, 1_300), "Expired");
+  assert.equal(waitingFor({ ...later, runs: 3 }, 1_200), "Finished");
+  assert.equal(waitingFor({ ...later, cancelled: true }, 1_200), "Cancelled");
+  const balance = { ...later, kind: "rebalance", terms: { maxRuns: 3, cooldown: 100, expiresAt: 1_400 } };
+  assert.equal(nextRunAt(balance), 1_290);
+});
+
+test("rebalancing sells the excess within the limits and buys what is missing", () => {
+  const position = { held: [80n, 5n, 15n], values: [8_000n, 500n, 1_500n], gaps: [3_000n, -1_000n, -2_000n] };
+  const free = { budgets: [100n, 0n, 0n], maxPerRun: 10_000n };
+  const trades = planTrades(position, [0n, 0n, 0n], free);
+  assert.deepEqual(trades, { sells: [{ asset: 0, amount: 30n }], buys: [{ asset: 1, amount: 3_334n }, { asset: 2, amount: 6_666n }] });
+  assert.equal(planTrades(position, [0n, 0n, 0n], { ...free, maxPerRun: 1_000n }).sells[0].amount, 10n);
+  assert.equal(planTrades(position, [95n, 0n, 0n], free).sells[0].amount, 5n);
+  assert.deepEqual(planTrades(position, [100n, 0n, 0n], free).sells, []);
+});
+
+test("a refusal counts only when the plan contract itself gave it", () => {
+  const pilot = new AutopilotClient({}, PILOT);
+  const failed = (contract) => new BagError("SIMULATION_FAILED", "HostError: Error(Contract, #11)", undefined, { contract, code: 11 });
+  assert.equal(pilot.refusal(failed(PILOT)), "PriceNotReached");
+  assert.equal(pilot.refusal(failed(POOL)), null);
+  assert.equal(pilot.refusal(new Error("offline")), null);
 });

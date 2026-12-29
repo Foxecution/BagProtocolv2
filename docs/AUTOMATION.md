@@ -1,7 +1,8 @@
 # Automatic buying (DCA) and rebalancing
 
 Status: **on test networks only, not audited, off by default.** The contracts are on Base Sepolia, Arbitrum Sepolia and
-Robinhood Chain Testnet (`lib/automation/deployments.ts`). Without a bot address and a database (below) the app shows
+Robinhood Chain Testnet (`lib/automation/deployments.ts`), and as one Soroban contract on Stellar testnet
+(see [Stellar](#stellar)). Without a bot address and a database (below) the app shows
 nothing and the scheduled job returns at once.
 
 ## What the investor gets
@@ -89,10 +90,25 @@ LI.FI is not involved.
 | `ROBINHOOD_CHAINLINK_FEEDS`, `CHAINLINK_FEEDS_<CHAIN>` | JSON, token address to feed address |
 | `AUTOMATION_SEND` | `true` lets the bot send. Otherwise it only looks and simulates |
 | `AUTOMATION_KEEPER_PRIVATE_KEY` | the bot's key. It needs a little ETH for gas and must hold nothing else |
+| `AUTOMATION_STELLAR_KEEPER_SECRET` | the bot's key on Stellar. It needs a little XLM for fees and must hold nothing else |
 | `AUTOMATION_MAX_RUN_COST_WEI` | optional cap on the network fee of one run |
 
 The bot's key cannot take funds: the contracts send only to the owner, inside the signed limits. Someone who steals it
 could choose the worst moment and route those limits allow, and spend the bot's gas.
+
+## Stellar
+
+`stellar/contracts/autopilot` does both jobs natively on Soroban, with the same promises: the money stays in the wallet,
+the limits are signed once, only the bot or the owner starts a run, and everything bought goes back to the owner in the
+same transaction. Contract rules, addresses and real transactions: `stellar/README.md` and `stellar/DEPLOYMENT.md`.
+
+What differs from the EVM networks:
+
+- The plan is stored on chain, not in BAG's database. The signature that creates it also sets the allowance.
+- The same scheduled job runs it (`lib/stellar/autopilot.ts`), with `AUTOMATION_STELLAR_KEEPER_SECRET` as the bot's key.
+  It must belong to `autopilot.keeper` in `stellar/app/public/deployment.json`, which plans name when they are signed.
+- The bot's network fee is not weighed against a rebalance: on testnet it is paid in test XLM.
+- There is no screen for it in the app yet; the SDK's `AutopilotClient` has everything a screen needs.
 
 ## Deploying to a test network
 
