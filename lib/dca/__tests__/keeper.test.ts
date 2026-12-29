@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { dcaAuthorizationId, dcaCeilingMinimums } from '../../../packages/bag-sdk/src/dca';
 import { DcaKeeper, planRun, type KeeperAlert } from '../keeper/keeper';
-import { B, DAY, DEP, FAKE_EXECUTOR_CODE_HASH, FakeChain, KEEPER, makeAuth, NVDA, signAuth, START, TSLA } from './fake-chain';
+import { B, DAY, DEP, EXECUTOR, FAKE_EXECUTOR_CODE_HASH, FakeChain, KEEPER, makeAuth, NVDA, signAuth, START, TSLA } from './fake-chain';
+import { v3RouteData } from '../keeper/chain';
 import { MemoryKeeperStore } from '../keeper/store';
 
 // -----------------------------------------------------------------------------
@@ -158,17 +159,52 @@ describe('DcaKeeper', () => {
     expect(chain.sent).toHaveLength(1);
   });
 
-  it('planRun picks the best signed tier, keeps floors at or above the ceiling minimum, and reports NO_ROUTE', async () => {
+  it('planRun takes the best route, keeps floors at or above the ceiling minimum, and reports NO_ROUTE', async () => {
     const chain = new FakeChain();
     const auth = makeAuth();
-    const p = await planRun(chain, auth, 100);
+    const p = await planRun(chain, EXECUTOR, auth, 100);
     expect(p.ok).toBe(true);
     if (p.ok) {
-      expect(p.fees).toEqual([3000, 3000]);
+      expect(p.routes).toEqual([v3RouteData(3000), v3RouteData(3000)]);
       dcaCeilingMinimums(auth).forEach((m, i) => expect(p.floors[i] >= m).toBe(true));
     }
-    const none = await planRun(chain, { ...auth, route: { ...auth.route, allowedFees: [500] } }, 100);
+    chain.feedProblem = 'StalePriceFeed(0x1,1)';
+    expect(await planRun(chain, EXECUTOR, auth, 100)).toMatchObject({ ok: false, reason: 'WAITING_PRICE', detail: 'StalePriceFeed(0x1,1)' });
+    chain.feedProblem = null;
+    chain.prices.delete(TSLA);
+    const none = await planRun(chain, EXECUTOR, auth, 100);
     expect(none).toMatchObject({ ok: false, reason: 'NO_ROUTE' });
+  });
+
+  it('beforeRun can fund a run that is short; when it fails the shortage is reported; it is not called when funds suffice', async () => {
+    const calls: bigint[] = [];
+    let work = false;
+    const { chain, tick } = await setup({
+      keeperOptions: {
+        beforeRun: async (r) => {
+          calls.push(r.balance);
+          if (!work) throw new Error('vault is empty');
+          chain.balance += r.amountPerRun - r.balance;
+        },
+      },
+    });
+    chain.balance = B(4_000_000);
+    chain.at(START + B(100));
+    expect((await tick())[0].state).toBe('FUNDING_SHORTAGE');
+    work = true;
+    chain.at(START + B(200));
+    expect((await tick())[0].state).toBe('PENDING_TX');
+    expect(calls).toEqual([B(4_000_000), B(4_000_000)]);
+  });
+
+  it('a run whose gas costs more than the limit is not sent, and runs once gas is cheap again', async () => {
+    const { chain, tick } = await setup({ keeperOptions: { maxRunCostWei: B(1) } });
+    chain.at(START + B(100));
+    expect((await tick())[0].state).toBe('GAS_TOO_EXPENSIVE');
+    expect(chain.sent).toHaveLength(0);
+    chain.gasPrice = async () => B(0);
+    chain.at(START + B(200));
+    expect((await tick())[0].state).toBe('PENDING_TX');
   });
 
   it('funding and gas shortages: no transaction, a visible state, an alert for gas, the missed window logged', async () => {

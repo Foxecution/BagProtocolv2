@@ -23,6 +23,8 @@ export type KeeperJobState =
   | 'NO_ROUTE'
   | 'FUNDING_SHORTAGE'
   | 'GAS_SHORTAGE'
+  /** The run's gas costs more than `maxRunCostWei`: not worth sending now. Retried within the window. */
+  | 'GAS_TOO_EXPENSIVE'
   | 'SIMULATION_REVERTED'
   | 'RPC_ERROR'
   | 'COMPLETED'
@@ -37,6 +39,7 @@ export type MissedReason =
   | 'NO_ROUTE'
   | 'FUNDING_SHORTAGE'
   | 'GAS_SHORTAGE'
+  | 'GAS_TOO_EXPENSIVE'
   | 'SIMULATION_REVERTED'
   | 'TX_NOT_INCLUDED'
   | 'RPC_ERROR'
@@ -58,8 +61,8 @@ export interface PendingTx {
   /** A cancel (0-value self-transfer with this nonce) was sent because the run's deadline passed. */
   cancelling?: boolean;
   preparedAt: number;
-  /** The exact RunParams prepared (fees, floors, deadline): what the mined call is compared with. */
-  run: { window: bigint; deadline: bigint; fees: number[]; minOutFloors: bigint[] };
+  /** The exact RunParams prepared (routes, floors, deadline): what the mined call is compared with. */
+  run: { window: bigint; deadline: bigint; routes: Hex[]; minOutFloors: bigint[] };
 }
 
 export interface ConfirmedRun {

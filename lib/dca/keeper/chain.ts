@@ -1,6 +1,7 @@
-import { decodeErrorResult, keccak256, parseAbi, type Account, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from 'viem';
+import { decodeErrorResult, encodeAbiParameters, keccak256, parseAbi, type Account, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from 'viem';
 import {
   DCA_ADAPTER_ABI,
+  DCA_V3_FEE_TIERS,
   DCA_EXECUTOR_ABI,
   type DcaAuthorization,
   type DcaReceiptClient,
@@ -11,7 +12,7 @@ import {
 /** `execute` arguments, as the executor ABI takes them. */
 export interface ExecuteCall {
   authorization: DcaAuthorization;
-  run: { authorizationId: Hex; window: bigint; deadline: bigint; fees: number[]; minOutFloors: bigint[] };
+  run: { authorizationId: Hex; window: bigint; deadline: bigint; routes: Hex[]; minOutFloors: bigint[] };
   ownerSignature: Hex;
 }
 
@@ -22,6 +23,14 @@ export interface PurchaseLog {
   blockNumber: bigint;
   blockHash: Hex;
 }
+
+export interface QuotedRoute {
+  routeData: Hex;
+  amountOut: bigint;
+}
+
+/** Finds the best route for one leg. One per venue: `v3RouteFinder`, or BAG's own composer engine. */
+export type RouteFinder = (tokenIn: Hex, tokenOut: Hex, amountIn: bigint) => Promise<QuotedRoute | null>;
 
 /** Everything the keeper reads from or sends to the chain. One implementation per transport; tests can fake it. */
 export interface KeeperChain {
@@ -47,8 +56,13 @@ export interface KeeperChain {
   finalizedBlock(): Promise<bigint | null>;
   /** keccak256 of the runtime code at `address` ('0x' hashed when there is none). */
   codeHash(address: Hex): Promise<Hex>;
-  /** QuoterV2 exact-input single quote; null when the pool does not exist or cannot quote. */
-  quote(tokenIn: Hex, tokenOut: Hex, amountIn: bigint, fee: number): Promise<bigint | null>;
+  /** The best route for one leg on the executor's venue, as the adapter's `routeData`; null when nothing can take it. */
+  bestRoute(tokenIn: Hex, tokenOut: Hex, amountIn: bigint): Promise<QuotedRoute | null>;
+  /**
+   * The minimum per asset the executor would enforce now (price ceilings and price feeds). `ok: false` when it would
+   * refuse to price the run, e.g. a stale feed.
+   */
+  currentMinimums(executor: Hex, auth: DcaAuthorization): Promise<{ ok: true; minimums: bigint[] } | { ok: false; reason: string }>;
   simulateExecute(executor: Hex, call: ExecuteCall): Promise<{ ok: true; gas: bigint } | { ok: false; reason: string }>;
   /** Sends with an explicit legacy gas price (so a stuck transaction can be replaced with a higher one). */
   sendExecute(executor: Hex, call: ExecuteCall, nonce: number, gas: bigint, gasPrice: bigint): Promise<Hex>;
@@ -93,6 +107,37 @@ const isRevert = (e: unknown) => {
   return false;
 };
 
+/** Best single Uniswap v3 pool by QuoterV2, for an executor whose adapter is UniswapV3ExactInAdapter. */
+export function v3RouteFinder(pc: PublicClient<Transport, Chain | undefined>, venue: { quoter: Hex; v3Factory: Hex }): RouteFinder {
+  const quote = async (tokenIn: Hex, tokenOut: Hex, amountIn: bigint, fee: number): Promise<bigint | null> => {
+    let pool: string;
+    try {
+      pool = await pc.readContract({ address: venue.v3Factory, abi: FACTORY, functionName: 'getPool', args: [tokenIn, tokenOut, fee] });
+    } catch {
+      throw new KeeperRpcError('getPool');
+    }
+    if (/^0x0{40}$/i.test(pool)) return null;
+    try {
+      const { result } = await pc.simulateContract({ address: venue.quoter, abi: QUOTER_V2, functionName: 'quoteExactInputSingle', args: [{ tokenIn, tokenOut, amountIn, fee, sqrtPriceLimitX96: BigInt(0) }] });
+      return result[0];
+    } catch (e) {
+      if (isRevert(e)) return null; // no liquidity in range
+      throw new KeeperRpcError('quote');
+    }
+  };
+  return async (tokenIn, tokenOut, amountIn) => {
+    let best: { fee: number; out: bigint } | null = null;
+    for (const fee of DCA_V3_FEE_TIERS) {
+      const out = await quote(tokenIn, tokenOut, amountIn, fee);
+      if (out !== null && (!best || out > best.out)) best = { fee, out };
+    }
+    return best && { routeData: v3RouteData(best.fee), amountOut: best.out };
+  };
+}
+
+/** UniswapV3ExactInAdapter's route: one fee tier. */
+export const v3RouteData = (fee: number): Hex => encodeAbiParameters([{ type: 'uint256' }], [BigInt(fee)]);
+
 /**
  * viem implementation. `walletClient` holds the KEEPER key only (never a user's); without it the chain is read-only
  * and `sendExecute` throws (PAPER mode). `logChunk` bounds eth_getLogs ranges (some providers refuse wide ranges).
@@ -100,8 +145,7 @@ const isRevert = (e: unknown) => {
 export function createViemKeeperChain(params: {
   publicClient: PublicClient<Transport, Chain | undefined>;
   walletClient?: WalletClient<Transport, Chain | undefined, Account> | null;
-  quoter: Hex;
-  v3Factory: Hex;
+  routes: RouteFinder;
   logChunk?: bigint;
 }): KeeperChain {
   const { publicClient: pc, walletClient: wc } = params;
@@ -184,15 +228,13 @@ export function createViemKeeperChain(params: {
       }
     },
     codeHash: (address) => read('getCode', async () => keccak256((await pc.getCode({ address })) ?? '0x')),
-    quote: async (tokenIn, tokenOut, amountIn, fee) => {
-      const pool = await read('getPool', () => pc.readContract({ address: params.v3Factory, abi: FACTORY, functionName: 'getPool', args: [tokenIn, tokenOut, fee] }));
-      if (/^0x0{40}$/i.test(pool as string)) return null;
+    bestRoute: params.routes,
+    currentMinimums: async (executor, auth) => {
       try {
-        const { result } = await pc.simulateContract({ address: params.quoter, abi: QUOTER_V2, functionName: 'quoteExactInputSingle', args: [{ tokenIn, tokenOut, amountIn, fee, sqrtPriceLimitX96: BigInt(0) }] });
-        return result[0];
+        return { ok: true, minimums: [...((await pc.readContract({ address: executor, abi: DCA_EXECUTOR_ABI, functionName: 'currentMinimums', args: [auth as any] })) as readonly bigint[])] };
       } catch (e) {
-        if (isRevert(e)) return null; // no liquidity in range
-        throw new KeeperRpcError('quote');
+        if (isRevert(e)) return { ok: false, reason: revertReasonOf(e) };
+        throw new KeeperRpcError('currentMinimums');
       }
     },
     simulateExecute: async (executor, call) => {

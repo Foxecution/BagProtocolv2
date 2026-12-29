@@ -46,7 +46,8 @@ contract UniswapV3ExactInAdapter is IDcaSwapAdapter, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     address public immutable override swapRouter;
-    address public immutable override poolFactory;
+    /// @notice The pool factory pools are checked against (pinned).
+    address public immutable poolFactory;
 
     error ZeroAddress();
     error RouterFactoryMismatch(address routerFactory, address expected);

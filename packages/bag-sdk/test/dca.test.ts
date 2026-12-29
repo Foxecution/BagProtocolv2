@@ -59,7 +59,7 @@ const build = (over: Partial<Parameters<typeof buildDcaAuthorization>[0]> = {}) 
     startsAt: START,
     periodSeconds: DAY,
     maxPriceRaw: { [TSLA]: B(420_000_000), [NVDA]: B(210_000_000) },
-    route: { adapter: ADAPTER, swapRouter: ROUTER, allowedFees: [500, 3000] },
+    route: { adapter: ADAPTER, swapRouter: ROUTER },
     nonce: B(1),
     ...over,
   });
@@ -76,7 +76,7 @@ describe('buildDcaAuthorization', () => {
     expect(s.assets[0].minimumOutRaw).toBe(dcaCeilingMinimums(a)[0]);
   });
 
-  it('refuses: performance-fee strategies, a different registered hash, budget ≠ per-run × runs, missing ceilings, bad fee tiers', () => {
+  it('refuses: performance-fee strategies, a different registered hash, budget ≠ per-run × runs, missing ceilings, a price band that is too wide', () => {
     const expectRefusal = (fn: () => unknown, re: RegExp) => {
       try {
         fn();
@@ -91,16 +91,24 @@ describe('buildDcaAuthorization', () => {
     expectRefusal(() => build({ registry: { bagId: `0x${'ab'.repeat(32)}`, bagVersion: 1, compositionHash: `0x${'cd'.repeat(32)}` } }), /registered content/);
     expectRefusal(() => build({ totalBudgetRaw: B(49_999_999) }), /totalBudgetRaw/);
     expectRefusal(() => build({ maxPriceRaw: { [TSLA]: B(1) } }), /maxPriceRaw/);
-    expectRefusal(() => build({ route: { adapter: ADAPTER, swapRouter: ROUTER, allowedFees: [2500] } }), /allowedFees/);
+    expectRefusal(() => build({ priceFeeds: { feeds: { [TSLA]: KEEPER }, maxDeviationBps: 2001, maxAgeSeconds: 60 } }), /maxDeviationBps/);
     expectRefusal(() => build({ amountPerRunRaw: B(1), totalBudgetRaw: B(5) }), /nothing to buy/);
     expectRefusal(() => build({ allowedCaller: undefined as never }), /allowedCaller is required/);
     expectRefusal(() => build({ allowedCaller: `0x${'0'.repeat(40)}` }), /zero address/);
     expectRefusal(() => build({ allowedCaller: 'ANY' }), /not an address/);
   });
 
+  it('price feeds: signed per asset with one band; without a feed the band is zero', () => {
+    const a = build({ priceFeeds: { feeds: { [TSLA.toUpperCase().replace('0X', '0x')]: RECIPIENT }, maxDeviationBps: 300, maxAgeSeconds: 90_000 } });
+    expect(a.guard).toEqual({ maxDeviationBps: 300, maxAgeSeconds: 90_000 });
+    expect(summarizeDcaAuthorization(a).assets.map((x) => x.priceFeed)).toEqual([null, RECIPIENT.toLowerCase()]);
+    expect(build().guard).toEqual({ maxDeviationBps: 0, maxAgeSeconds: 0 });
+    expect(checkDcaTerms({ ...build(), guard: { maxDeviationBps: 300, maxAgeSeconds: 60 } })).toContain('guard must be zero when no asset has a price feed');
+  });
+
   it('allowedCaller: the keeper address is signed; the summary states the keeper is trusted within the ceilings', () => {
     expect(build().allowedCaller).toBe(KEEPER);
-    expect(summarizeDcaAuthorization(build()).caller).toEqual({ kind: 'ONLY', address: KEEPER, trust: 'KEEPER_CAN_EXECUTE_UP_TO_CEILING' });
+    expect(summarizeDcaAuthorization(build()).caller).toEqual({ kind: 'KEEPER_OR_OWNER', address: KEEPER, trust: 'KEEPER_CAN_EXECUTE_UP_TO_CEILING' });
     expect(checkDcaTerms({ ...build(), allowedCaller: `0x${'0'.repeat(40)}` })).toContain('allowedCaller is required (the keeper address)');
   });
 });

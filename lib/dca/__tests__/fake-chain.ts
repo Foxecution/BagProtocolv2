@@ -2,6 +2,7 @@ import { encodeAbiParameters, encodeEventTopics, keccak256, toHex, verifyTypedDa
 import { privateKeyToAccount } from 'viem/accounts';
 import {
   DCA_EXECUTOR_ABI,
+  DCA_NO_FEED,
   dcaAuthorizationId,
   dcaAuthorizationTypedData,
   dcaCeilingMinimums,
@@ -12,7 +13,7 @@ import {
   type DcaReceiptClient,
   type DcaRunState,
 } from '../../../packages/bag-sdk/src/dca';
-import { KeeperRpcError, type ExecuteCall, type KeeperChain, type PurchaseLog } from '../keeper/chain';
+import { KeeperRpcError, v3RouteData, type ExecuteCall, type KeeperChain, type PurchaseLog } from '../keeper/chain';
 
 // Test helper: an in-memory chain that applies BagDcaExecutor's rules (SDK dcaRunDue, window, deadline,
 // ceilings/floors) when a block is mined, with real EIP-712 signatures and real event encoding. Not a node.
@@ -30,8 +31,8 @@ export const B = BigInt;
 
 export function makeAuth(nonce = B(1)): DcaAuthorization {
   const assets = [
-    { asset: NVDA, symbol: 'NVDA', weightBps: 5000, decimals: 18, maxPriceRaw: B(210_000_000) },
-    { asset: TSLA, symbol: 'TSLA', weightBps: 5000, decimals: 18, maxPriceRaw: B(420_000_000) },
+    { asset: NVDA, symbol: 'NVDA', weightBps: 5000, decimals: 18, maxPriceRaw: B(210_000_000), priceFeed: DCA_NO_FEED },
+    { asset: TSLA, symbol: 'TSLA', weightBps: 5000, decimals: 18, maxPriceRaw: B(420_000_000), priceFeed: DCA_NO_FEED },
   ];
   return {
     owner: owner.address.toLowerCase() as Hex,
@@ -41,7 +42,8 @@ export function makeAuth(nonce = B(1)): DcaAuthorization {
     bag: { bagId: `0x${'ab'.repeat(32)}`, bagVersion: B(1), compositionHash: dcaCompositionHash('robinhood', assets), definitionHash: `0x${'cd'.repeat(32)}`, strategyId: `0x${'00'.repeat(32)}`, strategyVersion: 0 },
     assets,
     schedule: { amountPerRun: B(10_000_000), totalBudget: B(50_000_000), maxRuns: 5, startsAt: START, periodSeconds: DAY, expiresAt: START + B(5) * DAY },
-    route: { adapter: '0x00000000000000000000000000000000000000ad', swapRouter: '0xcaf681a66d020601342297493863e78c959e5cb2', allowedFees: [500, 3000] },
+    route: { adapter: '0x00000000000000000000000000000000000000ad', swapRouter: '0xcaf681a66d020601342297493863e78c959e5cb2' },
+    guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce,
   };
 }
@@ -156,10 +158,15 @@ export class FakeChain implements KeeperChain {
   async blockHashAt(n: bigint) {
     return this.blockHashes.get(n) ?? null;
   }
-  async quote(_in: Hex, out: Hex, amountIn: bigint, fee: number) {
+  async bestRoute(_in: Hex, out: Hex, amountIn: bigint) {
     this.rpc('quote');
-    if (fee !== 3000) return null; // only the 0.3 % pools exist
-    return (amountIn * B(10) ** B(18)) / this.prices.get(out)!;
+    const price = this.prices.get(out);
+    return price ? { routeData: v3RouteData(3000), amountOut: (amountIn * B(10) ** B(18)) / price } : null;
+  }
+  /** Set to make the executor refuse to price a run (a stale feed). */
+  feedProblem: string | null = null;
+  async currentMinimums(_e: Hex, auth: DcaAuthorization) {
+    return this.feedProblem ? { ok: false as const, reason: this.feedProblem } : { ok: true as const, minimums: dcaCeilingMinimums(auth) };
   }
   /** Why the executor would refuse this call now (null = it would run). */
   private refusal(call: ExecuteCall): string | null {

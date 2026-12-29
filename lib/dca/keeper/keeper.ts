@@ -3,7 +3,6 @@ import {
   checkDcaTerms,
   dcaAuthorizationId,
   dcaAuthorizationTypedData,
-  dcaCeilingMinimums,
   dcaLegAmounts,
   dcaRunDue,
   dcaWindowAt,
@@ -38,6 +37,14 @@ export type KeeperAlert = {
   detail: string;
 };
 
+export interface BeforeRun {
+  authorizationId: Hex;
+  owner: Hex;
+  inputToken: Hex;
+  amountPerRun: bigint;
+  balance: bigint;
+}
+
 export interface KeeperOptions {
   store: KeeperStore;
   chain: KeeperChain;
@@ -59,6 +66,8 @@ export interface KeeperOptions {
   inclusionSlackSeconds?: bigint;
   /** Re-check a confirmed run for reorgs until it is this many blocks deep. Default 64. */
   reorgDepth?: bigint;
+  /** The most one run may cost in gas (wei). Above it nothing is sent and the run is retried in its window. Default: no limit. */
+  maxRunCostWei?: bigint;
   /** Retry delay for WAITING_PRICE / FUNDING / GAS / SIMULATION. Default 60 s. */
   retryMs?: number;
   /**
@@ -79,6 +88,12 @@ export interface KeeperOptions {
   feeBumpPercent?: bigint;
   /** A broadcast missing from the mempool is declared dropped only after this long (RPC propagation lag). Default 30 s. */
   dropGraceMs?: number;
+  /**
+   * Called when a run is due and the owner's balance is below one run, before that is reported: e.g. to withdraw the
+   * missing amount from where the owner keeps it, into the owner's own wallet. The balance is read again afterwards.
+   * It must send from another account than the keeper's, whose nonces belong to the write-ahead table.
+   */
+  beforeRun?: (run: BeforeRun) => Promise<void>;
   now?: () => number;
   onAlert?: (a: KeeperAlert) => void;
 }
@@ -87,7 +102,9 @@ const ONE = BigInt(1);
 const lc = (h: string) => h.toLowerCase() as Hex;
 
 export class DcaKeeper {
-  private readonly o: Required<Omit<KeeperOptions, 'now' | 'onAlert' | 'executorCodeHash' | 'assetAllowed'>> & {
+  private readonly o: Required<Omit<KeeperOptions, 'now' | 'onAlert' | 'executorCodeHash' | 'assetAllowed' | 'maxRunCostWei' | 'beforeRun'>> & {
+    beforeRun: ((run: BeforeRun) => Promise<void>) | null;
+    maxRunCostWei: bigint | null;
     now: () => number; onAlert: (a: KeeperAlert) => void; executorCodeHash: Hex | null; assetAllowed: ((asset: Hex) => boolean) | null;
   };
   constructor(options: KeeperOptions) {
@@ -98,6 +115,8 @@ export class DcaKeeper {
       ...options,
       executorCodeHash: options.executorCodeHash ? lc(options.executorCodeHash) : null,
       assetAllowed: options.assetAllowed ?? null,
+      beforeRun: options.beforeRun ?? null,
+      maxRunCostWei: options.maxRunCostWei ?? null,
     };
     if (this.o.mode === 'SEND') {
       if (!this.o.chain.keeper) throw new Error('DcaKeeper: SEND mode needs a keeper account');
@@ -328,7 +347,7 @@ export class DcaKeeper {
         outcome = 'CANCEL_SENT';
         p.cancelling = true;
       } else {
-        const call: ExecuteCall = { authorization: job.authorization, ownerSignature: job.ownerSignature, run: { authorizationId: job.id, window: p.run.window, deadline: p.run.deadline, fees: p.run.fees, minOutFloors: p.run.minOutFloors } };
+        const call: ExecuteCall = { authorization: job.authorization, ownerSignature: job.ownerSignature, run: { authorizationId: job.id, window: p.run.window, deadline: p.run.deadline, routes: p.run.routes, minOutFloors: p.run.minOutFloors } };
         hash = await chain.sendExecute(job.deployment.executor, call, p.nonce, BigInt(1_500_000), gasPrice);
         outcome = 'REPLACED';
       }
@@ -380,13 +399,21 @@ export class DcaKeeper {
       return nowMs + Number(windowEnd - t) * 1000 + 1_000;
     }
     const gross = auth.schedule.amountPerRun;
-    const funds = await chain.ownerFunds(auth, job.deployment.executor);
+    let funds = await chain.ownerFunds(auth, job.deployment.executor);
+    if (funds.balance < gross && this.o.beforeRun) {
+      try {
+        await this.o.beforeRun({ authorizationId: job.id, owner: auth.owner, inputToken: auth.inputToken, amountPerRun: gross, balance: funds.balance });
+      } catch {
+        // the balance below says whether it worked
+      }
+      funds = await chain.ownerFunds(auth, job.deployment.executor);
+    }
     if (funds.balance < gross || funds.allowance < gross) {
       this.set(job, 'FUNDING_SHORTAGE', `balance ${funds.balance}, allowance ${funds.allowance}, need ${gross} per run`);
       this.block(job, window, 'FUNDING_SHORTAGE', job.stateDetail);
       return nowMs + this.o.retryMs;
     }
-    const plan = await planRun(chain, auth, this.o.slippageBps);
+    const plan = await planRun(chain, job.deployment.executor, auth, this.o.slippageBps);
     if (!plan.ok) {
       // WAITING_PRICE: the market is above the owner's FIXED ceiling. The window is lost if it stays there.
       this.set(job, plan.reason, plan.detail);
@@ -395,7 +422,7 @@ export class DcaKeeper {
     }
     const call: ExecuteCall = {
       authorization: auth,
-      run: { authorizationId: job.id, window, deadline: t + this.o.deadlineSeconds, fees: plan.fees, minOutFloors: plan.floors },
+      run: { authorizationId: job.id, window, deadline: t + this.o.deadlineSeconds, routes: plan.routes, minOutFloors: plan.floors },
       ownerSignature: job.ownerSignature,
     };
     const sim = await chain.simulateExecute(job.deployment.executor, call);
@@ -407,12 +434,17 @@ export class DcaKeeper {
       return nowMs + this.o.retryMs;
     }
     if (this.o.mode === 'PAPER') {
-      this.set(job, 'DUE', `PAPER: would send window ${window}, fees ${plan.fees.join('/')}, floors ${plan.floors.join('/')}, gas ${sim.gas}`);
+      this.set(job, 'DUE', `PAPER: would send window ${window}, floors ${plan.floors.join('/')}, gas ${sim.gas}`);
       return nowMs + this.o.retryMs;
     }
     const gas = (sim.gas * this.o.gasHeadroomPercent) / BigInt(100);
     const gasPrice = await chain.gasPrice();
     const cost = gas * gasPrice;
+    if (this.o.maxRunCostWei !== null && cost > this.o.maxRunCostWei) {
+      this.set(job, 'GAS_TOO_EXPENSIVE', `the run would cost up to ${cost} wei, limit ${this.o.maxRunCostWei}`);
+      this.block(job, window, 'GAS_TOO_EXPENSIVE', job.stateDetail);
+      return nowMs + this.o.retryMs;
+    }
     const keeperBalance = await chain.keeperBalance();
     if (keeperBalance < cost) {
       this.set(job, 'GAS_SHORTAGE', `keeper ${chain.keeper} has ${keeperBalance} wei, needs about ${cost}`);
@@ -421,7 +453,7 @@ export class DcaKeeper {
       return nowMs + this.o.retryMs;
     }
     // Write-ahead: durable record of what is about to be sent, with an atomically allocated nonce, BEFORE sending.
-    job.pending = { window, from: lc(chain.keeper!), nonce: -1, hash: null, preparedAt: nowMs, run: { window, deadline: call.run.deadline, fees: plan.fees, minOutFloors: plan.floors } };
+    job.pending = { window, from: lc(chain.keeper!), nonce: -1, hash: null, preparedAt: nowMs, run: { window, deadline: call.run.deadline, routes: plan.routes, minOutFloors: plan.floors } };
     this.set(job, 'PENDING_TX', 'write-ahead');
     const nonce = await store.writeAhead(job, holder, this.o.now(), (await chain.nonces()).latest);
     if (nonce === null) {
@@ -448,31 +480,29 @@ export class DcaKeeper {
 }
 
 /**
- * Fresh quotes for one run against the owner's ceilings. For each asset, the best SIGNED fee tier by QuoterV2; the
- * run is refused (WAITING_PRICE) when the best quote is below the ceiling minimum, NO_ROUTE when no signed tier
- * quotes. The keeper floor is max(ceiling minimum, quote × (1 − slippage)): it only ever raises the bound.
+ * Fresh quotes for one run against what the executor would enforce now (the owner's ceilings and price feeds). The
+ * run is refused (WAITING_PRICE) when a quote is below its minimum or a price feed is stale, NO_ROUTE when no pool
+ * can take a leg. The keeper floor is max(minimum, quote × (1 − slippage)): it only ever raises the bound.
  */
-export async function planRun(chain: Pick<KeeperChain, 'quote'>, auth: DcaAuthorization, slippageBps: number):
-  Promise<{ ok: true; fees: number[]; floors: bigint[]; quotes: bigint[] } | { ok: false; reason: 'WAITING_PRICE' | 'NO_ROUTE'; detail: string }> {
+export async function planRun(chain: Pick<KeeperChain, 'bestRoute' | 'currentMinimums'>, executor: Hex, auth: DcaAuthorization, slippageBps: number):
+  Promise<{ ok: true; routes: Hex[]; floors: bigint[]; quotes: bigint[] } | { ok: false; reason: 'WAITING_PRICE' | 'NO_ROUTE'; detail: string }> {
   const legs = dcaLegAmounts(auth);
-  const mins = dcaCeilingMinimums(auth);
-  const fees: number[] = [];
+  const enforced = await chain.currentMinimums(executor, auth);
+  if (!enforced.ok) return { ok: false, reason: 'WAITING_PRICE', detail: enforced.reason };
+  const mins = enforced.minimums;
+  const routes: Hex[] = [];
   const floors: bigint[] = [];
   const quotes: bigint[] = [];
   for (const [i, a] of auth.assets.entries()) {
-    let best: { fee: number; out: bigint } | null = null;
-    for (const fee of auth.route.allowedFees) {
-      const out = await chain.quote(auth.inputToken, a.asset, legs[i], fee);
-      if (out !== null && (!best || out > best.out)) best = { fee, out };
+    const best = await chain.bestRoute(auth.inputToken, a.asset, legs[i]);
+    if (!best) return { ok: false, reason: 'NO_ROUTE', detail: `${a.symbol} (${a.asset}): no pool can take this leg` };
+    if (best.amountOut < mins[i]) {
+      return { ok: false, reason: 'WAITING_PRICE', detail: `${a.symbol}: best quote ${best.amountOut} < minimum ${mins[i]} (ceiling ${a.maxPriceRaw} per whole token)` };
     }
-    if (!best) return { ok: false, reason: 'NO_ROUTE', detail: `${a.symbol} (${a.asset}): no signed fee tier quotes` };
-    if (best.out < mins[i]) {
-      return { ok: false, reason: 'WAITING_PRICE', detail: `${a.symbol}: best quote ${best.out} < ceiling minimum ${mins[i]} (ceiling ${a.maxPriceRaw} per whole token)` };
-    }
-    const floor = (best.out * BigInt(10_000 - slippageBps)) / BigInt(10_000);
-    fees.push(best.fee);
+    const floor = (best.amountOut * BigInt(10_000 - slippageBps)) / BigInt(10_000);
+    routes.push(best.routeData);
     floors.push(floor > mins[i] ? floor : mins[i]);
-    quotes.push(best.out);
+    quotes.push(best.amountOut);
   }
-  return { ok: true, fees, floors, quotes };
+  return { ok: true, routes, floors, quotes };
 }

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeAbiParameters, encodeFunctionData, hashTypedData, keccak256, parseEventLogs, toHex, zeroAddress, type Hex } from 'viem';
 import { DCA_TYPES } from './helpers/dca-types';
-import { assertNothingMoved, ceilingMinTs, clone, compositionHash, DAY, E18, legAmountsTs, REVOCATION_TYPES, rng, setup, snapshot, USDG, type Asset, type Auth } from './helpers/dca-fixture';
+import { assertNothingMoved, ceilingMinTs, clone, compositionHash, DAY, E18, legAmountsTs, REVOCATION_TYPES, rng, setup, v3Routes, snapshot, USDG, type Asset, type Auth } from './helpers/dca-fixture';
 
 // -----------------------------------------------------------------------------
 // LOCAL CONTRACT TESTS (Hardhat in-process EVM) for contracts/dca/BagDcaExecutor
@@ -104,7 +104,8 @@ describe('BagDcaExecutor — authorization, signatures, replay, revocation', () 
       (a) => (a.recipient = c.other.account.address),
       (a) => (a.schedule.amountPerRun = USDG(11)),
       (a) => (a.assets[1].maxPriceRaw = USDG(10_000)),
-      (a) => (a.route.allowedFees = [100, 500, 3000, 10000]),
+      (a) => (a.guard = { maxDeviationBps: 500, maxAgeSeconds: 60 }),
+      (a) => (a.assets[0].priceFeed = a.owner),
       (a) => (a.nonce = 2n),
     ];
     for (const t of tamper) {
@@ -194,7 +195,7 @@ describe('BagDcaExecutor — allowedCaller', () => {
     const sig = await c.sign(a);
     await c.at(a.schedule.startsAt + 1n);
     const asOther = await c.viem.getContractAt('BagDcaExecutor', c.executor.address, { client: { wallet: c.other } });
-    const r = { authorizationId: c.idOf(a), window: 0n, deadline: a.schedule.startsAt + 600n, fees: [3000, 3000], minOutFloors: [] };
+    const r = { authorizationId: c.idOf(a), window: 0n, deadline: a.schedule.startsAt + 600n, routes: v3Routes([3000, 3000]), minOutFloors: [] };
     const before = await snapshot(c, a);
     await assert.rejects(asOther.write.execute([a, r, sig]), /CallerNotAllowed/);
     await assertNothingMoved(c, a, before);
@@ -212,7 +213,7 @@ describe('BagDcaExecutor — allowedCaller', () => {
     const before = await snapshot(c, a);
     await assert.rejects(c.execute(a, sig), /CallerNotAllowed/); // the keeper
     const asOther = await c.viem.getContractAt('BagDcaExecutor', c.executor.address, { client: { wallet: c.other } });
-    await assert.rejects(asOther.write.execute([a, { authorizationId: c.idOf(a), window: 0n, deadline: a.schedule.startsAt + 600n, fees: [3000, 3000], minOutFloors: [] }, sig]), /CallerNotAllowed/);
+    await assert.rejects(asOther.write.execute([a, { authorizationId: c.idOf(a), window: 0n, deadline: a.schedule.startsAt + 600n, routes: v3Routes([3000, 3000]), minOutFloors: [] }, sig]), /CallerNotAllowed/);
     await assertNothingMoved(c, a, before);
   });
 
@@ -394,12 +395,12 @@ describe('BagDcaExecutor — price ceilings and minimums', () => {
     await assert.rejects(c.execute(a, sig, { floors: [1n] }), /BadRunParams/);
   });
 
-  it('fee tier must be one of the signed tiers; the pool must exist in the pinned factory', async () => {
+  it('the adapter takes only the standard fee tiers; the pool must exist in the pinned factory', async () => {
     const c = await setup();
     const a = c.auth;
     const sig = await c.sign(a);
     await c.at(a.schedule.startsAt + 1n);
-    await assert.rejects(c.execute(a, sig, { fees: [3000, 10000] }), /FeeNotAllowed/);
+    await assert.rejects(c.execute(a, sig, { fees: [3000, 2500] }), /UnsupportedFee/);
     await assert.rejects(c.execute(a, sig, { fees: [3000] }), /BadRunParams/);
     await c.v3.write.setPool([c.usdg.address, c.tsla.address, 500, zeroAddress]);
     await assert.rejects(c.execute(a, sig, { fees: [3000, 500] }), /PoolNotFound/);
@@ -451,7 +452,7 @@ describe('BagDcaExecutor — price ceilings and minimums', () => {
         left -= w;
       }
       weights.push(left);
-      const assets: Asset[] = weights.map((w, i) => ({ asset: `0x${(r.big(160) | 1n).toString(16).padStart(40, '0')}` as Hex, symbol: `S${i}`, weightBps: w, decimals: 18, maxPriceRaw: 1n }));
+      const assets: Asset[] = weights.map((w, i) => ({ asset: `0x${(r.big(160) | 1n).toString(16).padStart(40, '0')}` as Hex, symbol: `S${i}`, weightBps: w, decimals: 18, maxPriceRaw: 1n, priceFeed: zeroAddress }));
       const amount = k % 3 === 0 ? BigInt(r.int(0, 50)) : r.big(r.int(8, 200));
       const onChain = (await c.executor.read.legAmounts([amount, assets])) as bigint[];
       assert.deepEqual(onChain, legAmountsTs(amount, assets), `case ${k}`);
@@ -468,8 +469,8 @@ describe('BagDcaExecutor — price ceilings and minimums', () => {
       const price = k % 7 === 0 ? 1n : k % 11 === 0 ? MAX : r.big(r.int(1, 128)) + 1n;
       const amount = k % 13 === 0 ? 2n : r.big(r.int(2, 160)) + 2n;
       const assets: Asset[] = [
-        { asset: '0x0000000000000000000000000000000000000a01', symbol: 'A', weightBps: 5000, decimals: dec, maxPriceRaw: price },
-        { asset: '0x0000000000000000000000000000000000000a02', symbol: 'B', weightBps: 5000, decimals: 18, maxPriceRaw: 3n },
+        { asset: '0x0000000000000000000000000000000000000a01', symbol: 'A', weightBps: 5000, decimals: dec, maxPriceRaw: price, priceFeed: zeroAddress },
+        { asset: '0x0000000000000000000000000000000000000a02', symbol: 'B', weightBps: 5000, decimals: 18, maxPriceRaw: 3n, priceFeed: zeroAddress },
       ];
       const legs = legAmountsTs(amount, assets);
       const want = assets.map((a, i) => ceilingMinTs(legs[i], a));
@@ -543,7 +544,7 @@ describe('BagDcaExecutor — funding, custody and hostile tokens/venues', () => 
     await fot.write.mint([c.router.address, 10n ** 30n]);
     await c.router.write.setRate([fot.address, E18, USDG(200)]);
     await c.v3.write.setPool([c.usdg.address, fot.address, 3000, '0x0000000000000000000000000000000000003001']);
-    const assets: Asset[] = [{ asset: fot.address, symbol: 'FOT', weightBps: 10_000, decimals: 18, maxPriceRaw: USDG(1000) }];
+    const assets: Asset[] = [{ asset: fot.address, symbol: 'FOT', weightBps: 10_000, decimals: 18, maxPriceRaw: USDG(1000), priceFeed: zeroAddress }];
     const ref = keccak256(toHex('bag:fot'));
     const asCreator = await c.viem.getContractAt('BagFactory', c.bagFactory.address, { client: { wallet: c.creator } });
     await asCreator.write.createBag([ref, compositionHash('robinhood', assets), '', true]);
@@ -586,7 +587,7 @@ describe('BagDcaExecutor — funding, custody and hostile tokens/venues', () => 
     const c = await setup();
     const a = c.auth;
     const sig = await c.sign(a);
-    const r = { authorizationId: c.idOf(a), window: 0n, deadline: a.schedule.startsAt + 1000n, fees: [3000, 3000], minOutFloors: [] };
+    const r = { authorizationId: c.idOf(a), window: 0n, deadline: a.schedule.startsAt + 1000n, routes: v3Routes([3000, 3000]), minOutFloors: [] };
     await c.router.write.setReenter([c.executor.address, encodeFunctionData({ abi: c.executor.abi, functionName: 'execute', args: [a, r, sig] })]);
     await c.at(a.schedule.startsAt + 1n);
     const before = await snapshot(c, a);
@@ -630,7 +631,7 @@ describe('BagDcaExecutor — the executor does not trust the adapter', () => {
     b.route.swapRouter = c.other.account.address;
     await assert.rejects(c.execute(b, await c.sign(b)), /InvalidTerms/);
     const d = clone(c.auth);
-    d.route.allowedFees = [3000, 3000];
+    d.guard = { maxDeviationBps: 100, maxAgeSeconds: 60 }; // a guard without any feed
     await assert.rejects(c.execute(d, await c.sign(d)), /InvalidTerms/);
     const e = clone(c.auth);
     e.recipient = c.executor.address;

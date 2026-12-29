@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { keccak256, type Hex } from 'viem';
-import { createViemKeeperChain } from '../../lib/dca/keeper/chain';
+import { createViemKeeperChain, v3RouteFinder } from '../../lib/dca/keeper/chain';
 import { DcaKeeper, type KeeperAlert } from '../../lib/dca/keeper/keeper';
 import { MemoryKeeperStore } from '../../lib/dca/keeper/store';
 import { DAY, E18, setup, USDG } from './helpers/dca-fixture';
@@ -17,7 +17,7 @@ describe('DcaKeeper → BagDcaExecutor (local EVM)', () => {
   it('buys each window once, verifies every run, logs a window lost to the price ceiling, and stops at the budget', async () => {
     const c = await setup();
     const quoter = await c.viem.deployContract('DcaMockQuoterV2', [c.router.address, c.v3.address]);
-    const chain = createViemKeeperChain({ publicClient: c.publicClient as any, walletClient: c.keeper as any, quoter: quoter.address, v3Factory: c.v3.address });
+    const chain = createViemKeeperChain({ publicClient: c.publicClient as any, walletClient: c.keeper as any, routes: v3RouteFinder(c.publicClient as any, { quoter: quoter.address, v3Factory: c.v3.address }) });
     const alerts: KeeperAlert[] = [];
     const store = new MemoryKeeperStore();
     let wall = 1_000_000;

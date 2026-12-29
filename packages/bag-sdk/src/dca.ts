@@ -8,7 +8,7 @@ import type { BagDocument, Hex } from './types';
 import { validateBag } from './validate';
 
 // -----------------------------------------------------------------------------
-// Automated DCA v1 (contracts/dca/BagDcaExecutor.sol + UniswapV3ExactInAdapter).
+// Automated DCA v1 (contracts/dca/BagDcaExecutor.sol and its swap adapters).
 // Pure helpers and a read-only receipt verifier: the SDK never signs, sends or
 // stores anything.
 //
@@ -27,9 +27,12 @@ const ZERO = BigInt(0);
 const ONE = BigInt(1);
 
 export const DCA_DOMAIN = Object.freeze({ name: 'BagDcaExecutor', version: '1' });
-export const DCA_ALLOWED_FEE_TIERS = Object.freeze([100, 500, 3000, 10000] as const);
+/** Fee tiers UniswapV3ExactInAdapter accepts. */
+export const DCA_V3_FEE_TIERS = Object.freeze([100, 500, 3000, 10000] as const);
 export const DCA_MAX_ASSETS = 10;
 export const DCA_MAX_DECIMALS = 36;
+export const DCA_MAX_DEVIATION_BPS = 2_000;
+export const DCA_NO_FEED = '0x0000000000000000000000000000000000000000' as Hex;
 
 export const DCA_AUTHORIZATION_TYPES = {
   DcaAuthorization: [
@@ -41,6 +44,7 @@ export const DCA_AUTHORIZATION_TYPES = {
     { name: 'assets', type: 'AssetLimit[]' },
     { name: 'schedule', type: 'Schedule' },
     { name: 'route', type: 'Route' },
+    { name: 'guard', type: 'Guard' },
     { name: 'nonce', type: 'uint256' },
   ],
   AssetLimit: [
@@ -49,6 +53,7 @@ export const DCA_AUTHORIZATION_TYPES = {
     { name: 'weightBps', type: 'uint16' },
     { name: 'decimals', type: 'uint8' },
     { name: 'maxPriceRaw', type: 'uint256' },
+    { name: 'priceFeed', type: 'address' },
   ],
   BagRef: [
     { name: 'bagId', type: 'bytes32' },
@@ -58,10 +63,13 @@ export const DCA_AUTHORIZATION_TYPES = {
     { name: 'strategyId', type: 'bytes32' },
     { name: 'strategyVersion', type: 'uint32' },
   ],
+  Guard: [
+    { name: 'maxDeviationBps', type: 'uint16' },
+    { name: 'maxAgeSeconds', type: 'uint32' },
+  ],
   Route: [
     { name: 'adapter', type: 'address' },
     { name: 'swapRouter', type: 'address' },
-    { name: 'allowedFees', type: 'uint24[]' },
   ],
   Schedule: [
     { name: 'amountPerRun', type: 'uint256' },
@@ -83,11 +91,12 @@ export const DCA_REVOCATION_TYPES = {
 /** BagDcaExecutor ABI: what a keeper, wallet or verifier needs. contracts/test/BagDcaParity.test.ts checks it against the build. */
 export const DCA_EXECUTOR_ABI = parseAbi([
   'struct BagRef { bytes32 bagId; uint256 bagVersion; bytes32 compositionHash; bytes32 definitionHash; bytes32 strategyId; uint32 strategyVersion; }',
-  'struct AssetLimit { address asset; string symbol; uint16 weightBps; uint8 decimals; uint256 maxPriceRaw; }',
+  'struct AssetLimit { address asset; string symbol; uint16 weightBps; uint8 decimals; uint256 maxPriceRaw; address priceFeed; }',
   'struct Schedule { uint256 amountPerRun; uint256 totalBudget; uint32 maxRuns; uint64 startsAt; uint64 periodSeconds; uint64 expiresAt; }',
-  'struct Route { address adapter; address swapRouter; uint24[] allowedFees; }',
-  'struct DcaAuthorization { address owner; address recipient; address inputToken; address allowedCaller; BagRef bag; AssetLimit[] assets; Schedule schedule; Route route; uint256 nonce; }',
-  'struct RunParams { bytes32 authorizationId; uint64 window; uint64 deadline; uint24[] fees; uint256[] minOutFloors; }',
+  'struct Route { address adapter; address swapRouter; }',
+  'struct Guard { uint16 maxDeviationBps; uint32 maxAgeSeconds; }',
+  'struct DcaAuthorization { address owner; address recipient; address inputToken; address allowedCaller; BagRef bag; AssetLimit[] assets; Schedule schedule; Route route; Guard guard; uint256 nonce; }',
+  'struct RunParams { bytes32 authorizationId; uint64 window; uint64 deadline; bytes[] routes; uint256[] minOutFloors; }',
   'struct RunState { uint32 runs; uint256 spent; uint64 lastWindow; uint64 lastRunAt; bool revoked; }',
   'function execute(DcaAuthorization a, RunParams r, bytes ownerSignature) returns (uint256 executionIndex)',
   'function revoke(bytes32 authorizationId)',
@@ -103,6 +112,7 @@ export const DCA_EXECUTOR_ABI = parseAbi([
   'function compositionHashOf(AssetLimit[] assets) view returns (bytes32)',
   'function legAmounts(uint256 amount, AssetLimit[] assets) pure returns (uint256[])',
   'function ceilingMinimums(uint256 amount, AssetLimit[] assets) pure returns (uint256[])',
+  'function currentMinimums(DcaAuthorization a) view returns (uint256[])',
   'event AssetDelivered(address indexed owner, bytes32 indexed authorizationId, uint256 indexed executionIndex, address recipient, address token, uint256 balanceBefore, uint256 balanceAfter, uint256 minReceived)',
   'event PurchaseExecuted(address indexed owner, bytes32 indexed authorizationId, uint256 indexed executionIndex, uint256 window, address recipient, uint256 amountIn, uint256 assetCount)',
   'event AuthorizationRevoked(address indexed owner, bytes32 indexed authorizationId)',
@@ -125,7 +135,8 @@ export const DCA_EXECUTOR_ABI = parseAbi([
   'error Exhausted()',
   'error BudgetExceeded()',
   'error BadRunParams(uint256 code)',
-  'error FeeNotAllowed(uint256 leg, uint24 fee)',
+  'error BadPriceFeed(address feed)',
+  'error StalePriceFeed(address feed, uint256 updatedAt)',
   'error LegTooSmall(uint256 leg)',
   'error FundingMismatch(uint256 ownerDebit, uint256 received)',
   'error AdapterAllowanceLeft(uint256 leg, uint256 left)',
@@ -135,11 +146,12 @@ export const DCA_EXECUTOR_ABI = parseAbi([
   'error SafeERC20FailedOperation(address token)',
 ]);
 
-/** UniswapV3ExactInAdapter errors (they bubble up through `execute`). */
+/** Errors of UniswapV3ExactInAdapter and BagComposerDcaAdapter (they bubble up through `execute`). */
 export const DCA_ADAPTER_ABI = parseAbi([
   'function swapRouter() view returns (address)',
-  'function poolFactory() view returns (address)',
   'error InvalidSwap(uint256 code)',
+  'error HookNotAllowed(address hooks)',
+  'error IntermediateNotAllowed(address token)',
   'error UnsupportedFee(uint24 fee)',
   'error PoolNotFound(address tokenIn, address tokenOut, uint24 fee)',
   'error InputTransferMismatch(uint256 received, uint256 expected)',
@@ -157,18 +169,22 @@ export interface DcaAssetLimit {
   decimals: number;
   /** Most input-token raw units the owner pays for ONE whole token. A ceiling, not a fair price. */
   maxPriceRaw: bigint;
+  /** Chainlink token/USD feed that bounds each run a second time, or DCA_NO_FEED. */
+  priceFeed: Hex;
 }
 
 export interface DcaAuthorization {
   owner: Hex;
   recipient: Hex;
   inputToken: Hex;
-  /** The only address that may execute (the owner's keeper). Required; v1 has no "anyone may execute" mode. */
+  /** The only address besides the owner that may execute (the owner's keeper). Required; v1 has no "anyone may execute" mode. */
   allowedCaller: Hex;
   bag: { bagId: Hex; bagVersion: bigint; compositionHash: Hex; definitionHash: Hex; strategyId: Hex; strategyVersion: number };
   assets: DcaAssetLimit[];
   schedule: { amountPerRun: bigint; totalBudget: bigint; maxRuns: number; startsAt: bigint; periodSeconds: bigint; expiresAt: bigint };
-  route: { adapter: Hex; swapRouter: Hex; allowedFees: number[] };
+  route: { adapter: Hex; swapRouter: Hex };
+  /** Against each asset's feed: the most a run may deliver below the feed's value, and the oldest answer accepted. Zeros without feeds. */
+  guard: { maxDeviationBps: number; maxAgeSeconds: number };
   nonce: bigint;
 }
 
@@ -312,10 +328,11 @@ export function checkDcaTerms(auth: DcaAuthorization, deployment?: { adapter?: s
     weights += a.weightBps;
   }
   if (weights !== 10_000) p.push('weights must sum to 10000');
-  const fees = auth.route.allowedFees;
-  if (fees.length === 0 || fees.length > 4 || new Set(fees).size !== fees.length || fees.some((f) => !(DCA_ALLOWED_FEE_TIERS as readonly number[]).includes(f))) {
-    p.push('allowedFees must be a non-empty, duplicate-free subset of 100/500/3000/10000');
-  }
+  const { maxDeviationBps: dev, maxAgeSeconds: age } = auth.guard;
+  if (auth.assets.some((a) => !eq(a.priceFeed, DCA_NO_FEED))) {
+    if (!Number.isInteger(dev) || dev < 1 || dev > DCA_MAX_DEVIATION_BPS) p.push(`guard.maxDeviationBps must be 1–${DCA_MAX_DEVIATION_BPS} when an asset has a price feed`);
+    if (!Number.isInteger(age) || age < 1 || age > 0xffffffff) p.push('guard.maxAgeSeconds must be positive when an asset has a price feed');
+  } else if (dev !== 0 || age !== 0) p.push('guard must be zero when no asset has a price feed');
   if (deployment?.adapter && !eq(deployment.adapter, auth.route.adapter)) p.push('route.adapter is not the executor adapter');
   if (deployment?.swapRouter && !eq(deployment.swapRouter, auth.route.swapRouter)) p.push('route.swapRouter is not the adapter router');
   if (eq(auth.bag.definitionHash, ZERO32) || eq(auth.bag.compositionHash, ZERO32)) p.push('BAG hashes must be set');
@@ -366,7 +383,9 @@ export interface DcaTermsInput {
   expiresAt?: bigint;
   /** Per asset (any address case): the ceiling for one whole token, input-token raw units. */
   maxPriceRaw: Record<string, bigint>;
-  route: { adapter: string; swapRouter: string; allowedFees?: readonly number[] };
+  route: { adapter: string; swapRouter: string };
+  /** Token/USD Chainlink feeds by asset (any address case). Only for a USD stablecoin input, which is counted as 1 USD. */
+  priceFeeds?: { feeds: Record<string, string>; maxDeviationBps: number; maxAgeSeconds: number };
   nonce: bigint;
 }
 
@@ -407,8 +426,9 @@ export function buildDcaAuthorization(input: DcaTermsInput): DcaAuthorization {
   const assets: DcaAssetLimit[] = registered.map((a) => {
     const limit = Object.entries(input.maxPriceRaw).find(([k]) => k.toLowerCase() === a.asset)?.[1];
     if (typeof limit !== 'bigint' || limit <= ZERO) fail(`a positive maxPriceRaw is required for ${a.asset}.`);
+    const feed = Object.entries(input.priceFeeds?.feeds ?? {}).find(([k]) => k.toLowerCase() === a.asset)?.[1];
     if (isNativeToken(a.asset)) fail('native-token basket assets are not supported.');
-    return { asset: a.asset, symbol: a.symbol, weightBps: a.weightBps, decimals: a.decimals, maxPriceRaw: limit as bigint };
+    return { asset: a.asset, symbol: a.symbol, weightBps: a.weightBps, decimals: a.decimals, maxPriceRaw: limit as bigint, priceFeed: feed ? addr(feed, `price feed of ${a.asset}`) : DCA_NO_FEED };
   });
   const compositionHash = bytes32(input.registry.compositionHash, 'registry.compositionHash');
   if (dcaCompositionHash(bag.definition.chain, assets) !== compositionHash) fail('the bag.json assets do not reproduce registry.compositionHash: this document is not the registered content of that Bag version.');
@@ -428,7 +448,8 @@ export function buildDcaAuthorization(input: DcaTermsInput): DcaAuthorization {
     },
     assets,
     schedule: { amountPerRun: input.amountPerRunRaw, totalBudget: input.totalBudgetRaw, maxRuns: input.runs, startsAt: input.startsAt, periodSeconds: input.periodSeconds, expiresAt },
-    route: { adapter: addr(input.route.adapter, 'route.adapter'), swapRouter: addr(input.route.swapRouter, 'route.swapRouter'), allowedFees: [...(input.route.allowedFees ?? DCA_ALLOWED_FEE_TIERS)] },
+    route: { adapter: addr(input.route.adapter, 'route.adapter'), swapRouter: addr(input.route.swapRouter, 'route.swapRouter') },
+    guard: assets.some((a) => a.priceFeed !== DCA_NO_FEED) ? { maxDeviationBps: input.priceFeeds!.maxDeviationBps, maxAgeSeconds: input.priceFeeds!.maxAgeSeconds } : { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce: input.nonce,
   };
   const problems = checkDcaTerms(auth);
@@ -440,8 +461,8 @@ export function buildDcaAuthorization(input: DcaTermsInput): DcaAuthorization {
 export interface DcaSummary {
   owner: Hex;
   recipient: Hex;
-  /** The only address that may execute: the keeper, which chooses timing and fee tier within the ceilings. */
-  caller: { kind: 'ONLY'; address: Hex; trust: 'KEEPER_CAN_EXECUTE_UP_TO_CEILING' };
+  /** Who may execute: this keeper, which chooses timing and pools within the limits, and the owner. */
+  caller: { kind: 'KEEPER_OR_OWNER'; address: Hex; trust: 'KEEPER_CAN_EXECUTE_UP_TO_CEILING' };
   /** The ERC-20 approval the owner gives: exactly the total budget; funds stay in the wallet until each run. */
   approval: { token: Hex; spender: 'EXECUTOR'; amountRaw: bigint };
   perRunRaw: bigint;
@@ -450,11 +471,12 @@ export interface DcaSummary {
   startsAt: bigint;
   periodSeconds: bigint;
   expiresAt: bigint;
-  assets: { asset: Hex; symbol: string; weightBps: number; legInputRaw: bigint; maxPriceRaw: bigint; minimumOutRaw: bigint }[];
+  assets: { asset: Hex; symbol: string; weightBps: number; legInputRaw: bigint; maxPriceRaw: bigint; minimumOutRaw: bigint; priceFeed: Hex | null }[];
+  guard: DcaAuthorization['guard'];
   route: DcaAuthorization['route'];
   bag: DcaAuthorization['bag'];
   priceLimit: { kind: 'CEILING_PER_ASSET'; isFairPrice: false; keeperMayExecuteUpToCeiling: true; wholeRunSkippedIfAnyAssetAbove: true; catchUp: false };
-  dependencies: { composer: 'NOT_USED'; keeperTransactionEachRun: true; keeperCanExceedSignedLimits: false; keeperCanStopOrDelay: true; venue: 'UNISWAP_V3_SWAPROUTER02' };
+  dependencies: { keeperTransactionEachRun: true; keeperCanExceedSignedLimits: false; keeperCanStopOrDelay: true; ownerCanRunWithoutKeeper: true };
 }
 
 export function summarizeDcaAuthorization(auth: DcaAuthorization): DcaSummary {
@@ -464,7 +486,7 @@ export function summarizeDcaAuthorization(auth: DcaAuthorization): DcaSummary {
   return {
     owner: auth.owner,
     recipient: auth.recipient,
-    caller: { kind: 'ONLY', address: auth.allowedCaller, trust: 'KEEPER_CAN_EXECUTE_UP_TO_CEILING' },
+    caller: { kind: 'KEEPER_OR_OWNER', address: auth.allowedCaller, trust: 'KEEPER_CAN_EXECUTE_UP_TO_CEILING' },
     approval: { token: auth.inputToken, spender: 'EXECUTOR', amountRaw: s.totalBudget },
     perRunRaw: s.amountPerRun,
     runs: s.maxRuns,
@@ -472,11 +494,12 @@ export function summarizeDcaAuthorization(auth: DcaAuthorization): DcaSummary {
     startsAt: s.startsAt,
     periodSeconds: s.periodSeconds,
     expiresAt: s.expiresAt,
-    assets: auth.assets.map((a, i) => ({ asset: a.asset, symbol: a.symbol, weightBps: a.weightBps, legInputRaw: legs[i], maxPriceRaw: a.maxPriceRaw, minimumOutRaw: mins[i] })),
+    assets: auth.assets.map((a, i) => ({ asset: a.asset, symbol: a.symbol, weightBps: a.weightBps, legInputRaw: legs[i], maxPriceRaw: a.maxPriceRaw, minimumOutRaw: mins[i], priceFeed: a.priceFeed === DCA_NO_FEED ? null : a.priceFeed })),
+    guard: auth.guard,
     route: auth.route,
     bag: auth.bag,
     priceLimit: { kind: 'CEILING_PER_ASSET', isFairPrice: false, keeperMayExecuteUpToCeiling: true, wholeRunSkippedIfAnyAssetAbove: true, catchUp: false },
-    dependencies: { composer: 'NOT_USED', keeperTransactionEachRun: true, keeperCanExceedSignedLimits: false, keeperCanStopOrDelay: true, venue: 'UNISWAP_V3_SWAPROUTER02' },
+    dependencies: { keeperTransactionEachRun: true, keeperCanExceedSignedLimits: false, keeperCanStopOrDelay: true, ownerCanRunWithoutKeeper: true },
   };
 }
 

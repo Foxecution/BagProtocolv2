@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getAddress, hashTypedData, keccak256, parseAbi, parseEventLogs, stringToHex, toHex, zeroHash, type Hex } from 'viem';
+import { getAddress, hashTypedData, keccak256, parseAbi, parseEventLogs, stringToHex, toHex, zeroAddress, zeroHash, type Hex } from 'viem';
+import { v3Routes } from '../helpers/dca-fixture';
 import { DCA_TYPES } from '../helpers/dca-types';
 import { verifyDcaReceipt, type DcaReceiptClient } from '../../../packages/bag-sdk/src/dca';
 import { A, bestQuote, connectPinnedFork, ERC20, errorName, evidence, fundUsdg, SKIP, stepLogger } from './fork-harness';
@@ -49,8 +50,8 @@ describe('BagDcaExecutor on a Robinhood Chain fork (synthetic BAG, real tokens a
     step('4. synthetic BAG NVDA/TSLA 50/50; ceilings = quote + 3 % (a test choice, not a fair price)');
     const price = (out: bigint) => (leg * 10n ** 18n) / out;
     const assets = [
-      { asset: A.NVDA.toLowerCase() as Hex, symbol: 'NVDA', weightBps: 5000, decimals: 18, maxPriceRaw: (price(best.nvda.out) * 103n) / 100n },
-      { asset: A.TSLA.toLowerCase() as Hex, symbol: 'TSLA', weightBps: 5000, decimals: 18, maxPriceRaw: (price(best.tsla.out) * 103n) / 100n },
+      { asset: A.NVDA.toLowerCase() as Hex, symbol: 'NVDA', weightBps: 5000, decimals: 18, maxPriceRaw: (price(best.nvda.out) * 103n) / 100n, priceFeed: zeroAddress },
+      { asset: A.TSLA.toLowerCase() as Hex, symbol: 'TSLA', weightBps: 5000, decimals: 18, maxPriceRaw: (price(best.tsla.out) * 103n) / 100n, priceFeed: zeroAddress },
     ];
     const comp = keccak256(stringToHex(assets.map((x) => `robinhood:${x.asset}:${x.symbol}:${x.decimals}:${x.weightBps}`).join('|')));
     const ref = keccak256(toHex('bag:dca-fork:synthetic'));
@@ -67,7 +68,7 @@ describe('BagDcaExecutor on a Robinhood Chain fork (synthetic BAG, real tokens a
       bag: { bagId, bagVersion: 1n, compositionHash: comp, definitionHash: keccak256(toHex('fork-definition')), strategyId: zeroHash, strategyVersion: 0 },
       assets,
       schedule: { amountPerRun: 2n * leg, totalBudget: 6n * leg, maxRuns: 3, startsAt: t0 - 10n, periodSeconds: 86_400n, expiresAt: t0 - 10n + 3n * 86_400n },
-      route: { adapter: adapter.address, swapRouter: A.SWAP_ROUTER02, allowedFees: [...new Set([best.nvda.fee, best.tsla.fee])] },
+      route: { adapter: adapter.address, swapRouter: A.SWAP_ROUTER02 }, guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
       nonce: 1n,
     };
     const domain = { name: 'BagDcaExecutor', version: '1', chainId: await pc.getChainId(), verifyingContract: executor.address } as const;
@@ -77,7 +78,7 @@ describe('BagDcaExecutor on a Robinhood Chain fork (synthetic BAG, real tokens a
     const fees = [best.nvda.fee, best.tsla.fee];
     const run = async (a: typeof auth, s: Hex, i: Hex, window: bigint) => {
       const t = (await pc.getBlock()).timestamp;
-      const hash = await executor.write.execute([a, { authorizationId: i, window, deadline: t + 600n, fees, minOutFloors: [] }, s], { account: keeper.account });
+      const hash = await executor.write.execute([a, { authorizationId: i, window, deadline: t + 600n, routes: v3Routes(fees), minOutFloors: [] }, s], { account: keeper.account });
       return pc.waitForTransactionReceipt({ hash });
     };
     const runEvidence = async (r: Awaited<ReturnType<typeof run>>, index: bigint) => {

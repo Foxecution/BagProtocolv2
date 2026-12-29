@@ -33,6 +33,8 @@ export default defineConfig({
     overrides: {
       'contracts/dca/BagDcaExecutor.sol': { version: '0.8.24', path: SOLC_PATH, settings: { optimizer: { enabled: true, runs: 200 } } },
       'contracts/dca/UniswapV3ExactInAdapter.sol': { version: '0.8.24', path: SOLC_PATH, settings: { optimizer: { enabled: true, runs: 200 } } },
+      'contracts/dca/BagComposerDcaAdapter.sol': { version: '0.8.24', path: SOLC_PATH, settings: { optimizer: { enabled: true, runs: 200 } } },
+      'contracts/rebalance/BagRebalanceExecutor.sol': { version: '0.8.24', path: SOLC_PATH, settings: { optimizer: { enabled: true, runs: 200 } } },
     },
   },
   paths: {

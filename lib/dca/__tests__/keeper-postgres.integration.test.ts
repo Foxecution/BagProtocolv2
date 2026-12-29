@@ -99,14 +99,14 @@ describe('PostgresKeeperStore', () => {
     const claimed = (await store.claimDue('N', 0, 60_000, 100)).filter((x) => jobs.some((j) => j.id === x.id));
     expect(claimed).toHaveLength(12);
     const nonces = await Promise.all(
-      claimed.map((j) => store.writeAhead({ ...j, pending: { window: B(0), from: KEEPER, nonce: -1, hash: null, preparedAt: 0, run: { window: B(0), deadline: B(0), fees: [], minOutFloors: [] } } }, 'N', 0, 5)),
+      claimed.map((j) => store.writeAhead({ ...j, pending: { window: B(0), from: KEEPER, nonce: -1, hash: null, preparedAt: 0, run: { window: B(0), deadline: B(0), routes: [], minOutFloors: [] } } }, 'N', 0, 5)),
     );
     expect([...nonces].sort((a, b) => a! - b!)).toEqual([5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
     // a write-ahead without the lease stores nothing
     expect(await store.writeAhead({ ...claimed[0], pending: { ...((await store.get(claimed[0].id))!.pending!) } }, 'other', 0, 0)).toBeNull();
     // clearing every record frees the nonces
     for (const j of claimed) await store.save({ ...(await store.get(j.id))!, pending: null }, 'N', 0);
-    const again = await store.writeAhead({ ...claimed[0], pending: { window: B(0), from: KEEPER, nonce: -1, hash: null, preparedAt: 0, run: { window: B(0), deadline: B(0), fees: [], minOutFloors: [] } } }, 'N', 0, 3);
+    const again = await store.writeAhead({ ...claimed[0], pending: { window: B(0), from: KEEPER, nonce: -1, hash: null, preparedAt: 0, run: { window: B(0), deadline: B(0), routes: [], minOutFloors: [] } } }, 'N', 0, 3);
     expect(again).toBe(3);
     for (const j of claimed) await store.release(j.id, 'N');
   });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { network } from 'hardhat';
-import { hashTypedData, keccak256, stringToHex, toHex, zeroAddress, zeroHash, type Hex } from 'viem';
+import { encodeAbiParameters, hashTypedData, keccak256, stringToHex, toHex, zeroAddress, zeroHash, type Hex } from 'viem';
 import { splitByWeight } from '../../../packages/bag-sdk/src/split';
 import { DCA_TYPES } from './dca-types';
 
@@ -14,15 +14,19 @@ export const E18 = 10n ** 18n;
 
 export const REVOCATION_TYPES = { Revocation: [{ name: 'owner', type: 'address' }, { name: 'authorizationId', type: 'bytes32' }] } as const;
 
-export type Asset = { asset: Hex; symbol: string; weightBps: number; decimals: number; maxPriceRaw: bigint };
+export type Asset = { asset: Hex; symbol: string; weightBps: number; decimals: number; maxPriceRaw: bigint; priceFeed: Hex };
 export type Auth = {
   owner: Hex; recipient: Hex; inputToken: Hex; allowedCaller: Hex;
   bag: { bagId: Hex; bagVersion: bigint; compositionHash: Hex; definitionHash: Hex; strategyId: Hex; strategyVersion: number };
   assets: Asset[];
   schedule: { amountPerRun: bigint; totalBudget: bigint; maxRuns: number; startsAt: bigint; periodSeconds: bigint; expiresAt: bigint };
-  route: { adapter: Hex; swapRouter: Hex; allowedFees: number[] };
+  route: { adapter: Hex; swapRouter: Hex };
+  guard: { maxDeviationBps: number; maxAgeSeconds: number };
   nonce: bigint;
 };
+
+/** UniswapV3ExactInAdapter routes: one fee tier per leg. */
+export const v3Routes = (fees: readonly number[]): Hex[] => fees.map((f) => encodeAbiParameters([{ type: 'uint256' }], [BigInt(f)]));
 
 export const compositionString = (chain: string, assets: readonly Pick<Asset, 'asset' | 'symbol' | 'decimals' | 'weightBps'>[]) =>
   assets.map((a) => `${chain}:${a.asset.toLowerCase()}:${a.symbol}:${a.decimals}:${a.weightBps}`).join('|');
@@ -88,8 +92,8 @@ export async function setup(opts: { strategy?: boolean; adapter?: 'real' | 'misb
 
   // The BAG: registered composition rows sorted by symbol (NVDA, TSLA), 50/50.
   const assets: Asset[] = [
-    { asset: nvda.address, symbol: 'NVDA', weightBps: 5000, decimals: 18, maxPriceRaw: USDG(210) },
-    { asset: tsla.address, symbol: 'TSLA', weightBps: 5000, decimals: 18, maxPriceRaw: USDG(420) },
+    { asset: nvda.address, symbol: 'NVDA', weightBps: 5000, decimals: 18, maxPriceRaw: USDG(210), priceFeed: zeroAddress },
+    { asset: tsla.address, symbol: 'TSLA', weightBps: 5000, decimals: 18, maxPriceRaw: USDG(420), priceFeed: zeroAddress },
   ];
   const ref = keccak256(toHex('bag:dca-test'));
   const comp = compositionHash('robinhood', assets);
@@ -113,7 +117,8 @@ export async function setup(opts: { strategy?: boolean; adapter?: 'real' | 'misb
     bag: { bagId, bagVersion: 1n, compositionHash: comp, definitionHash, strategyId, strategyVersion: opts.strategy ? 1 : 0 },
     assets,
     schedule: { amountPerRun: USDG(10), totalBudget: USDG(50), maxRuns: 5, startsAt, periodSeconds: DAY, expiresAt: startsAt + 5n * DAY },
-    route: { adapter: adapter.address, swapRouter: router.address, allowedFees: [500, 3000] },
+    route: { adapter: adapter.address, swapRouter: router.address },
+    guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce: 1n,
   };
   const chainId = await publicClient.getChainId();
@@ -132,12 +137,12 @@ export async function setup(opts: { strategy?: boolean; adapter?: 'real' | 'misb
     await testClient.setNextBlockTimestamp({ timestamp: t });
     lastTs = t;
   };
-  const execute = async (a: Auth, sig: Hex, o: { window?: bigint; deadline?: bigint; fees?: number[]; floors?: bigint[]; id?: Hex } = {}) => {
+  const execute = async (a: Auth, sig: Hex, o: { window?: bigint; deadline?: bigint; fees?: number[]; routes?: Hex[]; floors?: bigint[]; id?: Hex } = {}) => {
     const r = {
       authorizationId: o.id ?? idOf(a),
       window: o.window ?? windowAt(a, lastTs),
       deadline: o.deadline ?? lastTs + 600n,
-      fees: o.fees ?? a.assets.map(() => 3000),
+      routes: o.routes ?? v3Routes(o.fees ?? a.assets.map(() => 3000)),
       minOutFloors: o.floors ?? [],
     };
     const hash = await executor.write.execute([a, r, sig], { account: keeper.account });

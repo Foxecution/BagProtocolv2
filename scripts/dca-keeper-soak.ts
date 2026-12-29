@@ -23,8 +23,8 @@ import {
   createPublicClient, createWalletClient, custom, http, HttpRequestError, keccak256, parseAbi, stringToHex, toHex, zeroHash,
   type Hex, type PublicClient, type WalletClient,
 } from 'viem';
-import { DCA_AUTHORIZATION_TYPES, DCA_EXECUTOR_ABI, dcaAuthorizationId, type DcaAuthorization } from '../packages/bag-sdk/src/dca';
-import { createViemKeeperChain } from '../lib/dca/keeper/chain';
+import { DCA_AUTHORIZATION_TYPES, DCA_EXECUTOR_ABI, DCA_NO_FEED, dcaAuthorizationId, type DcaAuthorization } from '../packages/bag-sdk/src/dca';
+import { createViemKeeperChain, v3RouteFinder } from '../lib/dca/keeper/chain';
 import { DcaKeeper, type KeeperAlert } from '../lib/dca/keeper/keeper';
 import { PostgresKeeperStore } from '../lib/dca/keeper/postgres-store';
 import { MemoryKeeperStore, type KeeperStore } from '../lib/dca/keeper/store';
@@ -180,9 +180,9 @@ async function main() {
   const mkAuth = (owner: Hex, nonce: bigint, ceilingFactor = 1n, ceilingDiv = 1n): DcaAuthorization => ({
     owner, recipient: recipientAddr, inputToken: usdg, allowedCaller: keeperAddr,
     bag: { bagId, bagVersion: 1n, compositionHash: comp, definitionHash: keccak256(toHex('soak-definition')), strategyId: zeroHash, strategyVersion: 0 },
-    assets: assetsBase.map((a, i) => ({ ...a, maxPriceRaw: (ceilings[i] * ceilingFactor) / ceilingDiv })),
+    assets: assetsBase.map((a, i) => ({ ...a, maxPriceRaw: (ceilings[i] * ceilingFactor) / ceilingDiv, priceFeed: DCA_NO_FEED })),
     schedule: { amountPerRun: 10_000_000n, totalBudget: 10_000_000n * 40n, maxRuns: 40, startsAt, periodSeconds: PERIOD, expiresAt: startsAt + 40n * PERIOD },
-    route: { adapter, swapRouter: router, allowedFees: [...new Set(fees)].sort((x, y) => x - y) },
+    route: { adapter, swapRouter: router }, guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce,
   });
   const sign = async (a: DcaAuthorization) =>
@@ -210,7 +210,7 @@ async function main() {
     await mkPool().query('truncate dca_keeper.events, dca_keeper.jobs, dca_keeper.accounts');
   }
   const chainClient = createPublicClient({ transport: faultyTransport });
-  const keeperChain = createViemKeeperChain({ publicClient: chainClient as any, walletClient: wallet(keeperAddr) as any, quoter, v3Factory: v3 });
+  const keeperChain = createViemKeeperChain({ publicClient: chainClient as any, walletClient: wallet(keeperAddr) as any, routes: v3RouteFinder(chainClient as any, { quoter, v3Factory: v3 }) });
   const tokens = [tsla, nvda];
   const mkKeeper = (holder: string, store: KeeperStore = MEMORY ? memoryStore : new PostgresKeeperStore(mkPool())) => ({
     holder, store,
@@ -287,7 +287,7 @@ async function main() {
   const sigA = (await job(ids.A)).ownerSignature;
   let direct = 'no revert';
   try {
-    await pc.simulateContract({ address: executor, abi: DCA_EXECUTOR_ABI, functionName: 'execute', account: keeperAddr, args: [authA as any, { authorizationId: ids.A, window: 1n, deadline: (await latest()).timestamp + 600n, fees, minOutFloors: [] }, sigA] });
+    await pc.simulateContract({ address: executor, abi: DCA_EXECUTOR_ABI, functionName: 'execute', account: keeperAddr, args: [authA as any, { authorizationId: ids.A, window: 1n, deadline: (await latest()).timestamp + 600n, routes: v3Routes(fees), minOutFloors: [] }, sigA] });
   } catch (e) {
     direct = String((e as any)?.cause?.data?.errorName ?? (e as Error).message.split('\n')[0]);
   }

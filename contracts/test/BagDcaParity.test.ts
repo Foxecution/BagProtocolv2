@@ -15,7 +15,7 @@ import {
   type DcaReceiptClient,
 } from '../../packages/bag-sdk/src/dca';
 import { DCA_TYPES } from './helpers/dca-types';
-import { clone, DAY, rng, setup, USDG, type Asset } from './helpers/dca-fixture';
+import { clone, DAY, rng, setup, v3Routes, USDG, type Asset } from './helpers/dca-fixture';
 
 // -----------------------------------------------------------------------------
 // LOCAL (Hardhat EVM) parity between contracts/dca/BagDcaExecutor.sol and
@@ -64,13 +64,14 @@ describe('BagDcaExecutor ↔ SDK parity', () => {
         weightBps: w,
         decimals: r.int(0, 36),
         maxPriceRaw: r.big(r.int(1, 200)) + 1n,
+        priceFeed: `0x${r.big(160).toString(16).padStart(40, '0')}` as Hex,
       }));
       const a: DcaAuthorization = {
         ...clone(c.auth),
         assets,
         nonce: r.big(256),
         schedule: { amountPerRun: r.big(r.int(4, 120)) + 1n, totalBudget: 0n, maxRuns: r.int(1, 1000), startsAt: BigInt(r.int(1, 2 ** 31)), periodSeconds: BigInt(r.int(1, 10 ** 7)), expiresAt: 0n },
-        route: { ...c.auth.route, allowedFees: [[100], [500, 3000], [100, 500, 3000, 10000]][k % 3] },
+        guard: k % 2 ? { maxDeviationBps: 1 + k, maxAgeSeconds: 3600 } : c.auth.guard,
       };
       a.schedule.totalBudget = a.schedule.amountPerRun * BigInt(a.schedule.maxRuns);
       a.schedule.expiresAt = a.schedule.startsAt + a.schedule.periodSeconds * BigInt(a.schedule.maxRuns);
@@ -129,7 +130,7 @@ describe('BagDcaExecutor ↔ SDK parity', () => {
     await c.router.write.setRate([c.tsla.address, 10n ** 18n, USDG(1000)]);
     await c.at(a.schedule.startsAt + DAY * 3n + 7n);
     // Hardhat mines a reverted transaction and then throws; the receipt is read from the latest block.
-    await assert.rejects(c.executor.write.execute([a, { authorizationId: c.idOf(a), window: 3n, deadline: a.schedule.startsAt + DAY * 4n, fees: [3000, 3000], minOutFloors: [] }, signature], { account: c.keeper.account, gas: 3_000_000n }));
+    await assert.rejects(c.executor.write.execute([a, { authorizationId: c.idOf(a), window: 3n, deadline: a.schedule.startsAt + DAY * 4n, routes: v3Routes([3000, 3000]), minOutFloors: [] }, signature], { account: c.keeper.account, gas: 3_000_000n }));
     const latest = await c.publicClient.getBlock({ blockTag: 'latest' });
     const hash = latest.transactions[0] as Hex;
     assert.equal((await c.publicClient.getTransactionReceipt({ hash })).status, 'reverted');

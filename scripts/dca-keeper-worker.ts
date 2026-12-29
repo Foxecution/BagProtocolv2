@@ -25,7 +25,7 @@ import { hostname } from 'node:os';
 import { Pool } from 'pg';
 import { createPublicClient, createWalletClient, http, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { createViemKeeperChain } from '../lib/dca/keeper/chain';
+import { createViemKeeperChain, v3RouteFinder } from '../lib/dca/keeper/chain';
 import { DcaKeeper, type KeeperMode } from '../lib/dca/keeper/keeper';
 import { PostgresKeeperStore } from '../lib/dca/keeper/postgres-store';
 import { consoleAlertSink, KeeperWorker, webhookAlertSink, type AlertSink } from '../lib/dca/keeper/worker';
@@ -83,8 +83,10 @@ async function main() {
     const chain = createViemKeeperChain({
       publicClient: publicClient as any,
       walletClient: walletClient as any,
-      quoter: (env('DCA_QUOTER', false) ?? UNISWAP_QUOTER_V2_ADDRESS) as Hex,
-      v3Factory: (env('DCA_V3_FACTORY', false) ?? UNISWAP_V3_FACTORY_ADDRESS) as Hex,
+      routes: v3RouteFinder(publicClient as any, {
+        quoter: (env('DCA_QUOTER', false) ?? UNISWAP_QUOTER_V2_ADDRESS) as Hex,
+        v3Factory: (env('DCA_V3_FACTORY', false) ?? UNISWAP_V3_FACTORY_ADDRESS) as Hex,
+      }),
       logChunk: BigInt(env('DCA_LOG_CHUNK', false) ?? '10000'),
     });
     const sinks: AlertSink[] = [consoleAlertSink];

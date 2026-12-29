@@ -24,7 +24,4 @@ interface IDcaSwapAdapter {
 
     /// @notice The venue contract the adapter calls (pinned, immutable).
     function swapRouter() external view returns (address);
-
-    /// @notice The pool factory the adapter checks pools against (pinned, immutable).
-    function poolFactory() external view returns (address);
 }

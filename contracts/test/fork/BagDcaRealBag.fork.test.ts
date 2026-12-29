@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { getAddress, hashTypedData, keccak256, parseAbi, parseEventLogs, toHex, zeroHash, type Hex } from 'viem';
+import { getAddress, hashTypedData, keccak256, parseAbi, parseEventLogs, toHex, zeroAddress, zeroHash, type Hex } from 'viem';
+import { v3Routes } from '../helpers/dca-fixture';
 import { DCA_TYPES } from '../helpers/dca-types';
 import { DCA_ADAPTER_ABI, DCA_EXECUTOR_ABI, dcaCompositionHash, dcaRegisteredAssets, verifyDcaReceipt, type DcaReceiptClient } from '../../../packages/bag-sdk/src/dca';
 import type { BagDocument } from '../../../packages/bag-sdk/src/types';
@@ -41,7 +42,7 @@ const REGISTRY_ABI = parseAbi([
 const ROUTER_FACTORY_ABI = parseAbi(['function bagFactory() view returns (address)']);
 const ERRORS = [...DCA_EXECUTOR_ABI, ...DCA_ADAPTER_ABI];
 /**
- * Registry passage is proven POSITIVELY, not by the absence of a registry error: a simulation with an empty `fees`
+ * Registry passage is proven POSITIVELY, not by the absence of a registry error: a simulation with an empty `routes`
  * array is refused `BadRunParams(1)` by `_runMinimums`, which the executor reaches only after the signature, the
  * terms, `_checkRegistry` (BagFactory, Bag version and composition, StrategyRegistry.matches) and `_reserve` passed.
  */
@@ -159,7 +160,7 @@ describe('BagDcaExecutor on a Robinhood Chain fork (REAL BagFactory, BAGs and St
         if (q) fees.add(q.fee);
         // ceiling = quote + 3 % where a pool quotes; otherwise a placeholder (that leg has no v3 route anyway)
         const maxPriceRaw = q && q.out > 0n ? ((legIn * 10n ** BigInt(a.decimals)) / q.out) * 103n / 100n + 1n : 10n ** 30n;
-        assets.push({ asset: a.asset, symbol: a.symbol, weightBps: a.weightBps, decimals: a.decimals, maxPriceRaw, fee: q?.fee ?? 3000 });
+        assets.push({ asset: a.asset, symbol: a.symbol, weightBps: a.weightBps, decimals: a.decimals, maxPriceRaw, priceFeed: zeroAddress, fee: q?.fee ?? 3000 });
       }
       const s = over.strategy === undefined ? b.strategy : over.strategy;
       return {
@@ -169,7 +170,7 @@ describe('BagDcaExecutor on a Robinhood Chain fork (REAL BagFactory, BAGs and St
           bag: { bagId: b.bagId, bagVersion: b.version, compositionHash: b.compositionHash, definitionHash: s?.definitionHash ?? keccak256(toHex(`definition:${b.uuid}`)), strategyId: s?.id ?? zeroHash, strategyVersion: s?.version ?? 0 },
           assets: assets.map(({ fee: _f, ...a }) => a),
           schedule: { amountPerRun: perRun, totalBudget: perRun * 3n, maxRuns: 3, startsAt: t0 - 10n, periodSeconds: 86_400n, expiresAt: t0 + 3n * 86_400n },
-          route: { adapter: adapter.address, swapRouter: A.SWAP_ROUTER02, allowedFees: [100, 500, 3000, 10000] },
+          route: { adapter: adapter.address, swapRouter: A.SWAP_ROUTER02 }, guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
           nonce: over.nonce ?? 1n,
         },
       };
@@ -180,7 +181,7 @@ describe('BagDcaExecutor on a Robinhood Chain fork (REAL BagFactory, BAGs and St
       const sig = await owner.signTypedData({ account: owner.account, domain, types: DCA_TYPES, primaryType: 'DcaAuthorization', message: a });
       const id = hashTypedData({ domain, types: DCA_TYPES, primaryType: 'DcaAuthorization', message: a });
       const t = (await pc.getBlock()).timestamp;
-      const args = [a, { authorizationId: id, window: 0n, deadline: t + 600n, fees, minOutFloors: [] }, sig] as const;
+      const args = [a, { authorizationId: id, window: 0n, deadline: t + 600n, routes: v3Routes(fees), minOutFloors: [] }, sig] as const;
       try {
         await pc.simulateContract({ address: executor.address, abi: ERRORS, functionName: 'execute', args: args as any, account: keeper.account.address });
         return { result: 'OK', id, sig, args };

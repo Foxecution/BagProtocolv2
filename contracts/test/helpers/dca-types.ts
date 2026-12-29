@@ -9,6 +9,7 @@ export const DCA_TYPES = {
     { name: 'assets', type: 'AssetLimit[]' },
     { name: 'schedule', type: 'Schedule' },
     { name: 'route', type: 'Route' },
+    { name: 'guard', type: 'Guard' },
     { name: 'nonce', type: 'uint256' },
   ],
   AssetLimit: [
@@ -17,6 +18,7 @@ export const DCA_TYPES = {
     { name: 'weightBps', type: 'uint16' },
     { name: 'decimals', type: 'uint8' },
     { name: 'maxPriceRaw', type: 'uint256' },
+    { name: 'priceFeed', type: 'address' },
   ],
   BagRef: [
     { name: 'bagId', type: 'bytes32' },
@@ -26,10 +28,13 @@ export const DCA_TYPES = {
     { name: 'strategyId', type: 'bytes32' },
     { name: 'strategyVersion', type: 'uint32' },
   ],
+  Guard: [
+    { name: 'maxDeviationBps', type: 'uint16' },
+    { name: 'maxAgeSeconds', type: 'uint32' },
+  ],
   Route: [
     { name: 'adapter', type: 'address' },
     { name: 'swapRouter', type: 'address' },
-    { name: 'allowedFees', type: 'uint24[]' },
   ],
   Schedule: [
     { name: 'amountPerRun', type: 'uint256' },

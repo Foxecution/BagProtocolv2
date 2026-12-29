@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseEventLogs, zeroAddress } from 'viem';
-import { ceilingMinTs, clone, DAY, E18, legAmountsTs, REVOCATION_TYPES, rng, setup, USDG, type Auth } from './helpers/dca-fixture';
+import { ceilingMinTs, clone, DAY, E18, legAmountsTs, REVOCATION_TYPES, rng, setup, v3Routes, USDG, type Auth } from './helpers/dca-fixture';
 
 // -----------------------------------------------------------------------------
 // LOCAL (Hardhat EVM) stateful fuzz of BagDcaExecutor + UniswapV3ExactInAdapter.
@@ -127,7 +127,7 @@ describe('BagDcaExecutor — stateful fuzz (local EVM)', () => {
             const floors = r.next() < 0.7 ? [] : [BigInt(r.int(0, 3)) * 10n ** 16n, 0n];
             const tamper = r.next() < 0.08;
             const sent = tamper ? { ...clone(a), recipient: c.other.account.address } : a;
-            const run = { authorizationId: c.idOf(a), window, deadline: r.next() < 0.9 ? tNext + 600n : tNext - 1n, fees, minOutFloors: floors };
+            const run = { authorizationId: c.idOf(a), window, deadline: r.next() < 0.9 ? tNext + 600n : tNext - 1n, routes: v3Routes(fees), minOutFloors: floors };
             await c.testClient.setNextBlockTimestamp({ timestamp: tNext });
             t = tNext;
             what = `execute ${i} ${attacker ? 'attacker' : 'keeper'}${tamper ? ' tampered' : ''}`;

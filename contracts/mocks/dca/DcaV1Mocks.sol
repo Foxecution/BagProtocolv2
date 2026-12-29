@@ -231,3 +231,67 @@ contract DcaMockQuoterV2 {
         return (amountOut, 0, 0, 0);
     }
 }
+
+/// Chainlink AggregatorV3 with a settable answer.
+contract DcaMockPriceFeed {
+    uint8 public decimals;
+    int256 public answer;
+    uint256 public updatedAt;
+
+    constructor(uint8 decimals_, int256 answer_, uint256 updatedAt_) {
+        decimals = decimals_;
+        set(answer_, updatedAt_);
+    }
+
+    function set(int256 answer_, uint256 updatedAt_) public {
+        answer = answer_;
+        updatedAt = updatedAt_;
+    }
+
+    function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80) {
+        return (1, answer, updatedAt, updatedAt, 1);
+    }
+}
+
+/// BagComposer's `swap` with a fixed rate per output token, paid to the caller.
+contract DcaMockBagComposer {
+    struct Hop {
+        uint8 venue;
+        bool nativeEth;
+        address tokenOut;
+        uint24 fee;
+        int24 tickSpacing;
+        address hooks;
+    }
+    struct Leg {
+        address tokenIn;
+        uint256 amountIn;
+        address tokenOut;
+        uint256 minOut;
+        Hop[] hops;
+    }
+
+    mapping(address => uint256) public price;
+    /// Share of each leg's input actually pulled (a composer that leaves input behind when < 10000).
+    uint256 public consumeBps = 10_000;
+
+    function set(address tokenOut, uint256 pricePerToken) external {
+        price[tokenOut] = pricePerToken;
+    }
+
+    function setConsume(uint256 bps) external {
+        consumeBps = bps;
+    }
+
+    function swap(Leg[] calldata legs, uint256 deadline) external payable returns (uint256[] memory amountsOut) {
+        require(block.timestamp <= deadline, 'expired');
+        amountsOut = new uint256[](legs.length);
+        for (uint256 i = 0; i < legs.length; i++) {
+            Leg calldata l = legs[i];
+            uint256 used = (l.amountIn * consumeBps) / 10_000;
+            require(IERC20(l.tokenIn).transferFrom(msg.sender, address(this), used), 'pull');
+            amountsOut[i] = (used * 1e18) / price[l.tokenOut];
+            require(IERC20(l.tokenOut).transfer(msg.sender, amountsOut[i]), 'pay');
+        }
+    }
+}
