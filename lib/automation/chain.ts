@@ -7,6 +7,10 @@ import { getChainPublicClient, getChainTransport } from '@/lib/blockchain/rpc/cl
 import { getPriceProvider } from '@/lib/server/price-provider';
 import { toProtocolPrice } from '@/lib/domain/basket-protocol/pricing/price-precision';
 import { v3RouteFinder, type RouteFinder } from '@/lib/dca/keeper/chain';
+import { routeSearch } from '@/lib/bag-composer/compose';
+import { isOwnComposerChain } from '@/lib/bag-composer/config';
+import { composerRouteFinder } from '@/lib/dca/composer-route';
+import { PostgresKeeperStore } from '@/lib/dca/keeper/postgres-store';
 import type { AutomationConfig, ExecutorConfig } from './config';
 import { AutomationStore } from './store';
 
@@ -76,7 +80,8 @@ export function automationChain(config: AutomationConfig): AutomationChain {
       if (config.chain === 'robinhood' && swapRouter.toLowerCase() === UNISWAP_ROUTER_ADDRESS?.toLowerCase()) {
         return v3RouteFinder(publicClient, { quoter: UNISWAP_QUOTER_V2_ADDRESS, v3Factory: UNISWAP_V3_FACTORY_ADDRESS });
       }
-      return null;
+      // Otherwise the executor trades through BagComposer. A wrong guess cannot trade: its route data does not decode.
+      return isOwnComposerChain(config.chain) ? composerRouteFinder(routeSearch(config.chain, publicClient as PublicClient)) : null;
     },
     async nativeUsd() {
       const weth = BAG_CHAINS[config.chain].wrappedNativeAddress;
@@ -103,7 +108,8 @@ export async function automationStore(): Promise<AutomationStore> {
     pool.on('error', () => undefined); // a dropped idle connection is replaced on the next query
     store = new AutomationStore(pool);
   }
-  migrated ??= store.migrate().catch((e) => {
+  const current = store;
+  migrated ??= current.migrate().then(() => new PostgresKeeperStore(current.pool).migrate()).catch((e) => {
     migrated = null;
     throw e;
   });

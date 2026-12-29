@@ -37,6 +37,7 @@ interface Quote {
   buys: QuoteLeg[];
   slippageBps: number;
   priceImpactBps: number | null;
+  cost?: { movedUsd: string; costUsd: string; costBps: number } | null;
 }
 
 interface IntentView {
@@ -337,12 +338,12 @@ export function RebalancePreviewCard({
           {impactOffer !== null && phase === 'idle' && (
             <div data-testid="rebalance-impact-offer" className="mt-3 rounded-lg border border-amber-400/40 p-3 text-white/70">
               <p className="mb-2">
-                Composer measures a {(impactOffer / 100).toFixed(2)}% price impact for this rebalance: you would get about that much less value
-                than the tokens are worth at market prices. You can go ahead (at most {(Math.min(impactOffer + 100, 1000) / 100).toFixed(2)}% is allowed on the
-                retry), or wait for deeper liquidity.
+                This rebalance would lose about {(impactOffer / 100).toFixed(2)}% of the value it moves to price impact and pool fees.
+                You can go ahead (at most {(Math.min(impactOffer + 100, 1000) / 100).toFixed(2)}% is allowed on the
+                retry), or wait until it is worth more.
               </p>
               <button onClick={acceptImpact} className="btn btn-secondary">
-                Rebalance anyway at {(impactOffer / 100).toFixed(2)}% impact
+                Rebalance anyway at {(impactOffer / 100).toFixed(2)}% cost
               </button>
             </div>
           )}
@@ -374,7 +375,7 @@ export function RebalancePreviewCard({
               </p>
               <p className="text-xs text-white/50">
                 One LI.FI Composer transaction, {quote.slippageBps / 100}% max slippage per swap
-                {quote.priceImpactBps !== null ? `, ${(quote.priceImpactBps / 100).toFixed(2)}% price impact` : ''}. &quot;Rebalance now&quot;
+                {quote.priceImpactBps !== null ? `, ${(quote.priceImpactBps / 100).toFixed(2)}% price impact` : ''}{quote.cost ? `, about ${formatDecimalStringUsd(quote.cost.costUsd)} of cost to move ${formatDecimalStringUsd(quote.cost.movedUsd)}` : ''}. &quot;Rebalance now&quot;
                 plans it again at live prices; your wallet shows exactly what it signs.
               </p>
             </div>

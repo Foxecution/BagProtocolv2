@@ -2,8 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { encodeAbiParameters, zeroAddress, type Hex } from 'viem';
-import { BAG_COMPOSER_ROUTE, composerRouteData, type ComposerPart } from '../../lib/dca/composer-route';
+import { BAG_COMPOSER_ROUTE, composerRouteData, composerRouteFinder, type ComposerPart } from '../../lib/dca/composer-route';
 import { compositionHash, setup, USDG } from './helpers/dca-fixture';
+import { setup as realComposer } from './helpers/composer-fixture';
 
 // BagComposerDcaAdapter against a mock of BagComposer's ABI, and a full DCA run through it.
 
@@ -78,6 +79,25 @@ describe('BagComposerDcaAdapter', () => {
     assert.equal(await c.bal(c.nvda, a.recipient), 25n * 10n ** 15n);
     assert.equal(await c.bal(c.tsla, a.recipient), 125n * 10n ** 14n);
     assert.equal(await c.bal(c.usdg, executor.address), 0n);
+  });
+
+  it('trades through the real BagComposer over real Uniswap v3 and v4 pools, on the routes the app finds', async () => {
+    const c = await realComposer();
+    const adapter = await c.viem.deployContract('BagComposerDcaAdapter', [c.composer.address, [c.weth.address, c.usd.address]]);
+    const routes = composerRouteFinder(c.deps.search);
+    const trade = async (tokenIn: { address: Hex; write: any }, tokenOut: { address: Hex }, amountIn: bigint) => {
+      await tokenIn.write.mint([c.me, amountIn]);
+      await tokenIn.write.approve([adapter.address, amountIn], { account: c.user.account });
+      const quote = (await routes(tokenIn.address, tokenOut.address, amountIn))!;
+      const before = await c.balance(tokenOut, c.me);
+      await adapter.write.swapExactIn([tokenIn.address, tokenOut.address, amountIn, quote.amountOut, c.me, quote.routeData], { account: c.user.account });
+      assert.equal((await c.balance(tokenOut, c.me)) - before, quote.amountOut);
+      for (const t of [tokenIn, tokenOut]) assert.equal(await c.balance(t, adapter.address), 0n);
+    };
+    await trade(c.usd, c.aapl, USDG(20_000)); // worth splitting between two pools
+    await trade(c.usd, c.nvda, USDG(1000)); // only through ETH
+    await trade(c.nvda, c.usd, 10n ** 18n); // a rebalance sells too
+    await c.holdsNothing();
   });
 
   it('its swap ABI is BagComposer’s own', { skip: !existsSync('contracts/composer/BagComposer.sol') && 'BagComposer is not on this branch' }, async () => {

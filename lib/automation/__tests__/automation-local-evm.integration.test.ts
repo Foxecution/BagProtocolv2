@@ -44,10 +44,16 @@ const holdings = async () => {
   return { nvda: of(c.nvda), tsla: of(c.tsla) };
 };
 const wallet = async (): Promise<{ nvda: bigint; tsla: bigint; usdg: bigint }> => ({ nvda: await c.bal(c.nvda, owner()), tsla: await c.bal(c.tsla, owner()), usdg: await c.bal(c.usdg, owner()) });
+const feedUsd = [200, 400];
+async function setFeed(token: { address: string }, usd: number) {
+  const feed = await c.viem.getContractAt('DcaMockPriceFeed', chain.config.feeds[token.address.toLowerCase()]);
+  await feed.write.set([big(usd) * big(10) ** big(8), big(await time())]);
+}
 /** The scheduled function comes back later: time passes, and what waited is due again. */
 async function later(seconds: number) {
   await c.testClient.increaseTime({ seconds });
   await mine(1);
+  for (const [i, t] of [c.nvda, c.tsla].entries()) await setFeed(t, feedUsd[i]); // a live feed keeps answering
   await db.admin.query('update dca_keeper.jobs set next_check_at = now()');
   await db.admin.query('update bag_automation.plans set next_check_at = now()');
 }
@@ -235,8 +241,7 @@ describe('automatic rebalancing', () => {
 
   it('waits while a rebalance would cost more than the owner allows, then runs once and books what moved', async () => {
     // NVDA doubles: 2/3 of the position.
-    const feed = await c.viem.getContractAt('DcaMockPriceFeed', chain.config.feeds[c.nvda.address.toLowerCase()]);
-    await feed.write.set([big(400) * big(10) ** big(8), big(await time())]);
+    feedUsd[0] = 400;
     await rebalancer.adapter.write.setPrice([c.nvda.address, big(400) * E18]);
     const routes = chain.routesFor('0x');
     const priced = (bps: number) => () => async (i: Hex, o: Hex, a: bigint) => {
