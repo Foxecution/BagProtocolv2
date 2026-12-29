@@ -37,6 +37,12 @@ export interface Transfer {
 /** INVEST: get it to the branch's network and open. RETURN: bring it to `returnTo`. KEEP: leave it where it is. */
 export type Goal = 'INVEST' | 'RETURN' | 'KEEP';
 
+/** `units`: what this branch added to each arm. Only on Stellar, where a strategy has one position per wallet. */
+export interface PositionRef {
+  id: string;
+  units: bigint[] | null;
+}
+
 export interface Branch {
   network: AppNetwork;
   shareBps: number;
@@ -45,8 +51,8 @@ export interface Branch {
   goal: Goal;
   money: Money | null;
   transfer: Transfer | null;
-  /** The open position on the branch's network, and how much of it is this branch's: on Stellar a strategy has one position per wallet. */
-  position: { id: string; shareBps: number } | null;
+  /** The open position on the branch's network. */
+  position: PositionRef | null;
   /** The most a transfer may lose before the user is asked again. */
   maxCostBps: number;
   /** Every confirmed transaction, oldest first. */
@@ -72,7 +78,7 @@ export type Step =
   | { kind: 'CLAIM'; transfer: Transfer }
   | { kind: 'SWAP'; network: AppNetwork; money: Money; to: Asset }
   | { kind: 'OPEN'; network: AppNetwork; money: Money }
-  | { kind: 'CLOSE'; network: AppNetwork; position: { id: string; shareBps: number } }
+  | { kind: 'CLOSE'; network: AppNetwork; position: PositionRef }
   | { kind: 'NONE' };
 
 const NONE: Step = { kind: 'NONE' };
@@ -112,7 +118,7 @@ export type Event =
   | { kind: 'REFUNDED'; hash: string | null }
   | { kind: 'REVERTED' }
   | { kind: 'SWAPPED'; money: Money; hash: string }
-  | { kind: 'OPENED'; position: { id: string; shareBps: number }; hash: string }
+  | { kind: 'OPENED'; position: PositionRef; hash: string }
   | { kind: 'CLOSED'; money: Money; hash: string }
   | { kind: 'GOAL'; goal: Goal }
   | { kind: 'ACCEPT_COST'; maxCostBps: number };

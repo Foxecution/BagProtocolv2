@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Signer } from '@bagprotocol/stellar';
 import type { RouteOption } from '@/lib/bridge-router/types';
 
-const mocks = vi.hoisted(() => ({ quote: vi.fn(), status: vi.fn(), sendCalls: vi.fn(), swapOnStellar: vi.fn(), openOnStellar: vi.fn(), swapCost: vi.fn(), planOpen: vi.fn(), receipt: vi.fn() }));
+const mocks = vi.hoisted(() => ({ quote: vi.fn(), status: vi.fn(), sendCalls: vi.fn(), swapOnStellar: vi.fn(), openOnStellar: vi.fn(), closeOnStellar: vi.fn(), swapCost: vi.fn(), planOpen: vi.fn(), receipt: vi.fn() }));
 vi.mock('@/lib/bridge-router', () => ({ quote: mocks.quote, status: mocks.status }));
-vi.mock('../stellar-branch', () => ({ swapOnStellar: mocks.swapOnStellar, openOnStellar: mocks.openOnStellar, swapCost: mocks.swapCost }));
+vi.mock('../stellar-branch', () => ({ swapOnStellar: mocks.swapOnStellar, openOnStellar: mocks.openOnStellar, closeOnStellar: mocks.closeOnStellar, swapCost: mocks.swapCost }));
 vi.mock('../plan', () => ({ planOpen: mocks.planOpen }));
 vi.mock('../reads', () => ({ aaveStatus: async () => ({ open: true, room: BigInt(1), apyPercent: 1 }) }));
 vi.mock('../client', async (original) => ({
@@ -90,12 +90,12 @@ describe('sending a branch to another network', () => {
     const { saveJourney } = await import('../journey-runner');
     saveJourney(saved);
     mocks.swapOnStellar.mockResolvedValue({ hash: 's', received: BigInt(130) });
-    mocks.openOnStellar.mockResolvedValue({ hash: 'o', shareBps: 4_000 });
+    mocks.openOnStellar.mockResolvedValue({ hash: 'o', units: [BigInt(7)] });
     const errors = await runJourney(j.id, ctx, never);
     expect(Object.keys(errors)).toEqual(['arbitrum']);
     expect(errors.arbitrum?.message).toContain('Closed today.');
     expect(mocks.openOnStellar).toHaveBeenCalledWith(0, BigInt(130), 1000, ctx.stellar);
-    expect(branch(1)).toMatchObject({ money: null, position: { id: '0', shareBps: 4_000 } });
+    expect(branch(1)).toMatchObject({ money: null, position: { id: '0', units: [BigInt(7)] } });
   });
 });
 
@@ -128,5 +128,26 @@ describe('the preview', () => {
     mocks.swapCost.mockResolvedValue(1_500);
     expect((await ask())[2].plan.included).toBe(false);
     expect((await ask([], null))[2].reason).toMatch(/Connect a Stellar wallet/);
+  });
+});
+
+describe('taking part of a shared Stellar position', () => {
+  it('takes what this branch added, whatever else came in or went out', async () => {
+    const { sharesOf } = await vi.importActual<typeof import('../stellar-branch')>('../stellar-branch');
+    const n = (...xs: number[]) => xs.map(BigInt);
+    expect(sharesOf(n(100, 50), n(100, 50))).toEqual([10_000, 10_000]);
+    expect(sharesOf(n(100, 50), n(400, 100))).toEqual([2_500, 5_000]); // opened again after this branch
+    expect(sharesOf(n(100, 50), n(30, 0))).toEqual([10_000, 0]); // partly taken out elsewhere
+  });
+
+  it('finishes the branch when someone already took it all back', async () => {
+    mocks.closeOnStellar.mockResolvedValue(null);
+    const j = begin(share('stellar', 10_000));
+    const saved = loadJourneys()[0];
+    Object.assign(saved.branches[0], { money: null, position: { id: '0', units: [BigInt(5)] }, goal: 'RETURN' });
+    (await import('../journey-runner')).saveJourney(saved);
+    expect(await runJourney(j.id, ctx, never)).toEqual({});
+    expect(mocks.closeOnStellar).toHaveBeenCalledWith(0, [BigInt(5)], ctx.stellar);
+    expect(branch()).toMatchObject({ position: null, money: { amount: BigInt(0) } });
   });
 });

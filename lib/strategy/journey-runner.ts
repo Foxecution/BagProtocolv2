@@ -200,8 +200,8 @@ export async function runStep(j: Journey, b: Branch, step: Step, c: RunnerContex
       if (!isEvmNetwork(step.network)) {
         const signer = stellarSigner(j, c);
         c.say(`Stellar: open ${b.strategy.name}. Confirm in your Stellar wallet…`);
-        const { hash, shareBps } = await (await stellar()).openOnStellar(Number(b.strategy.id), step.money.amount, b.maxCostBps, signer);
-        return book({ kind: 'OPENED', position: { id: b.strategy.id, shareBps }, hash });
+        const { hash, units } = await (await stellar()).openOnStellar(Number(b.strategy.id), step.money.amount, b.maxCostBps, signer);
+        return book({ kind: 'OPENED', position: { id: b.strategy.id, units }, hash });
       }
       const chain = step.network;
       const owner = evmOwner(j, c);
@@ -213,15 +213,15 @@ export async function runStep(j: Journey, b: Branch, step: Step, c: RunnerContex
         chain, owner, pay: payOf(step.money.asset), amount, arms: await armsOf(chain, b.strategy.id), name: b.strategy.name,
         maxImpactBps: Math.min(10_000, b.maxCostBps), book: bookOf(chain, owner), onStep: onStep(chain),
       });
-      return book({ kind: 'OPENED', position: { id: position.id, shareBps: 10_000 }, hash });
+      return book({ kind: 'OPENED', position: { id: position.id, units: null }, hash });
     }
 
     case 'CLOSE': {
       if (!isEvmNetwork(step.network)) {
         const signer = stellarSigner(j, c);
         c.say('Stellar: take everything back. Confirm in your Stellar wallet…');
-        const { hash, received } = await (await stellar()).closeOnStellar(Number(step.position.id), step.position.shareBps, signer);
-        return book({ kind: 'CLOSED', money: { network: 'stellar', asset: 'xlm', amount: received }, hash });
+        const closed = await (await stellar()).closeOnStellar(Number(step.position.id), step.position.units, signer);
+        return book({ kind: 'CLOSED', money: { network: 'stellar', asset: 'xlm', amount: closed?.received ?? ZERO }, hash: closed?.hash ?? '' });
       }
       const chain = step.network;
       const owner = evmOwner(j, c);
@@ -257,8 +257,9 @@ async function send(j: Journey, c: RunnerContext, leg: Leg, money: Money, book: 
   let next: Journey | null = null;
   try {
     await sendCalls(leg.from, evmOwner(j, c), evmCalls(leg.calls), { onStep, onReceipt: () => {}, onLastSent: (hash) => { next = sent(hash); } },
-      // Across reads the deposit back from the transaction itself, which a batch would wrap.
-      { batch: leg.carrier !== 'across' });
+      // Never batched: a batch's hash is known only once it is confirmed, and a page closed before that would lose track
+      // of the money. Across also reads its deposit back from the transaction itself, which a batch would wrap.
+      { batch: false });
   } catch (err) {
     if (err instanceof TransactionRevertedError && next) book({ kind: 'REVERTED' });
     // Sent, but not confirmed while we looked: following it from its hash takes over.
