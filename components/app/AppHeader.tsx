@@ -8,6 +8,7 @@ import { Wallet, Loader2, Search } from 'lucide-react';
 import { useWallet } from '@/lib/wallet-context';
 import { useStellarWallet } from '@/lib/stellar/wallet-context';
 import { networkName } from '@/lib/config/networks';
+import { octopusNetwork } from '@/components/octopus/networks';
 import { useAppNetwork } from '@/lib/network-store';
 import { NotificationBell } from './NotificationBell';
 import { WalletMenu } from './WalletMenu';
@@ -32,8 +33,11 @@ export function AppHeader() {
   const pathname = usePathname();
 
   // The badge names the network on screen: Stellar's pages, otherwise the EVM wallet's network.
-  const onStellar = pathname?.startsWith('/dashboard/bag/stellar-') || (network === 'stellar' && (pathname === '/dashboard/swap' || pathname === '/dashboard/octopus'));
-  const badge = onStellar ? networkName('stellar') : (chainName ?? networkName('robinhood'));
+  const onStellar =
+    pathname?.startsWith('/dashboard/bag/stellar-') ||
+    (pathname === '/dashboard/octopus' && octopusNetwork(network).id === 'stellar') ||
+    (network === 'stellar' && (pathname === '/dashboard/swap' || pathname === '/dashboard/create'));
+  const badge = onStellar || (!isConnected && stellar) ? networkName('stellar') : (chainName ?? networkName('robinhood'));
 
   // Search runs on Explore, which filters by name, creator or asset.
   const onSearch = (e: FormEvent<HTMLFormElement>) => {

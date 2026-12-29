@@ -33,6 +33,9 @@ export const STELLAR_CASH: StellarToken = tokens[deployment.tokens.findIndex((t)
 /** Lumens: what strategies are paid in, and what fees are paid in. */
 export const STELLAR_NATIVE: StellarToken = { ...deployment.strategies.base, decimals: STELLAR_DECIMALS };
 
+/** Stellar's network id in the portfolio. */
+export const STELLAR_NETWORK_ID = 'stellar-testnet';
+
 /** Null would mean not deployed: the site then offers no Stellar at all. */
 export const STELLAR_TESTNET: StellarDeployment | null = {
   rpcUrl: deployment.rpcUrl,

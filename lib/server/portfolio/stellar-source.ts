@@ -1,5 +1,5 @@
 import { Account, Address, BASE_FEE, Contract, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
-import { STELLAR_TESTNET, stellarBagId, type StellarDeployment } from '@/lib/config/stellar';
+import { STELLAR_NETWORK_ID, STELLAR_TESTNET, stellarBagId, type StellarDeployment } from '@/lib/config/stellar';
 import { formatDec, mulDiv, parseDec, rawToDecimalString } from '@/lib/domain/basket-protocol/accounting/decimal';
 import { effectiveQuantityRaw, valuePosition } from '@/lib/domain/basket-protocol/accounting/position-value';
 import type { PortfolioNetwork, PortfolioPart, PortfolioPosition } from '@/lib/portfolio/types';
@@ -20,7 +20,7 @@ import type { PortfolioNetwork, PortfolioPart, PortfolioPosition } from '@/lib/p
 // be read back, and the network's note says so.
 // -----------------------------------------------------------------------------
 
-const NETWORK_ID = 'stellar-testnet';
+const NETWORK_ID = STELLAR_NETWORK_ID;
 // Read-only calls are only simulated, so this account does not need to exist.
 const READER = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 /** One getEvents call scans a bounded number of ledgers; this many cover the whole retention window. */
@@ -94,7 +94,7 @@ export async function loadStellarPortfolio(
   server: Server | null = d && new rpc.Server(d.rpcUrl)
 ): Promise<PortfolioPart> {
   if (!d || !server) return { networks: [], positions: [], yields: [] };
-  const network: PortfolioNetwork = { id: NETWORK_ID, name: 'Stellar testnet', testnet: true, status: 'OK' };
+  const network: PortfolioNetwork = { id: NETWORK_ID, name: 'Stellar testnet', status: 'OK' };
   try {
     const { purchases, truncated } = await listPurchases(server, d, owner);
     const info = new Map(d.tokens.map((t) => [t.address, t]));
@@ -151,7 +151,6 @@ export async function loadStellarPortfolio(
         symbol: null,
         href: `/dashboard/bag/${stellarBagId(id)}`,
         networks: [NETWORK_ID],
-        testnet: true,
         closed,
         assets: v.assets.map((a) => ({
           network: NETWORK_ID,

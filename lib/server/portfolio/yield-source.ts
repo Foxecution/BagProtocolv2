@@ -112,7 +112,6 @@ async function readVault(client: PublicClient, vault: YieldVault, owner: `0x${st
   return {
     id: `${vault.chain}:${vault.address.toLowerCase()}`,
     network: vault.chain,
-    testnet: false,
     name: vault.name,
     assetSymbol: vault.asset.symbol,
     value: usd(assets),
@@ -127,7 +126,7 @@ export async function loadYieldPortfolio(user: { walletAddress: string }, vaults
     const { chain, name } = vaults[i];
     if (r.status === 'fulfilled' && r.value === null) return;
     const failed = r.status === 'rejected';
-    part.networks.push({ id: chain, name: BAG_CHAINS[chain].name, testnet: false, status: failed ? 'ERROR' : 'OK', ...(failed ? { note: `${name} could not be read right now.` } : {}) });
+    part.networks.push({ id: chain, name: BAG_CHAINS[chain].name, status: failed ? 'ERROR' : 'OK', ...(failed ? { note: `${name} could not be read right now.` } : {}) });
     if (r.status === 'fulfilled' && r.value) part.yields.push(r.value);
   });
   return part;

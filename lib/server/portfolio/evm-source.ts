@@ -28,7 +28,6 @@ export interface PortfolioUser {
 const network = (chain: BagChain, status: PortfolioNetwork['status'] = 'OK', note?: string): PortfolioNetwork => ({
   id: chain,
   name: BAG_CHAINS[chain].name,
-  testnet: false,
   status,
   ...(note ? { note } : {}),
 });
@@ -85,7 +84,6 @@ export async function loadEvmPortfolio(admin: SupabaseClient, user: PortfolioUse
           name: bag.name,
           symbol: bag.symbol,
           href: `/dashboard/bag/${bag.id}`,
-          testnet: false,
           realizedPnl: pnl?.netRealizedPnlQuote ?? null,
           interest,
           ...(held

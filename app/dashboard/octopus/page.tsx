@@ -1,7 +1,7 @@
 'use client';
 
 import { NetworkTabs } from '@/components/ui/NetworkTabs';
-import { OCTOPUS_NETWORKS } from '@/components/octopus/networks';
+import { OCTOPUS_NETWORKS, octopusNetwork } from '@/components/octopus/networks';
 import { useAppNetwork } from '@/lib/network-store';
 
 // Octopus: one payment spread over several places (baskets and lending), and taken back the same way. One screen for
@@ -9,7 +9,7 @@ import { useAppNetwork } from '@/lib/network-store';
 
 export default function OctopusPage() {
   const [network, setNetwork] = useAppNetwork();
-  const active = OCTOPUS_NETWORKS.find((n) => n.id === network) ?? OCTOPUS_NETWORKS[0];
+  const active = octopusNetwork(network);
   const { Panel } = active;
 
   return (

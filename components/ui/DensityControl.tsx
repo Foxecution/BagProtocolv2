@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DENSITY_STORAGE_KEY } from './boot-scripts';
 
 // How much the app shows at once on a wide screen, like the browser's zoom but only for the app (the landing page
 // is left alone) and only above 1100px wide (phones and tablets never shrink). "Auto" picks by screen width:
@@ -8,11 +9,7 @@ import { useEffect, useState } from 'react';
 // The choice is remembered in this browser.
 
 export type Density = 'auto' | '100' | '80' | '67';
-export const DENSITY_STORAGE_KEY = 'bag-protocol:density';
 const ORDER: Density[] = ['auto', '100', '80', '67'];
-
-/** Inline script for <head>: applies a saved density before the first paint. */
-export const DENSITY_BOOT_SCRIPT = `try{var d=localStorage.getItem('${DENSITY_STORAGE_KEY}');if(d==='100'||d==='80'||d==='67'){document.documentElement.dataset.density=d}}catch(e){}`;
 
 function readDensity(): Density {
   if (typeof document === 'undefined') return 'auto';
