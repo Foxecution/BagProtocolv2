@@ -1,21 +1,18 @@
-// Each provider is used for what it is authoritative for (docs/PRICE_AND_DATA_LAYER.md).
-// Alchemy is infrastructure, not a market-data source.
+// What BAG runs itself and what it relies on. Named openly, because each outside
+// part is something a user depends on.
 
-const PROVIDERS = [
+const PARTS = [
   {
-    name: 'BAG Composer',
-    role: 'Routing & execution',
-    items: ['Best-route search across Uniswap pools', 'Many swaps in one transaction', 'A minimum enforced on every swap'],
+    name: 'BAG’s own',
+    items: ['Route search across Uniswap and Soroswap pools', 'The contract that runs many swaps as one', 'Automatic buying and rebalancing', 'Baskets, copies and creator fees'],
   },
   {
-    name: 'Robinhood Stock Token API',
-    role: 'Stock Token data',
-    items: ['Canonical Stock Token contracts', 'Bid / ask pricing, per-token multiplier', 'Corporate actions, trading status'],
+    name: 'Outside protocols',
+    items: ['Uniswap and Soroswap pools, for trading', 'Circle, Across and LayerZero, for moving money between networks', 'Aave and Blend, for lending'],
   },
   {
-    name: 'Alchemy',
-    role: 'Blockchain infrastructure',
-    items: ['RPC, balances, contract reads', 'Transaction state and receipts', 'On-chain verification, with fallback RPCs'],
+    name: 'For developers',
+    items: ['bag.json, an open format for baskets', 'SDKs for EVM networks and Stellar', 'A read-only MCP server for AI tools', 'An API for other wallets, built and still switched off'],
   },
 ];
 
@@ -23,17 +20,12 @@ export default function Architecture() {
   return (
     <section id="architecture" className="wrap">
       <div className="section-head" data-reveal>
-        <span className="kicker">Architecture</span>
-        <h2>Each provider does one job.</h2>
-        <p>
-          Crypto data and routing, Stock Token data, and chain access each come from the source
-          that is authoritative for it. A ticker never identifies an asset — the contract does.
-        </p>
+        <h2>Our own engine, and open about the rest.</h2>
+        <p>Routing and execution run on BAG’s own contracts. The pools, the bridges and the lending come from others.</p>
       </div>
       <ul className="arch-grid" data-reveal>
-        {PROVIDERS.map((p) => (
+        {PARTS.map((p) => (
           <li className="arch-card" key={p.name}>
-            <span className="rc-tag mono">{p.role}</span>
             <h3>{p.name}</h3>
             <ul>
               {p.items.map((it) => (
@@ -43,10 +35,6 @@ export default function Architecture() {
           </li>
         ))}
       </ul>
-      <p className="arch-foot" data-reveal>
-        Your wallet signs every purchase — the server never signs for you or holds your funds. Prices shown
-        are indicative; purchases use execution quotes.
-      </p>
     </section>
   );
 }

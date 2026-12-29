@@ -13,12 +13,11 @@ export function Hero({ isConnected }: HeroProps) {
     <div className="app-intro">
       <span className="eyebrow">
         <span className="dot" />
-        LIVE ON ROBINHOOD CHAIN
+        FOUR TEST NETWORKS
       </span>
-      <h1>Explore Bags</h1>
+      <h1>Put your money to work</h1>
       <p className="lead">
-        Discover, fork, and invest in programmable portfolios published as{' '}
-        <span className="mono">bag.json</span>. Every Bag is portable across chains.
+        Connect a wallet to swap, buy a whole basket, buy automatically or earn interest. Test money only.
       </p>
     </div>
   );

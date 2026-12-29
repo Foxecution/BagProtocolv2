@@ -7,9 +7,9 @@
 const PROPS = [
   { t: 'Readable', b: 'Plain JSON: assets, weights, rules, fee.' },
   { t: 'Versionable', b: 'Every edit is a new numbered version with its own hash.' },
-  { t: 'Shareable', b: 'The strategy is data — any client can render it.' },
+  { t: 'Shareable', b: 'The basket is data, so any app can show it.' },
   { t: 'Composable', b: 'Other apps and agents can read and build on it.' },
-  { t: 'Forkable', b: 'A fork starts from the same recipe and is linked to its parent Bag.' },
+  { t: 'Forkable', b: 'A fork starts from the same recipe and is linked to the basket it came from.' },
 ];
 
 const EXAMPLE_RECIPE = `{
@@ -47,11 +47,10 @@ export default function Spec() {
   return (
     <section id="spec" className="wrap">
       <div className="section-head" data-reveal>
-        <span className="kicker">Open format · bag.json</span>
-        <h2>The strategy itself has a format.</h2>
+        <h2>Every basket is a file anyone can read.</h2>
         <p>
-          To be shared, versioned and forked, a strategy needs a portable representation — not
-          a screenshot. Every Bag is a small recipe; deployed Bags anchor its hash on-chain.
+          It is called bag.json. The network keeps its fingerprint, so any app can check that a basket is
+          what it says it is.
         </p>
       </div>
       <div className="spec-grid" data-reveal>
