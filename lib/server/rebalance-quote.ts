@@ -1,5 +1,6 @@
 import { OWN_COMPOSER_CHAINS, composerApiKey, ownComposerAddress } from '@/lib/bag-composer/config';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { formatUnits } from 'viem';
 import type { HoldingsClients } from '@/lib/server/position-valuation';
 import { ROBINHOOD_REWARD_TOKEN } from '@/lib/config/robinhood-chain';
 import { buildComposerRebalance, composerPortAmounts, rebalanceBuyNodeId, rebalanceSellNodeId, type RebalanceShape } from '@/lib/blockchain/lifi-composer-adapter';
@@ -45,6 +46,29 @@ export function rebalancePriceImpactLimitBps(acceptedPriceImpactBps: number | un
   return Math.max(COMPOSER_DEFAULT_MAX_PRICE_IMPACT_BPS, Math.min(acceptedPriceImpactBps + PRICE_IMPACT_ACCEPT_BUFFER_BPS, MAX_ACCEPTABLE_REBALANCE_PRICE_IMPACT_BPS));
 }
 
+/**
+ * A rebalance that would lose more than this share of the value it moves (pool fees and price impact, at BAG's verified
+ * prices) is not worth it by default: it stops and shows the cost, and runs only if the investor accepts it.
+ */
+export const WORTH_IT_COST_BPS = 200;
+
+/** What a planned rebalance moves and loses, in USD with NAV_VALUE_DECIMALS. Null when a leg cannot be valued. */
+export function rebalanceCost(
+  sells: { value: string }[],
+  buys: { value: string; quantityRaw: string | null; expectedOutRaw: string | null }[]
+): { movedUsd: bigint; costUsd: bigint; costBps: number } | null {
+  const usd = (v: string) => toProtocolPrice(v, NAV_VALUE_DECIMALS);
+  const movedUsd = sells.reduce((sum, s) => sum + usd(s.value), BigInt(0));
+  let received = BigInt(0);
+  for (const b of buys) {
+    if (!b.quantityRaw || b.quantityRaw === '0' || !b.expectedOutRaw) return null;
+    received += (BigInt(b.expectedOutRaw) * usd(b.value)) / BigInt(b.quantityRaw);
+  }
+  if (movedUsd <= BigInt(0)) return null;
+  const costUsd = movedUsd > received ? movedUsd - received : BigInt(0);
+  return { movedUsd, costUsd, costBps: Number((costUsd * BigInt(10_000) + movedUsd - BigInt(1)) / movedUsd) };
+}
+
 export interface RebalanceQuoteLeg {
   address: string;
   symbol: string;
@@ -66,6 +90,8 @@ export type RebalanceQuoteResult =
       buys: RebalanceQuoteLeg[];
       slippageBps: number;
       priceImpactBps: number | null;
+      /** Decimal USD the plan moves, and what of it is lost to fees and price impact. Null when it could not be valued. */
+      cost: { movedUsd: string; costUsd: string; costBps: number } | null;
       fees: { token: string; bps: number; amount: string | null }[];
       approvalsNeeded: number;
     }
@@ -202,6 +228,17 @@ export async function planRebalance(
       minOutRaw: sumOrNull(nodes.map((n) => produced(n).min)),
     };
   });
+  const cost = rebalanceCost(sells, buys.map((b, j) => ({ value: b.order.value, quantityRaw: b.order.quantityRaw, expectedOutRaw: buyLegs[j].expectedOutRaw })));
+  const worthLimitBps = options.acceptedPriceImpactBps === undefined ? WORTH_IT_COST_BPS : Math.max(WORTH_IT_COST_BPS, Math.min(options.acceptedPriceImpactBps + PRICE_IMPACT_ACCEPT_BUFFER_BPS, MAX_ACCEPTABLE_REBALANCE_PRICE_IMPACT_BPS));
+  if (cost && cost.costBps > worthLimitBps) {
+    const dollars = (v: bigint) => Number(formatUnits(v, NAV_VALUE_DECIMALS)).toFixed(2);
+    return {
+      ok: false,
+      status: 422,
+      error: 'This rebalance would cost $' + dollars(cost.costUsd) + ' (' + (cost.costBps / 100).toFixed(2) + '%) to move $' + dollars(cost.movedUsd) + ', so it is probably not worth it now.',
+      acceptablePriceImpactBps: cost.costBps <= MAX_ACCEPTABLE_REBALANCE_PRICE_IMPACT_BPS ? cost.costBps : null,
+    };
+  }
   const sellLegs = sells.map((o) => ({ address: o.asset.address, symbol: label(o.asset.address), decimals: o.decimals, amountRaw: o.quantityRaw, weightBps: null, expectedOutRaw: null, minOutRaw: null }));
   return {
     ok: true,
@@ -229,6 +266,7 @@ export async function planRebalance(
     buys: buyLegs,
     slippageBps,
     priceImpactBps: compiled.priceImpact?.impactBps ?? null,
+    cost: cost && { movedUsd: formatUnits(cost.movedUsd, NAV_VALUE_DECIMALS), costUsd: formatUnits(cost.costUsd, NAV_VALUE_DECIMALS), costBps: cost.costBps },
     fees: compiled.fees.map((f) => ({ token: f.token, bps: f.bps, amount: f.amount ?? null })),
     approvalsNeeded: compiled.approvals.length,
   };

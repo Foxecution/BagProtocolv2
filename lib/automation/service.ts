@@ -158,10 +158,14 @@ const rebalanceTerms = (a: RebalanceAuthorization) => ({
 
 /** What the panel shows for one plan. No signature, no other user's data. */
 export async function planView(d: Pick<Deps, 'store' | 'chain'>, plan: Plan) {
-  const base = { id: plan.id, kind: plan.kind, state: plan.state, detail: plan.detail, active: plan.active, createdAt: plan.createdAt, executor: plan.executor };
+  // A stopped plan: is the signature still usable on chain (by its owner, or by a bot BAG no longer controls)?
+  const revoked = plan.state !== 'STOPPED' ? null : await d.chain.publicClient
+    .readContract({ address: plan.executor, abi: plan.kind === 'DCA' ? DCA_EXECUTOR_ABI : REBALANCE_EXECUTOR_ABI, functionName: 'getState', args: [plan.authorization.owner, plan.id] } as never)
+    .then((s) => (s as { revoked: boolean }).revoked, () => null);
+  const base = { revoked, id: plan.id, state: plan.state, detail: plan.detail, active: plan.active, createdAt: plan.createdAt, executor: plan.executor };
   if (plan.kind === 'REBALANCE') {
     const st = plan.active ? await rebalanceState(d.chain.publicClient, plan.authorization, { chainId: plan.chainId, executor: plan.executor }).catch(() => null) : null;
-    return { ...base, terms: rebalanceTerms(plan.authorization), runs: st?.runs ?? plan.booked.length, movedUsd: st && formatUnits(st.soldUsd, 18), history: plan.sent.map((hash) => ({ hash, booked: plan.booked.includes(hash) })) };
+    return { ...base, kind: 'REBALANCE' as const, terms: rebalanceTerms(plan.authorization), runs: st?.runs ?? plan.booked.length, movedUsd: st && formatUnits(st.soldUsd, 18), history: plan.sent.map((hash) => ({ hash, booked: plan.booked.includes(hash) })) };
   }
   const job = await new PostgresKeeperStore(d.store.pool, plan.chainId).get(plan.id);
   const s = plan.authorization.schedule;
@@ -169,6 +173,7 @@ export async function planView(d: Pick<Deps, 'store' | 'chain'>, plan: Plan) {
   const live = (job?.confirmed ?? []).filter((c) => !c.reorged);
   return {
     ...base,
+    kind: 'DCA' as const,
     terms: { perRun: units(s.amountPerRun), total: units(s.totalBudget), symbol: d.chain.config.stable.symbol, runs: s.maxRuns, periodSeconds: Number(s.periodSeconds), startsAt: Number(s.startsAt), expiresAt: Number(s.expiresAt) },
     runs: live.length,
     spent: units(job?.observed?.spent ?? BigInt(0)),
