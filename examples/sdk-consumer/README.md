@@ -172,7 +172,7 @@ text. Detailed issues (`parsed.issues`, `validation.errors`, plan issues) are se
 
 ## Chain support
 
-| Capability | Ethereum | Base | Arbitrum | Robinhood Chain (4663) |
+| Capability | Ethereum | Base | Arbitrum | Robinhood Chain (46630) |
 |---|---|---|---|---|
 | Parse, validate, normalize, hash | ✅ | ✅ | ✅ | ✅ |
 | StrategyRegistry provenance | — no registry | Registry deployed (SDK 0.4.0 candidate lists it); no strategy registered yet | — no registry | ✅ |

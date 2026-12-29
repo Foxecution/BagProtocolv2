@@ -24,7 +24,7 @@ import { BagExecutionGraph, BagExecutionLeg } from '../../types';
 // -----------------------------------------------------------------------------
 
 const ROUTER: Hex = '0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0';
-const USDG: Hex = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG: Hex = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const BTC: Hex = '0x1111111111111111111111111111111111111111';
 const UNVERIFIED: Hex = '0x9999999999999999999999999999999999999999';
 

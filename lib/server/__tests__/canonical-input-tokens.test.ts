@@ -28,7 +28,7 @@ describe('getSettlementTokenForChain', () => {
     const robinhood = getSettlementTokenForChain('robinhood');
     expect(robinhood).toEqual({
       chain: 'robinhood',
-      address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168',
+      address: '0x7E955252E15c84f5768B83c41a71F9eba181802F',
       symbol: 'USDG',
       purpose: 'settlement',
     });
@@ -105,7 +105,7 @@ describe('getCanonicalInputTokensForChain', () => {
 
     expect(listAssetsMock).toHaveBeenCalledWith(admin, { chain: 'robinhood', status: ['VERIFIED'], limit: 1000 });
     expect(result).toEqual([
-      { chain: 'robinhood', address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', symbol: 'USDG', purpose: 'settlement' },
+      { chain: 'robinhood', address: '0x7E955252E15c84f5768B83c41a71F9eba181802F', symbol: 'USDG', purpose: 'settlement' },
       { chain: 'robinhood', address: '0xnvda', symbol: 'NVDA', purpose: 'registry-asset' },
     ]);
 

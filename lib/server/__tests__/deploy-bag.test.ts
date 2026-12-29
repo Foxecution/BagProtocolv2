@@ -50,7 +50,7 @@ function makeAdapter(over: Partial<BagDeploymentAdapter> = {}) {
     name: 'test-adapter',
     isLive: false,
     factoryAddress: FACTORY,
-    prepareBagCreation: vi.fn(async () => ({ to: FACTORY, data: '0xdeadbeef' as `0x${string}`, chainId: 4663, value: '150000000000000' })),
+    prepareBagCreation: vi.fn(async () => ({ to: FACTORY, data: '0xdeadbeef' as `0x${string}`, chainId: 46630, value: '150000000000000' })),
     hasBagOnChain: vi.fn(async () => false),
     verifyBagCreation: vi.fn(async () => verified as never),
     ...over,
@@ -76,7 +76,7 @@ beforeEach(() => {
 });
 
 describe('prepareBagDeployment', () => {
-  it.each([['base', 8453], ['arbitrum', 42161]] as const)('prepares a user-owned Bag on %s using its saved network', async (chain, chainId) => {
+  it.each([['base', 84532], ['arbitrum', 421614]] as const)('prepares a user-owned Bag on %s using its saved network', async (chain, chainId) => {
     getBagById.mockResolvedValue(bag({ chain }));
     const assets = ASSETS.map(a => ({ ...a, chain }));
     getCurrentBagVersion.mockResolvedValue({ ...version, recipe: { assets } });
@@ -89,7 +89,7 @@ describe('prepareBagDeployment', () => {
   it('owner: returns calldata for the Bag-derived chain, the adapter\'s factory, and the session wallet as the only valid sender', async () => {
     const { adapter, deps } = makeAdapter();
     const r = await prepareBagDeployment(admin, session, BAG_ID, deps);
-    expect(r).toMatchObject({ ok: true, chain: 'robinhood', factoryAddress: FACTORY, wallet: WALLET.toLowerCase(), transaction: { to: FACTORY, chainId: 4663 } });
+    expect(r).toMatchObject({ ok: true, chain: 'robinhood', factoryAddress: FACTORY, wallet: WALLET.toLowerCase(), transaction: { to: FACTORY, chainId: 46630 } });
     expect(deps.resolveAdapter).toHaveBeenCalledWith('robinhood'); // the Bag's chain — there is no chain parameter to pass
     expect(adapter.prepareBagCreation).toHaveBeenCalledWith({
       offChainRef: computeOnChainBagId(BAG_ID),

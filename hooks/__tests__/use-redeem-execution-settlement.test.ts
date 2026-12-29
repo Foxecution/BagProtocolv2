@@ -22,8 +22,8 @@ vi.mock('@/lib/blockchain/redeem-fee-router-client', () => ({
 const { useRedeemExecution } = await import('../use-redeem-execution');
 
 const WALLET = '0x00000000000000000000000000000000000000aa';
-const LEGACY_TX = { to: '0xlegacy', data: '0x01', value: '0', chainId: 4663, approvals: [] };
-const SETTLEMENT_TX = { to: '0xcomposer', data: '0x02', value: '0', chainId: 4663, approvals: [] };
+const LEGACY_TX = { to: '0xlegacy', data: '0x01', value: '0', chainId: 46630, approvals: [] };
+const SETTLEMENT_TX = { to: '0xcomposer', data: '0x02', value: '0', chainId: 46630, approvals: [] };
 
 const intent = (over: Partial<RedeemIntent> = {}): RedeemIntent =>
   ({

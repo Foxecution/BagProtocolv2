@@ -36,7 +36,7 @@ const ZERO32 = `0x${'0'.repeat(64)}` as Hex;
 function fakeRegistry(entries: { creator: string; uuid: string; hashes: Hex[] }[]): RegistryClient {
   const byId = new Map(entries.map((e) => [registryStrategyId(e.creator, e.uuid).toLowerCase(), e] as const));
   return {
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getCode: async () => '0x6000',
     async readContract({ functionName, args }) {
       const e = byId.get(String(args![0]).toLowerCase());

@@ -46,7 +46,7 @@ function purchase(n: number, createdAt: string, over: Partial<Row> = {}): Row {
   return {
     id: uuid(n), userId: 'alice', bagId: BAG, createdAt, status: 'COMPLETED', walletAddress: '0xw', inputAsset: { chain: 'robinhood', address: '0x' + '11'.repeat(20) },
     inputAmountRaw: '1', sharesRaw: '1', shareDecimals: 18, recipeVersion: 1, compositionHash: 'h', steps: [step(TX(n))],
-    composerTransaction: { to: '', data: '', value: '0', chainId: 4663, userProxy: '' }, bagRouterTransaction: null, providerId: null, executionPlanHash: null,
+    composerTransaction: { to: '', data: '', value: '0', chainId: 46630, userProxy: '' }, bagRouterTransaction: null, providerId: null, executionPlanHash: null,
     fallback: null, executedAt: null, ...over,
   };
 }

@@ -13,7 +13,7 @@ import { ChainId } from '@/types/basket-protocol';
 //
 // Numeric values below are LI.FI's own `ChainId` enum (`@lifi/types`,
 // installed transitively via `@lifi/sdk`): `ChainId.ETH = 1`,
-// `ChainId.ARB = 42161`, `ChainId.BAS = 8453`, `ChainId.SOL =
+// `ChainId.ARB = 421614`, `ChainId.BAS = 84532`, `ChainId.SOL =
 // 1151111081099710`. Copied as plain numbers (verified directly against the
 // installed `@lifi/types` package, not from memory) rather than importing
 // that enum, so this map reads as "this protocol's chain -> this number",

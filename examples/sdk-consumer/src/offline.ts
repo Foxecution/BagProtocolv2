@@ -25,7 +25,7 @@ async function main() {
     provider: { name: 'offline-fixture', async compile(request) { return {
       transaction: { to: ROUTER, data: '0x12345678', value: String(request.amountRaw), chainId: request.chainId }, executor: null, approvals: [],
       legs: request.legs.map(leg => ({ token: leg.token, expectedOutRaw: '1000', minOutRaw: '990' })), priceImpactBps: 0, fees: [], gasLimit: null,
-    }; } }, trust: { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [] },
+    }; } }, trust: { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [] },
   });
   const reviewedMinimums = [{ token: A, amountRaw: BigInt(990) }, { token: B, amountRaw: BigInt(990) }];
   const snapshot = createIntent(compiled, reviewedMinimums);
@@ -37,9 +37,9 @@ async function main() {
   const topic = keccak256(stringToHex('Transfer(address,address,uint256)'));
   const addressWord = (address: Hex) => ('0x' + address.slice(2).padStart(64, '0')) as Hex;
   const rpc: PurchaseReceiptClient = {
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getTransaction: async () => ({ hash: HASH, from: SIGNER, to: ROUTER, input: compiled.transaction.data, value: compiled.transaction.value,
-      chainId: 4663, blockHash: BLOCK, blockNumber: BigInt(10) }),
+      chainId: 46630, blockHash: BLOCK, blockNumber: BigInt(10) }),
     getTransactionReceipt: async () => ({ transactionHash: HASH, blockHash: BLOCK, blockNumber: BigInt(10), from: SIGNER, to: ROUTER, status: 'success',
       logs: [A, B].map((token, i) => ({ address: token, topics: [topic, addressWord(ROUTER), addressWord(SIGNER)],
         data: encodeAbiParameters([{ type: 'uint256' }], [BigInt(1000)]), logIndex: i, transactionHash: HASH, blockHash: BLOCK, blockNumber: BigInt(10), removed: false })) }),

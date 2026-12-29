@@ -45,7 +45,7 @@ describe('readBalancesAtBlock', () => {
 
 describe('reconcileWallet', () => {
   it('reconciles all three networks with separate blocks and never puts a Base block in the Robinhood scan checkpoint', async () => {
-    const ids = { robinhood: 4663, base: 8453, arbitrum: 42161 };
+    const ids = { robinhood: 46630, base: 84532, arbitrum: 421614 };
     const rpc = vi.fn(async () => ({ data: { status: 'OK' }, error: null }));
     const r = await reconcileWallet({ rpc } as never, chain => ({
       getChainId: async () => ids[chain as keyof typeof ids],
@@ -64,7 +64,7 @@ describe('reconcileWallet', () => {
     const rpc = vi.fn(async () => ({ data: { status: 'OK' }, error: null }));
     const r = await reconcileWallet({ rpc } as never, chain => {
       if (chain === 'robinhood') throw new Error('offline');
-      return { getChainId: async () => 8453, getBlockNumber: async () => BigInt(88), multicall: async () => [{ status: 'success', result: BigInt(5) }] } as never;
+      return { getChainId: async () => 84532, getBlockNumber: async () => BigInt(88), multicall: async () => [{ status: 'success', result: BigInt(5) }] } as never;
     }, { userId: 'u1', walletAddress: WALLET, assets: [T1, { ...T1, chain: 'base' }] });
     expect(r.assets.map(a => a.status)).toEqual(['UNREADABLE', 'OK']);
     expect(rpc).toHaveBeenCalledTimes(1);
@@ -81,7 +81,7 @@ describe('reconcileWallet', () => {
       if (name === 'apply_wallet_observation') return { data: { status: args.p_address === T1.address ? 'DRIFT' : 'OK', shortfallRaw: '3' }, error: null };
       return { data: null, error: null };
     });
-    const client = { getChainId: async () => 4663, getBlockNumber: vi.fn(async () => BigInt(500)), multicall: vi.fn(async () => [{ status: 'success', result: BigInt(1) }, { status: 'failure' }]) };
+    const client = { getChainId: async () => 46630, getBlockNumber: vi.fn(async () => BigInt(500)), multicall: vi.fn(async () => [{ status: 'success', result: BigInt(1) }, { status: 'failure' }]) };
 
     const r = await reconcileWallet({ rpc } as never, client as never, { userId: 'u1', walletAddress: WALLET, assets: [T1, T2] });
 
@@ -96,7 +96,7 @@ describe('reconcileWallet', () => {
 
   it('unsupported assets never trigger chain reads', async () => {
     const rpc = vi.fn();
-    const client = { getChainId: async () => 4663, getBlockNumber: vi.fn() };
+    const client = { getChainId: async () => 46630, getBlockNumber: vi.fn() };
     const r = await reconcileWallet({ rpc } as never, client as never, { userId: 'u1', walletAddress: WALLET, assets: [{ chain: 'solana', address: T1.address, decimals: 18 }] });
     expect(r).toEqual({ userId: 'u1', blockNumber: null, assets: [] });
     expect(client.getBlockNumber).not.toHaveBeenCalled();
@@ -105,7 +105,7 @@ describe('reconcileWallet', () => {
 
   it('a database error is surfaced, not swallowed', async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { message: 'boom' } }));
-    const client = { getChainId: async () => 4663, getBlockNumber: vi.fn(async () => BigInt(1)), multicall: vi.fn(async () => [{ status: 'success', result: BigInt(1) }]) };
+    const client = { getChainId: async () => 46630, getBlockNumber: vi.fn(async () => BigInt(1)), multicall: vi.fn(async () => [{ status: 'success', result: BigInt(1) }]) };
     await expect(reconcileWallet({ rpc } as never, client as never, { userId: 'u1', walletAddress: WALLET, assets: [T1] })).rejects.toThrow(/boom/);
   });
 
@@ -123,7 +123,7 @@ describe('reconcileWallet', () => {
       error: null,
     }));
     const from = vi.fn(() => ({ select: () => ({ eq }) }));
-    const client = { getChainId: async () => 4663, getBlockNumber: vi.fn(async () => BigInt(9)), multicall: vi.fn(async () => [{ status: 'success', result: BigInt(0) }, { status: 'success', result: BigInt(1) }]) };
+    const client = { getChainId: async () => 46630, getBlockNumber: vi.fn(async () => BigInt(9)), multicall: vi.fn(async () => [{ status: 'success', result: BigInt(0) }, { status: 'success', result: BigInt(1) }]) };
 
     await reconcileWallet({ rpc, from } as never, client as never, { userId: 'u1', walletAddress: WALLET, assets: [T1, T2] });
 
@@ -138,7 +138,7 @@ describe('reconcileWallet', () => {
   it('no confirmed outflow → no extra pricing; a failed snapshot never fails the reconciliation', async () => {
     const rpc = vi.fn(async (name: string) => (name === 'apply_wallet_observation' ? { data: { status: 'DRIFT' }, error: null } : { data: null, error: null }));
     const from = vi.fn();
-    const client = { getChainId: async () => 4663, getBlockNumber: vi.fn(async () => BigInt(9)), multicall: vi.fn(async () => [{ status: 'success', result: BigInt(0) }]) };
+    const client = { getChainId: async () => 46630, getBlockNumber: vi.fn(async () => BigInt(9)), multicall: vi.fn(async () => [{ status: 'success', result: BigInt(0) }]) };
     await reconcileWallet({ rpc, from } as never, client as never, { userId: 'u1', walletAddress: WALLET, assets: [T1] });
     expect(from).not.toHaveBeenCalledWith('bag_investor_holdings');
     expect(recordSnapshot).not.toHaveBeenCalled();

@@ -53,7 +53,7 @@ export default function Footer() {
         </nav>
       </div>
       <div className="wrap foot-bottom foot-mono">
-        © 2026 Bag Protocol · Ethereum · Arbitrum · Base · Robinhood Chain · Not investment advice.
+        © 2026 Bag Protocol · Runs on test networks only · Not investment advice.
       </div>
     </footer>
   );

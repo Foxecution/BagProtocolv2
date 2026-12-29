@@ -16,7 +16,7 @@ function wallet(opts: { knowsChain?: boolean; switchError?: unknown; addError?: 
     if (method === 'eth_chainId') return chainId;
     if (method === 'wallet_switchEthereumChain') {
       const target = (params as [{ chainId: string }])[0].chainId;
-      if (!known) throw opts.switchError ?? Object.assign(new Error('Unrecognized chain ID "0x1237". Try adding the chain using wallet_addEthereumChain first.'), { code: 4902 });
+      if (!known) throw opts.switchError ?? Object.assign(new Error('Unrecognized chain ID "0xb626". Try adding the chain using wallet_addEthereumChain first.'), { code: 4902 });
       chainId = target;
       return null;
     }
@@ -37,8 +37,8 @@ beforeEach(() => {
 
 describe('addEthereumChainParams', () => {
   it('Robinhood Chain from lib/config: public RPC and explorer only', () => {
-    expect(addEthereumChainParams(4663)).toEqual({
-      chainId: '0x1237',
+    expect(addEthereumChainParams(46630)).toEqual({
+      chainId: '0xb626',
       chainName: 'Robinhood Chain',
       nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
       rpcUrls: [ROBINHOOD_PUBLIC_RPC_URL],
@@ -55,8 +55,8 @@ describe('isUnknownChainError', () => {
   it('code 4902, a nested 4902, or the wording wallets use', () => {
     expect(isUnknownChainError({ code: 4902 })).toBe(true);
     expect(isUnknownChainError({ code: -32603, data: { originalError: { code: 4902 } } })).toBe(true);
-    expect(isUnknownChainError({ code: -32603, message: 'Unrecognized chain ID "0x1237"' })).toBe(true);
-    expect(isUnknownChainError(new Error('Chain 0x1237 not added'))).toBe(true);
+    expect(isUnknownChainError({ code: -32603, message: 'Unrecognized chain ID "0xb626"' })).toBe(true);
+    expect(isUnknownChainError(new Error('Chain 0xb626 not added'))).toBe(true);
     expect(isUnknownChainError({ code: 4001, message: 'User rejected the request.' })).toBe(false);
     expect(isUnknownChainError(new Error('Internal error'))).toBe(false);
   });
@@ -65,7 +65,7 @@ describe('isUnknownChainError', () => {
 describe('switching to a chain the wallet does not know', () => {
   it('adds Robinhood Chain from config, then switches', async () => {
     const request = wallet();
-    await getBrowserWalletClientForChain(WALLET, 4663);
+    await getBrowserWalletClientForChain(WALLET, 46630);
     const methods = request.mock.calls.map(([a]) => a.method);
     expect(methods).toEqual(['eth_chainId', 'wallet_switchEthereumChain', 'wallet_addEthereumChain', 'wallet_switchEthereumChain']);
     const added = request.mock.calls.find(([a]) => a.method === 'wallet_addEthereumChain')![0] as unknown as { params: [{ rpcUrls: string[] }] };
@@ -74,18 +74,18 @@ describe('switching to a chain the wallet does not know', () => {
 
   it('a known chain: just switches; a rejected switch or add says so', async () => {
     const known = wallet({ knowsChain: true });
-    await getBrowserWalletClientForChain(WALLET, 4663);
+    await getBrowserWalletClientForChain(WALLET, 46630);
     expect(known.mock.calls.map(([a]) => a.method)).not.toContain('wallet_addEthereumChain');
 
     wallet({ switchError: Object.assign(new Error('User rejected'), { code: 4001 }) });
-    await expect(getBrowserWalletClientForChain(WALLET, 4663)).rejects.toThrow('Network switch was rejected.');
+    await expect(getBrowserWalletClientForChain(WALLET, 46630)).rejects.toThrow('Network switch was rejected.');
 
     wallet({ addError: Object.assign(new Error('User rejected'), { code: 4001 }) });
-    await expect(getBrowserWalletClientForChain(WALLET, 4663)).rejects.toThrow('Adding Robinhood Chain to your wallet was rejected.');
+    await expect(getBrowserWalletClientForChain(WALLET, 46630)).rejects.toThrow('Adding Robinhood Chain to your wallet was rejected.');
   });
 
   it('another switch failure is not mistaken for an unknown chain', async () => {
     wallet({ switchError: Object.assign(new Error('Internal error'), { code: -32603 }) });
-    await expect(getBrowserWalletClientForChain(WALLET, 4663)).rejects.toThrow('Internal error');
+    await expect(getBrowserWalletClientForChain(WALLET, 46630)).rejects.toThrow('Internal error');
   });
 });

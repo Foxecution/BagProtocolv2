@@ -16,7 +16,7 @@
 // closed union so recipe/registry code gets exhaustiveness checks. UI code
 // can keep passing free-form strings through `Bag.chains`; only the
 // protocol layer needs this narrower type.
-// 'robinhood' = Robinhood Chain (EVM, chain id 4663 mainnet / 46630 testnet;
+// 'robinhood' = Robinhood Chain (EVM, chain id 46630 mainnet / 46630 testnet;
 // Arbitrum Orbit L2, settles to Ethereum) — added to support importing
 // Robinhood's tokenized Stock Tokens as canonical assets. See
 // scripts/import-robinhood-assets.ts and

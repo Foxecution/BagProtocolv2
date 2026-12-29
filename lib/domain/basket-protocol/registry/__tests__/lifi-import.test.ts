@@ -124,7 +124,7 @@ describe('fetchLiFiTokenCandidatesForChain', () => {
   it('accepts known alternate names for the same coin ("Curve DAO Token", "Matic Token", "StargateToken")', async () => {
     getTokensMock.mockResolvedValue({
       tokens: {
-        42161: [
+        421614: [
           { address: '0x11cd', symbol: 'CRV', name: 'Curve DAO Token', decimals: 18 },
           { address: '0x5618', symbol: 'MATIC', name: 'Matic Token', decimals: 18 },
           { address: '0xaf51', symbol: 'STG', name: 'StargateToken', decimals: 18 },
@@ -145,7 +145,7 @@ describe('fetchLiFiTokenCandidatesForChain', () => {
   it('registers neither token when two plausible contracts share a symbol — never guesses', async () => {
     getTokensMock.mockResolvedValue({
       tokens: {
-        42161: [
+        421614: [
           { address: '0x6694', symbol: 'STG', name: 'StargateToken', decimals: 18 },
           { address: '0xe018', symbol: 'STG', name: 'StargateToken', decimals: 18 },
         ],
@@ -164,7 +164,7 @@ describe('fetchLiFiTokenCandidatesForChain', () => {
   it('a LI.FI-flagged token or a reported tiny market cap is skipped, and resolves an otherwise ambiguous symbol', async () => {
     getTokensMock.mockResolvedValue({
       tokens: {
-        42161: [
+        421614: [
           { address: '0xreal', symbol: 'PEPE', name: 'Pepe', decimals: 18, verificationStatus: 'verified', marketCapUSD: 3_000_000_000 },
           { address: '0xfake', symbol: 'PEPE', name: 'Pepe', decimals: 18, verificationStatus: 'flagged' },
           { address: '0xtiny', symbol: 'PEPE', name: 'Pepe', decimals: 18, marketCapUSD: 12_000 },
@@ -205,10 +205,10 @@ describe('fetchLiFiTokenCandidatesForChain', () => {
   it('on robinhood, imports crypto (WETH, USDG) but never a Stock Token LI.FI tags rwa', async () => {
     getTokensMock.mockResolvedValue({
       tokens: {
-        4663: [
+        46630: [
           { address: '0x0000000000000000000000000000000000000000', symbol: 'ETH', name: 'ETH', decimals: 18 },
-          { address: '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73', symbol: 'WETH', name: 'Wrapped Ether', decimals: 18 },
-          { address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', symbol: 'USDG', name: 'USDG', decimals: 6, tags: ['stablecoin'] },
+          { address: '0x7943e237c7F95DA44E0301572D358911207852Fa', symbol: 'WETH', name: 'Wrapped Ether', decimals: 18 },
+          { address: '0x7E955252E15c84f5768B83c41a71F9eba181802F', symbol: 'USDG', name: 'USDG', decimals: 6, tags: ['stablecoin'] },
           { address: '0xnvda', symbol: 'NVDA', name: 'NVIDIA', decimals: 18, tags: ['rwa'] },
         ],
       },
@@ -234,10 +234,10 @@ describe('fetchLiFiTokenCandidatesForChain', () => {
   it('on robinhood, registers the config-pinned USDG/WETH even though LI.FI marks them unverified, and rejects look-alikes', async () => {
     getTokensMock.mockResolvedValue({
       tokens: {
-        4663: [
+        46630: [
           { address: '0x0A3B763d66c0e8c7555c986A3701E1DC1Bf3954F', symbol: 'USDG', name: 'Paxos USDG', decimals: 6, verificationStatus: 'unverified' },
-          { address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', symbol: 'USDG', name: 'USDG', decimals: 6, verificationStatus: 'unverified' },
-          { address: '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73', symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, verificationStatus: 'unverified' },
+          { address: '0x7E955252E15c84f5768B83c41a71F9eba181802F', symbol: 'USDG', name: 'USDG', decimals: 6, verificationStatus: 'unverified' },
+          { address: '0x7943e237c7F95DA44E0301572D358911207852Fa', symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, verificationStatus: 'unverified' },
           { address: '0x492641F648a4986844848E0beFE66D14817bCE34', symbol: 'LINK', name: 'ChainLink Token', decimals: 18, verificationStatus: 'unverified' },
         ],
       },
@@ -250,8 +250,8 @@ describe('fetchLiFiTokenCandidatesForChain', () => {
     ]);
 
     expect(result.candidates.map((c) => [c.symbol, c.address, c.decimals])).toEqual([
-      ['USDG', '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', 6],
-      ['WETH', '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73', 18],
+      ['USDG', '0x7E955252E15c84f5768B83c41a71F9eba181802F', 6],
+      ['WETH', '0x7943e237c7F95DA44E0301572D358911207852Fa', 18],
     ]);
     expect(result.skipped.map((s) => [s.symbol, s.reason])).toEqual([
       ['USDG', 'NOT_PINNED_ADDRESS'],
@@ -262,7 +262,7 @@ describe('fetchLiFiTokenCandidatesForChain', () => {
   it('on robinhood, registers the owner-approved community tokens (CASHCAT, PONS) from LI.FI\'s own list, with their logos', async () => {
     getTokensMock.mockResolvedValue({
       tokens: {
-        4663: [
+        46630: [
           { address: '0x00000000000000000000000000000000000CA7ca', symbol: 'CASHCAT', name: 'Cash Cat', decimals: 18, verificationStatus: 'unverified', logoURI: 'https://static.example/cashcat.png' },
           { address: '0x0000000000000000000000000000000000009045', symbol: 'PONS', name: 'Pons', decimals: 18, verificationStatus: 'unverified' },
           { address: '0x000000000000000000000000000000000000beef', symbol: 'RANDOM', name: 'Random', decimals: 18, verificationStatus: 'unverified' },
@@ -281,7 +281,7 @@ describe('fetchLiFiTokenCandidatesForChain', () => {
   it('never registers a community token when LI.FI lists two contracts with its symbol (possible impostor), or flags it', async () => {
     getTokensMock.mockResolvedValue({
       tokens: {
-        4663: [
+        46630: [
           { address: '0x00000000000000000000000000000000000CA7ca', symbol: 'CASHCAT', name: 'Cash Cat', decimals: 18, verificationStatus: 'unverified' },
           { address: '0x00000000000000000000000000000000000CA7cb', symbol: 'CASHCAT', name: 'Cash Cat', decimals: 18, verificationStatus: 'unverified' },
           { address: '0x0000000000000000000000000000000000009045', symbol: 'PONS', name: 'Pons', decimals: 18, verificationStatus: 'flagged' },
@@ -395,7 +395,7 @@ describe('fetchLiFiStockCandidatesForChain (tokenized stocks on ethereum / base 
   const stock = (o: Record<string, unknown>) => ({ decimals: 18, tags: ['rwa'], verificationStatus: 'verified', ...o });
   const tokens = () => ({
     tokens: {
-      8453: [
+      84532: [
         stock({ address: '0xaaa', symbol: 'TSLAx', name: 'Tesla xStock', marketCapUSD: 1234567.8, priceUSD: '412.5' }),
         stock({ address: '0xbbb', symbol: 'NVDAx', name: 'NVIDIA xStock' }),
         stock({ address: '0xccc', symbol: 'FAKE', name: 'Unverified stock', verificationStatus: 'unverified' }),
@@ -430,7 +430,7 @@ describe('fetchLiFiStockCandidatesForChain (tokenized stocks on ethereum / base 
     const plain = (o: Record<string, unknown>) => ({ decimals: 18, tags: [], verificationStatus: 'verified', ...o });
     getTokensMock.mockResolvedValue({
       tokens: {
-        42161: [
+        421614: [
           plain({ address: '0xb01', symbol: 'bNVDA', name: 'Backed NVIDIA Corp' }),
           plain({ address: '0xb02', symbol: 'NVDAon', name: 'NVIDIA (Ondo Tokenized Stock)' }),
           plain({ address: '0xb08', symbol: 'NVDLx', name: 'GraniteShares 2x Long NVDA Daily ETF xStock' }),
@@ -491,7 +491,7 @@ describe('searchLiFiTokens (read-only lookup)', () => {
   it('matches symbol or name case-insensitively and reports LI.FI status and tags', async () => {
     getTokensMock.mockResolvedValue({
       tokens: {
-        42161: [
+        421614: [
           { address: '0x1', symbol: 'bNVDA', name: 'Backed NVIDIA Corp', decimals: 18, tags: [], verificationStatus: 'verified' },
           { address: '0x2', symbol: 'XYZ', name: 'Nvidia fan token', decimals: 18, verificationStatus: 'unverified' },
           { address: '0x3', symbol: 'USDC', name: 'USD Coin', decimals: 6 },

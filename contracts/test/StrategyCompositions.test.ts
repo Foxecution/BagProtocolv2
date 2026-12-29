@@ -156,7 +156,7 @@ describe('StrategyCompositions — BAG off-chain helpers against the contract', 
     maxAssets: 10,
     minInvestment: 100,
   };
-  const chainIdOf = (c: string) => (c === 'robinhood' ? 4663 : null);
+  const chainIdOf = (c: string) => (c === 'robinhood' ? 46630 : null);
 
   it('a bag.json definition converts to the contract order, publishes, hashes the same and reads back equal', async () => {
     const { publicClient, alice, comp, compositions, id } = await setup();

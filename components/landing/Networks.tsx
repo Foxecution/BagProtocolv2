@@ -1,11 +1,11 @@
-// Four EVM chains from lib/config/chains.ts. A Bag is deployed on one chain;
+// The three EVM test networks of lib/config/chains.ts, and Stellar's. A Bag is deployed on one chain;
 // the strategy model, format and tooling are the same on all of them.
 
 const CHAINS = [
-  { name: 'Ethereum', id: '1', color: '#627EEA', assets: 'Crypto', exec: 'LI.FI' },
-  { name: 'Arbitrum', id: '42161', color: '#28A0F0', assets: 'Crypto', exec: 'LI.FI' },
-  { name: 'Base', id: '8453', color: '#3B7BFF', assets: 'Crypto', exec: 'LI.FI' },
-  { name: 'Robinhood Chain', id: '4663', color: '#3CD458', assets: 'Crypto + Stock Tokens', exec: 'BAG Router · LI.FI' },
+  { name: 'Robinhood Chain Testnet', id: '46630', color: '#3CD458' },
+  { name: 'Base Sepolia', id: '84532', color: '#3B7BFF' },
+  { name: 'Arbitrum Sepolia', id: '421614', color: '#28A0F0' },
+  { name: 'Stellar Testnet', id: 'testnet', color: '#F2C94C' },
 ];
 
 export default function Networks() {
@@ -16,7 +16,8 @@ export default function Networks() {
         <h2>One strategy layer. Four chains.</h2>
         <p>
           The same strategy model runs on every supported chain. Each Bag is deployed on the
-          chain its creator chooses; Robinhood Chain adds tokenized stocks alongside crypto.
+          network its creator chooses. BAG runs on test networks only: the tokens there are free and
+          worth nothing.
         </p>
       </div>
       <ul className="chain-grid" data-reveal>
@@ -31,11 +32,11 @@ export default function Networks() {
               </div>
               <div>
                 <dt className="mono">assets</dt>
-                <dd>{c.assets}</dd>
+                <dd>Test tokens</dd>
               </div>
               <div>
                 <dt className="mono">execution</dt>
-                <dd>{c.exec}</dd>
+                <dd>BAG Composer</dd>
               </div>
             </dl>
           </li>

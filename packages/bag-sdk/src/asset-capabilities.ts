@@ -112,7 +112,7 @@ export function screenPurchaseAssets(input: {
  * `createAssetCapabilityRegistry([...BASE_PHASE1_REVIEWED_ASSETS, ...yours])`. Native ETH needs no entry.
  */
 export const BASE_PHASE1_REVIEWED_ASSETS: readonly AssetCapabilityEntry[] = Object.freeze([
-  { chainId: BAG_V1_CHAINS.base, address: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', assetClass: 'STANDARD_ERC20', issuer: 'Circle', reviewNote: 'native USDC on Base (not bridged USDbC); USDC/6' },
+  { chainId: BAG_V1_CHAINS.base, address: '0x036cbd53842c5426634e7929541ec2318f3dcf7e', assetClass: 'STANDARD_ERC20', issuer: 'Circle', reviewNote: 'native USDC on Base (not bridged USDbC); USDC/6' },
   { chainId: BAG_V1_CHAINS.base, address: '0x4200000000000000000000000000000000000006', assetClass: 'STANDARD_ERC20', reviewNote: 'OP Stack WETH predeploy; WETH/18' },
   { chainId: BAG_V1_CHAINS.base, address: '0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf', assetClass: 'STANDARD_ERC20', issuer: 'Coinbase', reviewNote: 'cbBTC (Coinbase Wrapped BTC); cbBTC/8' },
   { chainId: BAG_V1_CHAINS.base, address: '0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22', assetClass: 'STANDARD_ERC20', issuer: 'Coinbase', reviewNote: 'cbETH (Coinbase Wrapped Staked ETH); cbETH/18; non-rebasing, value accrues through the exchange rate; address from coinbase.com/cbeth' },

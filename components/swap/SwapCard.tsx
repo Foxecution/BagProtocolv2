@@ -653,7 +653,6 @@ export function SwapCard({ walletAddress, initialMode = 'buy' }: { walletAddress
               </button>
             </p>
           )}
-          {chain === 'ethereum' && <p className="swap-hint">Network fees on Ethereum can be higher than small amounts are worth — check the fee in your wallet.</p>}
           <div className="swap-metamask">
             <b>Works best with MetaMask.</b> Buying with ETH is one signature. Paying or selling with tokens needs exact-amount approvals: with a MetaMask smart
             account they are confirmed together with the swap, in one step. Other wallets (e.g. Rabby) confirm each step separately.

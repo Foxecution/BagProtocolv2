@@ -112,7 +112,7 @@ export default function Hero() {
               Create a Bag
             </Link>
           </div>
-          <span className="hero-sub">Ethereum · Arbitrum · Base · Robinhood Chain</span>
+          <span className="hero-sub">Test networks: Robinhood Chain · Base · Arbitrum · Stellar</span>
         </div>
 
         <div className="hero-card-stage" data-reveal>
@@ -169,7 +169,7 @@ export default function Hero() {
 
               <div className={`demo-route${stage >= 3 ? ' on' : ''}`}>
                 <span className="mono">route</span>
-                <span>BAG Router · LI.FI</span>
+                <span>BAG Composer</span>
                 <span className="mono">→ your wallet</span>
               </div>
 

@@ -8,7 +8,7 @@ const INPUT = '0x' + 'c'.repeat(40);
 const SIGNER = '0x' + '5'.repeat(40);
 const ROUTER = '0x' + '7'.repeat(40);
 const SPENDER = '0x' + '6'.repeat(40);
-const TRUST = { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] };
+const TRUST = { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] };
 const REQUEST = { inputToken: INPUT, amountRaw: BigInt(1000), inputTokenDecimals: 6, signer: SIGNER };
 // Observed on Robinhood Chain, Composer 0.11.3 revision 9169cc8 (5 USDG into four stock tokens).
 const OBSERVED = { inputValueUsd: 4.9918325034999995, outputValueUsd: 4.99499414537114, impactBps: -6 };
@@ -27,10 +27,10 @@ function lifiWith(priceImpact: unknown, legMinimum = '990') {
   const bag = document();
   const data = {
     outputs: Object.fromEntries(bag.definition.assets.slice().sort((a, b) => a.address.toLowerCase().localeCompare(b.address.toLowerCase())).map((asset, i) => [
-      `swap_${i}.amountOut`, { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: asset.address, chainId: 4663 },
+      `swap_${i}.amountOut`, { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: asset.address, chainId: 46630 },
         amount: { estimate: { basis: 'simulated', value: '1000' }, minimum: { basis: 'op', value: legMinimum } } },
     ])),
-    transactionRequest: { to: ROUTER, data: '0x12345678', value: '0', chainId: 4663 }, userProxy: SPENDER, approvals: [],
+    transactionRequest: { to: ROUTER, data: '0x12345678', value: '0', chainId: 46630 }, userProxy: SPENDER, approvals: [],
     ...(priceImpact === undefined ? {} : { priceImpact }),
   };
   // Raw text, so JSON-only values such as 1e400 (parsed as Infinity) reach the adapter unchanged.

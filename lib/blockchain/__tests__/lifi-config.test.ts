@@ -3,7 +3,7 @@ import { UnsupportedChainError, toLiFiChainId } from '../lifi-config';
 
 // -----------------------------------------------------------------------------
 // Phase 16 — chain-id mapping, including 'robinhood' (Robinhood Chain)
-// added this phase. See lifi-config.ts's module doc for how the 4663
+// added this phase. See lifi-config.ts's module doc for how the 46630
 // value was verified (Robinhood Chain's own EVM chain id + LI.FI's own
 // announcement that it routes into Stock Tokens there from launch) —
 // this file just locks that mapping down with a test.
@@ -12,13 +12,13 @@ import { UnsupportedChainError, toLiFiChainId } from '../lifi-config';
 describe('toLiFiChainId', () => {
   it('maps every currently-supported ChainId to its LI.FI numeric id', () => {
     expect(toLiFiChainId('ethereum')).toBe(1);
-    expect(toLiFiChainId('arbitrum')).toBe(42161);
-    expect(toLiFiChainId('base')).toBe(8453);
+    expect(toLiFiChainId('arbitrum')).toBe(421614);
+    expect(toLiFiChainId('base')).toBe(84532);
     expect(toLiFiChainId('solana')).toBe(1151111081099710);
   });
 
-  it('maps robinhood (Robinhood Chain) to its EVM chain id, 4663', () => {
-    expect(toLiFiChainId('robinhood')).toBe(4663);
+  it('maps robinhood (Robinhood Chain) to its EVM chain id, 46630', () => {
+    expect(toLiFiChainId('robinhood')).toBe(46630);
   });
 
   it('throws UnsupportedChainError, never silently guesses, for a chain with no mapping', () => {

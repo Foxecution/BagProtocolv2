@@ -40,7 +40,7 @@ describe('bag.json v1 (SDK) ↔ BAG app', () => {
   it('limits are BAG’s limits', () => {
     expect(V1_LIMITS.MAX_PERFORMANCE_FEE_BPS).toBe(MAX_PERFORMANCE_FEE_BPS);
     expect(V1_LIMITS.MAX_ASSETS).toBe(MAX_VALIDATE_ASSETS);
-    expect(BAG_V1_CHAINS.robinhood).toBe(4663);
+    expect(BAG_V1_CHAINS.robinhood).toBe(46630);
   });
 
   it('weights must sum to exactly 10000 in BAG too (the purchase path refuses anything else)', () => {

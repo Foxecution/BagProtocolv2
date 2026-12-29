@@ -239,8 +239,8 @@ describe('LiFiExecutionAdapter', () => {
 
     expect(getQuoteMock).toHaveBeenCalledTimes(2);
     const [firstCall, secondCall] = getQuoteMock.mock.calls.map((c) => c[1]);
-    expect(firstCall.toChain).toBe(8453); // base
-    expect(secondCall.toChain).toBe(42161); // arbitrum
+    expect(firstCall.toChain).toBe(84532); // base
+    expect(secondCall.toChain).toBe(421614); // arbitrum
     expect(firstCall.toToken).toBe(secondCall.toToken); // same address...
     expect(firstCall.toChain).not.toBe(secondCall.toChain); // ...but distinct requests
   });
@@ -288,10 +288,10 @@ describe('LiFiExecutionAdapter', () => {
   });
 
   // Phase 16 — Robinhood Stock Token routes now that lifi-config.ts maps
-  // 'robinhood' -> 4663 (verified: Robinhood Chain's own EVM chain id,
+  // 'robinhood' -> 46630 (verified: Robinhood Chain's own EVM chain id,
   // and LI.FI's own announcement that it routes into Stock Tokens on
   // Robinhood Chain from launch).
-  it('xStock output: quotes USDC -> canonical Robinhood Stock Token contract on chain 4663', async () => {
+  it('xStock output: quotes USDC -> canonical Robinhood Stock Token contract on chain 46630', async () => {
     const xNVDA = { chain: 'robinhood' as const, address: '0xD0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC' };
     getQuoteMock.mockResolvedValueOnce(mockStepResponse());
 
@@ -301,7 +301,7 @@ describe('LiFiExecutionAdapter', () => {
 
     expect(getQuoteMock).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ fromChain: 1, toChain: 4663, toToken: xNVDA.address })
+      expect.objectContaining({ fromChain: 1, toChain: 46630, toToken: xNVDA.address })
     );
     expect(result.steps[0].quote).not.toBeNull();
     expect(result.steps[0].error).toBeNull();

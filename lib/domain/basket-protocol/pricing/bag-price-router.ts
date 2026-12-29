@@ -8,7 +8,7 @@ import { RobinhoodApiPriceProvider, RobinhoodStockApi } from './robinhood-stock-
 // BAG price router — the ONE PriceProvider production code uses, for every
 // chain. Explicit source priority, never "whichever answered":
 //
-//   STOCK TOKEN (address listed ACTIVE on chain 4663 in Robinhood /rhj/assets)
+//   STOCK TOKEN (address listed ACTIVE on chain 46630 in Robinhood /rhj/assets)
 //     1. Robinhood Stock Token API: /rhj/prices mid × currentMultiplier
 //     2. Chainlink feed, when configured: VERIFIES the API price on-chain
 //        (per-token vs per-token; disagreement > maxDeviationBps fails closed).

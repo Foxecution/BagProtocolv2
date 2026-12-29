@@ -31,8 +31,8 @@ const passport: StrategyPassport = {
   generatedAt: '2026-10-03T00:00:00Z',
   identity: { sourceInfo: src('DATABASE'), bagId: 'bag-2', slug: 'ai', name: 'AI Infrastructure', symbol: 'AINF', description: '', chain: 'robinhood', strategyType: 'STATIC_BASKET', mutability: 'MUTABLE', status: 'ACTIVE', createdAt: '2026-09-01T00:00:00Z' },
   onchain: {
-    sourceInfo: src('ONCHAIN', 'TX_HASH'), chain: 'robinhood', chainId: 4663, onChainBagId: '0x' + '33'.repeat(32), onChainCreator: '0xalice', contractAddress: '0xcontract',
-    factoryAddress: '0xfactory', deploymentTxHash: '0x' + '22'.repeat(32), deploymentBlock: 123, onChainVersion: 2, explorerUrl: 'https://robinhoodchain.blockscout.com/tx/0x22',
+    sourceInfo: src('ONCHAIN', 'TX_HASH'), chain: 'robinhood', chainId: 46630, onChainBagId: '0x' + '33'.repeat(32), onChainCreator: '0xalice', contractAddress: '0xcontract',
+    factoryAddress: '0xfactory', deploymentTxHash: '0x' + '22'.repeat(32), deploymentBlock: 123, onChainVersion: 2, explorerUrl: 'https://explorer.testnet.chain.robinhood.com/tx/0x22',
   },
   creator: { sourceInfo: src('DATABASE'), name: 'Alice', walletAddress: '0xalice', avatarUrl: null },
   currentVersion: { sourceInfo: src('DATABASE'), version: 2, createdAt: '2026-09-08T00:00:00Z', reason: 'Lower NVDA', onchainCompositionHash: null },

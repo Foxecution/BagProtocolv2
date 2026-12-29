@@ -22,7 +22,7 @@ function metrics(overrides: Partial<CandidateMetrics> = {}): CandidateMetrics {
 function compiled(providerId: string): CompiledExecution {
   return {
     mode: 'MULTI_TX',
-    chainId: 8453,
+    chainId: 84532,
     transactions: [],
     expectedOutputs: [{ legId: 'leg_0', asset: { chain: 'base', address: '0xA' }, quotedOutputRaw: '1', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '1' }],
     providerId,

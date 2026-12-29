@@ -8,7 +8,7 @@ import { ASSET, insertPurchaseIntent, insertRedeemIntent, newWallet } from './ec
 
 vi.mock('@/lib/blockchain/rpc/clients', () => ({
   getChainPublicClient: () => ({
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getBlockNumber: async () => BigInt(1),
     multicall: async ({ contracts }: { contracts: unknown[] }) => contracts.map(() => ({ status: 'success', result: BigInt(10) ** BigInt(18) })),
   }),

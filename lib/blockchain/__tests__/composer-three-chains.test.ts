@@ -34,7 +34,7 @@ describe.each(['robinhood', 'base', 'arbitrum'] as const)('Composer app flow on 
     }
   });
   it('refuses a provider transaction on another chain instead of relabelling it', async () => {
-    const wrongChain = chainId === 8453 ? 42161 : 8453;
+    const wrongChain = chainId === 84532 ? 421614 : 84532;
     await expect(buy(quote(wrongChain))).rejects.toThrow(/does not match requested chain/);
     await expect(sell(quote(wrongChain))).rejects.toThrow(/does not match requested chain/);
   });

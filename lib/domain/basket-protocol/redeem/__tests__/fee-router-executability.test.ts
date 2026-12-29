@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { checkFeeRouterExecutability, formatExecutabilityRow, redactRpcUrl, type QuoteFn } from '../fee-router-executability';
 
-const USDG = { address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168' as const, decimals: 6 };
+const USDG = { address: '0x7E955252E15c84f5768B83c41a71F9eba181802F' as const, decimals: 6 };
 const NVDA = { symbol: 'NVDA', address: '0x00000000000000000000000000000000000000a1' as const, decimals: 18 };
 const TIERS = [3000, 500, 10000] as const;
 
@@ -50,7 +50,7 @@ describe('checkFeeRouterExecutability — the attestation rule: best tier, verif
   it('never prints an RPC credential: only scheme and host survive', () => {
     expect(redactRpcUrl('https://robinhood-mainnet.g.alchemy.com/v2/SECRETKEY')).toBe('https://robinhood-mainnet.g.alchemy.com/…');
     expect(redactRpcUrl('https://rpc.example.com/?apikey=SECRET')).toBe('https://rpc.example.com/…');
-    expect(redactRpcUrl('https://rpc.mainnet.chain.robinhood.com')).toBe('https://rpc.mainnet.chain.robinhood.com');
+    expect(redactRpcUrl('https://rpc.testnet.chain.robinhood.com')).toBe('https://rpc.testnet.chain.robinhood.com');
     expect(redactRpcUrl('not a url')).toBe('<rpc url>');
   });
 });

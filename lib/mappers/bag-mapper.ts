@@ -124,7 +124,7 @@ export function mapCreateBagRequestToRecipeInput(
   creatorId: string,
   assetsByAddress: AssetAddressLookup = {}
 ): CreateBagInput {
-  const chain: ChainId = isChainId(body.chain) ? (body.chain as ChainId) : 'ethereum';
+  const chain: ChainId = isChainId(body.chain) ? (body.chain as ChainId) : 'robinhood';
   const symbol =
     body.name
       .replace(/[^A-Z0-9]/gi, '')

@@ -63,8 +63,8 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
   it('a bag-router SINGLE_TX result never maps into composerTransaction, even though mode === SINGLE_TX', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
       expectedOutputs: [
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
@@ -84,7 +84,7 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
       to: '0xRouter',
       data: '0xexecutecalldata',
       value: '0',
-      chainId: 4663,
+      chainId: 46630,
       inputToken: USDC.address,
       inputAmountRaw: '100000000',
       bagOnChainId: '0xOnChainBagId',
@@ -164,8 +164,8 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
   it('a bag-router step carries a REAL, non-null outputDecimals/minOutputRaw — unlike Composer, whose figure is a non-enforced simulation', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
       expectedOutputs: [
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
@@ -193,8 +193,8 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
   it('never persists a null outputDecimals for a bag-router step — a resolver failure is treated as a genuine leg failure, not silently defaulted', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
       expectedOutputs: [
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
@@ -242,8 +242,8 @@ describe('compiledExecutionToPurchaseIntentSteps — providerEnforcedMinOutputRa
   it('a Composer step carries the provider-enforced minimum of ITS OWN leg, and BAG\'s minOutputRaw stays null', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 46630 }],
       expectedOutputs: [
         // Deliberately listed out of order: mapping must follow legId, not array position.
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '400', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null, providerEnforcedMinOutputRaw: '396' },
@@ -265,8 +265,8 @@ describe('compiledExecutionToPurchaseIntentSteps — providerEnforcedMinOutputRa
   it('a Composer leg whose compile response carried no minimum records null, never a guess', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 46630 }],
       expectedOutputs: [
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '1000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '400', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null, providerEnforcedMinOutputRaw: null },
@@ -282,8 +282,8 @@ describe('compiledExecutionToPurchaseIntentSteps — providerEnforcedMinOutputRa
   it('BAG Router and sequential LI.FI steps always leave it null (their floor is BAG\'s own minOutputRaw)', () => {
     const router: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
       expectedOutputs: [
         // Even if a provider reported one, only Composer steps record it.
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '995', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '995', providerEnforcedMinOutputRaw: '1' },
