@@ -10,8 +10,8 @@ export const NAV_LINKS = [
 // Public project links shown in the footer. Left empty on purpose: set them to
 // the real URLs; an empty entry is not rendered (never a guessed handle).
 export const SOCIAL_LINKS: { label: string; href: string }[] = [
-  { label: "Docs", href: "" },
-  { label: "GitHub", href: "" },
+  { label: "Docs", href: "https://foxecution.github.io/BagProtocolv2/docs/" },
+  { label: "GitHub", href: "https://github.com/Foxecution/BagProtocolv2" },
   { label: "X", href: "" },
 ];
 
