@@ -94,6 +94,8 @@ export interface KeeperOptions {
    * It must send from another account than the keeper's, whose nonces belong to the write-ahead table.
    */
   beforeRun?: (run: BeforeRun) => Promise<void>;
+  /** Checked before anything new is sent: true ends the job (STOPPED). A transaction already in flight is still followed. */
+  stopped?: (id: Hex) => Promise<boolean>;
   now?: () => number;
   onAlert?: (a: KeeperAlert) => void;
 }
@@ -102,7 +104,8 @@ const ONE = BigInt(1);
 const lc = (h: string) => h.toLowerCase() as Hex;
 
 export class DcaKeeper {
-  private readonly o: Required<Omit<KeeperOptions, 'now' | 'onAlert' | 'executorCodeHash' | 'assetAllowed' | 'maxRunCostWei' | 'beforeRun'>> & {
+  private readonly o: Required<Omit<KeeperOptions, 'now' | 'onAlert' | 'executorCodeHash' | 'assetAllowed' | 'maxRunCostWei' | 'beforeRun' | 'stopped'>> & {
+    stopped: ((id: Hex) => Promise<boolean>) | null;
     beforeRun: ((run: BeforeRun) => Promise<void>) | null;
     maxRunCostWei: bigint | null;
     now: () => number; onAlert: (a: KeeperAlert) => void; executorCodeHash: Hex | null; assetAllowed: ((asset: Hex) => boolean) | null;
@@ -116,6 +119,7 @@ export class DcaKeeper {
       executorCodeHash: options.executorCodeHash ? lc(options.executorCodeHash) : null,
       assetAllowed: options.assetAllowed ?? null,
       beforeRun: options.beforeRun ?? null,
+      stopped: options.stopped ?? null,
       maxRunCostWei: options.maxRunCostWei ?? null,
     };
     if (this.o.mode === 'SEND') {
@@ -386,6 +390,10 @@ export class DcaKeeper {
     const auth = job.authorization;
     this.account(job, st, t);
     const due = dcaRunDue(auth, st, t);
+    if (this.o.stopped && !TERMINAL_STATES.includes(due.state) && (await this.o.stopped(job.id))) {
+      this.set(job, 'STOPPED');
+      return nowMs + 24 * 3600_000;
+    }
     if (due.state !== 'DUE') {
       this.set(job, due.state, null, due.nextDueAt);
       if (TERMINAL_STATES.includes(due.state)) return nowMs + 24 * 3600_000;
