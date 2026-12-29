@@ -158,7 +158,7 @@ export function StellarSwap() {
 
   const chooser =
     picking || list.length === 0 ? (
-      <section className="swap-choose" aria-label={mode === 'buy' ? 'Tokens to buy' : 'Your tokens'}>
+      <div role="region" className="swap-choose" aria-label={mode === 'buy' ? 'Tokens to buy' : 'Your tokens'}>
         <div className="create3-card-head">
           <h2>{mode === 'buy' ? 'Tokens' : 'Your wallet'}</h2>
           {list.length > 0 && (
@@ -189,7 +189,7 @@ export function StellarSwap() {
             })}
           </ul>
         )}
-      </section>
+      </div>
     ) : (
       <button type="button" className="swap-add" disabled={busy} onClick={() => setPicking(true)}>
         + Add or change tokens
@@ -209,7 +209,7 @@ export function StellarSwap() {
         </div>
       </div>
       <div className="create3-card swap-one">
-        <section aria-label="Your swap">
+        <div role="region" aria-label="Your swap">
           <div className="swap-box">
             <div className="swap-box-label">
               <span>You pay</span>
@@ -250,9 +250,9 @@ export function StellarSwap() {
               </div>
             )}
           </div>
-        </section>
+        </div>
 
-        <section className="swap3-summary" aria-label="Summary">
+        <div role="region" className="swap3-summary" aria-label="Summary">
           <dl className="swap3-kv" hidden={!quote}>
             <div>
               <dt>Route</dt>
@@ -281,7 +281,7 @@ export function StellarSwap() {
           {walletError && !signer && <p role="alert" className="pf-note pf-down">{walletError}</p>}
           <ActionNote status={status} />
           <p className="create3-note">If any token misses its minimum, nothing is swapped. Test tokens have no value.</p>
-        </section>
+        </div>
       </div>
     </div>
   );

@@ -894,7 +894,8 @@ header .brand { flex-shrink: 0; white-space: nowrap; }
 .swap-head h1 { font-size: 30px; }
 .swap-head .invest-tabs { margin-bottom: 4px; }
 .swap-head .chip-row { justify-content: center; }
-button.swap-arrow { cursor: pointer; }
+button.swap-arrow { cursor: pointer; margin: -10px auto; }
+.swap-one { margin-top: 12px; }
 
 /* Move money between networks (components/swap/MoveMoney.tsx) */
 .move-grid { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 400px); justify-content: center; align-items: start; gap: 18px; margin-top: 22px; }

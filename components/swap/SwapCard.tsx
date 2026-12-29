@@ -323,7 +323,7 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
   // ------------------------------------------------------------------ pieces
   const chooser =
     picking || list.length === 0 ? (
-      <section className="swap-choose" aria-label={mode === 'buy' ? 'Tokens to buy' : 'Your tokens'}>
+      <div role="region" className="swap-choose" aria-label={mode === 'buy' ? 'Tokens to buy' : 'Your tokens'}>
         <div className="create3-card-head">
           <h2>{mode === 'buy' ? 'Tokens' : 'Your wallet'}</h2>
           <span className="create3-count">
@@ -371,7 +371,7 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
             })}
           </ul>
         )}
-      </section>
+      </div>
     ) : (
       <button type="button" className="swap-add" disabled={busy} onClick={() => setPicking(true)}>
         + Add or change tokens
@@ -498,7 +498,7 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
 
       <div className="create3-card swap-one">
         {/* The swap */}
-        <section aria-label="Your swap">
+        <div role="region" aria-label="Your swap">
           <div className="swap-box">
             <div className="swap-box-label">
               <span>You pay</span>
@@ -568,10 +568,10 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
               </div>
             )}
           </div>
-        </section>
+        </div>
 
         {/* Summary */}
-        <section className="swap3-summary" aria-label="Summary">
+        <div role="region" className="swap3-summary" aria-label="Summary">
           <dl className="swap3-kv" hidden={!ready}>
             {summary.map((row) => (
               <div key={row.k}>
@@ -669,7 +669,7 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
             account they are confirmed together with the swap, in one step. Other wallets (e.g. Rabby) confirm each step separately.
             </p>
           </details>
-        </section>
+        </div>
       </div>
     </div>
   );
