@@ -91,7 +91,7 @@ describe('SwapCard — Multi-buy', () => {
   it('one ETH payment → two tokens: equal shares, wei amount, no approval, expected outputs shown, then one signed transaction', async () => {
     executeWalletSweep.mockResolvedValue('0xhash');
     render(<SwapCard walletAddress={WALLET} />);
-    expect(screen.getByRole('tab', { name: 'Multi-buy' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Buy' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText(/Works best with MetaMask/)).toBeTruthy();
     await screen.findByText(/Balance 0.05 ETH/);
     await pick('AAPL', 'NVDA');
@@ -155,7 +155,7 @@ describe('SwapCard — tokens without a route', () => {
 describe('SwapCard — Multi-sell', () => {
   it('several wallet tokens → USDG: whole balances sent, total shown, one approval noted with MetaMask batching', async () => {
     render(<SwapCard walletAddress={WALLET} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Multi-sell' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Sell' }));
     expect(screen.getByRole('radio', { name: 'USDG' }).getAttribute('aria-checked')).toBe('true');
     await pick('AAPL', 'NVDA');
     expect(screen.getAllByText('≈ $117.49').length).toBeGreaterThan(0);
@@ -183,7 +183,7 @@ describe('SwapCard — Multi-sell', () => {
       throw new Error('unexpected ' + url);
     });
     render(<SwapCard walletAddress={WALLET} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Multi-sell' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Sell' }));
     await pick('AAPL', 'NVDA');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Sell 2 tokens for USDG' }));
@@ -193,7 +193,7 @@ describe('SwapCard — Multi-sell', () => {
 
   it('receiving ETH makes the stablecoin itself sellable; a chain that cannot be read offers nothing to sell', async () => {
     render(<SwapCard walletAddress={WALLET} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Multi-sell' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Sell' }));
     fireEvent.click(screen.getByRole('radio', { name: 'ETH' }));
     await pick('USDG');
     expect(screen.getByRole('button', { name: 'Sell 1 token for ETH' })).toBeTruthy();
@@ -205,7 +205,7 @@ describe('SwapCard — Multi-sell', () => {
 describe('SwapCard — shares', () => {
   it('Multi-sell: a share per token sells that part of the balance (bigint), the rest stays', async () => {
     render(<SwapCard walletAddress={WALLET} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Multi-sell' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Sell' }));
     await pick('AAPL', 'NVDA');
     fireEvent.click(within(screen.getByRole('group', { name: 'Share of AAPL to sell' })).getByRole('button', { name: '25%' }));
     expect(screen.getAllByText('≈ $31.05').length).toBeGreaterThan(0);
@@ -239,7 +239,7 @@ describe('SwapCard — shares', () => {
 
   it('a dust balance that rounds to 0 at a share is named; All sells it', async () => {
     render(<SwapCard walletAddress={WALLET} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Multi-sell' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Sell' }));
     await pick('AVAV');
     expect(screen.getByText(/< 0.000001 of < 0.000001/)).toBeTruthy();
     fireEvent.click(within(screen.getByRole('group', { name: 'Share of AVAV to sell' })).getByRole('button', { name: '50%' }));

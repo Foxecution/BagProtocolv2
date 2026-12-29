@@ -2,7 +2,11 @@
 
 `lib/bridge-router` finds the best way to move money between BAG's four networks: Base Sepolia, Arbitrum Sepolia,
 Robinhood Chain testnet and Stellar testnet. It asks each bridge itself, with no routing service in between, and needs
-no server: everything it reads can be read from a browser. Test networks only, not audited, no app screen yet.
+no server: everything it reads can be read from a browser. Test networks only, not audited.
+
+The app uses it in two places: Swap, Move money (`components/swap/MoveMoney.tsx`), and the purchase window, which brings
+missing money over from another network (`components/app/BringMoney.tsx`). `transfer.ts` carries a chosen route out and
+saves it in the browser until it has arrived.
 
 ```ts
 const { options, unavailable } = await quote({

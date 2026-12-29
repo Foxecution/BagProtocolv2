@@ -77,7 +77,7 @@ describe('PurchasePreviewModal — payment balance', () => {
 
     // MAX writes the exact usable amount (the whole ERC-20 balance) and unblocks.
     fireEvent.click(screen.getByRole('button', { name: 'MAX' }));
-    expect((screen.getByPlaceholderText('Enter amount') as HTMLInputElement).value).toBe('250');
+    expect((screen.getByLabelText('Amount to pay') as HTMLInputElement).value).toBe('250');
     await waitFor(() => expect(purchaseButton().textContent).toBe('Purchase'));
     await waitFor(() => expect(purchaseButton()).not.toBeDisabled());
   });
@@ -156,7 +156,7 @@ describe('PurchasePreviewModal — autoStart waits for, and respects, the balanc
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Automatic purchase stopped/));
 
     // The buyer lowers the amount; a fresh preview arrives and the balance now covers it.
-    fireEvent.change(screen.getByPlaceholderText('Enter amount'), { target: { value: '0.5' } });
+    fireEvent.change(screen.getByLabelText('Amount to pay'), { target: { value: '0.5' } });
     await waitFor(() => expect(purchaseButton().textContent).toBe('Purchase'));
     await waitFor(() => expect(purchaseButton()).not.toBeDisabled());
     // A balance refresh (e.g. Retry) does not re-arm it either.

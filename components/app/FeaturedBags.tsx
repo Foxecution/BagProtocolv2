@@ -35,12 +35,13 @@ import { BagCard } from '../bags/BagCard';
 const RISKS: ('Any' | RiskLevel)[] = ['Any', 'Low', 'Medium', 'High'];
 const SORTS: { id: BagSort; label: string }[] = [
   { id: 'newest', label: 'Newest' },
-  { id: 'tvl', label: 'TVL' },
-  { id: 'return30d', label: '30D return' },
-  { id: 'holders', label: 'Holders' },
+  { id: 'tvl', label: 'Most invested' },
+  { id: 'return30d', label: '30-day return' },
+  { id: 'holders', label: 'Most holders' },
 ];
 
-export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
+/** `heading` is the small label above the list; the Invest page has its own title and passes null. */
+export function FeaturedBags({ initialQuery, heading = 'Featured Bags' }: { initialQuery?: string; heading?: string | null } = {}) {
   const [query, setQuery] = useState(initialQuery ?? '');
   // A new search from the header (same page, new ?q=) replaces the current one.
   useEffect(() => {
@@ -75,7 +76,7 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
 
   return (
     <div>
-      <span className="section-label">Featured Bags</span>
+      {heading && <span className="section-label">{heading}</span>}
 
       <div className="search-row">
         <div className="search-input-wrap">
@@ -84,49 +85,54 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Bags, creators or assets..."
+            placeholder="Search bags, creators or assets…"
             className="search-input"
             aria-label="Search Bags"
           />
         </div>
 
-        <div className="chip-row" role="group" aria-label="Network">
-          {(['all', ...APP_NETWORKS_LIST] as const).map((id) => (
-            <button key={id} type="button" aria-pressed={network === id} onClick={() => setNetwork(id)} className={`chip ${network === id ? 'active' : ''}`}>
-              {id === 'all' ? 'All networks' : networkName(id)}
-            </button>
-          ))}
-        </div>
+        <div className="discover-row">
+          <div className="chip-row" aria-label="Category">
+            {chips.map((c) => (
+              <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} className={`chip ${category === c.id ? 'active' : ''}`}>
+                {c.label}
+              </button>
+            ))}
+          </div>
 
-        <div className="chip-row" aria-label="Category">
-          {chips.map((c) => (
-            <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} className={`chip ${category === c.id ? 'active' : ''}`}>
-              {c.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="discover-controls">
-          <label>
-            <span>Risk</span>
-            <select value={risk} onChange={(e) => setRisk(e.target.value as DiscoveryFilter['risk'])} aria-label="Risk level">
-              {RISKS.map((r) => (
-                <option key={r} value={r}>
-                  {r === 'Any' ? 'Any' : `${r} risk`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Sort</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value as BagSort)} aria-label="Sort by">
-              {SORTS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="discover-controls">
+            <label>
+              <span>Network</span>
+              <select value={network} onChange={(e) => setNetwork(e.target.value as typeof network)} aria-label="Network">
+                <option value="all">All</option>
+                {APP_NETWORKS_LIST.map((id) => (
+                  <option key={id} value={id}>
+                    {networkName(id)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Risk</span>
+              <select value={risk} onChange={(e) => setRisk(e.target.value as DiscoveryFilter['risk'])} aria-label="Risk level">
+                {RISKS.map((r) => (
+                  <option key={r} value={r}>
+                    {r === 'Any' ? 'Any' : `${r} risk`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Sort</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as BagSort)} aria-label="Sort by">
+                {SORTS.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       </div>
 

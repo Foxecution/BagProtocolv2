@@ -14,22 +14,35 @@ function savedStellarAddress(): string | null {
   }
 }
 
-/** The signed-in user's portfolio on every network. `userId` null: signed out, nothing is requested. */
-export function usePortfolioOverview(userId: string | null) {
+/**
+ * The portfolio on every network of the signed-in user (`userId`), plus the Stellar address kept in this browser.
+ * Signed out, only the Stellar part is read, and nothing is requested without an address. `ready` false: it is not
+ * known yet whether there is a session, so nothing is requested.
+ */
+export function usePortfolioOverview(userId: string | null, ready: boolean) {
   const [data, setData] = useState<PortfolioOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [stellarAddress, setAddress] = useState<string | null>(null);
   const run = useRef(0);
+  const shownAddress = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     const mine = ++run.current;
     const stellar = savedStellarAddress();
     setAddress(stellar);
-    setLoading(true);
     setError(null);
+    // Signed out, the address is whose portfolio this is: another one's numbers must not stay on screen.
+    if (!userId && stellar !== shownAddress.current) setData(null);
+    shownAddress.current = stellar;
+    if (!userId && !stellar) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
-      const res = await fetch(`/api/portfolio/overview${stellar ? `?stellar=${stellar}` : ''}`, { credentials: 'same-origin' });
+      const query = stellar ? `?stellar=${stellar}${userId ? '' : '&only=stellar'}` : '';
+      const res = await fetch(`/api/portfolio/overview${query}`, { credentials: 'same-origin' });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body) throw new Error(body?.error ?? `Request failed (${res.status}).`);
       if (mine === run.current) setData(body as PortfolioOverview);
@@ -38,7 +51,7 @@ export function usePortfolioOverview(userId: string | null) {
     } finally {
       if (mine === run.current) setLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     // Another account's numbers must not stay on screen.
@@ -46,16 +59,16 @@ export function usePortfolioOverview(userId: string | null) {
     setData(null);
     setError(null);
     setLoading(false);
-    if (userId) void load();
-  }, [userId, load]);
+    if (ready) void load();
+  }, [userId, ready, load]);
 
   // A Stellar wallet was connected or disconnected in the header.
   useEffect(() => {
-    if (!userId) return;
+    if (!ready) return;
     const onAddress = () => void load();
     window.addEventListener(STELLAR_ADDRESS_EVENT, onAddress);
     return () => window.removeEventListener(STELLAR_ADDRESS_EVENT, onAddress);
-  }, [userId, load]);
+  }, [ready, load]);
 
   /** Remembers the address in this browser only (null forgets it) and reloads. */
   const setStellarAddress = useCallback(

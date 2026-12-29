@@ -42,7 +42,7 @@ describe('PortfolioOverviewView', () => {
 
   it('choosing a network narrows the numbers and the lists to it', () => {
     show();
-    fireEvent.click(screen.getByRole('button', { name: /^Robinhood Chain/ }));
+    fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'robinhood' } });
     expect(stat('Total value').textContent).toContain('$110.00');
     expect(stat('Total value').textContent).not.toContain('*');
     expect(stat('Return on open bags').textContent).toContain('+10.00%');
@@ -53,7 +53,7 @@ describe('PortfolioOverviewView', () => {
   it('Stellar bags are in the list, and the network can be chosen like any other', () => {
     show({ address: `G${'A'.repeat(55)}`, onChange: () => {} });
     expect(screen.queryByText(/No bags found for this address/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Stellar testnet/ }));
+    fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'stellar-testnet' } });
     expect(screen.getByText('Bag S')).toBeTruthy();
     expect(screen.queryByText('Bag R')).toBeNull();
   });
