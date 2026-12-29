@@ -38,6 +38,12 @@ export const FEATURES: FeatureStatus[] = [
     evidence: 'scripts/testnet-composer.ts runs of 2026-12-29; stellar/DEPLOYMENT.md buy_bag',
   },
   {
+    id: 'swap',
+    name: 'Swap tokens at the best route',
+    states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
+    evidence: 'PR 184 and PR 185: the Swap page, run with real transactions on each network',
+  },
+  {
     id: 'rebalance',
     name: 'Bring a basket back to its weights',
     states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'building' },

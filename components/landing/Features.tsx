@@ -22,6 +22,7 @@ const ARMS = [
 
 const FEATURES: Feature[] = [
   {
+    status: 'swap',
     title: 'Swap',
     body: 'BAG’s own engine compares the pools and takes the better route. Trade many tokens for one, or one for many.',
     href: '/dashboard/swap',
