@@ -28,8 +28,7 @@ import { lifiComposer } from '../src/adapters/lifi';
 // -----------------------------------------------------------------------------
 // Base (84532) Phase 1: standard EVM assets. Offline: every RPC and the LI.FI
 // Composer API are scripted. The four Base Phase 1 assets are the starting
-// TEST MATRIX, not the set of tokens the SDK supports. The live, read-only
-// counterpart is examples/base-phase1-check.ts.
+// TEST MATRIX, not the set of tokens the SDK supports.
 // -----------------------------------------------------------------------------
 
 const BASE = 84532;

@@ -25,7 +25,10 @@ export interface AaveReserve {
 
 export interface AaveMarket {
   pool: `0x${string}`;
-  /** False where the pool has no `multicall`: a zap there is one token per transaction. */
+  /**
+   * False for an older pool build without `multicall` and virtual balances: a zap there is one token per
+   * transaction, and what can be withdrawn is the pool's plain token balance.
+   */
   multicall: boolean;
   reserves: readonly AaveReserve[];
 }

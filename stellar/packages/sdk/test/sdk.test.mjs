@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, xdr, Address } from "@stellar/stellar-sdk";
+import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr, Address } from "@stellar/stellar-sdk";
 import {
   BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedArms, assertOnlyExpectedTransfers, candidatePaths,
   formatUnits, keypairSigner, lendingRate, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute,
@@ -260,4 +260,70 @@ test("an order's address is fixed by everything in the order", () => {
     assert.throws(() => orderFromBytes(bad), code("INVALID_INPUT"));
   }
   assert.throws(() => at({ nonce: new Uint8Array(31) }), code("INVALID_INPUT"));
+});
+
+/** Answers the calls that orders make. `auth` is what the simulation asks the signer to authorize. */
+function orderServer({ auth = () => [], pairs = true } = {}) {
+  const server = fakeServer();
+  const calls = [];
+  const factory = id(20);
+  return Object.assign(server, {
+    calls,
+    async simulateTransaction(tx) {
+      const func = tx.operations[0].func;
+      const { contractAddress, functionName, args } = func.value ?? func.invokeContract;
+      const fn = String(functionName);
+      const contract = Address.fromScAddress(contractAddress).toString();
+      calls.push({ contract, fn, args });
+      const answer = (retval, entries = []) => ({
+        _parsed: true, id: "1", latestLedger: 1, events: [], minResourceFee: "100",
+        transactionData: new SorobanDataBuilder(), result: { auth: entries, retval },
+      });
+      if (fn === "get_factory") {
+        return pairs ? answer(addr(factory)) : { _parsed: true, id: "1", latestLedger: 1, events: [], error: "no such function" };
+      }
+      if (fn === "get_pair") return answer(addr(POOL));
+      return answer(xdr.ScVal.scvVoid(), auth(contract, fn, args).map((rootInvocation) => new xdr.SorobanAuthorizationEntry({
+        credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(), rootInvocation,
+      })));
+    },
+  });
+}
+const ARRIVAL = id(21);
+const orderClient = (server) => new BagClient({ rpcUrl: "", registry: REGISTRY, composer: COMPOSER, venues: [VENUE], arrival: ARRIVAL, server });
+const later = () => Math.floor(Date.now() / 1000) + 600;
+const paid = (change = {}) => ({
+  owner: user, bagId: 0, tokenIn: USD, minAmountIn: 99n, deadline: later(), nonce: new Uint8Array(32).fill(8),
+  routes: [{ venue: VENUE, path: [USD, AAA], minOut: 60n }, { venue: USD, path: [], minOut: 0n }], ...change,
+});
+
+test("anyone can execute an order, with the pools looked up", async () => {
+  for (const [pairs, expectedPool] of [[true, POOL], [false, VENUE]]) {
+    const server = orderServer({ pairs });
+    const result = await orderClient(server).executeOrder(paid({ owner: StrKey.encodeEd25519PublicKey(new Uint8Array(32).fill(9)) }), keypairSigner(buyer));
+    assert.equal(result.hash, "abc");
+    const { contract, args } = server.calls.find((c) => c.fn === "execute");
+    assert.equal(contract, ARRIVAL);
+    // The leg that is already in the right token needs no pool.
+    assert.deepEqual(scValToNative(args[1]), [expectedPool]);
+  }
+});
+
+test("an order call that asks for the signer's authority is never signed", async () => {
+  const server = orderServer({ auth: () => [invocation(USD, "transfer", [addr(user), addr(POOL), i128(1n)])] });
+  const bag = orderClient(server);
+  const signer = { address: user, signTransaction: async () => assert.fail("signed") };
+  await assert.rejects(bag.executeOrder(paid(), signer), code("UNSAFE_AUTHORIZATION"));
+  await assert.rejects(bag.callOpen(VENUE, "mint_and_forward", [], signer), code("UNSAFE_AUTHORIZATION"));
+  await assert.rejects(bag.refundOrder(paid(), signer), code("UNSAFE_AUTHORIZATION"));
+  assert.equal(server.sent.length, 0);
+});
+
+test("the owner can refund an order, and an expired one cannot be executed", async () => {
+  const server = orderServer({ auth: (contract, fn, args) => [invocation(contract, fn, args)] });
+  const bag = orderClient(server);
+  assert.equal((await bag.refundOrder(paid(), keypairSigner(buyer))).hash, "abc");
+  assert.equal(server.sent.length, 1);
+  await assert.rejects(bag.executeOrder(paid({ deadline: 1 }), keypairSigner(buyer)), code("QUOTE_EXPIRED"));
+  await assert.rejects(client(server).executeOrder(paid(), keypairSigner(buyer)), code("INVALID_INPUT"));
 });

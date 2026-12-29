@@ -41,7 +41,7 @@ function totalsOf(positions: PortfolioPosition[], yields: PortfolioYield[], read
   const open = positions.filter((p) => !p.closed);
   const unrealized = sum(open.map(unrealizedPnl));
   const realized = sum(positions.map((p) => p.realizedPnl));
-  const earned = sum(yields.map((y) => y.earned));
+  const earned = sum([...yields.map((y) => y.earned), ...positions.map((p) => p.interest)]);
   const priced = open.filter((p) => unrealizedPnl(p) !== null);
   const mark = (s: PartialSum): PartialSum => ({ ...s, complete: s.complete && readable });
   return {
@@ -55,10 +55,11 @@ function totalsOf(positions: PortfolioPosition[], yields: PortfolioYield[], read
   };
 }
 
-/** The part of a position that is on one network. A result realized across networks cannot be split, so it stays unknown. */
+/** The part of a position that is on one network. Results across networks cannot be split, so they stay unknown. */
 function onNetwork(p: PortfolioPosition, network: string): PortfolioPosition {
   if (p.networks.length === 1) return p;
   const assets = p.assets.filter((a) => a.network === network);
+  const zeroOrUnknown = (v: string | null) => (v !== null && parseDec(v) === ZERO ? '0' : null);
   const total = (pick: (a: (typeof assets)[number]) => string | null) => {
     const s = sum(assets.map(pick));
     return s.complete ? s.amount : null;
@@ -69,7 +70,8 @@ function onNetwork(p: PortfolioPosition, network: string): PortfolioPosition {
     exposure: total((a) => a.exposure),
     value: total((a) => a.value),
     costBasis: total((a) => a.costBasis),
-    realizedPnl: p.realizedPnl !== null && parseDec(p.realizedPnl) === ZERO ? '0' : null,
+    realizedPnl: zeroOrUnknown(p.realizedPnl),
+    interest: zeroOrUnknown(p.interest),
   };
 }
 

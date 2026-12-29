@@ -7,9 +7,11 @@ const eventsMock = vi.fn();
 const soldMock = vi.fn();
 const settleMock = vi.fn();
 const priceMock = vi.fn();
+const aaveMock = vi.fn();
 let client: unknown;
 
 vi.mock('@/lib/blockchain/evm/config', () => ({ isEvmChainConfigured: (c: string) => c === 'robinhood' || c === 'base' }));
+vi.mock('@/lib/server/aave-zap', () => ({ getAavePosition: () => aaveMock() }));
 vi.mock('@/lib/blockchain/rpc/clients', () => ({ getChainPublicClient: () => client }));
 vi.mock('@/lib/server/asset-repo', () => ({ listAssets: async () => [] }));
 vi.mock('@/lib/server/bag-repo', () => ({ getBagById: async (_: unknown, id: string) => ({ id, name: `Bag ${id}`, symbol: id.toUpperCase(), chain: 'base' }) }));
@@ -23,6 +25,11 @@ const { loadYieldPortfolio } = await import('../portfolio/yield-source');
 const { loadStellarPortfolio, isStellarAddress } = await import('../portfolio/stellar-source');
 
 const user = { userId: 'u', walletAddress: '0x1111111111111111111111111111111111111111' };
+/** The aave_flows table: bag ids with a recorded deposit, or the database's error. */
+const admin = (bagIds: string[] = [], error: unknown = null) => {
+  const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: error ? null : bagIds.map((bag_id) => ({ bag_id })), error }) };
+  return { from: () => q } as never;
+};
 const E18 = '1000000000000000000';
 const buy = { seq: '1', kind: 'PURCHASE_FILL', legs: [{ chain: 'base', address: '0xa', deltaRaw: E18, costQuote: '100' }], quote: {} };
 const sellAll = { seq: '2', kind: 'REDEEM_FILL', legs: [{ chain: 'base', address: '0xa', deltaRaw: `-${E18}`, proceedsQuote: '130' }], quote: {} };
@@ -46,7 +53,7 @@ describe('EVM source', () => {
     );
     soldMock.mockResolvedValue(['sold']);
     eventsMock.mockImplementation(async (_: unknown, _u: string, id: string) => (id === 'open' ? [buy] : [buy, sellAll, fee]));
-    const r = await loadEvmPortfolio({} as never, user);
+    const r = await loadEvmPortfolio(admin(), user);
     expect(r.networks.map((n) => n.id)).toEqual(['robinhood', 'base']);
     expect(r.positions).toEqual([
       expect.objectContaining({ id: 'open', closed: false, networks: ['base'], costBasis: '100', exposure: '120', realizedPnl: '0', assets: [expect.objectContaining({ quantity: '1', costBasis: '100' })] }),
@@ -54,9 +61,38 @@ describe('EVM source', () => {
     ]);
   });
 
+  describe('Aave interest', () => {
+    const held = { bagId: 'open', strategyExposureQuote: '1', effectivePositionQuote: '1', assets: [{ chain: 'base', address: '0xA', decimals: 18, trackedRaw: E18, price: '1', exposureQuote: '1', effectiveQuote: '1', status: 'IN_SYNC' }] };
+    const interest = async (db: never) => (await loadEvmPortfolio(db, user)).positions[0].interest;
+    beforeEach(() => {
+      valueMock.mockResolvedValue(new Map([['open', held]]));
+      eventsMock.mockResolvedValue([buy]);
+      priceMock.mockResolvedValue({ price: '3' });
+    });
+
+    it('is earned units at the current price', async () => {
+      aaveMock.mockResolvedValue([{ address: '0xA', decimals: 6, earnedRaw: '500000' }, { address: '0xB', decimals: 18, earnedRaw: '0' }]);
+      expect(await interest(admin(['open']))).toBe('1.5');
+    });
+
+    it('is zero, without asking the chain, for a bag never deposited or before the table exists', async () => {
+      expect(await interest(admin(['another']))).toBe('0');
+      expect(await interest(admin([], { code: 'PGRST205', message: 'no table' }))).toBe('0');
+      expect(aaveMock).not.toHaveBeenCalled();
+    });
+
+    it('is unknown when it cannot be read', async () => {
+      aaveMock.mockResolvedValue([{ address: '0xA', decimals: 6, earnedRaw: null }]);
+      expect(await interest(admin(['open']))).toBeNull();
+      aaveMock.mockRejectedValue(new Error('rpc'));
+      expect(await interest(admin(['open']))).toBeNull();
+      expect(await interest(admin([], { code: '57014', message: 'timeout' }))).toBeNull();
+    });
+  });
+
   it('a failure is reported on every configured network, never as an empty portfolio', async () => {
     valueMock.mockRejectedValue(new Error('db down'));
-    const r = await loadEvmPortfolio({} as never, user);
+    const r = await loadEvmPortfolio(admin(), user);
     expect(r.positions).toEqual([]);
     expect(r.networks.map((n) => [n.id, n.status])).toEqual([['robinhood', 'ERROR'], ['base', 'ERROR']]);
   });
