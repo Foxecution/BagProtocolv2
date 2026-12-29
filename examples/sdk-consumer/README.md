@@ -56,7 +56,7 @@ Expected output (the hash is fixed: bag.json v1 hash rules are frozen):
   "status": "VALID",
   "chain": "arbitrum",
   "assets": 2,
-  "definitionHash": "0xe20192732fcf93465060bbcd43512fcb06cd486f37a939c2ff4801c88eebdad3",
+  "definitionHash": "0xd0899afc0973e21e8c62c3b4d6f55c99e0c7d2aaacc35153637f255bf25e20af",
   "hashMatchesValidation": true,
   "swapSlippageBps": 100,
   "warnings": [

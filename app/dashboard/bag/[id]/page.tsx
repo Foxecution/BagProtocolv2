@@ -514,9 +514,9 @@ export default function BagDetailPage({ params }: BagDetailPageProps) {
                                 )}
                               </span>
                             </span>
-                          ) : isRobinhood ? (
+                          ) : isRobinhood && stockQuotes.quotes[pos.symbol.toUpperCase()] ? (
                             // Nothing held yet: only the per-token market price is meaningful.
-                            <StockQuote quote={stockQuotes.quotes[pos.symbol.toUpperCase()]} error={stockQuotes.errors[pos.symbol.toUpperCase()]} />
+                            <StockQuote quote={stockQuotes.quotes[pos.symbol.toUpperCase()]} />
                           ) : (
                             <span className="text-xs text-white/40">Not held yet</span>
                           )}
@@ -533,10 +533,8 @@ export default function BagDetailPage({ params }: BagDetailPageProps) {
                   <p className="mt-3 text-xs text-white/40">
                     {anyHeld
                       ? 'Value = what this Bag holds of each asset × its current price — the same prices as the TVL above. "Per token" is the price of one token.'
-                      : isRobinhood
-                        ? stockQuotes.failed
-                          ? 'Robinhood quotes unavailable right now.'
-                          : 'Nothing bought into this Bag yet. Prices shown are per token (bid / ask from Robinhood, refreshed every 15 s).'
+                      : isRobinhood && Object.keys(stockQuotes.quotes).length > 0
+                        ? 'Nothing bought into this Bag yet. Prices shown are per token (bid / ask from Robinhood, refreshed every 15 s).'
                         : 'Nothing bought into this Bag yet.'}
                   </p>
                 </div>

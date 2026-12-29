@@ -699,6 +699,8 @@ export interface BagRecord {
   name: string;
   symbol: string;
   description: string;
+  /** Why the Bag is built this way, in its creator's words. Display text, outside the recipe and its hashes. */
+  thesis?: string;
   creatorId: string;
   chain: ChainId;
   /**
