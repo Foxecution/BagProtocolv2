@@ -13,7 +13,7 @@ import {
   type RebalanceRunState,
 } from '../../packages/bag-sdk/src/rebalance';
 import { DCA_ADAPTER_ABI } from '../../packages/bag-sdk/src/dca';
-import { KeeperRpcError, revertReasonOf, type QuotedRoute, type RouteFinder } from '../dca/keeper/chain';
+import { KeeperRpcError, revertReasonOf, routeBasket, type QuotedRoute, type RouteFinder } from '../dca/keeper/chain';
 
 // -----------------------------------------------------------------------------
 // One look at one automatic rebalance: is a run allowed now, has the position
@@ -161,7 +161,7 @@ export async function prepareRebalance(auth: RebalanceAuthorization, ownerSignat
   const slip = BigInt(o.slippageBps ?? 100);
   const trade = (x: { assetIndex: number; amount: bigint }, q: QuotedRoute): RebalanceTrade => ({ assetIndex: BigInt(x.assetIndex), amount: x.amount, minOut: (q.amountOut * (BPS - slip)) / BPS || BigInt(1), route: q.routeData });
   const after = [...balances];
-  const sold = await Promise.all(plan.sells.map((s) => o.routes(auth.assets[s.assetIndex].asset, auth.hubToken, s.amount)));
+  const sold = await routeBasket(o.routes, plan.sells.map((s) => ({ tokenIn: auth.assets[s.assetIndex].asset, tokenOut: auth.hubToken, amountIn: s.amount })));
   const missing = (i: number) => ({ state: 'NO_ROUTE' as const, detail: `${auth.assets[i].symbol}: no pool can take this trade`, waitSeconds: look });
   const noSale = sold.findIndex((q) => !q);
   if (noSale >= 0) return missing(plan.sells[noSale].assetIndex);
@@ -172,7 +172,7 @@ export async function prepareRebalance(auth: RebalanceAuthorization, ownerSignat
     rest -= spend;
     return spend;
   });
-  const bought = await Promise.all(plan.buys.map((b, i) => o.routes(auth.hubToken, auth.assets[b.assetIndex].asset, spends[i])));
+  const bought = await routeBasket(o.routes, plan.buys.map((b, i) => ({ tokenIn: auth.hubToken, tokenOut: auth.assets[b.assetIndex].asset, amountIn: spends[i] })));
   const noBuy = bought.findIndex((q) => !q);
   if (noBuy >= 0) return missing(plan.buys[noBuy].assetIndex);
   plan.sells.forEach((s) => (after[s.assetIndex] -= s.amount));

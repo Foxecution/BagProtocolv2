@@ -1,6 +1,6 @@
 import { encodeAbiParameters, type Hex } from 'viem';
 import { findRoutes, type RouteSearch } from '../bag-composer/router';
-import { KeeperRpcError, type RouteFinder } from './keeper/chain';
+import { KeeperRpcError, type QuotedRoute, type RouteFinder, type RouteSwap } from './keeper/chain';
 
 /** One pool a route goes through, as BagComposer names it (contracts/composer/BagSwapVenues.sol). */
 export interface ComposerHop {
@@ -44,13 +44,14 @@ export const composerRouteData = (parts: readonly ComposerPart[]): Hex => encode
 
 /** The app's own route search (lib/bag-composer), for an executor whose adapter is BagComposerDcaAdapter. */
 export function composerRouteFinder(search: RouteSearch): RouteFinder {
-  return async (tokenIn, tokenOut, amountIn) => {
-    let plan;
+  const basket = async (swaps: RouteSwap[]): Promise<(QuotedRoute | null)[]> => {
+    let plans;
     try {
-      [plan] = await findRoutes(search, [{ tokenIn, tokenOut, amountIn }]);
+      plans = await findRoutes(search, swaps);
     } catch {
       throw new KeeperRpcError('route search');
     }
-    return plan ? { routeData: composerRouteData(plan.parts), amountOut: plan.amountOut } : null;
+    return plans.map((plan) => plan && { routeData: composerRouteData(plan.parts), amountOut: plan.amountOut });
   };
+  return Object.assign(async (tokenIn: Hex, tokenOut: Hex, amountIn: bigint) => (await basket([{ tokenIn, tokenOut, amountIn }]))[0], { basket });
 }

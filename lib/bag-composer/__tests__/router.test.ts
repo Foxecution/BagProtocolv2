@@ -63,6 +63,37 @@ describe('findRoutes', () => {
     expect(plan!.parts).toHaveLength(1);
   });
 
+  it('prices swaps of one basket that share a pool one after the other, and other swaps alone', async () => {
+    const C = token(0xc3);
+    const pools = [
+      { a: venues.stable, b: venues.weth, venue: 0, fee: 500, depth: BigInt(100) * E },
+      { a: venues.weth, b: A, venue: 0, fee: 3000, depth: BigInt(1000) * E },
+      { a: venues.weth, b: B, venue: 0, fee: 3000, depth: BigInt(1000) * E },
+      { a: venues.stable, b: C, venue: 0, fee: 3000, depth: BigInt(1000) * E },
+    ];
+    const amountIn = BigInt(20) * E;
+    const swaps = [A, B, C].map((tokenOut) => ({ tokenIn: venues.stable, tokenOut, amountIn }));
+    const { search, calls } = market(pools);
+    const together = await findRoutes(search, swaps);
+    const alone = await findRoutes({ ...search, independent: true }, swaps);
+    expect(together[0]!.amountOut).toBe(alone[0]!.amountOut);
+    expect(together[2]!.amountOut).toBe(alone[2]!.amountOut);
+
+    // What the second swap really gets: WETH from a pool that has already sold to the first, then its own pool.
+    const pay = (depth: bigint, x: bigint) => { const net = (x * BigInt(997)) / BigInt(1000); return (depth * net) / (depth + net); };
+    const weth = pay(BigInt(100) * E, amountIn * BigInt(2)) - pay(BigInt(100) * E, amountIn);
+    expect(together[1]!.amountOut).toBe(pay(BigInt(1000) * E, weth));
+    expect(together[1]!.amountOut).toBeLessThan((alone[1]!.amountOut * BigInt(80)) / BigInt(100));
+
+    // Nothing shared: no extra call to the node.
+    calls.length = 0;
+    await findRoutes(search, [swaps[0], swaps[2]]);
+    const used = calls.length;
+    calls.length = 0;
+    await findRoutes({ ...search, independent: true }, [swaps[0], swaps[2]]);
+    expect(used).toBe(calls.length);
+  });
+
   it('goes through both hubs only when nothing shorter exists', async () => {
     const chain = [
       { a: A, b: venues.weth, venue: 0, fee: 500, depth: BigInt(1000) * E },

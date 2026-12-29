@@ -7,6 +7,7 @@ import { buildRebalanceAuthorization, REBALANCE_EXECUTOR_ABI, rebalanceAuthoriza
 import { getBagById } from '@/lib/server/bag-repo';
 import { getDeployment } from '@/lib/server/bag-deployment-repo';
 import { buildBagJson, loadStrategyVersionRows } from '@/lib/server/strategy-api';
+import { routeBasket } from '@/lib/dca/keeper/chain';
 import { feedPrices } from '@/lib/rebalance/keeper';
 import { FEED_MAX_AGE_SECONDS } from './config';
 import { readExecutor, type AutomationChain, type ExecutorFacts } from './chain';
@@ -156,15 +157,13 @@ export async function prepareDca(c: AutomationContext, input: DcaInput, nowSecon
   // The price limit starts from what this purchase would really pay now, pool fees included.
   const legs = splitByWeight(amountPerRun, { assets: c.assets.map((a) => ({ chain: chain as 'robinhood', address: a.asset, decimals: a.decimals, weightBps: a.weightBps })) });
   const maxPriceRaw: Record<string, bigint> = {};
-  const quotes = await Promise.all(
-    c.assets.map(async (a) => {
-      const leg = legs.get(`${chain}:${a.asset.toLowerCase()}`)!;
-      const quote = await routes(stable.address, a.asset, leg);
-      if (!quote || quote.amountOut === BigInt(0)) return refuse(`${a.symbol} cannot be bought for this amount right now.`);
-      maxPriceRaw[a.asset] = (leg * BigInt(10) ** BigInt(a.decimals) * (BPS + limitBps)) / (quote.amountOut * BPS) + BigInt(1);
-      return quote.amountOut;
-    }),
-  );
+  const swaps = c.assets.map((a) => ({ tokenIn: stable.address, tokenOut: a.asset, amountIn: legs.get(`${chain}:${a.asset.toLowerCase()}`)! }));
+  const found = await routeBasket(routes, swaps);
+  const quotes = c.assets.map((a, i) => {
+    const out = found[i]?.amountOut || refuse(`${a.symbol} cannot be bought for this amount right now.`);
+    maxPriceRaw[a.asset] = (swaps[i].amountIn * BigInt(10) ** BigInt(a.decimals) * (BPS + limitBps)) / (out * BPS) + BigInt(1);
+    return out;
+  });
   const condition = dropBps === null ? undefined : {
     minValueBps: sdk(() => dcaValueCondition(c.assets.map((a) => ({ decimals: a.decimals, maxPriceRaw: maxPriceRaw[a.asset] })), amountPerRun, quotes, dropBps)),
     expiresAt: BigInt(nowSeconds + days * DAY),

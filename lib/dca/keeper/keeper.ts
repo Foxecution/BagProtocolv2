@@ -498,7 +498,7 @@ export class DcaKeeper {
  * run is refused (WAITING_PRICE) when a quote is below its minimum or a price feed is stale, NO_ROUTE when no pool
  * can take a leg. The keeper floor is max(minimum, quote × (1 − slippage)): it only ever raises the bound.
  */
-export async function planRun(chain: Pick<KeeperChain, 'bestRoute' | 'currentMinimums'>, executor: Hex, auth: DcaAuthorization, slippageBps: number):
+export async function planRun(chain: Pick<KeeperChain, 'bestRoutes' | 'currentMinimums'>, executor: Hex, auth: DcaAuthorization, slippageBps: number):
   Promise<{ ok: true; routes: Hex[]; floors: bigint[]; quotes: bigint[] } | { ok: false; reason: 'WAITING_PRICE' | 'NO_ROUTE'; detail: string }> {
   const legs = dcaLegAmounts(auth);
   const enforced = await chain.currentMinimums(executor, auth);
@@ -507,8 +507,9 @@ export async function planRun(chain: Pick<KeeperChain, 'bestRoute' | 'currentMin
   const routes: Hex[] = [];
   const floors: bigint[] = [];
   const quotes: bigint[] = [];
+  const found = await chain.bestRoutes(auth.assets.map((a, i) => ({ tokenIn: auth.inputToken, tokenOut: a.asset, amountIn: legs[i] })));
   for (const [i, a] of auth.assets.entries()) {
-    const best = await chain.bestRoute(auth.inputToken, a.asset, legs[i]);
+    const best = found[i];
     if (!best) return { ok: false, reason: 'NO_ROUTE', detail: `${a.symbol} (${a.asset}): no pool can take this leg` };
     if (best.amountOut < mins[i]) {
       return { ok: false, reason: 'WAITING_PRICE', detail: `${a.symbol}: best quote ${best.amountOut} < minimum ${mins[i]} (ceiling ${a.maxPriceRaw} per whole token)` };

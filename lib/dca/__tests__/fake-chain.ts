@@ -13,7 +13,7 @@ import {
   type DcaReceiptClient,
   type DcaRunState,
 } from '../../../packages/bag-sdk/src/dca';
-import { KeeperRpcError, v3RouteData, type ExecuteCall, type KeeperChain, type PurchaseLog } from '../keeper/chain';
+import { KeeperRpcError, v3RouteData, type ExecuteCall, type KeeperChain, type PurchaseLog, type RouteSwap } from '../keeper/chain';
 
 // Test helper: an in-memory chain that applies BagDcaExecutor's rules (SDK dcaRunDue, window, deadline,
 // ceilings/floors) when a block is mined, with real EIP-712 signatures and real event encoding. Not a node.
@@ -158,10 +158,12 @@ export class FakeChain implements KeeperChain {
   async blockHashAt(n: bigint) {
     return this.blockHashes.get(n) ?? null;
   }
-  async bestRoute(_in: Hex, out: Hex, amountIn: bigint) {
+  async bestRoutes(swaps: RouteSwap[]) {
     this.rpc('quote');
-    const price = this.prices.get(out);
-    return price ? { routeData: v3RouteData(3000), amountOut: (amountIn * B(10) ** B(18)) / price } : null;
+    return swaps.map(({ tokenOut, amountIn }) => {
+      const price = this.prices.get(tokenOut);
+      return price ? { routeData: v3RouteData(3000), amountOut: (amountIn * B(10) ** B(18)) / price } : null;
+    });
   }
   /** Set to make the executor refuse to price a run (a stale feed). */
   feedProblem: string | null = null;

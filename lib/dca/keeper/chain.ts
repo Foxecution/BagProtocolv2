@@ -30,7 +30,21 @@ export interface QuotedRoute {
 }
 
 /** Finds the best route for one leg. One per venue: `v3RouteFinder`, or BAG's own composer engine. */
-export type RouteFinder = (tokenIn: Hex, tokenOut: Hex, amountIn: bigint) => Promise<QuotedRoute | null>;
+export interface RouteFinder {
+  (tokenIn: Hex, tokenOut: Hex, amountIn: bigint): Promise<QuotedRoute | null>;
+  /** Several swaps of one transaction, priced in the order they execute. Without it each is priced alone. */
+  basket?: (swaps: RouteSwap[]) => Promise<(QuotedRoute | null)[]>;
+}
+
+export interface RouteSwap {
+  tokenIn: Hex;
+  tokenOut: Hex;
+  amountIn: bigint;
+}
+
+/** Routes for swaps that execute one after the other in the same transaction. */
+export const routeBasket = (routes: RouteFinder, swaps: RouteSwap[]): Promise<(QuotedRoute | null)[]> =>
+  routes.basket ? routes.basket(swaps) : Promise.all(swaps.map((s) => routes(s.tokenIn, s.tokenOut, s.amountIn)));
 
 /** Everything the keeper reads from or sends to the chain. One implementation per transport; tests can fake it. */
 export interface KeeperChain {
@@ -57,7 +71,7 @@ export interface KeeperChain {
   /** keccak256 of the runtime code at `address` ('0x' hashed when there is none). */
   codeHash(address: Hex): Promise<Hex>;
   /** The best route for one leg on the executor's venue, as the adapter's `routeData`; null when nothing can take it. */
-  bestRoute(tokenIn: Hex, tokenOut: Hex, amountIn: bigint): Promise<QuotedRoute | null>;
+  bestRoutes(swaps: RouteSwap[]): Promise<(QuotedRoute | null)[]>;
   /**
    * The minimum per asset the executor would enforce now (price ceilings and price feeds). `ok: false` when it would
    * refuse to price the run, e.g. a stale feed.
@@ -238,7 +252,7 @@ export function createViemKeeperChain(params: {
       }
     },
     codeHash: (address) => read('getCode', async () => keccak256((await pc.getCode({ address })) ?? '0x')),
-    bestRoute: params.routes,
+    bestRoutes: (swaps) => routeBasket(params.routes, swaps),
     currentMinimums: async (executor, auth) => {
       try {
         return { ok: true, minimums: [...((await pc.readContract({ address: executor, abi: DCA_EXECUTOR_ABI, functionName: 'currentMinimums', args: [auth as any] })) as readonly bigint[])] };

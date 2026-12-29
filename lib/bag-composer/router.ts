@@ -11,6 +11,8 @@ import type { QuoteRoutes, RouteQuery } from './quoter';
 //      size, and the order is split where that pays more than one route alone;
 //   3. the result is sold back on paper: what is lost on the way there and back
 //      is the cost of the trade, measured without any outside price.
+//   4. swaps of one basket that go through the same pool are priced one after the
+//      other, as they execute: the second pays the price the first left behind.
 // All swaps of a basket are searched together, so a basket costs the same few
 // round trips to the node as a single swap.
 // -----------------------------------------------------------------------------
@@ -51,6 +53,8 @@ export interface RouteSearch {
   extraPools?: readonly ExtraPool[];
   /** 1 disables splitting. */
   maxParts?: number;
+  /** The swaps are alternatives, not one basket: each is priced as if the others did not happen. */
+  independent?: boolean;
 }
 
 const SPLIT_STEPS = 5;
@@ -170,7 +174,8 @@ export async function findRoutes(search: RouteSearch, swaps: SwapRequest[]): Pro
   stranded.forEach((a, k) => third[k].forEach((c) => candidates[a.i].push({ hops: [...a.via.hops, ...c.hops], out: c.out })));
 
   for (const c of candidates) c.sort((a, b) => (a.out === b.out ? a.hops.length - b.hops.length : a.out > b.out ? -1 : 1));
-  const parts = await splitOrders(quote, swaps, candidates, Math.min(search.maxParts ?? MAX_PARTS, MAX_PARTS));
+  const alone = await splitOrders(quote, swaps, candidates, Math.min(search.maxParts ?? MAX_PARTS, MAX_PARTS));
+  const parts = search.independent ? alone : await priceInOrder(quote, swaps, alone);
 
   // The way back.
   const back = await quote(
@@ -180,8 +185,60 @@ export async function findRoutes(search: RouteSearch, swaps: SwapRequest[]): Pro
   return swaps.map((s, i) => {
     if (parts[i].length === 0) return null;
     const returned = parts[i].reduce((sum) => sum + back[b++], ZERO);
+    // An earlier swap of the basket used up a pool this one needs.
+    if (parts[i].some((p) => p.amountOut === ZERO)) return null;
     return { parts: parts[i], amountOut: parts[i].reduce((sum, p) => sum + p.amountOut, ZERO), costBps: oneWayCostBps(s.amountIn, returned) };
   });
+}
+
+/**
+ * The amounts each swap really gets when all of them execute in this order. A pool that has already taken `before`
+ * pays quote(before + amount) - quote(before) for the next `amount`, so pools used more than once in the same direction
+ * are quoted at running totals. Swaps that share no pool keep the quotes they have, at no extra call.
+ */
+export async function priceInOrder(quote: QuoteRoutes, swaps: SwapRequest[], parts: RoutePart[][]): Promise<RoutePart[][]> {
+  interface Step { part: number; hop: Hop; tokenIn: Hex; pool: string; amountIn: bigint | null; amountOut: bigint | null }
+  const flat = parts.flatMap((ps, i) => ps.map((p) => ({ ...p, tokenIn: swaps[i].tokenIn })));
+  const steps: Step[] = flat.flatMap((p, part) => {
+    let tokenIn = p.tokenIn;
+    return p.hops.map((hop, h) => {
+      const step: Step = { part, hop, tokenIn, pool: `${poolKey(tokenIn, hop)}>${tokenIn.toLowerCase()}`, amountIn: h === 0 ? p.amountIn : null, amountOut: null };
+      tokenIn = hop.tokenOut;
+      return step;
+    });
+  });
+  const uses = new Map<string, Step[]>();
+  for (const s of steps) uses.set(s.pool, [...(uses.get(s.pool) ?? []), s]);
+  const affected = new Set(steps.filter((s) => uses.get(s.pool)!.length > 1).map((s) => s.part));
+  if (affected.size === 0) return parts;
+
+  const open = () => steps.filter((s) => affected.has(s.part) && s.amountOut === null);
+  for (let left = open(); left.length > 0; left = open()) {
+    // Ready: its own input is known, and so is everything that goes through its pool before it. The first open step always is.
+    const ready = left.flatMap((step) => {
+      const queue = uses.get(step.pool)!;
+      const earlier = queue.slice(0, queue.indexOf(step));
+      return step.amountIn === null || earlier.some((e) => e.amountIn === null) ? [] : [{ step, before: earlier.reduce((sum, e) => sum + e.amountIn!, ZERO) }];
+    });
+    const queries: RouteQuery[] = ready.flatMap(({ step, before }) =>
+      [before + step.amountIn!, ...(before > ZERO ? [before] : [])].map((amountIn) => ({ tokenIn: step.tokenIn, amountIn, hops: [step.hop] })));
+    const asked = queries.filter((q) => q.amountIn > ZERO);
+    const answers = asked.length > 0 ? await quote(asked) : [];
+    const got = new Map(asked.map((q, k) => [q, answers[k]]));
+    let at = 0;
+    for (const { step, before } of ready) {
+      const total = got.get(queries[at++]) ?? ZERO;
+      const first = before > ZERO ? (got.get(queries[at++]) ?? ZERO) : ZERO;
+      step.amountOut = total > first && step.amountIn! > ZERO ? total - first : ZERO;
+      const next = steps[steps.indexOf(step) + 1];
+      if (next?.part === step.part) next.amountIn = step.amountOut;
+    }
+  }
+  let part = 0;
+  return parts.map((ps) => ps.map((p) => {
+    const last = steps.filter((s) => s.part === part).at(-1)!;
+    return affected.has(part++) ? { ...p, amountOut: last.amountOut! } : p;
+  }));
 }
 
 /** Half the round trip, geometrically: 1 − √(returned / spent). */

@@ -3,10 +3,10 @@
  * the live BagFactory, one plan by time and one by price, signed by the owner, sent by the bot, booked in PostgreSQL.
  *
  *   TEST_DATABASE_URL=postgres://… BAG_TESTNET_PRIVATE_KEY=0x… \
- *     npx tsx scripts/verify-automation-testnet.ts base 0xToken,0xToken,0xToken
+ *     npx tsx scripts/verify-automation-testnet.ts base 0xToken,0xToken,0xToken [ETH for the stablecoin] [ETH that moves the pools]
  *
  * The key is a wallet that only ever holds test ETH; it is the owner. The bot is a second account derived from it.
- * Needs about 0.012 test ETH, most of which goes into the test tokens and back. The database is a scratch one,
+ * Needs about 0.007 test ETH, most of which goes into the test tokens and back. The database is a scratch one,
  * created and dropped by the run. The tokens' own pools must be small: the script moves their price to show that a
  * plan by price waits and then buys.
  */
@@ -34,9 +34,11 @@ const chainName = chainArg;
 const key = process.env.BAG_TESTNET_PRIVATE_KEY as Hex | undefined;
 if (!key) throw new Error('BAG_TESTNET_PRIVATE_KEY is missing.');
 const { chainId, viemChain, explorerUrl } = BAG_CHAINS[chainName] as unknown as { chainId: number; viemChain: NonNullable<Parameters<typeof createWalletClient>[0]['chain']>; explorerUrl?: string };
-assert(viemChain.testnet, 'test networks only');
+assert([46630, 84532, 421614].includes(chainId), 'test networks only');
 
-const BUDGET = { stable: parseEther('0.002'), push: parseEther('0.0045'), keeper: parseEther('0.0006') };
+/** ETH turned into the stablecoin, ETH that moves the pools' price (it comes back), gas for the bot. */
+const [stableEth = '0.002', pushEth = '0.0045'] = process.argv.slice(4);
+const BUDGET = { stable: parseEther(stableEth), push: parseEther(pushEth), keeper: parseEther('0.0003') };
 const owner = privateKeyToAccount(key);
 const keeperKey = keccak256(`0x${Buffer.from(`bag-test-keeper:${key}`).toString('hex')}`);
 const keeper = privateKeyToAccount(keeperKey);
