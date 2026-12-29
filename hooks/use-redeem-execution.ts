@@ -1,5 +1,6 @@
 'use client';
 
+import { deployedAddress } from '@/lib/config/deployments';
 import { useCallback, useRef, useState } from 'react';
 import { executeRoute, convertQuoteToRoute, LiFiStep, RouteExtended, ExecutionAction } from '@lifi/sdk';
 import { RedeemIntent, RedeemIntentFailureCode, RedeemIntentStepRecord } from '@/types/redeem-intent';
@@ -46,7 +47,7 @@ function getConfiguredRedeemFeeRouterAddress(): `0x${string}` | null {
 }
 
 function isRedeemSettlementConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET);
+  return deployedAddress('redeemSettlement', 'robinhood', process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET) !== null;
 }
 
 /** `partial`: some legs sold and some failed (A4) — never reported as a completed sale. */

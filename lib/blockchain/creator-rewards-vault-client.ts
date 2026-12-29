@@ -1,5 +1,6 @@
 'use client';
 
+import { deployedAddress } from '@/lib/config/deployments';
 import { getEthereumProvider } from '@/lib/wallet/eth-provider';
 import { createPublicClient, createWalletClient, custom, http, type Chain } from 'viem';
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_RPC_URL } from '@/lib/config/robinhood-chain';
@@ -91,7 +92,5 @@ export async function claimAllCreatorRewards(
 
 /** Returns null if no vault address is configured yet (pre-deployment) — callers should treat that as "on-chain claiming not available yet", not as an error. */
 export function getConfiguredVaultAddress(): `0x${string}` | null {
-  const raw = process.env.NEXT_PUBLIC_CREATOR_REWARDS_VAULT_ADDRESS_TESTNET;
-  if (!raw) return null;
-  return raw as `0x${string}`;
+  return deployedAddress('creatorRewardsVault', 'robinhood', process.env.NEXT_PUBLIC_CREATOR_REWARDS_VAULT_ADDRESS_TESTNET);
 }
