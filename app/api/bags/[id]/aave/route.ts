@@ -23,7 +23,8 @@ const usd = (raw: string | null, decimals: number, price: string | null) =>
 
 function failure(err: unknown) {
   if (err instanceof AaveZapError) return NextResponse.json({ error: err.message }, { status: err.status });
-  return NextResponse.json({ error: (err as Error).message }, { status: 502 });
+  console.error('[aave]', err);
+  return NextResponse.json({ error: 'The network could not be read just now. Nothing was sent; try again in a moment.' }, { status: 502 });
 }
 
 export async function GET(_req: NextRequest, { params }: Params) {

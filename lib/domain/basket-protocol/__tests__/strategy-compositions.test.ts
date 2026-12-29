@@ -4,14 +4,14 @@ import { compareComposition, computeOnchainCompositionHash, definitionToAllocati
 // The bag.json → StrategyCompositions conversion (contracts/StrategyCompositions.sol): contract order, one encoding,
 // and every definition the contract would refuse is refused here first, with the reason.
 
-const chainIdOf = (c: string) => ({ robinhood: 46630, ethereum: 1, base: 84532 })[c] ?? null;
+const chainIdOf = (c: string) => ({ robinhood: 46630, arbitrum: 1, base: 84532 })[c] ?? null;
 const asset = (chain: string, address: string, weightBps: number) => ({ chain, address, decimals: 18, weightBps }) as never;
 const A = '0x22222222222222222222222222222222222222BB';
 const B = '0x1111111111111111111111111111111111111111';
 
 describe('definitionToAllocations', () => {
   it('sorts by chainId, then by token as a number, and lowercases tokens', () => {
-    const r = definitionToAllocations({ assets: [asset('robinhood', A, 5000), asset('robinhood', B, 3000), asset('ethereum', A, 2000)] }, chainIdOf);
+    const r = definitionToAllocations({ assets: [asset('robinhood', A, 5000), asset('robinhood', B, 3000), asset('arbitrum', A, 2000)] }, chainIdOf);
     expect(r).toEqual({
       ok: true,
       allocations: [

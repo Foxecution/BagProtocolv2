@@ -14,7 +14,7 @@ import { isFractionallyTradable } from '@/lib/domain/basket-protocol/pricing/rob
 // -----------------------------------------------------------------------------
 
 export type BagAssetType = 'CRYPTO' | 'STOCK_TOKEN';
-export type BagPriceSource = 'ROBINHOOD_STOCK_API' | 'UNISWAP_V3_TWAP' | 'UNISWAP_V3_SPOT' | 'COINGECKO' | 'USDG_PEG' | 'MOCK';
+export type BagPriceSource = 'ROBINHOOD_STOCK_API' | 'UNISWAP_V3_TWAP' | 'UNISWAP_V3_SPOT' | 'BAG_ROUTE' | 'CHAINLINK' | 'COINGECKO' | 'USDG_PEG' | 'MOCK';
 export type BagMetadataSource = 'ROBINHOOD' | 'ONCHAIN';
 
 export interface BagAsset {
@@ -58,6 +58,8 @@ export function priceSourceOf(source: string): BagPriceSource {
   if (head.startsWith('robinhood-api:')) return 'ROBINHOOD_STOCK_API';
   if (head.startsWith('uniswap-v3-twap:')) return 'UNISWAP_V3_TWAP';
   if (head.startsWith('uniswap-v3-spot:')) return 'UNISWAP_V3_SPOT';
+  if (head.startsWith('bag-route:')) return 'BAG_ROUTE';
+  if (head.startsWith('chainlink:')) return 'CHAINLINK';
   if (head.startsWith('peg:')) return 'USDG_PEG';
   if (head.startsWith('coingecko')) return 'COINGECKO';
   return 'MOCK';

@@ -3,8 +3,8 @@ import { MockPriceProvider } from '../mock-provider';
 import { isValidDecimalString, toDisplayPrice, toProtocolPrice } from '../price-precision';
 import { DEFAULT_MAX_PRICE_AGE_MS, isPriceStale, priceAgeMs } from '../staleness';
 
-const BTC = { chain: 'ethereum' as const, address: '0x1111111111111111111111111111111111111a' };
-const ETH = { chain: 'ethereum' as const, address: '0x2222222222222222222222222222222222222b' };
+const BTC = { chain: 'arbitrum' as const, address: '0x1111111111111111111111111111111111111a' };
+const ETH = { chain: 'arbitrum' as const, address: '0x2222222222222222222222222222222222222b' };
 
 describe('MockPriceProvider — deterministic', () => {
   it('returns the same price for the same identity across repeated calls', async () => {

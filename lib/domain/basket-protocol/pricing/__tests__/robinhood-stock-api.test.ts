@@ -9,6 +9,7 @@ import {
   RateLimiter,
   reconcileCorporateActions,
   RobinhoodApiPriceProvider,
+  RobinhoodStockApi,
   RobinhoodPriceApiError,
   toStockToken,
 } from '../robinhood-stock-api';
@@ -134,6 +135,11 @@ describe('caching, rate limit, 429, timeout', () => {
     h.advance(61_000);
     await h.api.tokenByAddress(AAPL);
     expect(reg()).toBe(3);
+  });
+
+  it('counts an unreachable registry as empty only where it is optional', async () => {
+    const api = new RobinhoodStockApi({ registryOptional: true, fetchImpl: async () => new Response('', { status: 503 }) });
+    expect(await api.tokenByAddress(AAPL)).toBeNull();
   });
 
   it('with no registry ever loaded, lookups fail loudly', async () => {

@@ -23,7 +23,7 @@ function bagRecord(overrides: Partial<BagRecord> = {}): BagRecord {
     symbol: 'MAJORS',
     description: 'BTC + ETH',
     creatorId: 'creator_1',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     mutability: 'MUTABLE',
     status: 'ACTIVE',
@@ -51,11 +51,11 @@ function bagVersionRecord(overrides: Partial<BagVersionRecord> = {}): BagVersion
       name: 'Majors Basket',
       symbol: 'MAJORS',
       description: 'BTC + ETH',
-      chain: 'ethereum',
+      chain: 'arbitrum',
       strategyType: 'STATIC_BASKET',
       assets: [
-        { chain: 'ethereum', address: '0x1111111111111111111111111111111111111111', symbol: 'BTC', decimals: 18, weightBps: 6000 },
-        { chain: 'ethereum', address: '0x2222222222222222222222222222222222222222', symbol: 'ETH', decimals: 18, weightBps: 4000 },
+        { chain: 'arbitrum', address: '0x1111111111111111111111111111111111111111', symbol: 'BTC', decimals: 18, weightBps: 6000 },
+        { chain: 'arbitrum', address: '0x2222222222222222222222222222222222222222', symbol: 'ETH', decimals: 18, weightBps: 4000 },
       ],
       rebalanceRule: DEFAULT_REBALANCE_RULE,
       minInvestment: 100,
@@ -101,7 +101,7 @@ describe('mapCreateBagRequestToRecipeInput — asset registry lookup (Phase 17)'
   it('a symbol found in the lookup uses ITS OWN chain, not the bag-level chain', () => {
     const body: CreateBagApiRequest = {
       name: 'NVDA Bag',
-      chain: 'ethereum', // bag defaults to ethereum
+      chain: 'arbitrum', // bag defaults to ethereum
       composition: [{ symbol: 'NVDA', weight: 100 }],
     };
     const input = mapCreateBagRequestToRecipeInput(body, 'creator_1', {
@@ -119,12 +119,12 @@ describe('mapCreateBagRequestToRecipeInput — asset registry lookup (Phase 17)'
   it('a symbol NOT in the lookup falls back to the bag-level chain and __PENDING__ (unchanged pre-Phase-17 behavior)', () => {
     const body: CreateBagApiRequest = {
       name: 'Unregistered Bag',
-      chain: 'ethereum',
+      chain: 'arbitrum',
       composition: [{ symbol: 'BTC', weight: 100 }],
     };
     const input = mapCreateBagRequestToRecipeInput(body, 'creator_1', {});
 
-    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'BTC', chain: 'ethereum', address: '__PENDING__', decimals: 18 });
+    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'BTC', chain: 'arbitrum', address: '__PENDING__', decimals: 18 });
   });
 
   it('mixed composition: each asset resolves independently against the lookup', () => {
@@ -173,7 +173,7 @@ describe('mapBagRecordToApiResponse — registry asset types and logos', () => {
   it('sets assetType/logoUrl on positions the registry knows, and leaves the rest unset', () => {
     const known: CanonicalAsset = {
       id: 'a1',
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111111',
       symbol: 'BTC',
       decimals: 18,

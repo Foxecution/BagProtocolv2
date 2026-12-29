@@ -2,7 +2,7 @@ import { ownComposerAddress } from '@/lib/bag-composer/config';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatUnits } from 'viem';
 import type { HoldingsClients } from '@/lib/server/position-valuation';
-import { ROBINHOOD_REWARD_TOKEN } from '@/lib/config/robinhood-chain';
+import { BAG_CHAINS, isBagChain, type BagChain } from '@/lib/config/chains';
 import { buildComposerRebalance, composerPortAmounts, rebalanceBuyNodeId, rebalanceSellNodeId, type RebalanceShape } from '@/lib/blockchain/composer';
 import { DEFAULT_COMPOSER_SLIPPAGE_BPS, composerFallbackFrom } from '@/lib/blockchain/purchase-quote';
 import { PRICE_IMPACT_ACCEPT_BUFFER_BPS, type ComposerFallbackNotice } from '@/types/purchase-intent';
@@ -140,6 +140,13 @@ export type RebalancePlanResult =
     })
   | Extract<RebalanceQuoteResult, { ok: false }>;
 
+/** What several sales are turned into before the purchases: the network's stablecoin, or WETH when the strategy trades the stablecoin itself. */
+function hubToken(chain: BagChain, traded: string[]): string {
+  const { sweepOutputToken, wrappedNativeAddress } = BAG_CHAINS[chain];
+  const isTraded = traded.some((t) => t.toLowerCase() === sweepOutputToken.address.toLowerCase());
+  return isTraded && wrappedNativeAddress ? wrappedNativeAddress : sweepOutputToken.address;
+}
+
 /** The live quote only (the R2 card). */
 export async function quoteRebalance(...args: Parameters<typeof planRebalance>): Promise<RebalanceQuoteResult> {
   const plan = await planRebalance(...args);
@@ -164,8 +171,7 @@ export async function planRebalance(
   const loaded = await loadRebalancePreview(admin, client, priceProvider, session, bagId);
   if (!loaded.ok) return loaded;
   const { bag, recipe, holdings, symbols, preview } = loaded;
-  if (bag.chain !== 'robinhood') return { ok: false, status: 422, error: 'Rebalancing runs on Robinhood Chain only for now.' };
-  if (!ownComposerAddress(bag.chain)) return { ok: false, status: 503, error: 'Rebalancing is not available on this network yet.' };
+  if (!isBagChain(bag.chain) || !ownComposerAddress(bag.chain)) return { ok: false, status: 503, error: 'Rebalancing is not available on this network yet.' };
   if (preview.status !== 'OK') return { ok: false, status: 409, error: `No rebalance can be planned right now (${preview.status}).` };
   if (!preview.requiresRebalance) return { ok: false, status: 409, error: 'Your position is within the strategy’s drift threshold; there is nothing to rebalance.' };
 
@@ -186,10 +192,10 @@ export async function planRebalance(
   let compiled;
   try {
     compiled = await buildComposerRebalance({
-      chain: 'robinhood',
+      chain: bag.chain,
       sells: sells.map((o) => ({ address: o.asset.address, amountRaw: o.quantityRaw as string, symbol: label(o.asset.address) })),
       buys: buys.map((b) => ({ address: b.order.asset.address, weightBps: b.weightBps, symbol: label(b.order.asset.address) })),
-      hubTokenAddress: ROBINHOOD_REWARD_TOKEN.address,
+      hubTokenAddress: hubToken(bag.chain, [...sells, ...buyOrders].map((o) => o.asset.address)),
       signerAddress: session.walletAddress,
       slippageBps,
       maxPriceImpactBps,

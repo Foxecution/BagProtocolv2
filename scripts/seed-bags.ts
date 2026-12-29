@@ -55,7 +55,7 @@ import { isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase/server';
 // the file header for why this script refuses to guess.
 const ASSET_ADDRESS_MAP: Partial<Record<string, { address: string; decimals: number }>> = {};
 
-const SEED_CHAIN: ChainId = 'ethereum';
+const SEED_CHAIN: ChainId = 'base';
 
 function slugify(name: string, suffix: string): string {
   const base = name

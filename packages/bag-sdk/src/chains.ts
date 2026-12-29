@@ -9,7 +9,6 @@
 
 /** bag.json v1 chain slug → EIP-155 chain id. Closed; frozen with v1. */
 export const BAG_V1_CHAINS = {
-  ethereum: 11155111,
   base: 84532,
   arbitrum: 421614,
   robinhood: 46630,
