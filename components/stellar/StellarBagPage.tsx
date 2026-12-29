@@ -37,7 +37,7 @@ export function StellarBagPage({ id }: { id: number }) {
                   Retry
                 </button>
               )}{' '}
-              <Link href="/dashboard/explore" className="pf-link">Back to Explore</Link>
+              <Link href="/dashboard/explore" className="pf-link">All bags</Link>
             </p>
           </>
         ) : (
@@ -54,7 +54,7 @@ export function StellarBagPage({ id }: { id: number }) {
 
   return (
     <main className="wrap" style={{ paddingTop: 32, paddingBottom: 80 }}>
-      <Link href="/dashboard/explore" className="create-back">← Back to Explore</Link>
+      <Link href="/dashboard/explore" className="create-back">← All bags</Link>
       <div className="bcv-head" style={{ marginTop: 20, flexWrap: 'wrap' }}>
         <div className="bag-hero-icon" aria-hidden="true">{bag.name.slice(0, 1).toUpperCase()}</div>
         <div className="bcv-id">

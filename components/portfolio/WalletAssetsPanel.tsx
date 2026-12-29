@@ -1,22 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, RefreshCw, Wallet } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import { formatDecimalString, formatDecimalStringUsd, formatRawAmount } from '@/lib/format';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 import { recheckWalletAfterTrade } from '@/lib/wallet-recheck';
 import { executeWalletSweep, SweepProgress } from '@/lib/blockchain/wallet-sweep-client';
 import type { ChainHoldingsResult, WalletHoldings, WalletTokenBalance } from '@/lib/server/wallet-holdings';
-import { BAG_CHAINS, BAG_CHAINS_LIST, type BagChain } from '@/lib/config/chains';
+import { BAG_CHAINS, type BagChain } from '@/lib/config/chains';
 import type { ComposerFallbackNotice } from '@/types/purchase-intent';
 import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 
 // -----------------------------------------------------------------------------
-// The wallet's tokens on every BAG chain (Robinhood Chain, Ethereum, Arbitrum,
-// Base), read from the chain, one tab per chain with its total. Selling any of
-// them — one, or several at once like a dust sweeper — happens on that chain,
-// for that chain's stablecoin (USDG on Robinhood Chain, USDC elsewhere), in ONE
-// Composer transaction. Used by the Swap page and Portfolio's Wallet section.
+// The wallet's tokens on every EVM network BAG runs on, read from the chain, in
+// one list with the most valuable first. Selling any of them — one, or several
+// at once like a dust sweeper — happens on the token's own network, for that
+// network's stablecoin (USDG on Robinhood Chain, USDC elsewhere) or ETH, in ONE
+// transaction. One sale works on one network, so the first token picked decides
+// which others can join it. Portfolio's Wallet section.
 // -----------------------------------------------------------------------------
 
 interface SweepQuote {
@@ -54,11 +55,12 @@ function explorerTx(chain: BagChain, hash: string) {
 }
 
 const isHoldings = (r: ChainHoldingsResult): r is WalletHoldings => !('error' in r);
+type Row = WalletTokenBalance & { chain: BagChain };
+const rowKey = (t: Row) => `${t.chain}:${t.address}`;
 const chainTotal = (h: WalletHoldings) => h.tokens.reduce((sum, t) => sum + Number(t.usdValue ?? 0), 0);
 
 export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) {
   const [all, setAll] = useState<ChainHoldingsResult[] | null>(null);
-  const [active, setActive] = useState<BagChain>('robinhood');
   // What the sale pays out: the chain's stablecoin, or its native ETH (then the stablecoin can be sold too).
   const [receive, setReceive] = useState<'STABLE' | 'NATIVE'>('STABLE');
   const [lastOut, setLastOut] = useState<{ symbol: string; decimals: number } | null>(null);
@@ -70,7 +72,7 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
   useEffect(() => () => recheckCancel.current?.(), []);
   const [acceptImpact, setAcceptImpact] = useState(false);
   // The exact token list being quoted, so accepting a price impact re-quotes the same sale.
-  const [pending, setPending] = useState<WalletTokenBalance[]>([]);
+  const [pending, setPending] = useState<Row[]>([]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -84,12 +86,6 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
       .then((chains) => {
         setAll(chains);
         setSelected(new Set());
-        // First load: open the chain holding the most value (Robinhood Chain when nothing is held).
-        setActive((current) => {
-          if (chains.some((c) => c.chain === current && isHoldings(c) && c.tokens.length > 0)) return current;
-          const best = chains.filter(isHoldings).sort((a, b) => chainTotal(b) - chainTotal(a))[0];
-          return best && chainTotal(best) > 0 ? best.chain : current;
-        });
       })
       .catch((err: Error) => setLoadError(err.message))
       .finally(() => setLoading(false));
@@ -99,20 +95,21 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
     load();
   }, [load, walletAddress]);
 
-  const activeResult = all?.find((c) => c.chain === active) ?? null;
-  const holdings = activeResult && isHoldings(activeResult) ? activeResult : null;
-  const chainError = activeResult && !isHoldings(activeResult) ? activeResult.error : null;
-  const chainName = BAG_CHAINS[active].name;
-  const tokens = holdings?.tokens ?? [];
-  const grandTotal = (all ?? []).filter(isHoldings).reduce((sum, h) => sum + chainTotal(h), 0);
-  const canSell = (t: WalletTokenBalance) => t.sellable || receive === 'NATIVE';
-  const sellable = tokens.filter(canSell);
-  const totalUsd = tokens.reduce((sum, t) => sum + Number(t.usdValue ?? 0), 0);
-  const selectedTokens = useMemo(() => sellable.filter((t) => selected.has(t.address)), [sellable, selected]);
+  const readable = (all ?? []).filter(isHoldings);
+  const unread = (all ?? []).filter((r) => !isHoldings(r));
+  const rows: Row[] = readable
+    .flatMap((h) => h.tokens.map((t) => ({ ...t, chain: h.chain })))
+    .sort((a, b) => Number(b.usdValue ?? 0) - Number(a.usdValue ?? 0));
+  const grandTotal = readable.reduce((sum, h) => sum + chainTotal(h), 0);
+  const canSell = (t: Row) => t.sellable || receive === 'NATIVE';
+  const selectedTokens = rows.filter((t) => canSell(t) && selected.has(rowKey(t)));
   const selectedUsd = selectedTokens.reduce((sum, t) => sum + Number(t.usdValue ?? 0), 0);
+  // The network of the sale being put together, quoted or sent.
+  const saleChain: BagChain | null = selectedTokens[0]?.chain ?? null;
+  const quotedChain: BagChain = pending[0]?.chain ?? saleChain ?? 'robinhood';
   const busy = phase.kind === 'quoting' || phase.kind === 'executing';
 
-  const requestQuote = useCallback(async (list: WalletTokenBalance[], acceptedPriceImpactBps?: number) => {
+  const requestQuote = useCallback(async (list: Row[], acceptedPriceImpactBps?: number) => {
     setPending(list);
     setAcceptImpact(false);
     setPhase({ kind: 'quoting' });
@@ -122,7 +119,7 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          chain: active,
+          chain: list[0].chain,
           receive,
           tokens: list.map((t) => ({ address: t.address, amountRaw: t.balanceRaw })),
           ...(acceptedPriceImpactBps !== undefined ? { acceptedPriceImpactBps } : {}),
@@ -139,7 +136,7 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
     } catch (err) {
       setPhase({ kind: 'error', message: (err as Error).message });
     }
-  }, [active, receive]);
+  }, [receive]);
 
   const confirm = useCallback(
     async (quote: SweepQuote) => {
@@ -168,67 +165,25 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
     [walletAddress, load]
   );
 
-  const toggle = (address: string) =>
+  const toggle = (key: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(address)) next.delete(address);
-      else if (next.size < MAX_SWEEP_TOKENS) next.add(address);
+      if (next.has(key)) next.delete(key);
+      else if (next.size < MAX_SWEEP_TOKENS) next.add(key);
       return next;
     });
 
-  const out = holdings?.outputToken;
-  const stableSymbol = out?.symbol ?? BAG_CHAINS[active].sweepOutputToken.symbol;
-  const nativeSymbol = BAG_CHAINS[active].nativeCurrency.symbol;
-  const outSymbol = receive === 'NATIVE' ? nativeSymbol : stableSymbol;
-  const shownOut = lastOut ?? out;
+  const outSymbolOn = (chain: BagChain) => (receive === 'NATIVE' ? BAG_CHAINS[chain].nativeCurrency.symbol : BAG_CHAINS[chain].sweepOutputToken.symbol);
+  const shownOut = lastOut;
   const fmtOut = (raw: string | null) =>
     raw === null || !shownOut ? '—' : `${formatRawAmount(raw, shownOut.decimals, { maxFractionDigits: shownOut.decimals > 6 ? 6 : 2 })} ${shownOut.symbol}`;
 
   return (
     <div style={{ marginTop: 40 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <span className="section-label">
-          <Wallet size={13} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-          Wallet · {chainName}
-        </span>
-        <button className="btn btn-ghost" onClick={load} disabled={loading || busy} style={{ padding: '6px 12px', fontSize: 12.5 }}>
-          <RefreshCw size={13} className={loading ? 'animate-spin' : undefined} /> Refresh
-        </button>
-      </div>
-      <p style={{ color: 'var(--ink-soft)', fontSize: 13, margin: '6px 0 14px' }}>
-        Tokens in your wallet, read from each chain. Select several to sell them all for {outSymbol} on {chainName} in one transaction.
-      </p>
-
-      {all && (
-        <div className="sweep-chains" role="tablist" aria-label="Network">
-          {BAG_CHAINS_LIST.map((c) => {
-            const r = all.find((x) => x.chain === c);
-            const total = r && isHoldings(r) ? chainTotal(r) : null;
-            return (
-              <button
-                key={c}
-                role="tab"
-                aria-selected={c === active}
-                className={c === active ? 'sweep-chain active' : 'sweep-chain'}
-                disabled={busy}
-                onClick={() => {
-                  setActive(c);
-                  setSelected(new Set());
-                  setPhase({ kind: 'idle' });
-                }}
-              >
-                <span>{BAG_CHAINS[c].name}</span>
-                <span className="mono">{total === null ? '—' : formatDecimalStringUsd(total.toFixed(2))}</span>
-              </button>
-            );
-          })}
-          <span className="sweep-chains-total mono">All networks {formatDecimalStringUsd(grandTotal.toFixed(2))}</span>
-        </div>
-      )}
-
-      {all && (
-        <div className="sweep-receive" role="radiogroup" aria-label="Receive">
-          <span>Receive</span>
+      <div className="pf-bags-head">
+        <span className="section-label">In your wallet{all ? ` · ${formatDecimalStringUsd(grandTotal.toFixed(2))}` : ''}</span>
+        <div className="sweep-receive" role="radiogroup" aria-label="Sell for">
+          <span>Sell for</span>
           {(['STABLE', 'NATIVE'] as const).map((r) => (
             <button
               key={r}
@@ -242,13 +197,20 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
                 setPhase({ kind: 'idle' });
               }}
             >
-              {r === 'STABLE' ? stableSymbol : nativeSymbol}
+              {r === 'STABLE' ? 'Dollars' : 'ETH'}
             </button>
           ))}
         </div>
-      )}
+        <button className="btn btn-ghost pf-refresh" onClick={load} disabled={loading || busy}>
+          <RefreshCw size={13} className={loading ? 'animate-spin' : undefined} /> Refresh
+        </button>
+      </div>
 
-      {chainError && <p style={{ color: '#E0847A', fontSize: 13 }}>Could not read your wallet on {chainName}: {chainError}</p>}
+      {unread.map((r) => (
+        <p key={r.chain} style={{ color: '#E0847A', fontSize: 13 }}>
+          Could not read your wallet on {BAG_CHAINS[r.chain].name}: {'error' in r ? r.error : ''}
+        </p>
+      ))}
 
       {loadError && (
         <p style={{ color: '#E0847A', fontSize: 13 }}>
@@ -261,81 +223,81 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
 
       {all === null && !loadError ? (
         <p style={{ color: 'var(--ink-soft)', fontSize: 13.5 }}>Reading your wallet…</p>
-      ) : holdings && tokens.length === 0 ? (
-        <div className="leaderboard-card" style={{ padding: 24, textAlign: 'center', color: 'var(--ink-soft)', fontSize: 13.5 }}>
-          No supported tokens in this wallet on {chainName}. {BAG_CHAINS[active].nativeCurrency.symbol} balance:{' '}
-          {formatDecimalString(holdings.nativeBalance, { maxFractionDigits: 5 })}
-        </div>
-      ) : holdings ? (
+      ) : all && rows.length === 0 && readable.length > 0 ? (
+        <div className="leaderboard-card positions-empty">No supported tokens in this wallet yet.</div>
+      ) : rows.length > 0 ? (
         <div className="leaderboard-card">
-          <table className="positions-table">
+          <table className="positions-table pf-table pf-wallet">
             <thead>
               <tr>
-                <th style={{ width: 28 }} />
                 <th>Token</th>
                 <th>Balance</th>
                 <th>Price</th>
                 <th>Value</th>
-                <th />
+                <th aria-label="Sell" />
               </tr>
             </thead>
             <tbody>
-              {tokens.map((t) => (
-                <tr key={t.address}>
-                  <td>
-                    {canSell(t) && (
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${t.symbol}`}
-                        checked={selected.has(t.address)}
-                        disabled={busy || (!selected.has(t.address) && selected.size >= MAX_SWEEP_TOKENS)}
-                        onChange={() => toggle(t.address)}
-                      />
-                    )}
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {t.logoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- registry logo URL
-                        <img src={t.logoUrl} alt="" width={20} height={20} style={{ borderRadius: '50%' }} />
-                      ) : null}
-                      <div>
-                        <div style={{ fontWeight: 600 }}>{t.symbol}</div>
-                        <div style={{ fontSize: 11, color: 'var(--mute)' }}>{t.name}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="mono">{formatDecimalString(t.balance, { maxFractionDigits: 6 })}</td>
-                  <td className="mono">{t.priceUsd === null ? '—' : formatDecimalString(t.priceUsd, { maxFractionDigits: Number(t.priceUsd) < 1 ? 6 : 2, prefix: '$' })}</td>
-                  <td className="mono">{t.usdValue === null ? '—' : formatDecimalStringUsd(t.usdValue)}</td>
-                  <td>
-                    {canSell(t) ? (
-                      <button className="btn btn-ghost" disabled={busy} onClick={() => requestQuote([t])} style={{ padding: '6px 12px', fontSize: 12.5 }}>
-                        Sell
-                      </button>
-                    ) : (
-                      <span style={{ fontSize: 11.5, color: 'var(--mute)' }}>You receive this</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {rows.map((t) => {
+                const key = rowKey(t);
+                const otherNetwork = saleChain !== null && t.chain !== saleChain;
+                return (
+                  <tr key={key}>
+                    <td className="pf-name">
+                      <label className="pf-token">
+                        {canSell(t) && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${t.symbol} on ${BAG_CHAINS[t.chain].name}`}
+                            title={otherNetwork ? `One sale works on one network: ${BAG_CHAINS[saleChain].name}` : undefined}
+                            checked={selected.has(key)}
+                            disabled={busy || otherNetwork || (!selected.has(key) && selected.size >= MAX_SWEEP_TOKENS)}
+                            onChange={() => toggle(key)}
+                          />
+                        )}
+                        {t.logoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- registry logo URL
+                          <img src={t.logoUrl} alt="" width={20} height={20} style={{ borderRadius: '50%' }} />
+                        ) : null}
+                        <span>
+                          {t.symbol}
+                          <span className="pf-sub">
+                            {t.name} · {BAG_CHAINS[t.chain].name}
+                          </span>
+                        </span>
+                      </label>
+                    </td>
+                    <td className="mono" data-label="Balance">{formatDecimalString(t.balance, { maxFractionDigits: 6 })}</td>
+                    <td className="mono" data-label="Price">{t.priceUsd === null ? '—' : formatDecimalString(t.priceUsd, { maxFractionDigits: Number(t.priceUsd) < 1 ? 6 : 2, prefix: '$' })}</td>
+                    <td className="mono" data-label="Value">{t.usdValue === null ? '—' : formatDecimalStringUsd(t.usdValue)}</td>
+                    <td className="pf-toggle">
+                      {canSell(t) && (
+                        <button className="btn btn-ghost" disabled={busy} onClick={() => requestQuote([t])}>
+                          Sell
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 14px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>
-              Total on {chainName} {formatDecimalStringUsd(totalUsd.toFixed(2))} · {BAG_CHAINS[active].nativeCurrency.symbol}{' '}
-              {formatDecimalString(holdings.nativeBalance, { maxFractionDigits: 5 })}
-            </span>
-            <button
-              className="btn btn-primary"
-              disabled={busy || selectedTokens.length === 0}
-              onClick={() => requestQuote(selectedTokens)}
-            >
-              Sell selected ({selectedTokens.length}) · {formatDecimalStringUsd(selectedUsd.toFixed(2))} → {outSymbol}
-            </button>
-          </div>
+          {saleChain && (
+            <div className="pf-sellbar">
+              <span>One transaction on {BAG_CHAINS[saleChain].name}</span>
+              <button className="btn btn-primary" disabled={busy} onClick={() => requestQuote(selectedTokens)}>
+                Sell selected ({selectedTokens.length}) · {formatDecimalStringUsd(selectedUsd.toFixed(2))} → {outSymbolOn(saleChain)}
+              </button>
+            </div>
+          )}
         </div>
       ) : null}
+      {readable.length > 0 && (
+        <p className="pf-note">
+          For network fees:{' '}
+          {readable.map((h) => `${formatDecimalString(h.nativeBalance, { maxFractionDigits: 5 })} ${BAG_CHAINS[h.chain].nativeCurrency.symbol} on ${BAG_CHAINS[h.chain].name}`).join(' · ')}
+        </p>
+      )}
 
       {phase.kind !== 'idle' && (
         <div className="leaderboard-card" style={{ marginTop: 14, padding: 16 }} role="status">
@@ -425,7 +387,7 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
           {phase.kind === 'done' && (
             <p style={{ margin: 0, fontSize: 13.5, color: 'var(--emerald)' }}>
               Sold. ≈ {fmtOut(phase.received)} sent to your wallet.{' '}
-              <a href={explorerTx(active, phase.txHash)} target="_blank" rel="noreferrer">
+              <a href={explorerTx(quotedChain, phase.txHash)} target="_blank" rel="noreferrer">
                 View transaction →
               </a>
             </p>

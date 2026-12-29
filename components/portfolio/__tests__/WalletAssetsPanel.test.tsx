@@ -70,18 +70,17 @@ afterEach(() => {
 describe('WalletAssetsPanel', () => {
   it('lists wallet tokens; USDG is the receive token and cannot be selected', async () => {
     render(<WalletAssetsPanel walletAddress={WALLET} />);
-    await screen.findByText('Apple');
-    expect(screen.getByLabelText('Select AAPL')).toBeTruthy();
-    expect(screen.queryByLabelText('Select USDG')).toBeNull();
-    expect(screen.getByText('You receive this')).toBeTruthy();
+    await screen.findByText(/Apple/);
+    expect(screen.getByLabelText('Select AAPL on Robinhood Chain Testnet')).toBeTruthy();
+    expect(screen.queryByLabelText('Select USDG on Robinhood Chain Testnet')).toBeNull();
   });
 
   it('sells several tokens at once: one quote request for all of them, then one signed transaction', async () => {
     executeWalletSweep.mockResolvedValue('0xhash');
     render(<WalletAssetsPanel walletAddress={WALLET} />);
-    await screen.findByText('Apple');
-    fireEvent.click(screen.getByLabelText('Select AAPL'));
-    fireEvent.click(screen.getByLabelText('Select DOGE'));
+    await screen.findByText(/Apple/);
+    fireEvent.click(screen.getByLabelText('Select AAPL on Robinhood Chain Testnet'));
+    fireEvent.click(screen.getByLabelText('Select DOGE on Robinhood Chain Testnet'));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Sell selected \(2\)/ }));
     });
@@ -117,7 +116,7 @@ describe('WalletAssetsPanel', () => {
       return ok(quote);
     });
     render(<WalletAssetsPanel walletAddress={WALLET} />);
-    await screen.findByText('Apple');
+    await screen.findByText(/Apple/);
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Sell' })[0]);
     });
@@ -133,23 +132,29 @@ describe('WalletAssetsPanel', () => {
     expect(JSON.parse(String((last[1] as RequestInit).body))).toMatchObject({ tokens: [{ address: '0xAAPL' }], acceptedPriceImpactBps: 820 });
   });
 
-  it('one tab per network with its total; opens the chain holding the most value; a chain that cannot be read says so', async () => {
+  it('one list over all networks, most valuable first, with the total; a network that cannot be read says so', async () => {
     render(<WalletAssetsPanel walletAddress={WALLET} />);
-    await screen.findByText('Apple');
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Robinhood Chain Testnet$117.75', 'Base Sepolia$3.00', 'Arbitrum Sepolia—']);
-    expect(screen.getByRole('tab', { name: /Robinhood Chain/ }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByText(/All networks \$120.75/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: /Arbitrum/ }));
+    await screen.findByText(/Apple/);
+    const names = Array.from(document.querySelectorAll('.pf-token .pf-sub')).map((e) => e.textContent);
+    expect(names).toEqual(['Apple · Robinhood Chain Testnet', 'Wrapped Ether · Base Sepolia', 'Global Dollar · Robinhood Chain Testnet', 'Doge · Robinhood Chain Testnet']);
+    expect(screen.getByText(/In your wallet · \$120.75/)).toBeTruthy();
     expect(screen.getByText(/Could not read your wallet on Arbitrum Sepolia: rpc down/)).toBeTruthy();
+  });
+
+  it('one sale stays on one network: picking a token turns off the others until it is unpicked', async () => {
+    render(<WalletAssetsPanel walletAddress={WALLET} />);
+    await screen.findByText(/Apple/);
+    const weth = screen.getByLabelText('Select WETH on Base Sepolia') as HTMLInputElement;
+    fireEvent.click(screen.getByLabelText('Select AAPL on Robinhood Chain Testnet'));
+    expect(weth.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Select AAPL on Robinhood Chain Testnet'));
+    expect(weth.disabled).toBe(false);
   });
 
   it('on Base it sells for USDC and sends the chain with the quote request', async () => {
     render(<WalletAssetsPanel walletAddress={WALLET} />);
-    await screen.findByText('Apple');
-    fireEvent.click(screen.getByRole('tab', { name: /Base/ }));
-    expect(screen.getByText('Wrapped Ether')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Select WETH'));
+    await screen.findByText(/Apple/);
+    fireEvent.click(screen.getByLabelText('Select WETH on Base Sepolia'));
     expect(screen.getByRole('button', { name: /Sell selected \(1\).*→ USDC/ })).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Sell selected \(1\)/ }));
@@ -160,11 +165,11 @@ describe('WalletAssetsPanel', () => {
 
   it('receive ETH: the stablecoin becomes sellable, the button says ETH, and the request asks for NATIVE', async () => {
     render(<WalletAssetsPanel walletAddress={WALLET} />);
-    await screen.findByText('Apple');
-    expect(screen.queryByLabelText('Select USDG')).toBeNull();
+    await screen.findByText(/Apple/);
+    expect(screen.queryByLabelText('Select USDG on Robinhood Chain Testnet')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'ETH' }));
     expect(screen.getByRole('radio', { name: 'ETH' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByLabelText('Select USDG'));
+    fireEvent.click(screen.getByLabelText('Select USDG on Robinhood Chain Testnet'));
     expect(screen.getByRole('button', { name: /Sell selected \(1\).*→ ETH/ })).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Sell selected \(1\)/ }));
