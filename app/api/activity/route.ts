@@ -18,7 +18,7 @@ export async function GET() {
   try {
     const admin = supabaseAdmin();
     await settleUnsettledPurchasesForUser(admin, auth.session);
-    return NextResponse.json({ activity: await loadUserActivity(admin, auth.session.userId) });
+    return NextResponse.json({ activity: await loadUserActivity(admin, auth.session.userId, auth.session.walletAddress) });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

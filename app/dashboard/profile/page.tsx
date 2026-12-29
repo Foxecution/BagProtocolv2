@@ -15,7 +15,7 @@ import { useCreatorFollows } from '@/lib/creator-follow-store';
 import { useWallet, shortenAddress } from '@/lib/wallet-context';
 import { useXConnection } from '@/lib/x-connect-store';
 import { useCreatorRewards } from '@/hooks/useCreatorRewards';
-import { bagReturns, formatCompact, formatReturn, formatUsdCompact, formatAge } from '@/lib/format';
+import { bagReturns, formatCompact, formatReturn, formatUsdCompact, formatAge, formatDecimalString } from '@/lib/format';
 import { Reputation } from '@/components/creator/Reputation';
 import { ActivityFeed } from '@/components/activity/ActivityFeed';
 import { formatRelativeTime } from '@/lib/activity-store';
@@ -33,6 +33,9 @@ const BAG_FILTERS: { id: BagFilter; label: string }[] = [
   { id: 'forks', label: 'Most Forked' },
   { id: 'newest', label: 'Newest' },
 ];
+
+/** Fees on small sales are fractions of a cent: show them, never "$0.00" for money that arrived. */
+const REWARD_USD = { prefix: '$', maxFractionDigits: 6 };
 
 export default function ProfilePage() {
   const { userBags, hydrated } = useUserBags();
@@ -234,7 +237,7 @@ export default function ProfilePage() {
           <div className="account-stats-grid" style={{ marginBottom: rewards.length > 0 ? 14 : 0 }}>
             <div className="account-stat">
               <span className="sl">Total Earned</span>
-              <span className="sv">${Number(totalQuote).toFixed(2)}</span>
+              <span className="sv">{formatDecimalString(totalQuote, REWARD_USD)}</span>
             </div>
             <div className="account-stat">
               <span className="sl">Fork Royalties</span>
@@ -246,8 +249,8 @@ export default function ProfilePage() {
             </div>
           </div>
           <p style={{ color: 'var(--ink-soft)', fontSize: 12.5, marginBottom: rewards.length > 0 ? 14 : 0 }}>
-            Credited to your paper trading balance (below) — a real, tracked ledger balance, not yet an on-chain
-            payout.
+            Rewards marked “Paid” were sent to your wallet in the sale transaction. Others are credits, claimable here
+            once settled on-chain.
           </p>
           {isVaultConfigured && (
             <div
@@ -292,7 +295,19 @@ export default function ProfilePage() {
                 <div className="activity-row" key={r.id}>
                   <span className="activity-dot">{r.type === 'FORK_ROYALTY' ? '🌱' : '📈'}</span>
                   <div className="activity-text">
-                    {r.type === 'FORK_ROYALTY' ? 'Fork royalty' : 'Performance fee'} — ${Number(r.amountQuote).toFixed(2)}
+                    {r.type === 'FORK_ROYALTY' ? 'Fork royalty' : 'Performance fee'} — {formatDecimalString(r.amountQuote, REWARD_USD)}
+                    {r.paidOnchain && (
+                      <>
+                        {' · '}
+                        {r.txUrl ? (
+                          <a href={r.txUrl} target="_blank" rel="noreferrer">
+                            Paid
+                          </a>
+                        ) : (
+                          'Paid'
+                        )}
+                      </>
+                    )}
                   </div>
                   <div className="activity-time">{formatRelativeTime(new Date(r.createdAt).getTime())}</div>
                 </div>

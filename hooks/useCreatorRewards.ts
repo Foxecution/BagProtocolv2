@@ -32,6 +32,9 @@ export interface CreatorRewardActivity {
   amountQuote: string;
   bagId: string;
   createdAt: string;
+  /** True when RedeemSettlement already sent it to the creator's wallet; false for a database credit claimed from the vault. */
+  paidOnchain?: boolean;
+  txUrl?: string | null;
 }
 
 export function useCreatorRewards(walletAddress?: string) {
