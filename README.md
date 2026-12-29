@@ -46,7 +46,7 @@ page shows as a table.
 - **Accounting**: positions, cost basis and realized P&L come from verified
   transaction receipts, not from quotes.
 - **Performance fees and fork royalties** computed and paid on-chain at sale
-  through `RedeemSettlement` (Robinhood Chain; see docs/STATUS.md).
+  through `RedeemSettlement` (the three EVM networks; see docs/STATUS.md).
 - **Smart-account wallets** (MetaMask EIP-7702): transactions routed through the
   wallet's DelegationManager are verified like direct ones.
 - **Partner API** (`/api/v1`, off by default): other wallets list Bags, get unsigned

@@ -48,6 +48,20 @@ describe('findRoutes', () => {
     expect(plan!.costBps).toBe(31);
   });
 
+  it('a pool that cannot buy back is costed over the other route, and one with no way back at all still counts as a total loss', async () => {
+    const deepest = { a: A, b: B, venue: 0, fee: 3000, depth: BigInt(10_000) * E };
+    const oneSided = (search: RouteSearch): RouteSearch => ({
+      ...search,
+      quote: async (queries, inOrder) => (await search.quote(queries, inOrder)).map((out, i) => (queries[i].tokenIn === B && queries[i].hops[0].fee === 3000 ? BigInt(0) : out)),
+    });
+    const swap = [{ tokenIn: A, tokenOut: B, amountIn: E }];
+    const [plan] = await findRoutes(oneSided(market([deepest, { a: A, b: B, venue: 0, fee: 500, depth: BigInt(1000) * E }]).search), swap);
+    expect(plan!.parts[0].hops[0].fee).toBe(3000);
+    expect(plan!.costBps).toBeLessThan(100);
+    const [trapped] = await findRoutes(oneSided(market([deepest]).search), swap);
+    expect(trapped!.costBps).toBe(10000);
+  });
+
   it('splits a large order over two equal pools, spends every unit and beats one pool', async () => {
     const pools = [{ a: A, b: B, venue: 0, fee: 3000, depth: BigInt(1000) * E }, { a: A, b: B, venue: V4_VENUE, fee: 3000, tickSpacing: 60, depth: BigInt(1000) * E }];
     const { search } = market(pools);

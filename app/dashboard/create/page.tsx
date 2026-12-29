@@ -159,7 +159,7 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
   // 0 = no fee, which is a fully valid choice, not a placeholder — the
   // creator opts INTO a fee, never has one silently applied.
   const [performanceFeeBps, setPerformanceFeeBps] = useState(0);
-  // A fee can only be settled on Robinhood Chain for now (types/basket-protocol.ts PERFORMANCE_FEE_CHAINS).
+  // A fee needs a settlement contract on the chain (types/basket-protocol.ts PERFORMANCE_FEE_CHAINS).
   useEffect(() => {
     if (!performanceFeeAllowedOn(selectedNetworkId)) setPerformanceFeeBps(0);
   }, [selectedNetworkId]);
@@ -602,7 +602,7 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
                 onChange={(e) => setPerformanceFeeBps(e.target.checked ? 1000 : 0)}
               />
             </label>
-            {!feeAllowed && <p className="create3-note" style={{ color: 'var(--gold)' }}>Performance fees are available on Robinhood Chain only for now; Bags on this network charge 0%.</p>}
+            {!feeAllowed && <p className="create3-note" style={{ color: 'var(--gold)' }}>Performance fees are not available on this network; Bags here charge 0%.</p>}
             {performanceFeeBps > 0 && (
               <>
                 <div className="alloc-slider-row">

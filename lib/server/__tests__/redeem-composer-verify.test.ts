@@ -45,15 +45,7 @@ vi.mock('@/lib/server/bag-repo', () => ({
 }));
 vi.mock('@/lib/blockchain/composer-status', () => ({ trackComposerTransaction: (...a: unknown[]) => trackComposerMock(...a) }));
 let deployedSettlement: string | null = null;
-vi.mock('@/lib/config/robinhood-chain', async (orig) => {
-  const actual = await orig<typeof import('@/lib/config/robinhood-chain')>();
-  return {
-    ...actual,
-    DEPLOYED_CONTRACTS: new Proxy(actual.DEPLOYED_CONTRACTS, {
-      get: (t, k) => (k === 'redeemSettlement' ? deployedSettlement : Reflect.get(t, k)),
-    }),
-  };
-});
+vi.mock('@/lib/config/settlement', async (orig) => ({ ...(await orig<object>()), redeemSettlementAddressFor: () => deployedSettlement }));
 vi.mock('@/lib/blockchain/redeem-settlement-event', () => ({ readSettlementResult: (...a: unknown[]) => readSettlementResultMock(...a) }));
 vi.mock('@/lib/blockchain/step-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepStatusMock(...a) }));
 vi.mock('@/lib/server/price-provider', () => ({ getPriceProvider: () => ({}) }));
@@ -288,7 +280,7 @@ describe('verifyRedeemExecution — fee-paying sale settled through RedeemSettle
     const outcome = await verify();
     expect(outcome.ok && outcome.value.status).toBe('COMPLETED');
     const { computeOnChainBagId } = await import('@/lib/domain/basket-protocol/onchain');
-    expect(readSettlementResultMock).toHaveBeenCalledWith(HASH, SETTLEMENT, computeOnChainBagId(ID));
+    expect(readSettlementResultMock).toHaveBeenCalledWith(HASH, SETTLEMENT, computeOnChainBagId(ID), 'robinhood');
     expect(row.steps.map((s) => s.outputAmountRaw)).toEqual(['6000000', '4000000']);
     expect(recordRedeemSettlementResultMock).toHaveBeenCalledTimes(1);
     const accountingAt = rpc.mock.invocationCallOrder[rpc.mock.calls.findIndex(([n]) => n === 'apply_redeem_execution')];

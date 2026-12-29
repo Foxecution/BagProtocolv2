@@ -27,7 +27,17 @@ describe('feeRedemptionPath', () => {
     [{}, 'NONE'],
   ] as const)('%o → %s', (o, path) => {
     env(o);
-    expect(feeRedemptionPath()).toBe(path);
+    expect(feeRedemptionPath('robinhood')).toBe(path);
+  });
+
+  it('Base and Arbitrum use their own RedeemSettlement and never the Robinhood router; an unknown chain has no path', () => {
+    env({ router: true, vault: true });
+    expect(feeRedemptionPath('base')).toBe('NONE');
+    vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS_BASE_TESTNET', A('8'));
+    vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS_ARBITRUM_TESTNET', A('9'));
+    expect(feeRedemptionPath('base')).toBe('SETTLEMENT');
+    expect(feeRedemptionPath('arbitrum')).toBe('SETTLEMENT');
+    expect(feeRedemptionPath('stellar')).toBe('NONE');
   });
 });
 

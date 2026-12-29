@@ -71,6 +71,7 @@ describe('summarizeExecutions', () => {
 });
 
 const sale = (o: Partial<SettledSaleInput> = {}): SettledSaleInput => ({
+  chain: 'base',
   intentId: 'i',
   bagId: 'b',
   txHash: hash(1),
@@ -137,7 +138,7 @@ describe('recentEvents', () => {
       ],
       [sale({ at: iso(2000) }), sale({ feeRaw: '0', txHash: hash(3) })],
       [credit({ at: iso(500) })],
-      { settlement: 'robinhood' },
+      { vault: 'robinhood' },
       10
     );
     expect(events.map((e) => [e.type, e.tx.txHash])).toEqual([
@@ -145,6 +146,6 @@ describe('recentEvents', () => {
       ['FEE_PAID', hash(1)],
       ['EXECUTION', hash(11)],
     ]);
-    expect(recentEvents([], [sale(), sale({ txHash: hash(5) })], [credit()], { settlement: 'robinhood' }, 2)).toHaveLength(2);
+    expect(recentEvents([], [sale(), sale({ txHash: hash(5) })], [credit()], { vault: 'robinhood' }, 2)).toHaveLength(2);
   });
 });

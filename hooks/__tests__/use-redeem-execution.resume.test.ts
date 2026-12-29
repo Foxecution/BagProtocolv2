@@ -18,7 +18,7 @@ const HASH = '0x' + 'f'.repeat(64);
 const swapStep = { stepIndex: 0, action: 'SWAP', status: 'PENDING', txHash: null, inputAsset: { address: '0x1' } };
 
 function intent(over: Partial<RedeemIntent> = {}): RedeemIntent {
-  return { id: 'intent_1', status: 'AWAITING_SIGNATURE', bagId: 'bag_1', walletAddress: WALLET, steps: [swapStep], failureCode: null, composerTransaction: null, ...over } as unknown as RedeemIntent;
+  return { id: 'intent_1', status: 'AWAITING_SIGNATURE', bagId: 'bag_1', walletAddress: WALLET, steps: [swapStep], outputAsset: { chain: 'robinhood' }, failureCode: null, composerTransaction: null, ...over } as unknown as RedeemIntent;
 }
 const future = () => Math.floor(Date.now() / 1000) + 120;
 const rejection = () => Object.assign(new Error('User rejected the request.'), { code: 4001 });

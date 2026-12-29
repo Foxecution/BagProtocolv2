@@ -559,10 +559,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
       }}
     >
       <div
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}
+        onClick={(e) => e.stopPropagation()} // no preventDefault: it would undo a tick in a checkbox
         style={{
           background: 'var(--surface, #0D0D0D)',
           border: '1px solid var(--line, rgba(217,185,139,0.16))',

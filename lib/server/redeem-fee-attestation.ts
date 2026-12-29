@@ -185,7 +185,7 @@ export interface FeeAttestation {
 export async function signFeeAttestation(admin: SupabaseClient, userId: string, redeemIntentId: string): Promise<FeeAttestation> {
   // Routing invariant (lib/server/fee-redemption-path.ts): once RedeemSettlement is configured, a fee-paying sale
   // goes through it only — nothing is signed for the older router, whatever else is configured.
-  if (feeRedemptionPath() !== 'FEE_ROUTER') throw new RouterNotConfiguredError();
+  if (feeRedemptionPath('robinhood') !== 'FEE_ROUTER') throw new RouterNotConfiguredError();
   const privateKey = process.env.REDEEM_FEE_ATTESTOR_PRIVATE_KEY;
   if (!privateKey) {
     throw new Error('REDEEM_FEE_ATTESTOR_PRIVATE_KEY is not set — cannot sign fee attestations.');

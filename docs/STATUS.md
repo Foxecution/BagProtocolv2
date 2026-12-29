@@ -25,6 +25,20 @@ The names are the ones `bag.json` and the database always used; only what they p
 EVM addresses are in `lib/config/deployments.ts`, Stellar ones in `stellar/DEPLOYMENT.md`. A contract without an address
 there is not deployed, and the feature that needs it stays off. `BagArrival` addresses are in `docs/BAG_ARRIVAL.md`.
 
+## Creator fee
+
+Paid by `RedeemSettlement` when a holder sells at a profit, on Robinhood Chain, Base and Arbitrum, in that chain's
+stablecoin. Stellar has no creator fee. Tried through the app on 2026-12-29 with a 10% fee, a creator wallet and a
+second wallet as the holder:
+
+| Network | Profit | Fee paid to the creator | Transaction |
+|---|---|---|---|
+| Robinhood Chain Testnet | 0.068651 USDG | 0.006865 | `0x3723d41c53623f1749ac0902efcdf473ae34af1de03d1072febae9eefe28ffb1` |
+| Base Sepolia | 0.334113 USDC | 0.033411 | `0x91af105df33f71567754e59cf1725b15d1f8b91d5df3aaf13c5247c862a6fa6f` |
+| Arbitrum Sepolia | 0.016220 USDC | 0.001622 | `0x92ad8fe44acd099c413c07d98e9100acb7e744f75004ba31fa5f5b0996ca00ea` |
+
+One signing key (`REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY`) serves all three; the signature names the chain.
+
 ## Decisions in force
 
 - **Non-custodial ("A model").** Assets stay in the user's wallet; BAG never
@@ -53,9 +67,9 @@ there is not deployed, and the feature that needs it stays off. `BagArrival` add
 | `docs/STATUS.md` | CURRENT | This page |
 | `docs/AUTOMATION.md` | CURRENT | Automatic buying and rebalancing: settings, limits, costs. Not audited |
 | `docs/BAG_COMPOSER.md` | CURRENT | Own composer: route search, limits, addresses |
-| `docs/BAG_ARRIVAL.md` | CURRENT | Buying a basket with money from another network. Test networks only, no app screen yet |
-| `docs/BRIDGE_ROUTER.md` | CURRENT | Comparing bridges and picking the cheapest way between the four test networks. No app screen yet |
-| `docs/STEPS.md` | CURRENT | Chained steps: swap, basket, lending, vault and bridge, each using what the one before produced. No app screen yet |
+| `docs/BAG_ARRIVAL.md` | CURRENT | Buying a basket with money from another network. Offered in the purchase window. Test networks only |
+| `docs/BRIDGE_ROUTER.md` | CURRENT | Comparing bridges and picking the cheapest way between the four test networks. Used by the Swap page and purchases |
+| `docs/STEPS.md` | CURRENT | Chained steps: swap, basket, lending, vault and bridge, each using what the one before produced. Used by the Swap page and purchases |
 | `docs/ACCOUNTING_V2_DESIGN.md` | CURRENT | A1–A4 implemented (0048–0051) |
 | `docs/BAG_JSON_V1_DESIGN.md` | CURRENT | bag.json v1, `definitionHash` |
 | `packages/bag-sdk/README.md` | CURRENT | Standalone `@bagprotocol/sdk`. npm has 0.3.0, which still knows the former main-network deployments; the version here does not and is not published |

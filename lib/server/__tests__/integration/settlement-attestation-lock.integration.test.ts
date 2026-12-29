@@ -78,6 +78,14 @@ describe('§9 a live settlement attestation locks the position (real PostgreSQL)
     expect(await cancelPurchaseIfFeeSaleOpen(db.client, { id: p2, userId, status: 'READY' }, feeBag(), null)).toBeNull();
   });
 
+  it('a completed, verified settlement is spent on-chain and no longer blocks, even before its deadline', async () => {
+    const { userId, wallet } = await newWallet(db);
+    const id = await insertRedeem(userId, wallet, 'COMPLETED', nowSec() + 120);
+    expect(await liveSettlementAttestationFor(db.client, userId, bagId)).toMatchObject({ id });
+    await db.admin.query(`update redeem_intents set settlement_plan = settlement_plan || '{"result":{"fee":"1"}}'::jsonb where id = $1`, [id]);
+    expect(await liveSettlementAttestationFor(db.client, userId, bagId)).toBeNull();
+  });
+
   it('only attestations of this user and this position count; a plan that was quoted but never attested (no deadline) does not', async () => {
     const owner = await newWallet(db);
     const other = await newWallet(db);

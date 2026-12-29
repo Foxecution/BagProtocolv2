@@ -157,15 +157,15 @@ describe('the switch', () => {
       urls.push(String(url instanceof Request ? url.url : url));
       throw new Error('offline');
     });
-    try {
-      await expect(buildComposerPurchase(purchase)).rejects.toThrow();
-      const asset = (address: string) => ({ chain: 'robinhood', address }) as never;
-      const quoted = await quoteSwapStep(asset(venues.stable), asset(A), 'robinhood' as never, 'robinhood' as never, '1000', 100);
-      expect(quoted.error?.code).toBe('PROVIDER_ERROR');
-      expect(urls.length).toBeGreaterThan(0);
-      expect(urls.map((u) => new URL(u).host).filter((h) => h !== 'node.test' && h !== 'rpc.testnet.chain.robinhood.com')).toEqual([]);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    // The gas price is asked next to the quote and keeps retrying after the quote has failed. Its warnings are expected,
+    // and one written while the runner closes this file fails the whole run. For the same reason fetch stays stubbed:
+    // this is the file's last test.
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(buildComposerPurchase(purchase)).rejects.toThrow();
+    const asset = (address: string) => ({ chain: 'robinhood', address }) as never;
+    const quoted = await quoteSwapStep(asset(venues.stable), asset(A), 'robinhood' as never, 'robinhood' as never, '1000', 100);
+    expect(quoted.error?.code).toBe('PROVIDER_ERROR');
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.map((u) => new URL(u).host).filter((h) => h !== 'node.test' && h !== 'rpc.testnet.chain.robinhood.com')).toEqual([]);
   }, 30_000);
 });

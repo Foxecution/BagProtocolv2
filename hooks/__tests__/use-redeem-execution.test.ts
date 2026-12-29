@@ -38,6 +38,7 @@ function baseIntent(overrides: Partial<RedeemIntent> = {}): RedeemIntent {
     id: 'intent_1',
     status: 'DRAFT',
     bagId: BAG_ID,
+    outputAsset: { chain: 'robinhood' },
     userId: 'user_1',
     steps: [],
     failureCode: null,

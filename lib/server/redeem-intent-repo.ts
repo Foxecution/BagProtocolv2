@@ -390,6 +390,7 @@ export async function listOpenRedeemIntentsForBag(admin: SupabaseClient, userId:
  * its signed deadline has not passed — IN ANY STATUS. An attestation cannot be revoked: an intent marked FAILED or
  * CANCELLED in the database may still hold one the wallet could submit until its deadline. Attestations live at most
  * a few minutes, and a new intent of the position cannot start while one is live, so the recent rows suffice.
+ * A verified settlement is the exception: the contract settles a redemption once, so its attestation is spent.
  */
 export async function listLiveSettlementAttestations(admin: SupabaseClient, userId: string, bagId: string, nowSec = Math.floor(Date.now() / 1000)): Promise<RedeemIntent[]> {
   const { data, error } = await admin
@@ -400,7 +401,7 @@ export async function listLiveSettlementAttestations(admin: SupabaseClient, user
     .order('created_at', { ascending: false })
     .limit(20);
   if (error) throw new Error(error.message);
-  return ((data ?? []) as RedeemIntentRow[]).map(fromRow).filter((i) => typeof i.settlementPlan?.deadline === 'number' && i.settlementPlan.deadline >= nowSec);
+  return ((data ?? []) as RedeemIntentRow[]).map(fromRow).filter((i) => !(i.status === 'COMPLETED' && i.settlementPlan?.result) && typeof i.settlementPlan?.deadline === 'number' && i.settlementPlan.deadline >= nowSec);
 }
 
 /**
