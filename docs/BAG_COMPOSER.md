@@ -26,8 +26,8 @@ An order is split over up to three routes that share no pool (in 20% steps) when
 
 **Price impact.** The route is quoted back the other way; the loss there and back gives the one-way cost. The worst
 single swap decides. Above 5% the buyer must accept it. BAG's own prices, when available, can only make this stricter.
-Exception: a Bag sale has no per-asset fallback on this engine, so it is allowed up to the highest impact a user can
-accept (`MAX_ACCEPTABLE_PRICE_IMPACT_BPS`); the expected and minimum amounts are shown before signing.
+Exception: a Bag sale without a performance fee is allowed up to the highest impact a user can
+accept (15%, `MAX_ACCEPTABLE_PRICE_IMPACT_BPS`), because this engine has no per-asset fallback; the expected and minimum amounts are shown before signing.
 
 ## Safety properties
 
@@ -50,13 +50,23 @@ someone else choose the route must check the hops itself.
   for 25 USDG, and CRWD only for small amounts. LI.FI was not compared: it could not be reached from the test machine.
 - Legs of one basket that use the same pool are quoted independently. If together they move it beyond the 1% slippage
   minimum, the transaction reverts and nothing is spent.
-- There is no fallback on a chain that uses it: no pool, no trade.
+- There is no fallback on a chain that uses it: a Bag holding a token without a route cannot be bought.
+- It can still be sold. A token nobody buys now (no pool, a loss above 15%, or above 5% when a performance fee is
+  owed) is left out of the sale, named to the owner before signing, and stays in the wallet and in the position.
 
 ## What still depends on others
 
 Trading: the chain itself, an RPC node (replaceable, or your own) and the DEX pools.
-Elsewhere in the app, unchanged by this work: crypto prices, token metadata, asset import and transaction status
-from LI.FI; the stock price API; Supabase; hosting.
+On a chain that uses this engine, LI.FI is also out of these:
+
+- Transaction status: read from the receipt.
+- Crypto prices: the 30-minute average of the deepest Uniswap v3 dollar pool, which must hold at least 100,000 dollars
+  and agree with the current price within 3% (`onchain-twap-provider.ts`). ETH qualifies on both chains, cbBTC on Base.
+  A token without such a pool is still priced by LI.FI, and has no price when LI.FI is down.
+- Token data: read from the chain when LI.FI does not answer; only the logo is lost.
+
+Still external: the asset import (run by hand), Robinhood's stock price API, Supabase and hosting, and everything on
+Ethereum and Arbitrum.
 
 ## Measured on 2026-12-29
 

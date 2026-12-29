@@ -1,4 +1,5 @@
-import { erc20Abi, type Hex } from 'viem';
+import { erc20Abi, zeroAddress, type Hex } from 'viem';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 import { AssetIdentity, AssetPrice } from '@/types/basket-protocol';
 import { BAG_CHAINS, isBagChain } from '@/lib/config/chains';
 import { PriceProvider } from '@/lib/domain/basket-protocol/pricing/provider';
@@ -29,6 +30,7 @@ export interface Erc20MetadataReader {
 
 const readErc20Onchain: Erc20MetadataReader = async (chain, address) => {
   if (!isBagChain(chain)) throw new Error('not an EVM chain');
+  if (address.toLowerCase() === zeroAddress) return { symbol: 'ETH', name: 'Ether', decimals: 18 };
   const c = getChainPublicClient(chain);
   const a = address as Hex;
   const [symbol, name, decimals] = await Promise.all([
@@ -82,7 +84,9 @@ export class BagAssetService {
       const p = await this.price(identity);
       return { ok: true, asset: bagAssetFromCrypto(token, p.price, p.unavailable) };
     } catch (err) {
-      if (!(err instanceof LiFiTokenUnavailableError) || err.kind !== 'NOT_FOUND') return { ok: false, error: 'TOKEN_UNAVAILABLE' };
+      // Where BAG runs its own engine, an unreachable LI.FI costs a token its logo, not its listing.
+      const known = err instanceof LiFiTokenUnavailableError && err.kind === 'NOT_FOUND';
+      if (!known && !ownComposerAddress(identity.chain)) return { ok: false, error: 'TOKEN_UNAVAILABLE' };
     }
     try {
       const meta = await (this.deps.readErc20 ?? readErc20Onchain)(identity.chain, identity.address);
