@@ -11,7 +11,7 @@ import { isStrategyRegistry, verifyCompositionsDeployment } from '../lib/blockch
 // (docs/STRATEGY_COMPOSITIONS_DESIGN.md) next to an existing StrategyRegistry.
 //
 // One constructor argument, the StrategyRegistry address, read from
-// STRATEGY_REGISTRY_ADDRESS_<CHAIN> and checked to be a StrategyRegistry before
+// STRATEGY_REGISTRY_ADDRESS_<CHAIN>_TESTNET and checked to be a StrategyRegistry before
 // anything is sent. No owner, no admin, no fee: after this transaction the
 // deployer has no power over it. Creators publish from their own wallets.
 //
@@ -24,11 +24,11 @@ import { isStrategyRegistry, verifyCompositionsDeployment } from '../lib/blockch
 //   npx tsx scripts/deploy-strategy-compositions.ts robinhood --verify 0x… # verify an existing deployment (no key)
 //
 // OUTPUT
-//   The address, every read-back check, and the env line to set (STRATEGY_COMPOSITIONS_ADDRESS_<CHAIN>=...).
+//   The address, every read-back check, and the env line to set (STRATEGY_COMPOSITIONS_ADDRESS_<CHAIN>_TESTNET=...).
 //   Prints addresses and transaction hashes only; never a key or the RPC URL.
 // -----------------------------------------------------------------------------
 
-const SUPPORTED = ['ethereum', 'base', 'arbitrum', 'robinhood'] as const;
+const SUPPORTED = ['base', 'arbitrum', 'robinhood'] as const;
 type SupportedChain = (typeof SUPPORTED)[number];
 
 function refuse(message: string): never {
@@ -48,8 +48,8 @@ function deployerKey(): `0x${string}` {
 async function main() {
   const chain = process.argv[2] as SupportedChain;
   if (!(SUPPORTED as readonly string[]).includes(chain)) refuse(`Usage: npx tsx scripts/deploy-strategy-compositions.ts <${SUPPORTED.join('|')}> [--verify 0x…]`);
-  const registry = process.env[`STRATEGY_REGISTRY_ADDRESS_${chain.toUpperCase()}`];
-  if (!registry || !isAddress(registry)) refuse(`set STRATEGY_REGISTRY_ADDRESS_${chain.toUpperCase()} to the deployed StrategyRegistry.`);
+  const registry = process.env[`STRATEGY_REGISTRY_ADDRESS_${chain.toUpperCase()}_TESTNET`];
+  if (!registry || !isAddress(registry)) refuse(`set STRATEGY_REGISTRY_ADDRESS_${chain.toUpperCase()}_TESTNET to the deployed StrategyRegistry.`);
   const viemChain = getViemChainFor(chain);
   const publicClient = createPublicClient({ chain: viemChain, transport: http(scriptRpcUrl(chain)) });
   const liveChainId = await publicClient.getChainId();
@@ -81,7 +81,7 @@ async function main() {
     process.exit(1);
   }
   console.log('VERIFIED');
-  console.log(`Set (server, not secret): STRATEGY_COMPOSITIONS_ADDRESS_${chain.toUpperCase()}=${address}`);
+  console.log(`Set (server, not secret): STRATEGY_COMPOSITIONS_ADDRESS_${chain.toUpperCase()}_TESTNET=${address}`);
 }
 
 main().catch((err) => {

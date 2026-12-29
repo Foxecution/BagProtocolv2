@@ -14,8 +14,8 @@ import { loadRuntimeArtifact } from '../lib/blockchain/chain-readiness-artifacts
 //
 // Reads (all optional except the RPC; unset → NOT_CONFIGURED, never defaulted):
 //   <CHAIN>_RPC_URL (or ALCHEMY_API_KEY)                     — scripts/rpc-url.ts
-//   STRATEGY_REGISTRY_ADDRESS_<CHAIN>                               — B_CORE (SDK provenance)
-//   FACTORY_ADDRESS_<CHAIN>, STRATEGY_COMPOSITIONS_ADDRESS_<CHAIN>   — B_APP (only if the BAG app runs there)
+//   STRATEGY_REGISTRY_ADDRESS_<CHAIN>_TESTNET                               — B_CORE (SDK provenance)
+//   FACTORY_ADDRESS_<CHAIN>_TESTNET, STRATEGY_COMPOSITIONS_ADDRESS_<CHAIN>_TESTNET   — B_APP (only if the BAG app runs there)
 //   COMPOSER_FACTORY_<CHAIN>, COMPOSER_FACTORY_CODE_HASH_<CHAIN>   — a pin YOU reviewed for this chain
 //   COMPOSER_TEST_SIGNER                                    — any address; only read
 //
