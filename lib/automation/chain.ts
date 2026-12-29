@@ -11,7 +11,8 @@ import { routeSearch } from '@/lib/bag-composer/compose';
 import { isOwnComposerChain } from '@/lib/bag-composer/config';
 import { composerRouteFinder } from '@/lib/dca/composer-route';
 import { PostgresKeeperStore } from '@/lib/dca/keeper/postgres-store';
-import type { AutomationConfig, ExecutorConfig } from './config';
+import { feedPrices } from '@/lib/rebalance/keeper';
+import { FEED_MAX_AGE_SECONDS, type AutomationConfig, type ExecutorConfig } from './config';
 import { AutomationStore } from './store';
 
 // What automation needs from the outside for one chain: RPC, the route search of the executor's venue, the bot's key.
@@ -86,6 +87,12 @@ export function automationChain(config: AutomationConfig): AutomationChain {
     async nativeUsd() {
       const weth = BAG_CHAINS[config.chain].wrappedNativeAddress;
       if (!weth) return null;
+      // The feed a rebalance values the Bag by, when it has one for ETH: cost and gain in the same money.
+      const feed = config.rebalanceFeeds[weth.toLowerCase()];
+      if (feed) {
+        const prices = await feedPrices(publicClient, [feed], FEED_MAX_AGE_SECONDS, BigInt(Math.floor(Date.now() / 1000)));
+        return prices && prices[0] / BigInt(10) ** BigInt(18);
+      }
       try {
         return toProtocolPrice((await getPriceProvider().getPrice({ chain: config.chain, address: weth })).price, 18);
       } catch {

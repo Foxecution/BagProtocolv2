@@ -32,7 +32,7 @@ types.setTypeParser(20, (v) => Number(v));
 types.setTypeParser(1700, (v) => Number(v));
 types.setTypeParser(1184, (v) => v);
 
-const ROOT = path.resolve(__dirname, '../../../..');
+const ROOT = process.cwd(); // vitest and the scripts both start in the repository root
 const readSql = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 export function requireTestDatabaseUrl(): string {

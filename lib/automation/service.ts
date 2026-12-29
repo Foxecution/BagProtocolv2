@@ -7,7 +7,7 @@ import { planRun } from '@/lib/dca/keeper/keeper';
 import { PostgresKeeperStore } from '@/lib/dca/keeper/postgres-store';
 import { prepareRebalance, rebalanceState } from '@/lib/rebalance/keeper';
 import {
-  AutomationRefusal, automationContext, checkSubmittedDca, checkSubmittedRebalance, currentPosition, dcaApprovals, prepareDca, prepareRebalancePlan, rebalanceApprovals, revokeTransaction,
+  AutomationRefusal, automationContext, checkSubmittedDca, checkSubmittedRebalance, currentPosition, dcaApprovals, prepareDca, prepareRebalancePlan, priceDropBps, rebalanceApprovals, revokeTransaction,
   type Approval, type DcaInput, type PreparedTransaction, type RebalanceInput,
 } from './build';
 import { readExecutor, type AutomationChain } from './chain';
@@ -60,6 +60,7 @@ export async function preparePlan(d: Deps, s: Session, bagId: string, kind: Plan
       approvals: await dcaApprovals(d.store, s.userId, authorization, id, c.executor, config.stable.symbol, (p) => dcaSpent(d.store, p)),
       summary: {
         perRun: usd(sum.perRunRaw), total: usd(sum.totalBudgetRaw), symbol: config.stable.symbol, runs: sum.runs, startsAt: Number(sum.startsAt), expiresAt: Number(sum.expiresAt),
+        periodSeconds: Number(sum.periodSeconds), ...priceTarget(authorization, usd),
         assets: sum.assets.map((a) => ({ symbol: a.symbol, weightBps: a.weightBps, amount: usd(a.legInputRaw), maxPrice: usd(a.maxPriceRaw), oracle: a.priceFeed !== null })),
       },
     };
@@ -153,6 +154,12 @@ export async function runPlanNow(d: Deps, s: Session, bagId: string, planId: str
 
 const dcaSpent = async (store: AutomationStore, p: DcaPlan): Promise<bigint> => (await new PostgresKeeperStore(store.pool, p.chainId).get(p.id))?.observed?.spent ?? BigInt(0);
 
+/** The price condition in the owner's words: what the basket of one purchase may cost, when it cost `perRun` at signing. */
+const priceTarget = (a: DcaAuthorization, units: (x: bigint) => string) => {
+  const dropBps = priceDropBps(a.schedule.minValueBps);
+  return { dropBps, targetCost: dropBps === null ? null : units((a.schedule.amountPerRun * BigInt(10_000 - dropBps)) / BigInt(10_000)) };
+};
+
 const rebalanceTerms = (a: RebalanceAuthorization) => ({
   maxPerRunUsd: formatUnits(a.limits.maxPerRunUsd, 18), maxTotalUsd: formatUnits(a.limits.maxTotalUsd, 18), minDriftBps: a.limits.minDriftBps, maxCostBps: a.limits.maxCostBps,
   cooldownSeconds: Number(a.limits.cooldownSeconds), startsAt: Number(a.limits.startsAt), expiresAt: Number(a.limits.expiresAt),
@@ -176,11 +183,12 @@ export async function planView(d: Pick<Deps, 'store' | 'chain'>, plan: Plan) {
   return {
     ...base,
     kind: 'DCA' as const,
-    terms: { perRun: units(s.amountPerRun), total: units(s.totalBudget), symbol: d.chain.config.stable.symbol, runs: s.maxRuns, periodSeconds: Number(s.periodSeconds), startsAt: Number(s.startsAt), expiresAt: Number(s.expiresAt) },
+    terms: { perRun: units(s.amountPerRun), total: units(s.totalBudget), symbol: d.chain.config.stable.symbol, runs: s.maxRuns, periodSeconds: Number(s.periodSeconds), startsAt: Number(s.startsAt), expiresAt: Number(s.expiresAt), ...priceTarget(plan.authorization, units) },
     runs: live.length,
     spent: units(job?.observed?.spent ?? BigInt(0)),
     nextAt: job?.nextDueAt == null ? null : Number(job.nextDueAt),
     history: live.map((c) => ({ hash: c.hash, booked: plan.booked.includes(c.hash.toLowerCase() as Hex) })),
-    missed: (job?.missed ?? []).slice(-20).map((m) => ({ at: Number(s.startsAt + m.window * s.periodSeconds), reason: m.reason })),
+    // A plan that waits for a price skips nothing: most days are simply not cheap enough.
+    missed: (s.minValueBps > 0 ? [] : job?.missed ?? []).slice(-20).map((m) => ({ at: Number(s.startsAt + m.window * s.periodSeconds), reason: m.reason })),
   };
 }

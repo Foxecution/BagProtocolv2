@@ -766,7 +766,7 @@ This local-only script deploys a fixture and submits three local transactions in
 
 ## Automated DCA (unreleased, `@bagprotocol/sdk/dca`)
 
-Helpers for `contracts/dca/BagDcaExecutor.sol` (not deployed, not audited). The owner signs one EIP-712
+Helpers for `contracts/dca/BagDcaExecutor.sol` (test networks only, not audited). The owner signs one EIP-712
 `DcaAuthorization` and approves the executor for exactly the total budget; funds stay in the wallet until each run.
 Only the keeper the owner signed (`allowedCaller`, required, never zero) or the owner can call `execute`; the contract
 re-checks every limit and buys every asset through the one swap adapter it was deployed with, delivering straight to the signed recipient with one `AssetDelivered` event per asset.
@@ -783,7 +783,10 @@ const v = await verifyDcaReceipt({ client, transactionHash, auth, deployment: { 
 ```
 
 `maxPriceRaw` is a per-asset **ceiling**, not a fair price: a run may execute anywhere up to it. If any asset is above its
-ceiling the whole run reverts and that window is lost (no catch-up). The verifier's trust root is the executor code at
+ceiling the whole run reverts and that window is lost (no catch-up). To buy only when the basket is cheaper than now, pass
+`minValueBps: dcaValueCondition(assets, amountPerRunRaw, quotesNow, dropBps)` and an `expiresAt`: every period until then
+is a chance to buy, `runs` stays the limit, and the executor reverts with `PriceNotReached` until the basket as a whole
+is that cheap. The verifier's trust root is the executor code at
 `deployment.executor`: `expectedExecutorCodeHash` (from the reviewed build) is required for VERIFIED;
 `allowUncheckedExecutorCode: true` exists for tests and local tooling only.
 

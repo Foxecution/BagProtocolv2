@@ -12,7 +12,7 @@ import { MemoryKeeperStore } from '../keeper/store';
 // (local Hardhat EVM); the Postgres store has its own integration test.
 // -----------------------------------------------------------------------------
 
-async function setup(o: { mode?: 'PAPER' | 'SEND'; store?: MemoryKeeperStore; chain?: FakeChain; holder?: string; clock?: { ms: number }; keeperOptions?: Partial<ConstructorParameters<typeof DcaKeeper>[0]> } = {}) {
+async function setup(o: { mode?: 'PAPER' | 'SEND'; store?: MemoryKeeperStore; chain?: FakeChain; holder?: string; clock?: { ms: number }; minValueBps?: number; keeperOptions?: Partial<ConstructorParameters<typeof DcaKeeper>[0]> } = {}) {
   const chain = o.chain ?? new FakeChain();
   const store = o.store ?? new MemoryKeeperStore();
   const alerts: KeeperAlert[] = [];
@@ -22,6 +22,7 @@ async function setup(o: { mode?: 'PAPER' | 'SEND'; store?: MemoryKeeperStore; ch
     executorCodeHash: FAKE_EXECUTOR_CODE_HASH, assetAllowed: (a) => [TSLA, NVDA].includes(a), ...(o.keeperOptions ?? {}),
   });
   const auth = makeAuth();
+  auth.schedule.minValueBps = o.minValueBps ?? 0;
   const job = await keeper.addJob({ authorization: auth, ownerSignature: await signAuth(auth), deployment: DEP });
   /** Advances the wall clock by 20 s, makes every job due now, and ticks. */
   const tick = async () => {
@@ -174,6 +175,26 @@ describe('DcaKeeper', () => {
     chain.prices.delete(TSLA);
     const none = await planRun(chain, EXECUTOR, auth, 100);
     expect(none).toMatchObject({ ok: false, reason: 'NO_ROUTE' });
+  });
+
+  it('a plan by price: waits, never asks for money it will not use, and buys once the basket is cheap enough', async () => {
+    let asked = 0;
+    const { chain, tick } = await setup({ minValueBps: 11_667, keeperOptions: { beforeRun: async () => void asked++ } }); // 10% below 200 / 400
+    chain.balance = B(0);
+    chain.at(START + B(100));
+    expect((await tick())[0]).toMatchObject({ state: 'WAITING_PRICE', stateDetail: 'the basket costs 11.2% more than your target' });
+    expect(asked).toBe(0);
+    chain.prices.set(TSLA, B(410_000_000)); // one asset dearer, the basket cheaper
+    chain.prices.set(NVDA, B(150_000_000));
+    chain.at(START + B(200));
+    expect((await tick())[0].state).toBe('FUNDING_SHORTAGE');
+    expect(asked).toBe(1);
+    chain.balance = B(10_000_000);
+    chain.at(START + B(300));
+    expect((await tick())[0].state).toBe('PENDING_TX');
+    chain.mine();
+    chain.at(START + B(400));
+    expect((await tick())[0].confirmed[0].verification).toBe('VERIFIED');
   });
 
   it('beforeRun can fund a run that is short; when it fails the shortage is reported; it is not called when funds suffice', async () => {
