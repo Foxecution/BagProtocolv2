@@ -247,7 +247,7 @@ export class AutopilotClient {
     const until = await this.bags.read<number>(this.address, "allowance_end", arg.u64(expiresAt));
     const args = [arg.address(signer.address), terms, arg.u32(until)];
     const { hash, value } = await this.bags.invoke<bigint>(signer, this.address, method, args, (roots) =>
-      assertOnlyExpectedApprovals(roots, { user: signer.address, contract: this.address, method, first: signer.address, approvals }));
+      assertOnlyExpectedApprovals(roots, { user: signer.address, contract: this.address, method, first: signer.address, approvals }), "Plan");
     return { hash, value: Number(value) };
   }
 
