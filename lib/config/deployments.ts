@@ -18,6 +18,7 @@ export const DEPLOYMENTS: Record<BagChain, Partial<Record<BagContract, `0x${stri
     strategyRegistry: '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3',
     strategyCompositions: '0xbbb4bf0c238211542b31412d25b6eb082fff2b5f',
     composer: '0x3e992b4a5ce1ec89044cf04c3069ce529c90b7a7',
+    redeemSettlement: '0x365c0ffc243ebb2245f134eb42493d52bd462ce4',
   },
   base: {
     factory: '0x9576538b89f3c3bf52645a4047509b0523ff9cbc',
