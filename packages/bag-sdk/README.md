@@ -432,8 +432,6 @@ from the JSON, you only verify what the JSON claims.
 
 | Chain | Chain id | StrategyRegistry | Deployed at block |
 |---|---|---|---|
-| robinhood | 46630 | `0x907cc27d644c8ea1c24b8320ad09ecf2819209a8` | 85332074 |
-| base | 84532 | `0xcad829dcc30fa88b3d57cc0a6fa32bd56c9a5920` | 53499552 |
 
 No other chain has a registry; there, verification needs an address you trust.
 
@@ -725,7 +723,7 @@ This mode requires `web3_clientVersion` to identify Geth 1.16. It uses `debug_tr
 
 #### Robinhood Chain / Nitro
 
-For a trusted Robinhood mainnet reader qualified for historical traces, use the explicit Nitro mode:
+For a trusted Robinhood testnet reader qualified for historical traces, use the explicit Nitro mode:
 
 ```ts
 const evidenceClient = withReceiptEvidence(publicClient, {
@@ -739,11 +737,11 @@ const result = await verifyPurchaseReceipt(compiled, {
 });
 ```
 
-This mode requires Robinhood mainnet and the qualified `nitro/v3.12.1+70fa99a` build. It uses the same pre-transaction index reconstruction, with canonical block-hash reads for the final transaction's post-state. Receipt transaction index must agree with block membership. The mode is opt-in: the SDK never assumes that Nitro is Geth, selects a provider, embeds an endpoint, or falls back to event-only verification. Unknown builds are refused until separately qualified. The version check assumes an honest, correctly configured reader; it is not an independent cryptographic proof.
+This mode requires Robinhood testnet and the qualified `nitro/v3.12.1+70fa99a` build. It uses the same pre-transaction index reconstruction, with canonical block-hash reads for the final transaction's post-state. Receipt transaction index must agree with block membership. The mode is opt-in: the SDK never assumes that Nitro is Geth, selects a provider, embeds an endpoint, or falls back to event-only verification. Unknown builds are refused until separately qualified. The version check assumes an honest, correctly configured reader; it is not an independent cryptographic proof.
 
 **Base and Arbitrum:** no transaction-indexed reader is qualified there yet. The Nitro mode accepts only Robinhood's chain id, and Base nodes rarely report `Geth/v1.16.`. The single-transaction-block mode refuses their usual multi-transaction blocks, so expect `INDETERMINATE` unless you supply `getPurchaseBalanceChanges` from a backend you have qualified yourself.
 
-On 2026-10-21, read-only qualification against a caller-supplied QuickNode Robinhood mainnet endpoint succeeded for historical transaction `0x7550ac9d15cbab5947c96f6eca4c10d2d3c15ef1c027f3a8587b499606ad9d3d`, block 81204116 (8 transactions, target index 5). `callTracer`, `prestateTracer` diff mode, historical `eth_call` and transaction-indexed `debug_traceCall` were available. Before/after deltas for all three transferred tokens matched their net Transfer amounts, and an out-of-range transaction index was rejected. This qualifies the observed reader/build; it does not establish support on every QuickNode plan or Nitro installation, and it does not verify that historical sale against an original SDK purchase intent.
+On 2026-10-21, read-only qualification against a caller-supplied QuickNode Robinhood testnet endpoint succeeded for historical transaction `0x7550ac9d15cbab5947c96f6eca4c10d2d3c15ef1c027f3a8587b499606ad9d3d`, block 81204116 (8 transactions, target index 5). `callTracer`, `prestateTracer` diff mode, historical `eth_call` and transaction-indexed `debug_traceCall` were available. Before/after deltas for all three transferred tokens matched their net Transfer amounts, and an out-of-range transaction index was rejected. This qualifies the observed reader/build; it does not establish support on every QuickNode plan or Nitro installation, and it does not verify that historical sale against an original SDK purchase intent.
 
 To repeat the read-only evidence observation with your own endpoint in `RPC_URL`:
 

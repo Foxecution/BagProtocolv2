@@ -6,14 +6,14 @@ import { observeUserHoldings, sellableHoldingsForBag } from '@/lib/server/positi
 import { reconcileWallet } from '@/lib/server/wallet-reconciliation';
 import { TestDatabase, createDraftBag, createTestDatabase } from './pg-harness';
 
-// Real Postgres + Aave's REAL contracts on a local fork of Base mainnet. Nothing is broadcast and no real funds move.
-// Needs an RPC, so it runs only when BASE_FORK_RPC_URL is set (e.g. https://mainnet.base.org).
+// Real Postgres + Aave's REAL contracts on a local fork of Base Sepolia. Nothing is broadcast and no real funds move.
+// Needs an RPC, so it runs only when BASE_FORK_RPC_URL is set (e.g. https://sepolia.base.org).
 
 const RPC = process.env.BASE_FORK_RPC_URL;
 const WETH = '0x4200000000000000000000000000000000000006';
-const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
-const NO_POOL = '0x532f27101965dd16442e59d40670faf5ebb142e4'; // BRETT: no Aave market
-const A_USDC = '0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB'; // holds the pool's USDC; used to fund the test wallet
+const USDC = '0xba50cd2a20f6da35d788639e581bca8d0b5d4d5f';
+const NO_POOL = '0x036cbd53842c5426634e7929541ec2318f3dcf7e'; // Circle's test USDC: no Aave market
+const A_USDC = '0x10F1A9D11CDf50041f3f8cB7191CBE2f31750ACC'; // holds the pool's USDC; used to fund the test wallet
 const E = (n: number, d: number) => BigInt(Math.round(n * 1e6)) * BigInt(10) ** BigInt(d - 6);
 
 describe.skipIf(!RPC)('Aave zap on a Base fork', () => {
@@ -45,7 +45,7 @@ describe.skipIf(!RPC)('Aave zap on a Base fork', () => {
 
   beforeAll(async () => {
     db = await createTestDatabase({ mode: 'fresh' });
-    const conn = await network.connect({ chainType: 'op', override: { chainId: 8453, forking: { url: RPC! } } } as never);
+    const conn = await network.connect({ chainType: 'op', override: { chainId: 84532, forking: { url: RPC! } } } as never);
     client = (await conn.viem.getPublicClient()) as unknown as PublicClient;
     rpc = (method, params = []) => (client as unknown as { request: (a: unknown) => Promise<unknown> }).request({ method, params });
     wallet = (((await rpc('eth_accounts')) as string[])[0]).toLowerCase();

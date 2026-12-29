@@ -448,7 +448,7 @@ describe('buildComposerPurchase — native ETH input (one transaction, ETH as ms
 
   it('an ERC-20 purchase whose transaction also spends ETH is refused', async () => {
     await expect(
-      buildComposerPurchase({ ...ethRequest, inputTokenAddress: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', inputAmountRaw: '1000000', fetchImpl: withTx('5') })
+      buildComposerPurchase({ ...ethRequest, inputTokenAddress: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', inputAmountRaw: '1000000', fetchImpl: withTx('5') })
     ).rejects.toThrow(/also spends native ETH/);
   });
 });

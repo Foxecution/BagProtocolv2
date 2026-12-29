@@ -132,7 +132,7 @@ const {
 const USDC: CanonicalAsset = {
   id: 'asset_usdc',
   chain: 'ethereum',
-  address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238',
   symbol: 'USDC',
   decimals: 6,
   name: 'USD Coin',

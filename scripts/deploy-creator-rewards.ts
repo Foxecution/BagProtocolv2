@@ -15,23 +15,13 @@ import { getCanonicalInputTokensForChain } from '../lib/server/canonical-input-t
 import { isSupabaseConfigured, supabaseAdmin } from '../lib/supabase/server';
 
 // -----------------------------------------------------------------------------
-// Deploys CreatorRewardsVault + RedeemFeeRouter to Robinhood Chain mainnet
-// ONLY (section 21/29/49 of the production settlement brief). Wires the
+// Deploys CreatorRewardsVault + RedeemFeeRouter to Robinhood Chain testnet
+// ONLY. Wires the
 // router in as a vault settler. Prints every address/tx hash so they can be
 // pasted into .env / lib/config/robinhood-chain.ts's DEPLOYED_CONTRACTS —
 // this script does NOT write files or persist state itself, on purpose:
 // a deploy script that silently overwrites its own config on every run is
 // how a wrong/duplicate deployment quietly becomes "the" address.
-//
-// CANNOT BE RUN FROM THIS SANDBOX: the container's network egress allowlist
-// does not include rpc.mainnet.chain.robinhood.com (see the top-level
-// system network_configuration — only npm/pypi/github domains are open).
-// This script compiles and its preflight assertions are unit-tested
-// (see lib/config/__tests__/robinhood-chain.test.ts's chain-id-guard
-// coverage), but an actual broadcast to Robinhood Chain has NOT been
-// performed or verified from here — run it yourself with real RPC access,
-// per section 42's "never claim mainnet integration was verified when it
-// was not".
 // -----------------------------------------------------------------------------
 
 const robinhoodChain = defineChain({
@@ -65,7 +55,7 @@ async function main() {
   const liveChainId = await publicClient.getChainId();
   assertRobinhoodChainTestnet(liveChainId); // re-check against what the RPC ACTUALLY reports, not just our config constant
 
-  console.log(`Deploying to Robinhood Chain mainnet (${ROBINHOOD_CHAIN_ID}) as ${account.address}`);
+  console.log(`Deploying to Robinhood Chain testnet (${ROBINHOOD_CHAIN_ID}) as ${account.address}`);
   console.log(`Reward token: ${ROBINHOOD_REWARD_TOKEN.symbol} @ ${ROBINHOOD_REWARD_TOKEN.address}`);
 
   // 1. CreatorRewardsVault — initial settler is the settlement worker wallet.

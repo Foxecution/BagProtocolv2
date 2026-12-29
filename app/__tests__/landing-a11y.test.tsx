@@ -124,7 +124,7 @@ describe('landing page — copy says only what the code does', () => {
     for (const item of items) {
       const links = Array.from(item.querySelectorAll('a')).map((a) => a.getAttribute('href') ?? '');
       expect(links.length).toBeGreaterThan(0);
-      for (const href of links) expect(href).toMatch(/^https:\/\/github\.com\/0xdefimaster\/BagProtocolv2\/(?:pull\/\d+|commit\/[0-9a-f]{40})$/);
+      for (const href of links) expect(href).toMatch(/^https:\/\/github\.com\/Foxecution\/BagProtocolv2\/(?:pull\/\d+|commit\/[0-9a-f]{40})$/);
     }
     // The newest day is open; the others can be expanded.
     const details = Array.from(document.querySelectorAll('#roadmap .tl-day details'));

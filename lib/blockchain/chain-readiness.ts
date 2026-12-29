@@ -2,7 +2,7 @@ import { getAddress, keccak256, type Hex } from 'viem';
 import { BAG_CHAINS, type BagChain } from '@/lib/config/chains';
 
 // -----------------------------------------------------------------------------
-// Read-only chain qualification checks (docs/chains/BASE_READINESS.md, gates A–D).
+// Read-only chain qualification checks (, gates A–D).
 //
 // Everything here READS: chain id, token metadata, contract code, view calls.
 // Nothing signs, sends, or reads a key. No address is ever defaulted: BAG

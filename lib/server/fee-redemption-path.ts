@@ -2,7 +2,7 @@ import { DEPLOYED_CONTRACTS } from '@/lib/config/robinhood-chain';
 
 // -----------------------------------------------------------------------------
 // The ONE place that decides how a sale with a performance fee is executed
-// (docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §10, routing invariant):
+// (, routing invariant):
 //
 //   fee > 0  →  RedeemSettlement (settlement-quote → settlement-attest) ONLY,
 //               once it is configured; the older RedeemFeeRouter can then no

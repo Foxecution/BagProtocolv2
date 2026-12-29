@@ -32,11 +32,11 @@ failure for any route BAG Router cannot serve.
   the aggregator's settlement contract by owner action. The router's
   allowlist is the trust boundary. A provider must never bypass it.
 
-**Why not now.** On Robinhood Chain (4663) neither 1inch nor 0x support is
+**Why not now.** On Robinhood Chain (46630) neither 1inch nor 0x support is
 verified from here (no network access). The demo path (BAG Router +
 Uniswap v3 on Robinhood) does not depend on a second aggregator.
 
-**Revisit when** LI.FI availability on 4663 is measured as insufficient, or a
+**Revisit when** LI.FI availability on 46630 is measured as insufficient, or a
 target chain lacks LI.FI coverage.
 
 ---

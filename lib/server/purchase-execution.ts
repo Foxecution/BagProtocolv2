@@ -118,7 +118,7 @@ function buildBagRouterProviderConfig(
 
   return {
     routerAddress,
-    chainId: ROBINHOOD_CHAIN_ID, // Robinhood Chain mainnet — the router is deployed there; BagRouterProvider.supports() refuses graphs for any other chain.
+    chainId: ROBINHOOD_CHAIN_ID, // Robinhood Chain (testnet): the router is deployed there; BagRouterProvider.supports() refuses graphs for any other chain.
     toOnChainBagId: (bagId: string) => {
       // Only this purchase's own Bag has a resolved on-chain id; any other id is a caller bug, not something to guess at.
       if (bagId !== onChainBag.bagId) throw new Error(`No persisted on-chain id for bag ${bagId}.`);

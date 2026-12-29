@@ -25,7 +25,7 @@ vi.mock('@lifi/sdk', async () => {
 const { liFiExecutionAdapter } = await import('../lifi-execution-adapter');
 const { resetLiFiClientForTests } = await import('../lifi-config');
 
-const USDC = { chain: 'ethereum' as const, address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' };
+const USDC = { chain: 'ethereum' as const, address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238' };
 const NVDA = { chain: 'ethereum' as const, address: '0x1111111111111111111111111111111111111111' };
 const AAPL_BASE = { chain: 'base' as const, address: '0x2222222222222222222222222222222222222222' };
 const AAPL_ARB = { chain: 'arbitrum' as const, address: '0x2222222222222222222222222222222222222222' }; // same address, different chain — must resolve as a DISTINCT quote request

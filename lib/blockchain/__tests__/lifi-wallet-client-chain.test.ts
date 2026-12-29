@@ -81,7 +81,7 @@ describe('switching to a chain the wallet does not know', () => {
     await expect(getBrowserWalletClientForChain(WALLET, 46630)).rejects.toThrow('Network switch was rejected.');
 
     wallet({ addError: Object.assign(new Error('User rejected'), { code: 4001 }) });
-    await expect(getBrowserWalletClientForChain(WALLET, 46630)).rejects.toThrow('Adding Robinhood Chain to your wallet was rejected.');
+    await expect(getBrowserWalletClientForChain(WALLET, 46630)).rejects.toThrow('Adding Robinhood Chain Testnet to your wallet was rejected.');
   });
 
   it('another switch failure is not mistaken for an unknown chain', async () => {

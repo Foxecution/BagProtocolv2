@@ -11,7 +11,7 @@ type Reply = { result: unknown } | { error: { code: number; message: string } } 
 type Handler = (method: string, params: unknown[]) => Reply;
 
 const EP: RpcEndpoint[] = [
-  { tier: 'primary', provider: 'alchemy', url: 'https://robinhood-mainnet.g.alchemy.com/v2/SECRET' },
+  { tier: 'primary', provider: 'alchemy', url: 'https://robinhood-testnet.g.alchemy.com/v2/SECRET' },
   { tier: 'secondary', provider: 'custom', url: 'https://secondary.example/key' },
   { tier: 'public', provider: 'public', url: 'https://rpc.testnet.chain.robinhood.com' },
 ];
@@ -65,7 +65,7 @@ describe('reads: failover, deterministic errors, bounded retry', () => {
     const s = setup([() => failure, () => ok('0x10')]);
     expect(await s.rpc.request('eth_blockNumber')).toBe('0x10');
     expect(s.calls.map((c) => c.endpoint)).toEqual([0, 1]);
-    expect(s.events.find((e) => e.event === 'rpc.request.failed')?.fields.endpoint).toBe('https://robinhood-mainnet.g.alchemy.com/…'); // key redacted
+    expect(s.events.find((e) => e.event === 'rpc.request.failed')?.fields.endpoint).toBe('https://robinhood-testnet.g.alchemy.com/…'); // key redacted
   });
 
   it('a deterministic JSON-RPC error (revert) is returned immediately, no failover', async () => {
@@ -103,7 +103,7 @@ describe('circuit breaker and health', () => {
     s.calls.length = 0;
     expect(await s.rpc.request('eth_blockNumber')).toBe('0x1');
     expect(s.calls.map((c) => c.endpoint)).toEqual([0]);
-    expect(s.rpc.healthSnapshot()[0]).toMatchObject({ circuit: 'closed', consecutiveFailures: 0, url: 'https://robinhood-mainnet.g.alchemy.com/…' });
+    expect(s.rpc.healthSnapshot()[0]).toMatchObject({ circuit: 'closed', consecutiveFailures: 0, url: 'https://robinhood-testnet.g.alchemy.com/…' });
   });
 
   it('stale RPC detection: an endpoint far behind the best block is demoted', async () => {

@@ -14,7 +14,6 @@ import { REDEEM_SETTLEMENT_EIP712_DOMAIN_NAME, REDEEM_SETTLEMENT_EIP712_DOMAIN_V
 //    not care whether owner == deployer or owner == attestor; we refuse those
 //    because they merge separate trust boundaries (contract administration,
 //    settlement authorization, a one-off deploy key).
-// docs/REDEEM_SETTLEMENT_DEPLOYMENT.md.
 // -----------------------------------------------------------------------------
 
 export interface SettlementDeployConfig {

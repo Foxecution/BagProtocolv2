@@ -48,7 +48,7 @@ describe('checkFeeRouterExecutability — the attestation rule: best tier, verif
   });
 
   it('never prints an RPC credential: only scheme and host survive', () => {
-    expect(redactRpcUrl('https://robinhood-mainnet.g.alchemy.com/v2/SECRETKEY')).toBe('https://robinhood-mainnet.g.alchemy.com/…');
+    expect(redactRpcUrl('https://robinhood-testnet.g.alchemy.com/v2/SECRETKEY')).toBe('https://robinhood-testnet.g.alchemy.com/…');
     expect(redactRpcUrl('https://rpc.example.com/?apikey=SECRET')).toBe('https://rpc.example.com/…');
     expect(redactRpcUrl('https://rpc.testnet.chain.robinhood.com')).toBe('https://rpc.testnet.chain.robinhood.com');
     expect(redactRpcUrl('not a url')).toBe('<rpc url>');

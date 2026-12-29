@@ -134,7 +134,6 @@ Live `prepare` / `sign` / `verify` need:
   - A missing or empty key fails with `COMPOSER_CONFIGURATION_INVALID` before any request.
 - **`COMPOSER_FACTORY` + `COMPOSER_FACTORY_CODE_HASH`**: a deployment pin you reviewed yourself. There is
   deliberately no default.
-  - Robinhood Chain: `docs/SDK_DEPLOYMENT_PIN_ROBINHOOD.md` in the BAG repository.
   - A wrong or changed factory fails with `ACCOUNT_DEPLOYMENT_MISMATCH`, before anything is compiled.
 
 ## Wallet signing boundary

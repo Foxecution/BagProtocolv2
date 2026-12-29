@@ -32,10 +32,9 @@ provider is used only for the data it is authoritative for.
 
 | Chain | chainId | Native | Asset types | Public RPC fallback |
 |---|---|---|---|---|
-| Ethereum | 1 | ETH | CRYPTO | none |
-| Arbitrum One | 42161 | ETH | CRYPTO | arb1.arbitrum.io (chain operator) |
-| Base | 8453 | ETH | CRYPTO | mainnet.base.org (chain operator) |
-| Robinhood Chain | 4663 | ETH | CRYPTO, STOCK_TOKEN | rpc.mainnet.chain.robinhood.com |
+| Arbitrum Sepolia | 421614 | ETH | CRYPTO | sepolia-rollup.arbitrum.io (chain operator) |
+| Base Sepolia | 84532 | ETH | CRYPTO | sepolia.base.org (chain operator) |
+| Robinhood Chain Testnet | 46630 | ETH | CRYPTO, STOCK_TOKEN | rpc.testnet.chain.robinhood.com |
 
 Solana stays in the protocol `ChainId` union for LI.FI routing. It is not an
 EVM chain and is not part of this configuration.
@@ -52,7 +51,7 @@ Nothing else knows which provider answered.
 **Endpoint order**
 
 1. Primary: `<CHAIN>_RPC_URL`. If unset, Alchemy
-   `https://<eth|arb|base|robinhood>-mainnet.g.alchemy.com/v2/$ALCHEMY_API_KEY`.
+   `https://<arb-sepolia|base-sepolia|robinhood-testnet>.g.alchemy.com/v2/$ALCHEMY_API_KEY`.
    The legacy name `RPC_URL_<CHAIN>` is still read.
 2. Secondary: `<CHAIN>_RPC_URL_SECONDARY` (QuickNode or any other provider).
 3. Public: the chain operator's public endpoint.
@@ -102,7 +101,7 @@ chain. The semantics differ by asset type:
 | | Crypto | Stock Token |
 |---|---|---|
 | `assetType` | `CRYPTO` | `STOCK_TOKEN` |
-| Identity | chainId + address, validated against LI.FI's answer | chainId 4663 + the contract listed ACTIVE in `/rhj/assets` |
+| Identity | chainId + address, validated against LI.FI's answer | chainId 46630 + the contract listed ACTIVE in `/rhj/assets` |
 | `metadataSource` | `LIFI`, or `ONCHAIN` (ERC-20 read) when LI.FI does not know the token | `ROBINHOOD` |
 | Price | LI.FI `priceUSD` | `/rhj/prices` mid × `currentMultiplier` |
 | Extra | none | `stock` block: bid, ask, raw bid/ask, multiplier, pending multiplier and effective time, halt, fractional tradability |

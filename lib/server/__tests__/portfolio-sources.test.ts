@@ -47,7 +47,7 @@ describe('EVM source', () => {
     soldMock.mockResolvedValue(['sold']);
     eventsMock.mockImplementation(async (_: unknown, _u: string, id: string) => (id === 'open' ? [buy] : [buy, sellAll, fee]));
     const r = await loadEvmPortfolio({} as never, user);
-    expect(r.networks.map((n) => n.id)).toEqual(['base', 'robinhood']);
+    expect(r.networks.map((n) => n.id)).toEqual(['robinhood', 'base']);
     expect(r.positions).toEqual([
       expect.objectContaining({ id: 'open', closed: false, networks: ['base'], costBasis: '100', exposure: '120', realizedPnl: '0', assets: [expect.objectContaining({ quantity: '1', costBasis: '100' })] }),
       expect.objectContaining({ id: 'sold', closed: true, networks: ['base'], value: null, realizedPnl: '27' }),
@@ -58,7 +58,7 @@ describe('EVM source', () => {
     valueMock.mockRejectedValue(new Error('db down'));
     const r = await loadEvmPortfolio({} as never, user);
     expect(r.positions).toEqual([]);
-    expect(r.networks.map((n) => [n.id, n.status])).toEqual([['base', 'ERROR'], ['robinhood', 'ERROR']]);
+    expect(r.networks.map((n) => [n.id, n.status])).toEqual([['robinhood', 'ERROR'], ['base', 'ERROR']]);
   });
 });
 

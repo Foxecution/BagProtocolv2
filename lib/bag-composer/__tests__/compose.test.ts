@@ -114,12 +114,12 @@ describe('the switch', () => {
 
   it('is off without an address, on per chain with one, and refuses a malformed one', () => {
     expect(ownComposerAddress('robinhood')).toBeNull();
-    expect(composerApiKey('robinhood', 'key')).toBe('key');
+    expect(composerApiKey('robinhood')).toBeUndefined();
     vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', COMPOSER);
     expect(ownComposerAddress('robinhood')).toBe(COMPOSER);
     expect(ownComposerAddress('base')).toBeNull();
     expect(ownComposerAddress('arbitrum')).toBeNull();
-    expect(composerApiKey('robinhood', undefined)).toBe('bag-composer');
+    expect(composerApiKey('robinhood')).toBe('bag-composer');
     vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', 'nope');
     expect(() => ownComposerAddress('robinhood')).toThrow(/BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET/);
   });

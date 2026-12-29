@@ -314,9 +314,9 @@ describe('forward-open and identity fields', () => {
     expect(snap).toBe(true);
   });
 
-  it('chainId comes from BAG chain config by slug; non-EVM chains get null', () => {
+  it('chainId comes from BAG chain config by slug; chains BAG does not serve get null', () => {
     expect(chainIdFor('robinhood')).toBe(46630);
-    expect(chainIdFor('ethereum')).toBe(1);
+    expect(chainIdFor('ethereum')).toBeNull();
     expect(chainIdFor('base')).toBe(84532);
     expect(chainIdFor('solana')).toBeNull();
   });

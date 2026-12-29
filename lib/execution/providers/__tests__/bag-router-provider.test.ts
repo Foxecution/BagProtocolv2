@@ -208,9 +208,9 @@ describe('BagRouterProvider — chain binding (config.chainId is really enforced
     expect(baseRouter().supports(intent, graph)).toBe(false);
   });
 
-  it('uses the canonical mapping, not coercion: the Robinhood TESTNET id (46630) never matches the mainnet ChainId', () => {
+  it('uses the canonical mapping, not coercion: another chain id never matches Robinhood Chain', () => {
     const { graph, intent } = onChain('robinhood');
-    expect(new BagRouterProvider(makeConfig({ chainId: 46630 })).supports(intent, graph)).toBe(false);
+    expect(new BagRouterProvider(makeConfig({ chainId: 84532 })).supports(intent, graph)).toBe(false);
   });
 
   it('mixed-chain graph: one leg (or one leg asset, or the input asset) on another chain → false, even when graph.chainId matches', () => {

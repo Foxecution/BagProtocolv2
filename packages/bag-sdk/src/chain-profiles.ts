@@ -11,8 +11,8 @@ import { BAG_V1_CHAINS, type BagChain } from './chains';
 //   - receipts: which purchase-receipt evidence modes can work there, so an integration picks one that can return
 //     VERIFIED instead of discovering INDETERMINATE after the purchase.
 //
-// Composer deployment pins are deliberately NOT here: they stay caller-supplied and reviewed per chain
-// (docs/SDK_DEPLOYMENT_PIN_*.md). A profile existing says nothing about whether execution is qualified there.
+// Composer deployment pins are deliberately NOT here: they stay caller-supplied and reviewed per chain.
+// A profile existing says nothing about whether execution is qualified there.
 // -----------------------------------------------------------------------------
 
 export interface ChainTokenRef {

@@ -31,9 +31,9 @@ function makeChain(overrides: Partial<VaultReadClient> = {}): VaultReadClient {
 }
 
 describe('runReconciliation', () => {
-  it('fails closed if the connected chain is not Robinhood Chain mainnet', async () => {
+  it('fails closed if the connected chain is not Robinhood Chain testnet', async () => {
     const chain = makeChain({ chainId: 999 });
-    await expect(runReconciliation(makeRepo([]), chain)).rejects.toThrow(/Robinhood Chain mainnet/);
+    await expect(runReconciliation(makeRepo([]), chain)).rejects.toThrow(/Robinhood Chain Testnet/);
   });
 
   it('reports nothing when every CONFIRMED row is genuinely settled on-chain and the vault is solvent', async () => {

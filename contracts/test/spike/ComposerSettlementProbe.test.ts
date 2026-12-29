@@ -4,7 +4,7 @@ import { network } from 'hardhat';
 import { getAddress, parseEventLogs } from 'viem';
 
 // -----------------------------------------------------------------------------
-// P1 probe contract (docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §6), on
+// P1 probe contract, on
 // Hardhat's in-memory EVM. Proves only that the probe reports what it should
 // for each delivery model; what Composer itself does on Robinhood Chain is what
 // scripts/spike/composer-settlement-probe.ts measures.

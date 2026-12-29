@@ -47,7 +47,7 @@ import {
 
 // -----------------------------------------------------------------------------
 // Two-phase settlement attestation for a fee-paying redemption through
-// RedeemSettlement (docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §9).
+// RedeemSettlement.
 //
 // The backend is NOT the fee authority: the contract computes the fee from the
 // USDG that actually arrives (B). The backend only attests the inputs it owns —

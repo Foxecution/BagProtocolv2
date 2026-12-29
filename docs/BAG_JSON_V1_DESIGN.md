@@ -17,7 +17,7 @@ is in `docs/STRATEGY_API_SEMANTICS.md`; the examples below predate this patch.
 **v1 is frozen (SDK PR).** The standalone SDK (`packages/bag-sdk`, spec in its
 README) is the single implementation of parse/validate/normalize/hash; the app
 re-exports its canonicalization. Decisions recorded with it:
-- D1: closed chain table (`ethereum` 1, `base` 8453, `arbitrum` 42161, `robinhood` 4663), defined once (`BAG_V1_CHAINS`).
+- D1: closed chain table (`ethereum` 1, `base` 84532, `arbitrum` 421614, `robinhood` 46630), defined once (`BAG_V1_CHAINS`).
 - D2: single-chain strategies.
 - D3: a minimal document `{ bagJson, definition, metadata? }` is complete.
 - D4: `creator` is a verification input, never read from the JSON.
@@ -99,7 +99,7 @@ BAG's claim about itself and can change with a release), or execution data.
 
   // Not hashed: identity, display and links.
   "ref": { "strategyId": "uuid", "version": 3, "parentVersion": 2, "createdAt": "…" },
-  "network": { "chainId": 4663 },      // EIP-155, from BAG chain config
+  "network": { "chainId": 46630 },      // EIP-155, from BAG chain config
   "metadata": { "name": "…", "symbol": "…", "description": "…" },   // as recorded with this version
   "commitments": {
     "onchainCompositionHash": "0x…" | null,

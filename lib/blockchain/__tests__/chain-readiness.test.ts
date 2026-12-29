@@ -97,7 +97,7 @@ describe('checkChainReadiness (base)', () => {
   });
 
   it('C: the per-chain pin must match the live code hash, and the signer’s proxy must be owned by the signer', async () => {
-    const env = { COMPOSER_FACTORY_BASE: COMPOSER, COMPOSER_FACTORY_CODE_HASH_BASE: keccak256(COMPOSER_CODE), COMPOSER_TEST_SIGNER: SIGNER };
+    const env = { COMPOSER_FACTORY_BASE_TESTNET: COMPOSER, COMPOSER_FACTORY_CODE_HASH_BASE_TESTNET: keccak256(COMPOSER_CODE), COMPOSER_TEST_SIGNER: SIGNER };
     const ok = await checkChainReadiness({ chain: 'base', client: fakeChain({ code: { [COMPOSER.toLowerCase()]: COMPOSER_CODE, [PROXY.toLowerCase()]: '0x01' } }), env, artifacts: {} });
     expect(byName(ok)).toMatchObject({ COMPOSER_FACTORY_CODE_HASH: 'PASS', COMPOSER_PROXY_PREDICTION: 'PASS' });
     expect(summarizeGates(ok).gates.C).toBe('PASS');
@@ -117,8 +117,8 @@ describe('checkChainReadiness (base)', () => {
   it('B_CORE vs B_APP: an SDK-only chain (registry + pin, no app contracts) is not blocked by the missing app contracts', async () => {
     const env = {
       STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY,
-      COMPOSER_FACTORY_BASE: COMPOSER,
-      COMPOSER_FACTORY_CODE_HASH_BASE: keccak256(COMPOSER_CODE),
+      COMPOSER_FACTORY_BASE_TESTNET: COMPOSER,
+      COMPOSER_FACTORY_CODE_HASH_BASE_TESTNET: keccak256(COMPOSER_CODE),
       COMPOSER_TEST_SIGNER: SIGNER,
     };
     const client = fakeChain({ code: { [REGISTRY.toLowerCase()]: REGISTRY_CODE, [COMPOSER.toLowerCase()]: COMPOSER_CODE } });
@@ -137,8 +137,8 @@ describe('checkChainReadiness (base)', () => {
       STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY,
       FACTORY_ADDRESS_BASE_TESTNET: FACTORY, // no code there
       STRATEGY_COMPOSITIONS_ADDRESS_BASE_TESTNET: COMPOSITIONS,
-      COMPOSER_FACTORY_BASE: COMPOSER,
-      COMPOSER_FACTORY_CODE_HASH_BASE: keccak256(COMPOSER_CODE),
+      COMPOSER_FACTORY_BASE_TESTNET: COMPOSER,
+      COMPOSER_FACTORY_CODE_HASH_BASE_TESTNET: keccak256(COMPOSER_CODE),
       COMPOSER_TEST_SIGNER: SIGNER,
     };
     const client = fakeChain({ code: { [REGISTRY.toLowerCase()]: REGISTRY_CODE, [COMPOSER.toLowerCase()]: COMPOSER_CODE, [COMPOSITIONS.toLowerCase()]: '0x01' } });
@@ -152,8 +152,8 @@ describe('checkChainReadiness (base)', () => {
     expect(s.appPath).toBe('BLOCKED');
   });
 
-  it('the Robinhood pin is not read for Base: only *_BASE variables count', async () => {
-    const env = { COMPOSER_FACTORY_ROBINHOOD: COMPOSER, COMPOSER_FACTORY_CODE_HASH_ROBINHOOD: keccak256(COMPOSER_CODE), COMPOSER_FACTORY: COMPOSER };
+  it('the Robinhood pin is not read for Base: only *_BASE_TESTNET variables count', async () => {
+    const env = { COMPOSER_FACTORY_ROBINHOOD_TESTNET: COMPOSER, COMPOSER_FACTORY_CODE_HASH_ROBINHOOD_TESTNET: keccak256(COMPOSER_CODE), COMPOSER_FACTORY: COMPOSER };
     const checks = await checkChainReadiness({ chain: 'base', client: fakeChain({ code: { [COMPOSER.toLowerCase()]: COMPOSER_CODE } }), env, artifacts: {} });
     expect(byName(checks).COMPOSER_PIN).toBe('NOT_CONFIGURED');
   });
