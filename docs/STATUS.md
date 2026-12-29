@@ -67,9 +67,9 @@ One signing key (`REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY`) serves all three; the
 | `docs/STATUS.md` | CURRENT | This page |
 | `docs/AUTOMATION.md` | CURRENT | Automatic buying and rebalancing: settings, limits, costs. Not audited |
 | `docs/BAG_COMPOSER.md` | CURRENT | Own composer: route search, limits, addresses |
-| `docs/BAG_ARRIVAL.md` | CURRENT | Buying a basket with money from another network. Test networks only, no app screen yet |
-| `docs/BRIDGE_ROUTER.md` | CURRENT | Comparing bridges and picking the cheapest way between the four test networks. No app screen yet |
-| `docs/STEPS.md` | CURRENT | Chained steps: swap, basket, lending, vault and bridge, each using what the one before produced. No app screen yet |
+| `docs/BAG_ARRIVAL.md` | CURRENT | Buying a basket with money from another network. Offered in the purchase window. Test networks only |
+| `docs/BRIDGE_ROUTER.md` | CURRENT | Comparing bridges and picking the cheapest way between the four test networks. Used by the Swap page and purchases |
+| `docs/STEPS.md` | CURRENT | Chained steps: swap, basket, lending, vault and bridge, each using what the one before produced. Used by the Swap page and purchases |
 | `docs/ACCOUNTING_V2_DESIGN.md` | CURRENT | A1–A4 implemented (0048–0051) |
 | `docs/BAG_JSON_V1_DESIGN.md` | CURRENT | bag.json v1, `definitionHash` |
 | `packages/bag-sdk/README.md` | CURRENT | Standalone `@bagprotocol/sdk`. npm has 0.3.0, which still knows the former main-network deployments; the version here does not and is not published |
