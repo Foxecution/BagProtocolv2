@@ -61,6 +61,7 @@ describe('reads: failover, deterministic errors, bounded retry', () => {
     ['timeout', 'hang' as Reply],
     ['rate-limit JSON-RPC error', { error: { code: -32005, message: 'limit exceeded' } } as Reply],
     ['node behind', { error: { code: -32000, message: 'header not found' } } as Reply],
+    ['Arbitrum node behind', { error: { code: -32602, message: 'unsupported block number 342108743' } } as Reply],
   ])('%s on primary → secondary answers', async (_l, failure) => {
     const s = setup([() => failure, () => ok('0x10')]);
     expect(await s.rpc.request('eth_blockNumber')).toBe('0x10');
