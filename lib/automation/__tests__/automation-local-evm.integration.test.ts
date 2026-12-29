@@ -282,4 +282,16 @@ describe('automatic rebalancing', () => {
     expect(await store.get(planId)).toMatchObject({ state: 'EXTRA_TOKENS' });
     expect((await wallet()).nvda).toBe(before.nvda);
   });
+
+  it('waits while part of the position is away, for example earning in Aave, for the bot and the owner alike', async () => {
+    const away = await c.viem.getContractAt('DcaToken', c.tsla.address, { client: { wallet: c.owner } });
+    const [other] = [c.creator.account.address];
+    await away.write.transfer([other, E18 + (await holdings()).tsla / big(2)]);
+    const before = await wallet();
+    await later(HOUR);
+    await pass();
+    expect(await store.get(planId)).toMatchObject({ state: 'MISSING_TOKENS', active: true });
+    await expect(runPlanNow(deps, session(), bagId, planId)).rejects.toThrow(/paused: part of this position's TSLA/);
+    expect(await wallet()).toEqual(before);
+  });
 });

@@ -45,6 +45,7 @@ const STATE: Record<string, string> = {
   BUSY: 'Waiting for another transaction to finish',
   READY: 'Rebalancing at the next check',
   EXTRA_TOKENS: 'Paused: your wallet holds more of these tokens than this position. Stop this plan and set it up again',
+  MISSING_TOKENS: 'Paused: part of this position is not in your wallet, for example because it is earning in Aave',
   FAILED: 'The last try did not go through. Trying again',
   COMPLETED: 'Finished',
   EXPIRED: 'Ended',

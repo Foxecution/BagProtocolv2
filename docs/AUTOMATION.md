@@ -102,6 +102,7 @@ feed on that network. It always answers as fresh and must never be used with rea
 - A fee-on-transfer or rebasing token makes a run revert.
 - Rebalancing leaves alone what the wallet held outside the position on the day of signing. When more of those tokens
   arrive, the plan pauses (`EXTRA_TOKENS`) until it is set up again, so it never sells what is not part of the position.
+- It also pauses while part of the position is not in the wallet (`MISSING_TOKENS`), for example deposited in Aave.
 - The ceiling is the investor's own limit, not a fair price. Between the quote and the ceiling the bot is trusted to
   route well; the feed check narrows that.
 - Contract wallets can sign if they support ERC-1271.

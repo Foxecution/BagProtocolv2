@@ -11,7 +11,7 @@ import {
   type Approval, type DcaInput, type PreparedTransaction, type RebalanceInput,
 } from './build';
 import { readExecutor, type AutomationChain } from './chain';
-import { dcaKeeper } from './runner';
+import { dcaKeeper, positionMismatch } from './runner';
 import { PlanConflictError, type AutomationStore, type DcaPlan, type Plan, type PlanKind } from './store';
 
 // What the app's automation routes do. Every write is the owner's own: nothing here signs, and a plan only exists
@@ -130,6 +130,8 @@ export async function runPlanNow(d: Deps, s: Session, bagId: string, planId: str
   if (!routes) throw new AutomationRefusal('No route search is available for this network.', 503);
   const deployment = { chainId: plan.chainId, executor: plan.executor };
   if (plan.kind === 'REBALANCE') {
+    const mismatch = await positionMismatch(d, plan);
+    if (mismatch) throw new AutomationRefusal(`This plan is paused: ${mismatch.detail}.`);
     const step = await prepareRebalance(plan.authorization, plan.signature, deployment, { publicClient, routes, nativeUsd: d.chain.nativeUsd }, plan.authorization.owner);
     if (!step.run) throw new AutomationRefusal(`Nothing to do now: ${step.detail ?? step.state}.`);
     return { to: plan.executor, value: '0', chainId: plan.chainId, data: encodeFunctionData({ abi: REBALANCE_EXECUTOR_ABI, functionName: 'execute', args: [plan.authorization, step.run, plan.signature] }) };

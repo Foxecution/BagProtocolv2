@@ -59,7 +59,8 @@ export interface TxResult<T> {
   value: T;
 }
 
-const arg = {
+/** @internal Encoders shared with the strategy client. */
+export const arg = {
   address: (v: string) => new Address(v).toScVal(),
   i128: (v: bigint) => nativeToScVal(v, { type: "i128" }),
   u32: (v: number) => nativeToScVal(v, { type: "u32" }),
@@ -69,7 +70,7 @@ const arg = {
 };
 
 /** A contract struct: a map whose keys must be sorted symbols. */
-function struct(fields: Record<string, xdr.ScVal>): xdr.ScVal {
+export function struct(fields: Record<string, xdr.ScVal>): xdr.ScVal {
   return xdr.ScVal.scvMap(
     Object.keys(fields)
       .sort()
@@ -77,9 +78,18 @@ function struct(fields: Record<string, xdr.ScVal>): xdr.ScVal {
   );
 }
 
+/** @internal A null leg is an asset that needs no swap; the contract ignores its route. */
+export const encodeRoute = (leg: Leg | null, placeholder: string): xdr.ScVal =>
+  struct({
+    venue: arg.address(leg?.venue ?? placeholder),
+    path: arg.path(leg?.path ?? []),
+    min_out: arg.i128(leg?.minOut ?? 0n),
+  });
+
 // Read-only calls are only simulated, so this account does not need to exist.
 const READER = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
-const QUOTE_LIFETIME = 300;
+/** @internal */
+export const QUOTE_LIFETIME = 300;
 
 /** Quotes, buys and publishes bags on Stellar. */
 export class BagClient implements ChainQuoter {
@@ -169,13 +179,7 @@ export class BagClient implements ChainQuoter {
   /** Buys every asset of the bag in one transaction. Resolves to the amounts received. */
   async buyBag(quote: BagQuote, signer: Signer): Promise<TxResult<bigint[]>> {
     checkDeadline(quote.deadline);
-    const routes = quote.positions.map(({ leg }) =>
-      struct({
-        venue: arg.address(leg?.venue ?? this.config.composer),
-        path: arg.path(leg?.path ?? []),
-        min_out: arg.i128(leg?.minOut ?? 0n),
-      }),
-    );
+    const routes = quote.positions.map(({ leg }) => encodeRoute(leg, this.config.composer));
     const legs = quote.positions.flatMap(({ leg }) => (leg ? [leg] : []));
     const { registry, composer } = this.config;
     return this.invoke<bigint[]>(
@@ -248,7 +252,8 @@ export class BagClient implements ChainQuoter {
 
   // ---- Plumbing ----
 
-  private async read<T>(contract: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
+  /** @internal */
+  async read<T>(contract: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
     const tx = this.build(new Account(READER, "0"), contract, method, args);
     const sim = await this.simulate(tx);
     return scValToNative(sim.result!.retval) as T;
@@ -268,7 +273,8 @@ export class BagClient implements ChainQuoter {
     return sim;
   }
 
-  private async invoke<T>(
+  /** @internal */
+  async invoke<T>(
     signer: Signer,
     contract: string,
     method: string,
@@ -280,6 +286,7 @@ export class BagClient implements ChainQuoter {
     const sim = await this.simulate(raw);
     checkAuth(sim.result!.auth.map((entry) => buildInvocationTree(entry.rootInvocation)));
 
+    addHeadroom(sim);
     const prepared = rpc.assembleTransaction(raw, sim).build();
     const signedXdr = await signer.signTransaction(prepared.toXDR(), this.#passphrase);
     const signed = TransactionBuilder.fromXDR(signedXdr, this.#passphrase);
@@ -315,7 +322,24 @@ export function keypairSigner(keypair: Keypair): Signer {
   };
 }
 
-function expectSingleCall(roots: InvocationTree[], contract: string, fn: string): void {
+/**
+ * The simulated limits have no slack, and pool state changes between simulation and
+ * execution. Without this, a transaction can fail by a few instructions, or by the
+ * bytes of one stored amount that interest kept above zero.
+ */
+function addHeadroom(sim: rpc.Api.SimulateTransactionSuccessResponse): void {
+  const used = sim.transactionData.build().resources;
+  const extra = Math.max(Math.ceil(used.instructions * 0.15), 500_000);
+  const extraBytes = Math.max(Math.ceil(used.writeBytes * 0.1), 256);
+  const fee = (BigInt(sim.minResourceFee) * 12n) / 10n + BigInt(Math.ceil(extra / 200) + extraBytes * 10);
+  sim.transactionData
+    .setResources(used.instructions + extra, used.diskReadBytes, used.writeBytes + extraBytes)
+    .setResourceFee(fee);
+  sim.minResourceFee = fee.toString();
+}
+
+/** @internal */
+export function expectSingleCall(roots: InvocationTree[], contract: string, fn: string): void {
   const root = roots[0];
   const call = root?.args as { source?: string; function?: string } | undefined;
   if (roots.length !== 1 || root!.invocations.length !== 0 || call?.source !== contract || call.function !== fn) {
@@ -327,10 +351,12 @@ function hex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function now(): number {
+/** @internal */
+export function now(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-function checkDeadline(deadline: number): void {
+/** @internal */
+export function checkDeadline(deadline: number): void {
   if (now() >= deadline) throw new BagError("QUOTE_EXPIRED", "This quote expired. Get a new one.");
 }
