@@ -91,7 +91,7 @@ describe('the record of a chain', () => {
 const route = (over = {}) => ({
   id: 'cctp', costBps: 1, valueRaw: '0', gasWei: '0', seconds: 20, signatures: 3, warnings: [],
   received: { asset: 'stable' as const, amountRaw: '99000000', minimumRaw: '99000000' },
-  legs: [{ carrier: 'cctp' as const, bridge: 'Circle CCTP', party: 'Circle', from: 'arbitrum' as const, to: 'base' as const, seconds: 20, needsClaim: true, calls: [], sent: { asset: 'stable' as const, amountRaw: '100000000' }, received: { asset: 'stable' as const, amountRaw: '99000000', minimumRaw: '99000000' } }],
+  legs: [{ carrier: 'cctp' as const, bridge: 'Circle CCTP', party: 'Circle', from: 'arbitrum' as const, to: 'base' as const, seconds: 20, needsClaim: true, buysBasket: false, calls: [], sent: { asset: 'stable' as const, amountRaw: '100000000' }, received: { asset: 'stable' as const, amountRaw: '99000000', minimumRaw: '99000000' } }],
   ...over,
 });
 const requests: { method: string; params: [{ blockStateCalls: { calls: { from: Hex; to: Hex }[] }[] }] }[] = [];

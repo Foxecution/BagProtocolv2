@@ -5,7 +5,7 @@ import type { Call, Leg, QuoteRequest, RouteOption, TransferStatus } from '../ty
 const ME = `0x${'5'.repeat(40)}` as const;
 const call = (network: 'base' | 'arbitrum' | 'robinhood', label: string): Call => ({ kind: 'evm', network, label, to: ME, data: '0x', value: '0' });
 const leg = (from: 'base' | 'arbitrum' | 'robinhood', to: Leg['to'], asset: 'stable' | 'eth' = 'stable'): Leg => ({
-  carrier: 'cctp', bridge: 'Circle CCTP', party: 'Circle', from, to, seconds: 20, needsClaim: true,
+  carrier: 'cctp', bridge: 'Circle CCTP', party: 'Circle', from, to, seconds: 20, needsClaim: true, buysBasket: false,
   sent: { asset, amountRaw: '100' }, received: { asset, amountRaw: '99', minimumRaw: '98' }, calls: [call(from, 'Approve'), call(from, 'Send')],
 });
 const option = (legs: Leg[], costBps = 10, id = legs.map((l) => `${l.from}>${l.to}`).join('+')): RouteOption => ({
