@@ -15,6 +15,7 @@ export const APP_NAV: AppNavLink[] = [
   { href: '/dashboard/portfolio', label: 'Portfolio' },
   { href: '/dashboard/create', label: 'Create' },
   { href: '/dashboard/swap', label: 'Swap' },
+  { href: '/dashboard/octopus', label: 'Octopus' },
   { href: '/dashboard/leaderboard', label: 'Leaderboard' },
   { href: '/dashboard/proof', label: 'Proof' },
   { href: '/dashboard/profile', label: 'Profile' },
