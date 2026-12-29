@@ -10,7 +10,7 @@ import type { BagChain } from './chains';
 // more, so a hosting account that still holds them cannot bring a main network back.
 // -----------------------------------------------------------------------------
 
-export type BagContract = 'factory' | 'strategyRegistry' | 'strategyCompositions' | 'composer' | 'redeemSettlement' | 'creatorRewardsVault' | 'arrival' | 'courier';
+export type BagContract = 'factory' | 'strategyRegistry' | 'strategyCompositions' | 'composer' | 'redeemSettlement' | 'creatorRewardsVault' | 'steps' | 'arrival' | 'courier';
 
 export const DEPLOYMENTS: Record<BagChain, Partial<Record<BagContract, `0x${string}`>>> = {
   robinhood: {
@@ -21,6 +21,7 @@ export const DEPLOYMENTS: Record<BagChain, Partial<Record<BagContract, `0x${stri
     redeemSettlement: '0x365c0ffc243ebb2245f134eb42493d52bd462ce4',
     arrival: '0xfd65f9151b4e556988b52599de0b15c798ce7b1a',
     courier: '0x1f2be002dc5fb00d9e8a0efac7f75e3ce920a3fd',
+    steps: '0xdcec5f26b4fc2d8b02e78f1fa9ae0686e3066e5d',
   },
   base: {
     factory: '0x9576538b89f3c3bf52645a4047509b0523ff9cbc',
@@ -29,6 +30,7 @@ export const DEPLOYMENTS: Record<BagChain, Partial<Record<BagContract, `0x${stri
     composer: '0xe9a418d072d545d882ab3f2a647cfbbec6e8f8be',
     arrival: '0x8f1ddec24737c6c2597def05974e8bc1331f60d0',
     courier: '0x70441461a3bc68f4c9dfb6b499a0f8aee4bbba5e',
+    steps: '0xdcec5f26b4fc2d8b02e78f1fa9ae0686e3066e5d',
   },
   arbitrum: {
     factory: '0x9576538b89f3c3bf52645a4047509b0523ff9cbc',
@@ -37,6 +39,7 @@ export const DEPLOYMENTS: Record<BagChain, Partial<Record<BagContract, `0x${stri
     composer: '0x3e992b4a5ce1ec89044cf04c3069ce529c90b7a7',
     arrival: '0x0d058d7f386cca5ae2300f25946b95631d44a7c7',
     courier: '0x0ddbb51876aad8f489ddeeaf59784689e075f732',
+    steps: '0xdcec5f26b4fc2d8b02e78f1fa9ae0686e3066e5d',
   },
 };
 
