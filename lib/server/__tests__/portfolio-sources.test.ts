@@ -194,10 +194,10 @@ describe('Stellar source', () => {
     const s = server();
     const r = await loadStellarPortfolio(owner, d, s as never);
     expect(s.getEvents).toHaveBeenCalledTimes(2);
-    expect(r.networks).toEqual([{ id: 'stellar-testnet', name: 'Stellar testnet', testnet: true, status: 'OK' }]);
+    expect(r.networks).toEqual([{ id: 'stellar-testnet', name: 'Stellar testnet', status: 'OK' }]);
     // 50 tUSD kept + 0.2 tAAPL at 260 = 102, for 100 paid.
     expect(r.positions).toEqual([
-      expect.objectContaining({ name: 'Half Cash', testnet: true, costBasis: '100', exposure: '102', value: '102', assets: [expect.objectContaining({ symbol: 'tUSD', costBasis: '50' }), expect.objectContaining({ symbol: 'tAAPL', price: '260', quantity: '0.2' })] }),
+      expect.objectContaining({ name: 'Half Cash', costBasis: '100', exposure: '102', value: '102', assets: [expect.objectContaining({ symbol: 'tUSD', costBasis: '50' }), expect.objectContaining({ symbol: 'tAAPL', price: '260', quantity: '0.2' })] }),
     ]);
   });
 

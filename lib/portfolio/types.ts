@@ -6,14 +6,13 @@
 // Every amount is a decimal string in USD. `null` always means "not known right
 // now" and is shown as "—"; it is never zero and never a guess.
 //
-// A testnet network's tokens are worth nothing. Its positions carry
-// `testnet: true`, are listed separately and never enter a total.
+// Every network is a test network: the amounts are test money, worth nothing.
+// They are added up like real money, and the page says what they are.
 // -----------------------------------------------------------------------------
 
 export interface PortfolioNetwork {
   id: string;
   name: string;
-  testnet: boolean;
   /** ERROR: nothing could be read from this network, so an empty list below does not mean an empty wallet. */
   status: 'OK' | 'ERROR';
   /** Something the user should know about this network's numbers, in one sentence. */
@@ -44,7 +43,6 @@ export interface PortfolioPosition {
   href: string | null;
   /** Networks its assets are on: one, except for baskets that predate one-network baskets. */
   networks: string[];
-  testnet: boolean;
   /** Fully sold: nothing is held, only the realized result remains. */
   closed: boolean;
   assets: PortfolioAsset[];
@@ -61,7 +59,6 @@ export interface PortfolioPosition {
 export interface PortfolioYield {
   id: string;
   network: string;
-  testnet: boolean;
   name: string;
   assetSymbol: string;
   value: string | null;
@@ -105,6 +102,5 @@ export interface PortfolioOverview {
   networks: PortfolioNetworkSummary[];
   positions: PortfolioPosition[];
   yields: PortfolioYield[];
-  /** Real networks only. */
   totals: PortfolioTotals;
 }

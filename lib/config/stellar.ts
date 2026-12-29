@@ -1,6 +1,5 @@
 // BAG's contracts on Stellar testnet (copied from stellar/app/public/deployment.json, which its deploy script writes).
-// Null means not deployed: the Portfolio page then does not offer Stellar at all. Testnet tokens are worth nothing, so nothing read
-// through this file is ever added to a real total.
+// Null means not deployed: the Portfolio page then does not offer Stellar at all. The tokens are test money, like on every network BAG uses.
 
 export interface StellarDeployment {
   rpcUrl: string;
@@ -13,6 +12,9 @@ export interface StellarDeployment {
   cash: string;
   tokens: { address: string; symbol: string; decimals: number }[];
 }
+
+/** Stellar's network id in the portfolio. */
+export const STELLAR_NETWORK_ID = 'stellar-testnet';
 
 export const STELLAR_TESTNET: StellarDeployment | null = {
   rpcUrl: 'https://soroban-testnet.stellar.org',
