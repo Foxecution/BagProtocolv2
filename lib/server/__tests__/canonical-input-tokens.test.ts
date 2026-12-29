@@ -33,7 +33,7 @@ describe('getSettlementTokenForChain', () => {
       purpose: 'settlement',
     });
 
-    expect(getSettlementTokenForChain('ethereum')).toBeNull();
+    expect(getSettlementTokenForChain('arbitrum')).toBeNull();
     expect(getSettlementTokenForChain('base')).toBeNull();
     expect(getSettlementTokenForChain('arbitrum')).toBeNull();
   });
@@ -77,11 +77,11 @@ describe('mergeCanonicalInputTokens', () => {
   });
 
   it('a chain with no settlement token configured (e.g. ethereum) still returns every registry asset', () => {
-    const registryAssets = [asset({ chain: 'ethereum', address: '0xweth', symbol: 'WETH' })];
+    const registryAssets = [asset({ chain: 'arbitrum', address: '0xweth', symbol: 'WETH' })];
 
-    const merged = mergeCanonicalInputTokens(getSettlementTokenForChain('ethereum'), registryAssets);
+    const merged = mergeCanonicalInputTokens(getSettlementTokenForChain('arbitrum'), registryAssets);
 
-    expect(merged).toEqual([{ chain: 'ethereum', address: '0xweth', symbol: 'WETH', purpose: 'registry-asset' }]);
+    expect(merged).toEqual([{ chain: 'arbitrum', address: '0xweth', symbol: 'WETH', purpose: 'registry-asset' }]);
   });
 
   it('an empty registry and no settlement token returns an empty list, never throws', () => {

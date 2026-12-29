@@ -74,7 +74,7 @@ describe('POST /deploy/prepare', () => {
 
   it('the request body is IGNORED: a client-supplied wallet/chain/anything never reaches the server logic; identity comes from the session', async () => {
     prepareMock.mockResolvedValue({ ok: true, transaction: { to: '0xf', data: '0x', chainId: 46630 }, wallet: SESSION.walletAddress.toLowerCase(), chain: 'robinhood', factoryAddress: '0xf', offChainRef: '0x1', compositionHash: '0x2' });
-    const res = await PREPARE(post({ walletAddress: '0xattacker', chain: 'ethereum', creatorId: 'evil', factoryAddress: '0xevil' }), params);
+    const res = await PREPARE(post({ walletAddress: '0xattacker', chain: 'arbitrum', creatorId: 'evil', factoryAddress: '0xevil' }), params);
     expect(res.status).toBe(200);
     expect(prepareMock).toHaveBeenCalledTimes(1);
     const [, sessionArg, bagId, ...rest] = prepareMock.mock.calls[0];
@@ -130,7 +130,7 @@ describe('POST /deploy/confirm', () => {
 
   it('passes ONLY txHash from the body; wallet, user and chain-related fields in the body are ignored', async () => {
     confirmMock.mockResolvedValue({ ok: true, deployment: { id: 'd' }, bag: { status: 'ACTIVE' }, alreadyConfirmed: false });
-    const res = await CONFIRM(post({ txHash: TX, walletAddress: '0xattacker', chain: 'ethereum', onChainBagId: '0xevil', status: 'ACTIVE', contractAddress: '0xevil', blockNumber: 1 }), params);
+    const res = await CONFIRM(post({ txHash: TX, walletAddress: '0xattacker', chain: 'arbitrum', onChainBagId: '0xevil', status: 'ACTIVE', contractAddress: '0xevil', blockNumber: 1 }), params);
     expect(res.status).toBe(200);
     expect(confirmMock).toHaveBeenCalledWith({ marker: 'admin' }, { userId: SESSION.userId, walletAddress: SESSION.walletAddress }, 'bag-1', TX);
     expect(JSON.stringify(confirmMock.mock.calls[0])).not.toMatch(/attacker|evil|ethereum/);

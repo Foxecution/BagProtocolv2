@@ -54,6 +54,8 @@ export function StellarSwap() {
   const [weights, setWeights] = useState<number[]>([]);
   const [shares, setShares] = useState<Record<string, number>>({});
   const [round, setRound] = useState(0);
+  // The token list is open until the user is done with it.
+  const [picking, setPicking] = useState(true);
 
   const spendable = (token: string): bigint => {
     const held = balances.get(token) ?? 0n;
@@ -118,9 +120,7 @@ export function StellarSwap() {
   );
 
   const rows =
-    list.length === 0 ? (
-      <p className="swap-empty">Pick tokens on the left.</p>
-    ) : (
+    list.length === 0 ? null : (
       <ul className="swap-rows">
         {list.map((address, i) => {
           const leg = legFor(address);
@@ -156,6 +156,46 @@ export function StellarSwap() {
       </ul>
     );
 
+  const chooser =
+    picking || list.length === 0 ? (
+      <div role="region" className="swap-choose" aria-label={mode === 'buy' ? 'Tokens to buy' : 'Your tokens'}>
+        <div className="create3-card-head">
+          <h2>{mode === 'buy' ? 'Tokens' : 'Your wallet'}</h2>
+          {list.length > 0 && (
+            <button type="button" className="link-button" onClick={() => setPicking(false)}>
+              Done
+            </button>
+          )}
+        </div>
+        {choices.length === 0 ? (
+          <p className="swap-empty">{signer ? 'Nothing to sell in this wallet.' : 'Connect your Stellar wallet to see what you can sell.'}</p>
+        ) : (
+          <ul className="swap-picker-list swap3-list">
+            {choices.map((t) => {
+              const on = list.includes(t.address);
+              const held = balances.get(t.address);
+              return (
+                <li key={t.address}>
+                  <button type="button" className={on ? 'swap-pick active' : 'swap-pick'} aria-pressed={on} disabled={busy} onClick={() => pick(on ? list.filter((a) => a !== t.address) : [...list, t.address])}>
+                    <AssetIcon asset={t} />
+                    <span className="swap-row-main">
+                      <span className="swap-row-sym">{t.symbol}</span>
+                      <span className="swap-row-sub">{t.name}</span>
+                    </span>
+                    {held != null && <span className="mono swap-row-out">{showUnits(held, 2)}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    ) : (
+      <button type="button" className="swap-add" disabled={busy} onClick={() => setPicking(true)}>
+        + Add or change tokens
+      </button>
+    );
+
   const balance = balances.get(money.address);
   return (
     <div className="swap3">
@@ -163,46 +203,13 @@ export function StellarSwap() {
         <div className="swap-modes" role="tablist" aria-label="Mode">
           {(['buy', 'sell'] as const).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'swap-mode-tab active' : 'swap-mode-tab'} disabled={busy} onClick={() => switchMode(m)}>
-              {m === 'buy' ? 'Multi-buy' : 'Multi-sell'}
+              {m === 'buy' ? 'Buy' : 'Sell'}
             </button>
           ))}
         </div>
       </div>
-      <div className="create3-grid swap3-grid">
-        <section className="create3-card" aria-label={mode === 'buy' ? 'Tokens to buy' : 'Your tokens'}>
-          <div className="create3-card-head">
-            <h2>{mode === 'buy' ? 'Tokens' : 'Your wallet'}</h2>
-            <span className="create3-count">{list.length} selected</span>
-          </div>
-          {choices.length === 0 ? (
-            <p className="swap-empty">{signer ? 'Nothing to sell in this wallet.' : 'Connect your Stellar wallet to see what you can sell.'}</p>
-          ) : (
-            <ul className="swap-picker-list swap3-list">
-              {choices.map((t) => {
-                const on = list.includes(t.address);
-                const held = balances.get(t.address);
-                return (
-                  <li key={t.address}>
-                    <button type="button" className={on ? 'swap-pick active' : 'swap-pick'} aria-pressed={on} disabled={busy} onClick={() => pick(on ? list.filter((a) => a !== t.address) : [...list, t.address])}>
-                      <AssetIcon asset={t} />
-                      <span className="swap-row-main">
-                        <span className="swap-row-sym">{t.symbol}</span>
-                        <span className="swap-row-sub">{t.name}</span>
-                      </span>
-                      {held != null && <span className="mono swap-row-out">{showUnits(held, 2)}</span>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <section className="create3-card create3-card-hot" aria-label="Your swap">
-          <div className="create3-card-head">
-            <h2>Your swap</h2>
-            <span className={quote ? 'create3-ready ok' : 'create3-ready'}>{quote ? 'READY' : 'DRAFT'}</span>
-          </div>
+      <div className="create3-card swap-one">
+        <div role="region" aria-label="Your swap">
           <div className="swap-box">
             <div className="swap-box-label">
               <span>You pay</span>
@@ -218,7 +225,10 @@ export function StellarSwap() {
                 {moneyPill}
               </div>
             ) : (
-              rows
+              <>
+                {rows}
+                {chooser}
+              </>
             )}
           </div>
           <div className="swap-arrow" aria-hidden="true">
@@ -229,7 +239,10 @@ export function StellarSwap() {
               <span>You receive</span>
             </div>
             {mode === 'buy' ? (
-              rows
+              <>
+                {rows}
+                {chooser}
+              </>
             ) : (
               <div className="swap-amount-row">
                 <span className="swap-amount mono" aria-live="polite">{received === undefined ? '—' : showUnits(received)}</span>
@@ -237,14 +250,10 @@ export function StellarSwap() {
               </div>
             )}
           </div>
-        </section>
+        </div>
 
-        <section className="create3-card swap3-summary" aria-label="Summary">
-          <div className="create3-card-head">
-            <h2>Summary</h2>
-            <span className="create3-ready">ONE SIGNATURE</span>
-          </div>
-          <dl className="swap3-kv">
+        <div role="region" className="swap3-summary" aria-label="Summary">
+          <dl className="swap3-kv" hidden={!quote}>
             <div>
               <dt>Route</dt>
               <dd>{quote ? STELLAR.venue.name : '—'}</dd>
@@ -272,7 +281,7 @@ export function StellarSwap() {
           {walletError && !signer && <p role="alert" className="pf-note pf-down">{walletError}</p>}
           <ActionNote status={status} />
           <p className="create3-note">If any token misses its minimum, nothing is swapped. Test tokens have no value.</p>
-        </section>
+        </div>
       </div>
     </div>
   );

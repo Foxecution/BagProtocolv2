@@ -15,7 +15,7 @@ import { calculateNav, formatNavValue, NAV_VALUE_DECIMALS } from '../nav';
 
 function recipeAsset(overrides: Partial<RecipeAsset>): RecipeAsset {
   return {
-    chain: 'ethereum',
+    chain: 'arbitrum',
     address: '0x11111111111111111111111111111111111111',
     symbol: 'BTC',
     decimals: 0,
@@ -31,7 +31,7 @@ function basketRecipe(assets: RecipeAsset[]): BasketRecipe {
     name: 'Skewed Majors',
     symbol: 'SKEW',
     description: 'Deliberately lopsided target weights to prove they never leak into NAV.',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets,
     rebalanceRule: DEFAULT_REBALANCE_RULE,

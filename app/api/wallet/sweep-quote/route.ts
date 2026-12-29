@@ -8,7 +8,7 @@ import { quoteWalletSweep, SweepQuoteRequest } from '@/lib/server/wallet-holding
 
 // POST /api/wallet/sweep-quote — compiles ONE composer transaction that
 // sells the chosen tokens of the signed-in wallet, on one chain, for that
-// chain's stablecoin (USDG on Robinhood Chain, USDC on Ethereum/Arbitrum/Base).
+// chain's stablecoin (USDG on Robinhood Chain, USDC on Arbitrum and Base).
 // Nothing is signed here: the wallet signs it in the browser. Body:
 //   { chain?, tokens: [{ address, amountRaw }], acceptedPriceImpactBps? }   (chain defaults to robinhood)
 

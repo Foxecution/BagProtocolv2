@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { X, ArrowRight, ChevronDown, Loader2, CheckCircle2, AlertTriangle, Wallet } from 'lucide-react';
 import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS, type ComposerFallbackNotice } from '@/types/purchase-intent';
 import { formatDecimalStringUsd, formatRawAmount, formatRawAmountUsd, parseDecimalToRaw, rawToPlainDecimal } from '@/lib/format';
@@ -13,6 +14,9 @@ import { purchasePrefetchKey, usePurchasePrefetch } from '@/hooks/use-purchase-p
 import { usePurchaseOptions, resolveSelectedProviderId, ExecutionCandidateView } from '@/hooks/use-purchase-options';
 import { deriveSigningExpectation } from '@/lib/execution/signing-expectation';
 import { MAX_UNROUTABLE_WEIGHT_BPS } from '@/types/basket-protocol';
+
+// The bridge router and the Stellar SDK are loaded only when the money is on another network.
+const BringMoney = dynamic(() => import('./BringMoney').then((m) => m.BringMoney), { ssr: false });
 
 // -----------------------------------------------------------------------------
 // Phase 12 — Purchase Preview. Replaces InvestModal (components/app/
@@ -193,6 +197,17 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
   const amountRaw = selectedAsset ? parseDecimalToRaw(amount, selectedAsset.decimals) : null;
   const insufficientBalance = usableRaw !== null && amountRaw !== null && BigInt(amountRaw) > usableRaw;
   const noNativeForFees = nativeAsset !== null && nativeBalance.status === 'ready' && nativeBalance.balanceRaw === BigInt(0);
+
+  // Money moving here from another network: the amount must not change under it.
+  const [bringing, setBringing] = useState(false);
+  const bringAsset =
+    selectedAsset && isBagChain(selectedAsset.chain)
+      ? payingNative
+        ? ('eth' as const)
+        : selectedAsset.address.toLowerCase() === BAG_CHAINS[selectedAsset.chain].sweepOutputToken.address.toLowerCase()
+          ? ('stable' as const)
+          : null
+      : null;
 
   // Both balances change with a purchase (or may have, with a failed one).
   const refetchPayment = paymentBalance.refetch;
@@ -516,7 +531,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
   // One place for every reason the Purchase button is off (disabled, opacity
   // and cursor all read it).
   const purchaseBlocked =
-    !preview || !!previewError || calculating || isExecuting || !selectedAssetId || staleComparisonBlocksPurchase || noRouteBlocksPurchase || insufficientBalance;
+    !preview || !!previewError || calculating || isExecuting || !selectedAssetId || staleComparisonBlocksPurchase || noRouteBlocksPurchase || insufficientBalance || bringing;
 
   return (
     <div
@@ -532,7 +547,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
         backdropFilter: 'blur(4px)',
         zIndex: 200,
         display: 'flex',
-        alignItems: 'center',
+        // Centred by the box's own margin: centring here would cut off the top of a window taller than the screen.
+        alignItems: 'flex-start',
         justifyContent: 'center',
         padding: 20,
         overflowY: 'auto',
@@ -548,6 +564,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           border: '1px solid var(--line, rgba(217,185,139,0.16))',
           borderRadius: 16,
           padding: 24,
+          margin: 'auto',
           width: '100%',
           maxWidth: 460,
           color: 'var(--ink, #F6F3EC)',
@@ -624,7 +641,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
             type="text"
             inputMode="decimal"
             value={amount}
-            disabled={isExecuting}
+            disabled={isExecuting || bringing}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
             placeholder="0"
             aria-label="Amount to pay"
@@ -648,7 +665,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           ) : inputAssets && inputAssets.length > 0 ? (
             <select
               value={selectedAssetId ?? ''}
-              disabled={isExecuting}
+              disabled={isExecuting || bringing}
               onChange={(e) => {
                 assetTouched.current = true;
                 setSelectedAssetId(e.target.value);
@@ -702,7 +719,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
                 </span>
                 <button
                   type="button"
-                  disabled={isExecuting || usableRaw === null}
+                  disabled={isExecuting || bringing || usableRaw === null}
                   onClick={() => {
                     if (usableRaw !== null) setAmount(rawToPlainDecimal(usableRaw, selectedAsset.decimals));
                   }}
@@ -723,6 +740,21 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
               </>
             )}
           </div>
+        )}
+
+        {balanceOwner && selectedAsset && isBagChain(selectedAsset.chain) && bringAsset && (insufficientBalance || bringing) && !isExecuting && amountRaw !== null && usableRaw !== null && (
+          <BringMoney
+            key={`${selectedAsset.chain}:${bringAsset}`}
+            chain={selectedAsset.chain}
+            asset={bringAsset}
+            missingRaw={BigInt(amountRaw) > usableRaw ? BigInt(amountRaw) - usableRaw : BigInt(0)}
+            evmAddress={balanceOwner}
+            onBusy={setBringing}
+            onArrived={() => {
+              refetchPayment();
+              refetchNative();
+            }}
+          />
         )}
 
         {balanceOwner && noNativeForFees && selectedAsset && isBagChain(selectedAsset.chain) && (

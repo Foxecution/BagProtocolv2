@@ -13,7 +13,7 @@ function jsonResponse(body: unknown, ok = true): Response {
 function makeCanonicalAsset(overrides: Partial<CanonicalAsset> = {}): CanonicalAsset {
   return {
     id: 'asset_1',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     address: '0x1111111111111111111111111111111111111a',
     symbol: 'BTC',
     decimals: 18,
@@ -34,12 +34,12 @@ describe('fetchCoinCandidatesForChain', () => {
       .fn()
       // /search
       .mockResolvedValueOnce(
-        jsonResponse({ coins: [{ id: 'ethereum', symbol: 'ETH', name: 'Ethereum', market_cap_rank: 2 }] })
+        jsonResponse({ coins: [{ id: 'arbitrum', symbol: 'ETH', name: 'Ethereum', market_cap_rank: 2 }] })
       )
       // /coins/{id}
       .mockResolvedValueOnce(
         jsonResponse({
-          id: 'ethereum',
+          id: 'arbitrum',
           symbol: 'eth',
           name: 'Ethereum',
           detail_platforms: {
@@ -84,7 +84,7 @@ describe('fetchCoinCandidatesForChain', () => {
       );
 
     const result = await fetchCoinCandidatesForChain(
-      'ethereum',
+      'arbitrum',
       { fetchImpl: fetchImpl as unknown as typeof fetch, sleepImpl: noSleep },
       [{ symbol: 'BTC', name: 'Bitcoin' }]
     );
@@ -110,13 +110,13 @@ describe('fetchCoinCandidatesForChain', () => {
           symbol: 'uni',
           name: 'Uniswap',
           detail_platforms: {
-            ethereum: { decimal_place: 18, contract_address: '0x1f9840a85d5af5bf1d1762f925bdaddc4201f984' },
+            'arbitrum-one': { decimal_place: 18, contract_address: '0x1f9840a85d5af5bf1d1762f925bdaddc4201f984' },
           },
         })
       );
 
     const result = await fetchCoinCandidatesForChain(
-      'ethereum',
+      'arbitrum',
       { fetchImpl: fetchImpl as unknown as typeof fetch, sleepImpl: noSleep },
       [{ symbol: 'UNI', name: 'Uniswap' }]
     );
@@ -129,7 +129,7 @@ describe('fetchCoinCandidatesForChain', () => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse({ coins: [] }));
 
     const result = await fetchCoinCandidatesForChain(
-      'ethereum',
+      'arbitrum',
       { fetchImpl: fetchImpl as unknown as typeof fetch, sleepImpl: noSleep },
       [{ symbol: 'ZZZZ', name: 'Nonexistent Coin' }]
     );
@@ -143,19 +143,19 @@ describe('fetchCoinCandidatesForChain', () => {
       .fn()
       .mockResolvedValueOnce(jsonResponse({}, false))
       .mockResolvedValueOnce(
-        jsonResponse({ coins: [{ id: 'ethereum', symbol: 'ETH', name: 'Ethereum', market_cap_rank: 2 }] })
+        jsonResponse({ coins: [{ id: 'arbitrum', symbol: 'ETH', name: 'Ethereum', market_cap_rank: 2 }] })
       )
       .mockResolvedValueOnce(
         jsonResponse({
-          id: 'ethereum',
+          id: 'arbitrum',
           symbol: 'eth',
           name: 'Ethereum',
-          detail_platforms: { ethereum: { decimal_place: 18, contract_address: '0xnative' } },
+          detail_platforms: { 'arbitrum-one': { decimal_place: 18, contract_address: '0xnative' } },
         })
       );
 
     const result = await fetchCoinCandidatesForChain(
-      'ethereum',
+      'arbitrum',
       { fetchImpl: fetchImpl as unknown as typeof fetch, sleepImpl: noSleep },
       [
         { symbol: 'BROKEN', name: 'Broken Coin' },
@@ -171,12 +171,12 @@ describe('fetchCoinCandidatesForChain', () => {
 describe('planCoinImportForChain', () => {
   it('separates candidates already in the registry from ones that need registering', () => {
     const existing = [
-      makeCanonicalAsset({ chain: 'ethereum', address: '0xalready', symbol: 'ETH' }),
+      makeCanonicalAsset({ chain: 'arbitrum', address: '0xalready', symbol: 'ETH' }),
     ];
     const candidateResult = {
       candidates: [
-        { chain: 'ethereum' as const, address: '0xalready', symbol: 'ETH', decimals: 18, name: 'Ethereum', assetType: 'crypto' as const },
-        { chain: 'ethereum' as const, address: '0xnew', symbol: 'ARB', decimals: 18, name: 'Arbitrum', assetType: 'crypto' as const },
+        { chain: 'arbitrum' as const, address: '0xalready', symbol: 'ETH', decimals: 18, name: 'Ethereum', assetType: 'crypto' as const },
+        { chain: 'arbitrum' as const, address: '0xnew', symbol: 'ARB', decimals: 18, name: 'Arbitrum', assetType: 'crypto' as const },
       ],
       skipped: [],
     };
@@ -197,8 +197,8 @@ describe('applyCoinImportPlan', () => {
 
     const plan = {
       toRegister: [
-        { chain: 'ethereum' as const, address: '0xa', symbol: 'A', decimals: 18, name: 'A', assetType: 'crypto' as const },
-        { chain: 'ethereum' as const, address: '0xb', symbol: 'ARB', decimals: 18, name: 'Arbitrum', assetType: 'crypto' as const },
+        { chain: 'arbitrum' as const, address: '0xa', symbol: 'A', decimals: 18, name: 'A', assetType: 'crypto' as const },
+        { chain: 'arbitrum' as const, address: '0xb', symbol: 'ARB', decimals: 18, name: 'Arbitrum', assetType: 'crypto' as const },
       ],
       alreadyRegistered: [],
       skipped: [],
