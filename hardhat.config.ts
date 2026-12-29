@@ -68,5 +68,11 @@ export default defineConfig({
           }
         : undefined,
     },
+    // Base mainnet, local fork only: contracts/test/fork/IdleYieldVaults.fork.test.ts. No accounts, never a broadcast.
+    baseFork: {
+      type: 'edr-simulated',
+      chainType: 'op',
+      forking: process.env.BASE_FORK_RPC_URL ? { url: process.env.BASE_FORK_RPC_URL } : undefined,
+    },
   },
 });
