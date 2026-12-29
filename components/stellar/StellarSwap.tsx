@@ -74,7 +74,7 @@ export function StellarSwap() {
       : list.map((a) => ({ tokenIn: a, tokenOut: money.address, amountIn: (spendable(a) * BigInt(shares[a] ?? 100)) / 100n }));
   const blocker = list.length === 0 ? (mode === 'buy' ? 'Pick tokens to buy' : 'Pick tokens to sell') : mode === 'buy' && units === null ? 'Enter an amount' : requests.some((r) => r.amountIn <= 0n) ? 'Each token needs a share above 0%' : null;
   const key = blocker ? null : requests.map((r) => `${r.tokenIn}>${r.tokenOut}:${r.amountIn}`).join();
-  const { quote, error, loading } = useQuote<QuotedLeg[]>(key, () => Promise.all(requests.map((r) => bagClient.quoteSwap(r, { slippageBps: SLIPPAGE_BPS }))), round);
+  const { quote, error, loading } = useQuote<QuotedLeg[]>(key, () => bagClient.quoteSwaps(requests, { slippageBps: SLIPPAGE_BPS }), round);
 
   const pick = (next: string[]) => {
     setPicked(next);

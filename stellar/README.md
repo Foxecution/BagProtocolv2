@@ -131,8 +131,9 @@ which sends the money to the owner; the owner can do that at any time.
   With `SOURCE=arbitrum` it did the same from Arbitrum Sepolia:
   [burn](https://sepolia.arbiscan.io/tx/0xe1f0ea883cdce82d03ced6c3e64332b4aea7bc67cf9e9c6fd6bf90e5167871da),
   [purchase](https://stellar.expert/explorer/testnet/tx/3b3229f27402d374ca8a0ff2755bc9dc55ce58cf1af415deb34b8d2998fba3c5).
-- `quoteBag` prices each asset on its own. If several of them go through one shallow pool, the
-  purchase can miss a minimum. It then fails without moving money.
+- `quoteBag`, `quoteSwaps` and the strategy quotes price swaps in the order they run, so assets that share a
+  shallow pool get the price the earlier ones leave behind. [This purchase](https://stellar.expert/explorer/testnet/tx/3b708e61c68d22edb6074749704282b309627ef9d858c46f1d1b8334b9ba7913) would have missed two minimums before.
+  The price impact of very small purchases (under 0.1 of a token with 7 decimals) is still reported as zero.
 - The app offers **USDC on Base Sepolia and Arbitrum Sepolia** under *Pay with*. It needs no server: after the burn, the
   user's own Stellar wallet delivers the USDC and executes the order. Payments that are not
   collected yet are listed in the app, kept in the browser, and can be refunded. Tested in a
