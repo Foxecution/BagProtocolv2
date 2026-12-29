@@ -14,12 +14,12 @@ import { bpsToPercent, equalWeightsBps, setWeightKeepingTotal } from '@/lib/weig
 import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 
 // -----------------------------------------------------------------------------
-// The Swap page, laid out like Create: tokens on the left, the swap in the
-// middle ("You pay" → "You receive"), the summary and the button on the right.
-//   Multi-buy:  one payment (ETH — no approval, one signature — or the chain's
+// Swap on one EVM network, in one card: "You pay" → "You receive", the token list where the tokens go, then what it
+// costs and the button.
+//   Buy:   one payment (ETH — no approval, one signature — or the chain's
 //               stablecoin) → several tokens, split by sliders that keep 100%
 //               (POST /api/wallet/buy-quote).
-//   Multi-sell: several wallet tokens, each 25/50/75% or all of it → the chain's
+//   Sell: several wallet tokens, each 25/50/75% or all of it → the chain's
 //               stablecoin or ETH (POST /api/wallet/sweep-quote).
 // Either way ONE composer transaction on one chain, compiled by the
 // server and signed only by the user's wallet; with a MetaMask smart account,
@@ -118,6 +118,8 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
   // Share of each picked holding to sell, in percent (25, 50, 75 or 100).
   const [sellPct, setSellPct] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
+  // The token list is open until the user is done with it.
+  const [picking, setPicking] = useState(true);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const recheckCancel = useRef<(() => void) | null>(null);
   useEffect(() => () => recheckCancel.current?.(), []);
@@ -319,6 +321,62 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
       : sellable.filter((t) => !q || t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q));
 
   // ------------------------------------------------------------------ pieces
+  const chooser =
+    picking || list.length === 0 ? (
+      <section className="swap-choose" aria-label={mode === 'buy' ? 'Tokens to buy' : 'Your tokens'}>
+        <div className="create3-card-head">
+          <h2>{mode === 'buy' ? 'Tokens' : 'Your wallet'}</h2>
+          <span className="create3-count">
+            {list.length} / {MAX_SWAP_TOKENS}
+          </span>
+          {list.length > 0 && (
+            <button type="button" className="link-button" onClick={() => setPicking(false)}>
+              Done
+            </button>
+          )}
+        </div>
+        <div className="swap-search">
+          <Search size={14} aria-hidden="true" />
+          <input placeholder="Search name or symbol" aria-label="Search tokens" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        {mode === 'buy' && assets === null ? (
+          <p className="swap-empty">Loading tokens…</p>
+        ) : mode === 'sell' && holdings === null ? (
+          <p className="swap-empty">Reading your wallet…</p>
+        ) : pickerItems.length === 0 ? (
+          <p className="swap-empty">{mode === 'buy' ? `No tokens are listed on ${cfg.name} yet.` : `No sellable tokens in your wallet on ${cfg.name}.`}</p>
+        ) : (
+          <ul className="swap-picker-list swap3-list">
+            {pickerItems.map((t) => {
+              const on = list.includes(t.address);
+              const held = mode === 'sell' ? (t as WalletTokenBalance) : null;
+              return (
+                <li key={t.address}>
+                  <button
+                    className={on ? 'swap-pick active' : 'swap-pick'}
+                    aria-pressed={on}
+                    aria-label={`${on ? 'Unpick' : 'Pick'} ${t.symbol}`}
+                    disabled={busy || (!on && list.length >= MAX_SWAP_TOKENS)}
+                    onClick={() => toggle(t.address)}
+                  >
+                    <TokenIcon symbol={t.symbol} logoUrl={t.logoUrl} />
+                    <span className="swap-row-main">
+                      <span className="swap-row-sym">{t.symbol}</span>
+                      <span className="swap-row-sub">{t.name}</span>
+                    </span>
+                    {held && <span className="mono swap-row-out">{held.usdValue === null ? formatDecimalString(held.balance, { maxFractionDigits: 4 }) : formatDecimalStringUsd(held.usdValue)}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    ) : (
+      <button type="button" className="swap-add" disabled={busy} onClick={() => setPicking(true)}>
+        + Add or change tokens
+      </button>
+    );
   const moneyPill = (
     <div className="swap-money" role="radiogroup" aria-label={mode === 'buy' ? 'Pay with' : 'Receive'}>
       {(['NATIVE', 'STABLE'] as const).map((m) => (
@@ -330,9 +388,7 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
   );
 
   const tokenRows =
-    list.length === 0 ? (
-      <p className="swap-empty">{mode === 'buy' ? 'Pick up to 12 tokens on the left.' : 'Pick the tokens to sell on the left — up to 12.'}</p>
-    ) : (
+    list.length === 0 ? null : (
       <ul className="swap-rows">
         {list.map((address, i) => {
           const a = mode === 'buy' ? assetBy.get(address) : heldBy.get(address);
@@ -422,7 +478,7 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
         <div className="swap-modes" role="tablist" aria-label="Mode">
           {(['buy', 'sell'] as const).map((m) => (
             <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'swap-mode-tab active' : 'swap-mode-tab'} disabled={busy} onClick={() => switchMode(m)}>
-              {m === 'buy' ? 'Multi-buy' : 'Multi-sell'}
+              {m === 'buy' ? 'Buy' : 'Sell'}
             </button>
           ))}
         </div>
@@ -440,59 +496,9 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
         )}
       </div>
 
-      <div className="create3-grid swap3-grid">
-        {/* Tokens */}
-        <section className="create3-card" aria-label={mode === 'buy' ? 'Tokens to buy' : 'Your tokens'}>
-          <div className="create3-card-head">
-            <h2>{mode === 'buy' ? 'Tokens' : 'Your wallet'}</h2>
-            <span className="create3-count">
-              {list.length} / {MAX_SWAP_TOKENS}
-            </span>
-          </div>
-          <div className="swap-search">
-            <Search size={14} aria-hidden="true" />
-            <input placeholder="Search name or symbol" aria-label="Search tokens" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </div>
-          {mode === 'buy' && assets === null ? (
-            <p className="swap-empty">Loading tokens…</p>
-          ) : mode === 'sell' && holdings === null ? (
-            <p className="swap-empty">Reading your wallet…</p>
-          ) : pickerItems.length === 0 ? (
-            <p className="swap-empty">{mode === 'buy' ? `No tokens are listed on ${cfg.name} yet.` : `No sellable tokens in your wallet on ${cfg.name}.`}</p>
-          ) : (
-            <ul className="swap-picker-list swap3-list">
-              {pickerItems.map((t) => {
-                const on = list.includes(t.address);
-                const held = mode === 'sell' ? (t as WalletTokenBalance) : null;
-                return (
-                  <li key={t.address}>
-                    <button
-                      className={on ? 'swap-pick active' : 'swap-pick'}
-                      aria-pressed={on}
-                      aria-label={`${on ? 'Unpick' : 'Pick'} ${t.symbol}`}
-                      disabled={busy || (!on && list.length >= MAX_SWAP_TOKENS)}
-                      onClick={() => toggle(t.address)}
-                    >
-                      <TokenIcon symbol={t.symbol} logoUrl={t.logoUrl} />
-                      <span className="swap-row-main">
-                        <span className="swap-row-sym">{t.symbol}</span>
-                        <span className="swap-row-sub">{t.name}</span>
-                      </span>
-                      {held && <span className="mono swap-row-out">{held.usdValue === null ? formatDecimalString(held.balance, { maxFractionDigits: 4 }) : formatDecimalStringUsd(held.usdValue)}</span>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
+      <div className="create3-card swap-one">
         {/* The swap */}
-        <section className="create3-card create3-card-hot" aria-label="Your swap">
-          <div className="create3-card-head">
-            <h2>Your swap</h2>
-            <span className={ready ? 'create3-ready ok' : 'create3-ready'}>{ready ? 'READY' : 'DRAFT'}</span>
-          </div>
+        <section aria-label="Your swap">
           <div className="swap-box">
             <div className="swap-box-label">
               <span>You pay</span>
@@ -529,6 +535,7 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
             ) : (
               <>
                 {tokenRows}
+                {chooser}
                 {sellList.length > 0 && <div className="swap-box-foot mono">≈ {formatDecimalStringUsd(sellUsd.toFixed(2))}</div>}
               </>
             )}
@@ -548,7 +555,10 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
               )}
             </div>
             {mode === 'buy' ? (
-              tokenRows
+              <>
+                {tokenRows}
+                {chooser}
+              </>
             ) : (
               <div className="swap-amount-row">
                 <span className="swap-amount mono" aria-live="polite">
@@ -561,12 +571,8 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
         </section>
 
         {/* Summary */}
-        <section className="create3-card swap3-summary" aria-label="Summary">
-          <div className="create3-card-head">
-            <h2>Summary</h2>
-            <span className="create3-ready">ONE TRANSACTION</span>
-          </div>
-          <dl className="swap3-kv">
+        <section className="swap3-summary" aria-label="Summary">
+          <dl className="swap3-kv" hidden={!ready}>
             {summary.map((row) => (
               <div key={row.k}>
                 <dt>{row.k}</dt>
@@ -656,10 +662,13 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
               </button>
             </p>
           )}
-          <div className="swap-metamask">
+          <details className="route-why">
+            <summary>How this works</summary>
+            <p>
             <b>Works best with MetaMask.</b> Buying with ETH is one signature. Paying or selling with tokens needs exact-amount approvals: with a MetaMask smart
             account they are confirmed together with the swap, in one step. Other wallets (e.g. Rabby) confirm each step separately.
-          </div>
+            </p>
+          </details>
         </section>
       </div>
     </div>
