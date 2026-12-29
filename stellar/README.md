@@ -126,14 +126,16 @@ which sends the money to the owner; the owner can do that at any time.
 - The owner's account must exist and hold trustlines for the assets that need them.
 - `npm run arrival:testnet` deploys the contract next to an existing deployment and tests a
   purchase and a refund with a plain Stellar payment.
-- `scripts/cross-chain.mjs` runs the whole path from Base Sepolia. Its Stellar half has been
-  run with Circle's test USDC; the CCTP transfer from Base has not been tried yet.
+- `scripts/cross-chain.mjs` runs the whole path from Base Sepolia. On 2026-12-29 a real CCTP transfer
+  bought a bag: [burn on Base](https://sepolia.basescan.org/tx/0xf527722c0c28120ad9fbe9fcb1bb19412f3a42187569c7f0dc7678e35b87af02),
+  [purchase on Stellar](https://stellar.expert/explorer/testnet/tx/a2b52bbd280ee05bafd7aea08c9c4902c8e40e5bb22faf88d961709b08c69b11). Circle's fee was 0.013%.
 - `quoteBag` prices each asset on its own. If several of them go through one shallow pool, the
   purchase can miss a minimum. It then fails without moving money.
 - The app offers **USDC on Base Sepolia and Arbitrum Sepolia** under *Pay with*. It needs no server: after the burn, the
   user's own Stellar wallet delivers the USDC and executes the order. Payments that are not
-  collected yet are listed in the app, kept in the browser, and can be refunded. This was tested in a browser with stand-in
-  wallets and a plain USDC transfer in place of Circle's delivery, up to a real purchase on testnet.
+  collected yet are listed in the app, kept in the browser, and can be refunded. Tested in a
+  browser with real transfers from Base Sepolia, signed by test keys instead of wallet extensions.
+  Arbitrum Sepolia uses the same code and has only been tried with a stand-in for the transfer.
 
 A separate trial, `npm run quantum:testnet`, creates an account with an ML-DSA-65 key and buys a bag with it from the
 existing deployment. Last run: `docs/quantum-trial.json`. The fee payer still signs with Ed25519.
