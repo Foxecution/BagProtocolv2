@@ -1,47 +1,66 @@
-// The three EVM test networks of lib/config/chains.ts, and Stellar's. A Bag is deployed on one chain;
-// the strategy model, format and tooling are the same on all of them.
+import { FEATURES, LANDING_NETWORKS, STATE_LABEL, type FeatureState } from '@/lib/landing/feature-status';
 
-const CHAINS = [
-  { name: 'Robinhood Chain Testnet', id: '46630', color: '#3CD458' },
-  { name: 'Base Sepolia', id: '84532', color: '#3B7BFF' },
-  { name: 'Arbitrum Sepolia', id: '421614', color: '#28A0F0' },
-  { name: 'Stellar Testnet', id: 'testnet', color: '#F2C94C' },
+// Feature by network, straight from lib/landing/feature-status.ts.
+
+const LEGEND: { state: FeatureState; text: string }[] = [
+  { state: 'tested', text: 'a real test-network transaction went through' },
+  { state: 'ready', text: 'built and deployed' },
+  { state: 'building', text: 'being built now' },
 ];
 
 export default function Networks() {
+  const notes = FEATURES.filter((f) => f.note);
   return (
     <section className="wrap" id="networks">
       <div className="section-head" data-reveal>
-        <span className="kicker">Multi-chain</span>
-        <h2>One strategy layer. Four chains.</h2>
+        <h2>Four networks, and exactly what works on each.</h2>
         <p>
-          The same strategy model runs on every supported chain. Each Bag is deployed on the
-          network its creator chooses. BAG runs on test networks only: the tokens there are free and
-          worth nothing.
+          BAG runs on test networks only. The tokens there are free and worth nothing, so you can try
+          everything without risking money.
         </p>
       </div>
-      <ul className="chain-grid" data-reveal>
-        {CHAINS.map((c) => (
-          <li className="chain-card" key={c.name}>
-            <span className="chain-dot" style={{ background: c.color }} aria-hidden="true" />
-            <h3>{c.name}</h3>
-            <dl>
-              <div>
-                <dt className="mono">chain id</dt>
-                <dd className="mono">{c.id}</dd>
-              </div>
-              <div>
-                <dt className="mono">assets</dt>
-                <dd>Test tokens</dd>
-              </div>
-              <div>
-                <dt className="mono">execution</dt>
-                <dd>BAG Composer</dd>
-              </div>
-            </dl>
-          </li>
+      <div className="lp-matrix-scroll" data-reveal tabIndex={0} role="region" aria-label="Features by network">
+        <table className="lp-matrix">
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              {LANDING_NETWORKS.map((n) => (
+                <th scope="col" key={n.id}>
+                  <i style={{ background: n.color }} aria-hidden="true" />
+                  {n.name}
+                  <span>{n.testnet}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {FEATURES.map((f) => (
+              <tr key={f.id}>
+                <th scope="row">{f.name}</th>
+                {LANDING_NETWORKS.map((n) => (
+                  <td key={n.id} data-network={n.name}>
+                    <span className={`lp-state ${f.states[n.id]}`}>{STATE_LABEL[f.states[n.id]]}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="lp-matrix-notes">
+        <p>
+          {LEGEND.map((l) => (
+            <span key={l.state}>
+              <b>{STATE_LABEL[l.state]}:</b> {l.text}.{' '}
+            </span>
+          ))}
+        </p>
+        {notes.map((f) => (
+          <p key={f.id}>
+            <b>{f.name}:</b> {f.note}
+          </p>
         ))}
-      </ul>
+      </div>
     </section>
   );
 }

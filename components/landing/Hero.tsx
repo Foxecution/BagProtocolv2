@@ -1,186 +1,113 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import ArrowIcon from '@/components/ui/ArrowIcon';
-import { usePublicBags } from '@/hooks/usePublicBags';
-import { BagPosition } from '@/types';
 
 // -----------------------------------------------------------------------------
-// Hero: category (eyebrow) → value prop (h1 + lead) → differentiator (the line
-// under the lead), one primary and one secondary CTA.
-//
-// The visual is a working mini-demo of the product: an amount field, the
-// strategy's allocation recomputed for that amount, the route, and the
-// resulting portfolio. The amount cycles through a few values until the
-// visitor types their own (no fixed "$1,000"). It uses a REAL published Bag
-// when one exists (usePublicBags → GET /api/bags) and a clearly labelled
-// EXAMPLE otherwise. Dollar splits are display arithmetic only; real
-// purchases are priced and quoted server-side.
+// Hero: one amount reaching several places at once. The card is an example and
+// says so; the split is display arithmetic. It shows money spread over BAG, not
+// one cross-network order: each network has its own signature, which the note
+// under the card states.
 // -----------------------------------------------------------------------------
 
-const EXAMPLE_BAG = {
-  name: 'AI Growth',
-  creator: '@example',
-  composition: [
-    { symbol: 'NVDA', weight: 40 },
-    { symbol: 'MSFT', weight: 30 },
-    { symbol: 'TSLA', weight: 30 },
-  ] as BagPosition[],
-};
+const ARMS = [
+  { share: 40, what: 'Tech stocks basket', where: 'Robinhood Chain', color: '#3CD458' },
+  { share: 25, what: 'Lending on Aave', where: 'Base', color: '#3B7BFF' },
+  { share: 20, what: 'Tech and gold basket', where: 'Stellar', color: '#F2C94C' },
+  { share: 15, what: 'Waits for the next automatic buy', where: 'Arbitrum', color: '#28A0F0' },
+];
 
-const DEMO_AMOUNTS = [250, 1000, 10000];
-const STAGES = ['Strategy', 'Amount', 'Allocation', 'Route', 'Portfolio'];
+const ROW = 68;
 
 const usd = (n: number) =>
   n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: n >= 100 ? 0 : 2 });
 
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 export default function Hero() {
-  const { bags } = usePublicBags();
-  const realBag = bags.length > 0 ? bags[0] : null;
-  const isExample = !realBag;
-  const bag = realBag
-    ? { name: realBag.name, creator: realBag.creator?.name ?? null, composition: realBag.composition }
-    : EXAMPLE_BAG;
-  const rows = useMemo(() => [...bag.composition].sort((a, b) => b.weight - a.weight).slice(0, 4), [bag.composition]);
-  const buyHref = realBag ? `/dashboard/bag/${realBag.id}` : '/dashboard/explore';
-
-  const [input, setInput] = useState(String(DEMO_AMOUNTS[1]));
-  const [touched, setTouched] = useState(false);
-  const [stage, setStage] = useState(STAGES.length - 1);
-  const demoIndex = useRef(1);
-
-  // Cycle demo amounts until the visitor edits the field.
-  useEffect(() => {
-    if (touched || prefersReducedMotion()) return;
-    const t = setInterval(() => {
-      demoIndex.current = (demoIndex.current + 1) % DEMO_AMOUNTS.length;
-      setInput(String(DEMO_AMOUNTS[demoIndex.current]));
-    }, 4200);
-    return () => clearInterval(t);
-  }, [touched]);
-
-  // Walk the pipeline each time the amount changes.
-  useEffect(() => {
-    if (prefersReducedMotion()) {
-      setStage(STAGES.length - 1);
-      return;
-    }
-    setStage(1);
-    let s = 1;
-    const t = setInterval(() => {
-      s += 1;
-      setStage(s);
-      if (s >= STAGES.length - 1) clearInterval(t);
-    }, 380);
-    return () => clearInterval(t);
-  }, [input]);
-
+  const [input, setInput] = useState('1000');
   const amount = Number(input.replace(/,/g, ''));
   const valid = Number.isFinite(amount) && amount > 0;
+  const height = ROW * ARMS.length;
 
   return (
     <section className="hero wrap" aria-labelledby="hero-title">
-      <div className="hero-grid">
+      <div className="hero-grid lp-hero-grid">
         <div>
           <span className="eyebrow">
-            <span className="dot"></span>Programmable portfolios for onchain assets
+            <span className="dot"></span>Running on four test networks
           </span>
           <h1 id="hero-title">
-            One strategy.
+            Put your money to work.
             <br />
-            <span className="accent">A complete portfolio.</span>
+            <span className="accent">Everywhere, from one app.</span>
           </h1>
           <p className="lead">
-            Choose a strategy, enter an amount, and Bag turns it into a complete
-            portfolio — allocated, routed and executed from your own wallet.
-          </p>
-          <p className="hero-diff">
-            Every strategy is a <b>Bag</b>: published by a creator, invested in with one action,
-            forked with its lineage intact, and paying royalties to the creator who started it.
+            Swap, buy whole baskets, pay from another network, buy automatically and earn interest.
+            BAG finds the route, and you sign from your own wallet.
           </p>
           <div className="hero-ctas">
-            <Link className="btn btn-primary btn-lg" href="/dashboard/explore">
-              Explore Bags
+            <Link className="btn btn-primary btn-lg" href="/dashboard">
+              Launch App
               <ArrowIcon />
             </Link>
-            <Link className="btn btn-ghost btn-lg" href="/dashboard/create">
-              Create a Bag
-            </Link>
+            <a className="btn btn-ghost btn-lg" href="#networks">
+              See what works where
+            </a>
           </div>
-          <span className="hero-sub">Test networks: Robinhood Chain · Base · Arbitrum · Stellar</span>
+          <span className="hero-sub">Robinhood Chain · Base · Arbitrum · Stellar. Test money only.</span>
         </div>
 
         <div className="hero-card-stage" data-reveal>
-          <div className="hero-demo">
-            <ol className="demo-stages" aria-label="What happens to your amount">
-              {STAGES.map((s, i) => (
-                <li key={s} className={i <= stage ? 'on' : ''}>
-                  {s}
-                </li>
-              ))}
-            </ol>
-
-            <div className="hero-product-card">
-              <div className="hpc-head">
-                <span className="hpc-name">{bag.name}</span>
-                {isExample && <span className="hpc-example-badge">EXAMPLE</span>}
-              </div>
-              {bag.creator && <div className="hpc-creator mono">by {bag.creator}</div>}
-
-              <label className="demo-amount">
-                <span className="hpc-invest-label">AMOUNT (USD)</span>
-                <span className="demo-amount-field">
-                  <span aria-hidden="true">$</span>
-                  <input
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={input}
-                    placeholder="Enter amount"
-                    onChange={(e) => {
-                      setTouched(true);
-                      setInput(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 12));
-                    }}
-                    onFocus={() => setTouched(true)}
-                  />
-                </span>
-              </label>
-
-              <div className={`hpc-rows${stage >= 2 ? ' live' : ''}`}>
-                {rows.map((row) => (
-                  <div className="hpc-row" key={row.symbol}>
-                    <div className="hpc-row-label">
-                      <span>{row.symbol}</span>
-                      <span className="hpc-row-values">
-                        <span className="mono">{valid ? usd((amount * row.weight) / 100) : '—'}</span>
-                        <b>{row.weight}%</b>
-                      </span>
-                    </div>
-                    <div className="hpc-bar-track">
-                      <div className="hpc-bar-fill" style={{ width: `${stage >= 2 ? Math.min(100, row.weight) : 0}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className={`demo-route${stage >= 3 ? ' on' : ''}`}>
-                <span className="mono">route</span>
-                <span>BAG Composer</span>
-                <span className="mono">→ your wallet</span>
-              </div>
-
-              <Link href={buyHref} className="hpc-cta">
-                Buy this Bag
-                <ArrowIcon size={14} />
-              </Link>
+          <div className="lp-plan">
+            <div className="hpc-head">
+              <h2 className="lp-plan-title">Where your money could go</h2>
+              <span className="hpc-example-badge">EXAMPLE</span>
             </div>
-            <p className="demo-note">
-              Illustrative split. Real purchases are priced and quoted before you sign.
-            </p>
+            <label className="demo-amount">
+              <span className="hpc-invest-label">Amount (USD)</span>
+              <span className="demo-amount-field">
+                <span aria-hidden="true">$</span>
+                <input
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={input}
+                  placeholder="Enter amount"
+                  onChange={(e) => setInput(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 12))}
+                />
+              </span>
+            </label>
+            <div className="lp-arms">
+              <svg width="44" height={height} viewBox={`0 0 44 ${height}`} aria-hidden="true">
+                {ARMS.map((a, i) => {
+                  const y = ROW * i + ROW / 2;
+                  const d = `M10 0 C10 ${y * 0.7}, 8 ${y}, 42 ${y}`;
+                  return (
+                    <g key={a.where} fill="none" strokeLinecap="round">
+                      <path d={d} className="lp-arm" strokeWidth={1.5 + a.share / 10} />
+                      <path d={d} className="lp-arm-flow" strokeWidth={1.5} />
+                    </g>
+                  );
+                })}
+              </svg>
+              <ul>
+                {ARMS.map((a) => (
+                  <li key={a.where} style={{ height: ROW }}>
+                    <span className="lp-arm-what">
+                      <b>{a.what}</b>
+                      <span>
+                        <i style={{ background: a.color }} aria-hidden="true" />
+                        {a.where}
+                      </span>
+                    </span>
+                    <span className="lp-arm-sum">
+                      <b>{valid ? usd((amount * a.share) / 100) : '—'}</b>
+                      <span>{a.share}%</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <p className="demo-note">An example split. You choose the places, and sign on each network.</p>
           </div>
         </div>
       </div>

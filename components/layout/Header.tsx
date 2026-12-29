@@ -83,7 +83,7 @@ export default function Header() {
           <Image src="/logo.png" alt="" width={32} height={32} />
           <div className="brand-text">
             <span className="b1">BAG PROTOCOL</span>
-            <span className="b2 mono">Programmable Portfolios</span>
+            <span className="b2 mono">One app for onchain money</span>
           </div>
         </Link>
         <nav className="navlinks" aria-label="Primary">

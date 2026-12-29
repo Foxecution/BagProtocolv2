@@ -27,6 +27,53 @@ interface Day {
 
 const SHIPPED: Day[] = [
   {
+    date: '2026-12-29',
+    title: 'From baskets to one app on four test networks',
+    summary: 'Own route engine, payments between networks, automatic buying, lending, Octopus and one portfolio screen. BAG moves to test networks only.',
+    items: [
+      {
+        t: 'BAG’s own engine',
+        b: 'BAG Composer searches the pools for the better route and runs a whole basket as one transaction. It replaces the outside service BAG used before.',
+        prs: [165, 169, 173],
+      },
+      {
+        t: 'BAG on Stellar',
+        b: 'Baskets on Stellar testnet, and Octopus: one signature over several baskets and lending in Blend.',
+        prs: [159, 174],
+      },
+      {
+        t: 'Pay from another network',
+        b: 'USDC on Base and Arbitrum bought baskets on another network in real test-network transfers. The order travels with the payment and can be refunded.',
+        prs: [158, 161, 167, 171, 172, 178, 180],
+      },
+      {
+        t: 'Automatic buying and rebalancing',
+        b: 'Runs only inside the amount, dates and cost the owner signs. Money stays in the owner’s wallet between runs.',
+        prs: [175],
+      },
+      {
+        t: 'Lending',
+        b: 'Put what a basket holds into Aave and take it back, and let money that waits for the next purchase earn interest.',
+        prs: [164, 168],
+      },
+      {
+        t: 'One portfolio screen',
+        b: 'Baskets, interest and profit or loss from every network in one place.',
+        prs: [166, 176],
+      },
+      {
+        t: 'Creator earnings and an API for wallets',
+        b: 'Creators see the fees and royalties paid to them on the network. The API for other wallets is built and switched off.',
+        prs: [160, 162, 177],
+      },
+      {
+        t: 'Test networks only',
+        b: 'Every main-network address and setting was removed from the app. The tokens BAG uses now are free and worth nothing.',
+        prs: [179],
+      },
+    ],
+  },
+  {
     date: '2026-10-21',
     title: 'Stronger SDK execution checks and developer integration',
     summary: 'Purchase bounds, registry verification and transport safety are enforced before an unsigned transaction reaches a consumer.',
@@ -391,59 +438,34 @@ const SHIPPED: Day[] = [
 
 const NEXT = [
   {
-    tag: 'COMING NEXT',
-    t: 'SDK receipt and delivered-output verification',
-    b: 'Add a read-only SDK helper to check a submitted purchase’s receipt and observed token delivery, with explicit incomplete-evidence results. The BAG app already verifies receipts; this is the standalone SDK layer.',
+    tag: 'IN PROGRESS',
+    t: 'Octopus on every network',
+    b: 'One signature over baskets and lending on Robinhood Chain, Base and Arbitrum, as on Stellar.',
   },
   {
     tag: 'IN PROGRESS',
-    t: 'Strategy weights on-chain',
-    b: 'Each registered version can publish its assets and weights on-chain, readable by any app or contract. Built and tested; not deployed yet.',
+    t: 'Stellar inside the main app',
+    b: 'Stellar baskets next to the others, with one menu and one portfolio.',
   },
   {
     tag: 'IN PROGRESS',
-    t: 'Every network on testnet',
-    b: 'BAG now runs only on the test networks of Robinhood Chain, Base, Arbitrum and Stellar, with its own composer. Tokens there are free and worth nothing.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Fork royalty, proven live',
-    b: 'Run a gain-bearing sale of a fork with a fee and verify that 20% reaches the root creator and the rest the fork creator, in one transaction.',
+    t: 'Automatic buying on Stellar',
+    b: 'The same signed limits as on the other networks.',
   },
   {
     tag: 'IN PROGRESS',
-    t: 'BAG Router production enablement',
-    b: 'Resolve the plan-signer trust boundary, deploy the router, configure allowlists and enable the native execution path.',
+    t: 'A way in and out of Robinhood Chain',
+    b: 'Circle does not move USDC there, so it needs another route.',
   },
   {
     tag: 'COMING NEXT',
-    t: 'Fee-paying sale validation',
-    b: 'Run a live gain-bearing sale and verify that the non-zero performance fee reaches the creator exactly once.',
+    t: 'Independent audit',
+    b: 'No contract has had one. Real money waits for it.',
   },
   {
     tag: 'COMING NEXT',
-    t: 'Live compiler and best execution',
-    b: 'Enable parallel provider candidates, add independent providers, normalize gas and fee data, and optimize the basket as a whole.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Execution intelligence',
-    b: 'Measure quote vs. actual output, price impact, latency, failures and provider reliability to improve future routing.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Strategy intelligence',
-    b: 'Liquidity and route analysis, concentration and risk checks, execution-cost warnings and Strategy Doctor recommendations.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Automation and recurring strategies',
-    b: 'Scheduled purchases, drift-aware DCA, threshold rebalances and conditional execution when required routes become available.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Open strategy network, AI and agents',
-    b: 'Broader strategy discovery, a strategy marketplace, AI-to-bag.json workflows and authenticated agents.',
+    t: 'API for other wallets',
+    b: 'Switch on the API that lets a wallet offer BAG baskets to its own users.',
   },
 ];
 
@@ -453,8 +475,7 @@ export default function Roadmap() {
   return (
     <section id="roadmap" className="wrap">
       <div className="section-head" data-reveal>
-        <span className="kicker">Status</span>
-        <h2>Shipped, day by day. What comes next.</h2>
+        <h2>What is done, and what comes next.</h2>
         <p>
           Every update links to a merged pull request or a commit on main, dated in UTC. Published SDK releases and
           live-chain checks are identified separately. Entries before 29 December 2026 may describe main networks; BAG now
