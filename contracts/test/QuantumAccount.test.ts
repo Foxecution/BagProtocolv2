@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import { bytesToHex, concat, encodeFunctionData, hexToBytes, stringToHex, type Hex } from 'viem';
-import { leanSphincsKey } from '../../scripts/quantum/lean-sphincs';
+import { QUANTUM_ACCOUNT_BYTECODE } from '../../stellar/app/src/quantum-account-bytecode';
+import { leanSphincsKey } from '../../stellar/app/src/lean-sphincs';
 
-// Made by the upstream reference signer (evm/sphincs.py), see scripts/quantum/lean-sphincs.ts.
+// Made by the upstream reference signer (evm/sphincs.py), see stellar/app/src/lean-sphincs.ts.
 const reference = JSON.parse(readFileSync('contracts/test/vectors/lean-sphincs.json', 'utf8')) as Record<'seed' | 'hash' | 'publicKey' | 'signature', Hex>;
 const INITCODE = `0x${readFileSync('contracts/quantum/lean-sphincs/leansphincs_initcode.hex', 'utf8').trim()}` as Hex;
 const key = leanSphincsKey(hexToBytes(reference.seed));
@@ -23,6 +24,11 @@ describe('QuantumAccount', async () => {
     preVerificationGas: BigInt(0), gasFees: `0x${'0'.repeat(64)}`, paymasterAndData: '0x', signature,
   }) as const;
   const validate = async (signature: Hex, hash = reference.hash) => (await account.simulate.validateUserOp([op(signature), hash, BigInt(0)])).result;
+
+  it('is the contract the wallet page deploys', () => {
+    const { bytecode } = JSON.parse(readFileSync('artifacts/contracts/quantum/QuantumAccount.sol/QuantumAccount.json', 'utf8')) as { bytecode: string };
+    assert.ok(QUANTUM_ACCOUNT_BYTECODE === bytecode, 'run npx tsx scripts/quantum/build-account-bytecode.ts');
+  });
 
   it('signs exactly like the reference signer', () => {
     assert.equal(bytesToHex(key.publicKey), reference.publicKey);

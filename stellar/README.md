@@ -138,6 +138,7 @@ which sends the money to the owner; the owner can do that at any time.
 A separate trial, `npm run quantum:testnet`, creates an account with an ML-DSA-65 key and buys a bag with it from the
 existing deployment. Last run: `docs/quantum-trial.json`. The fee payer still signs with Ed25519.
 `app/quantum.html` is the same app with a wallet of that kind built into the page, for testnet only.
+It also opens an account on Base Sepolia from the same recovery code (`../contracts/quantum`), which needs test ETH.
 
 ## SDK
 

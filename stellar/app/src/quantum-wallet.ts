@@ -7,6 +7,7 @@ import {
 /**
  * Testnet trial: a wallet inside the page. One 32-byte seed gives everything: the ML-DSA-65 key that owns the
  * account, the ordinary account that pays the fees, and the address, so the seed is also the recovery code.
+ * quantum-base.ts derives its own keys for Base from the same seed.
  */
 const STORAGE = "bag-quantum-testnet-seed";
 /** contracts/quantum-account, uploaded to testnet by scripts/quantum.mjs. */
@@ -19,12 +20,14 @@ const fromHex = (s: string) => Uint8Array.from(s.match(/../g)!, (x) => parseInt(
 const bytes = (v: Uint8Array) => nativeToScVal(v, { type: "bytes" });
 const byId = (id: string) => document.getElementById(id)!;
 
-function storedSeed(): Uint8Array {
+export function storedSeed(): Uint8Array {
   let code = localStorage.getItem(STORAGE);
   if (!code || !/^[0-9a-f]{64}$/.test(code)) {
     code = toHex(crypto.getRandomValues(new Uint8Array(32)));
     localStorage.setItem(STORAGE, code);
   }
+  byId("recovery").textContent = code;
+  byId("recovery-box").hidden = false;
   return fromHex(code);
 }
 
@@ -51,7 +54,6 @@ export async function connectWallet(networkPassphrase: string, rpcUrl: string): 
   }
   if (!owner || toHex(owner) !== toHex(keys.publicKey)) throw new Error("The account on the network does not belong to this key.");
 
-  byId("recovery").textContent = toHex(seed);
   Object.assign(byId("account"), { textContent: address, href: EXPLORER + address });
   return {
     address,

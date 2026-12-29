@@ -43,9 +43,9 @@ const secrets = (P: Bytes, S: Bytes, count: number, address: Bytes) => chunks(sh
 
 function merkle(leaves: Bytes[], node: Node): Bytes[][] {
   const levels = [leaves];
-  while (levels[levels.length - 1].length > 1) {
-    const [low, z] = [levels[levels.length - 1], levels.length];
-    levels.push(Array.from({ length: low.length / 2 }, (_, i) => node(z, i, cat(low[2 * i], low[2 * i + 1]))));
+  for (let low = leaves; low.length > 1; low = levels.at(-1)!) {
+    const z = levels.length;
+    levels.push(Array.from({ length: low.length / 2 }, (_, i) => node(z, i, cat(low[2 * i]!, low[2 * i + 1]!))));
   }
   return levels;
 }
@@ -65,7 +65,7 @@ function wotsSign(P: Bytes, S: Bytes, layer: number, tree: number, leaf: number,
     const digits = Array.from(keccak_256(cat(P, address, M, be32(c))).subarray(0, V / 2)).flatMap((b) => [b >> 4, b & 15]);
     if (digits.reduce((a, b) => a + b, 0) !== T) continue;
     const starts = secrets(P, S, V, adrs(layer, tree, WOTS_PRF, leaf));
-    return cat(be32(c), ...digits.map((d, i) => chain(P, layer, tree, leaf, i, starts[i], d)));
+    return cat(be32(c), ...digits.map((d, i) => chain(P, layer, tree, leaf, i, starts[i]!, d)));
   }
   throw new Error('No WOTS+C counter found.');
 }
@@ -76,8 +76,8 @@ function forsSign(P: Bytes, S: Bytes, tree: number, leaf: number, indices: numbe
     const node: Node = (z, i, x) => th(P, adrs(0, tree, FORS_TREE, leaf, z, c * 2 ** (A - z) + i), x);
     const sk = secrets(P, S, 2 ** A, adrs(0, tree, FORS_PRF, leaf, 0, c * 2 ** A));
     const levels = merkle(sk.map((x, j) => node(0, j, x)), node);
-    roots.push(levels[A][0]);
-    sig.push(sk[s], ...Array.from({ length: A }, (_, z) => levels[z][(s >> z) ^ 1]));
+    roots.push(levels[A]![0]!);
+    sig.push(sk[s]!, ...Array.from({ length: A }, (_, z) => levels[z]![(s >> z) ^ 1]!));
   });
   return { root: th(P, adrs(0, tree, FORS_ROOTS, leaf), cat(...roots)), sig: cat(...sig) };
 }
@@ -87,12 +87,12 @@ function digest(R: Bytes, P: Bytes, root: Bytes, m: Bytes): { index: number; ind
   const d = keccak_256(cat(R, P, root, FRAME, m));
   const md = Math.ceil((K * A) / 8);
   const bits = toInt(d.subarray(0, md));
-  const index = Number(toInt(d.subarray(md, md + 4)) % BigInt(2 ** 25)) * 32 + (d[md + 4] % 32);
+  const index = Number(toInt(d.subarray(md, md + 4)) % BigInt(2 ** 25)) * 32 + (d[md + 4]! % 32);
   return { index, indices: Array.from({ length: K }, (_, c) => Number((bits >> BigInt(8 * md - A * (c + 1))) & BigInt(2 ** A - 1))) };
 }
 function position(index: number, layer: number): { tree: number; leaf: number } {
   const e = Math.floor(index / 2 ** LAYERS.slice(0, layer).reduce((a: number, b) => a + b, 0));
-  return { tree: Math.floor(e / 2 ** LAYERS[layer]), leaf: e % 2 ** LAYERS[layer] };
+  return { tree: Math.floor(e / 2 ** LAYERS[layer]!), leaf: e % 2 ** LAYERS[layer]! };
 }
 
 export interface LeanSphincsKey {
@@ -109,11 +109,11 @@ export function leanSphincsKey(S: Bytes): LeanSphincsKey {
   const top = treeNode(P, 2, 0);
   const kept = merkle(Array.from({ length: 2 ** KEPT }, (_, j) => wotsPk(P, S, 2, 0, j)), top);
   const surrogates = secrets(P, S, LAYERS[2] - KEPT, adrs(2, 0, SURROGATE));
-  const root = surrogates.reduce((r, s, i) => top(KEPT + 1 + i, 0, cat(r, s)), kept[KEPT][0]);
+  const root = surrogates.reduce((r, s, i) => top(KEPT + 1 + i, 0, cat(r, s)), kept[KEPT]![0]!);
 
   const sign = (m: Bytes): Bytes => {
     if (m.length !== 40) throw new Error('The message must be 40 bytes.');
-    let R = keccak_256(cat(prf, P, FRAME, m)).slice(0, N);
+    let R: Bytes = keccak_256(cat(prf, P, FRAME, m)).slice(0, N);
     let picked = digest(R, P, root, m);
     while (position(picked.index, 2).leaf >= 2 ** KEPT) {
       R = toBytes((toInt(R) + BigInt(1)) % BigInt(2) ** BigInt(8 * N), N);
@@ -125,11 +125,11 @@ export function leanSphincsKey(S: Bytes): LeanSphincsKey {
     let M = fors.root;
     for (const layer of [0, 1, 2]) {
       const { tree, leaf } = position(picked.index, layer);
-      const levels = layer === 2 ? kept : merkle(Array.from({ length: 2 ** LAYERS[layer] }, (_, j) => wotsPk(P, S, layer, tree, j)), treeNode(P, layer, tree));
+      const levels = layer === 2 ? kept : merkle(Array.from({ length: 2 ** LAYERS[layer]! }, (_, j) => wotsPk(P, S, layer, tree, j)), treeNode(P, layer, tree));
       parts.push(wotsSign(P, S, layer, tree, leaf, M));
-      for (let z = 0; z < levels.length - 1; z++) parts.push(levels[z][(leaf >> z) ^ 1]);
+      for (let z = 0; z < levels.length - 1; z++) parts.push(levels[z]![(leaf >> z) ^ 1]!);
       if (layer === 2) parts.push(...surrogates);
-      M = levels[levels.length - 1][0];
+      M = levels.at(-1)![0]!;
     }
     return cat(...parts);
   };

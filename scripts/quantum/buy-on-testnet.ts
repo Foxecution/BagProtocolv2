@@ -21,7 +21,7 @@ import { nonceManager, privateKeyToAccount } from 'viem/accounts';
 import { composePurchase, type ComposeDeps } from '../../lib/bag-composer/compose';
 import { createRouteQuoter } from '../../lib/bag-composer/quoter';
 import { COMPOSER_TESTNETS, isComposerTestnet } from '../../lib/bag-composer/testnets';
-import { leanSphincsKey, type LeanSphincsKey } from './lean-sphincs';
+import { leanSphincsKey, type LeanSphincsKey } from '../../stellar/app/src/lean-sphincs';
 
 const SPEND = parseEther('0.00003');
 const ZERO = BigInt(0);
