@@ -77,6 +77,16 @@ Ethereum and Arbitrum.
 
 Cost of a 25 USDG buy on Robinhood Chain: SPY, TSLA, AAPL, NVDA and SGOV 0.05–0.06%.
 
+## Trying it on a test network
+
+`npx tsx scripts/testnet-composer.ts <robinhood-testnet|base-sepolia|arbitrum-sepolia>` deploys BagComposer and three
+worthless test stocks with small Uniswap v3 pools, then buys, rebalances and sells a basket through the app's own
+engine. Without `--live` it does so on a local copy and sends nothing; with it, on the test network, from a wallet
+that only ever holds test ETH (`BAG_TESTNET_PRIVATE_KEY`). It refuses any other chain id. It uses about 25M gas and
+about 0.0105 test ETH, nearly all of it pool liquidity that is not returned. All three passed on local copies on
+2026-12-29. Venues: `lib/bag-composer/testnets.ts`; Uniswap publishes no addresses for the Robinhood Chain testnet, so
+those were found on chain.
+
 ## Switching on
 
 1. `npx hardhat compile`
