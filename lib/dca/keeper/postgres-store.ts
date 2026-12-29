@@ -43,7 +43,8 @@ create table if not exists dca_keeper.jobs (
 );
 
 create index if not exists jobs_due_idx on dca_keeper.jobs (next_check_at) where active;
-create unique index if not exists jobs_pending_nonce_uq on dca_keeper.jobs (pending_from, pending_nonce) where pending_nonce is not null;
+-- Nonces are per chain: the same keeper account has its own count on each.
+create unique index if not exists jobs_pending_nonce_uq on dca_keeper.jobs (chain_id, pending_from, pending_nonce) where pending_nonce is not null;
 
 create table if not exists dca_keeper.accounts (
   address text primary key check (address ~ '^0x[0-9a-f]{40}$')
@@ -72,7 +73,8 @@ insert into dca_keeper.schema_version (version) values (1) on conflict do nothin
 const bigText = (v: bigint | null | undefined) => (v === null || v === undefined ? null : v.toString());
 
 export class PostgresKeeperStore implements KeeperStore {
-  constructor(private readonly pool: Pool) {}
+  /** With `chainId`, only that chain's jobs are claimed: one database can serve keepers of several chains. */
+  constructor(private readonly pool: Pool, private readonly chainId: number | null = null) {}
 
   /** Creates the schema (idempotent). Run once per deployment, by the keeper's own database role. */
   async migrate(): Promise<void> {
@@ -175,7 +177,7 @@ export class PostgresKeeperStore implements KeeperStore {
     const { rows } = await this.pool.query(
       `with c as (
          select id from dca_keeper.jobs
-          where active and next_check_at <= now() and (lease_until is null or lease_until <= now() or lease_holder = $1)
+          where active and ($4::integer is null or chain_id = $4) and next_check_at <= now() and (lease_until is null or lease_until <= now() or lease_holder = $1)
           order by next_check_at
           for update skip locked
           limit $3
@@ -183,7 +185,7 @@ export class PostgresKeeperStore implements KeeperStore {
        update dca_keeper.jobs j set lease_holder = $1, lease_until = now() + ($2::bigint * interval '1 millisecond')
          from c where j.id = c.id
        returning j.doc, j.lease_holder, (extract(epoch from j.lease_until) * 1000)::bigint::text as lease_ms`,
-      [holder, ttlMs, limit],
+      [holder, ttlMs, limit, this.chainId],
     );
     return rows.map(PostgresKeeperStore.fromRow);
   }
@@ -203,8 +205,8 @@ export class PostgresKeeperStore implements KeeperStore {
       await c.query(`insert into dca_keeper.accounts (address) values ($1) on conflict do nothing`, [from]);
       await c.query(`select 1 from dca_keeper.accounts where address = $1 for update`, [from]);
       const { rows } = await c.query(
-        `select pending_nonce::text as n from dca_keeper.jobs where pending_from = $1 and id <> $2 and pending_nonce is not null`,
-        [from, job.id.toLowerCase()],
+        `select pending_nonce::text as n from dca_keeper.jobs where pending_from = $1 and id <> $2 and chain_id = $3 and pending_nonce is not null`,
+        [from, job.id.toLowerCase(), job.deployment.chainId],
       );
       const n = lowestFreeNonce(chainLatest, rows.map((r: { n: string }) => Number(r.n)));
       const ok = await this.saveIn(c, { ...job, pending: { ...job.pending!, nonce: n } }, holder);

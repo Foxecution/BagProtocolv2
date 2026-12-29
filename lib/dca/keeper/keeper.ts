@@ -269,7 +269,7 @@ export class DcaKeeper {
     if (!p) return false;
     const { chain } = this.o;
     const hashes = [...new Set([...(p.hashes ?? []), ...(p.hash ? [p.hash] : [])].map((h) => lc(h)))];
-    const logged = (await chain.purchases(job.deployment.executor, job.authorization.owner, job.id, job.fromBlock)).find((l) => l.window === p.window);
+    const logged = (await chain.purchases(job.deployment.executor, job.authorization.owner, job.id, job.scannedTo ?? job.fromBlock)).find((l) => l.window === p.window);
     if (logged) {
       await this.recordRun(job, logged);
       if (!hashes.length) {
@@ -383,8 +383,9 @@ export class DcaKeeper {
     await this.checkReorgs(job, head.number);
     const live = job.confirmed.filter((c) => !c.reorged);
     if (st.runs !== live.length) {
-      for (const l of await chain.purchases(job.deployment.executor, job.authorization.owner, job.id, job.fromBlock)) await this.recordRun(job, l);
+      for (const l of await chain.purchases(job.deployment.executor, job.authorization.owner, job.id, job.scannedTo ?? job.fromBlock)) await this.recordRun(job, l);
     }
+    if (st.runs === job.confirmed.filter((c) => !c.reorged).length && head.number > job.fromBlock + this.o.reorgDepth) job.scannedTo = head.number - this.o.reorgDepth;
     // runs recorded INDETERMINATE (e.g. not yet minConfirmations deep) are verified again until they are decided
     for (const c of job.confirmed.filter((x) => !x.reorged && x.verification === 'INDETERMINATE')) await this.recordRun(job, c);
     const auth = job.authorization;

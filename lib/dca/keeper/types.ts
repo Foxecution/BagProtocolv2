@@ -107,6 +107,8 @@ export interface KeeperJob {
   createdAt: number;
   /** Block when the job was added: executor logs are searched from here. */
   fromBlock: bigint;
+  /** Runs up to here are in `confirmed`; log searches start here instead of at `fromBlock`. Trails the head by the reorg depth. */
+  scannedTo?: bigint;
   state: KeeperJobState;
   stateDetail: string | null;
   /** Unix seconds when the next check is useful (next window, start, retry). */
