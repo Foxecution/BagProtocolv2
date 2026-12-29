@@ -4,9 +4,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 const wallet = vi.hoisted(() => ({ switchAccount: vi.fn(async () => {}), disconnect: vi.fn() }));
 vi.mock('@/lib/wallet-context', () => ({
-  useWallet: () => ({ walletAddress: '0x49da000000000000000000000000000000fe46', ...wallet }),
+  useWallet: () => ({ isConnected: true, chainName: 'Base Sepolia', walletAddress: '0x49da000000000000000000000000000000fe46', ...wallet }),
   shortenAddress: (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`,
 }));
+
+vi.mock('@/lib/stellar/wallet-context', () => ({ useStellarWallet: () => ({ signer: null }) }));
+vi.mock('../StellarWalletItem', () => ({ StellarWalletItem: () => null }));
 
 const { WalletMenu } = await import('../WalletMenu');
 
@@ -27,6 +30,14 @@ describe('WalletMenu', () => {
     expect(wallet.switchAccount).toHaveBeenCalledTimes(1);
     expect(wallet.disconnect).not.toHaveBeenCalled();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('holds the pages that are not in the top bar', () => {
+    render(<WalletMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /0x49da...fe46/ }));
+    expect(screen.getByRole('menuitem', { name: 'Leaderboard' })).toHaveAttribute('href', '/dashboard/leaderboard');
+    expect(screen.getByRole('menuitem', { name: 'Proof' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Profile' })).toBeInTheDocument();
   });
 
   it('Disconnect is a deliberate menu choice, not a click on the pill', () => {
