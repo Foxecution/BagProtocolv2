@@ -200,4 +200,9 @@ export class AutomationStore {
   async addTx(id: string, list: 'sent' | 'booked', hash: Hex): Promise<void> {
     await this.pool.query(`update bag_automation.plans set ${list} = ${list} || to_jsonb($2::text), next_check_at = least(next_check_at, now() + interval '1 minute') where id = $1 and not ${list} ? $2::text`, [id, hash.toLowerCase()]);
   }
+
+  /** Forgets a sent transaction that moved nothing (reverted, or never mined). */
+  async dropSent(id: string, hash: Hex): Promise<void> {
+    await this.pool.query('update bag_automation.plans set sent = sent - $2::text where id = $1', [id, hash.toLowerCase()]);
+  }
 }

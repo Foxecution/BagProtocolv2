@@ -7,7 +7,9 @@ import { DcaKeeper, type BeforeRun, type KeeperAlert } from '@/lib/dca/keeper/ke
 import { PostgresKeeperStore } from '@/lib/dca/keeper/postgres-store';
 import { TERMINAL_STATES } from '@/lib/dca/keeper/types';
 import { REBALANCE_TERMINAL, rebalanceState, stepRebalance } from '@/lib/rebalance/keeper';
-import { bookDcaRun, bookRebalanceRun, type BookOutcome } from './booking';
+import { hasOpenRebalance } from '@/lib/server/rebalance-execution';
+import { findActiveRedeemIntentForBag } from '@/lib/server/redeem-intent-repo';
+import { bookDcaRun, bookRebalanceRun, closeLostRebalance, recordSentRebalance, type BookOutcome } from './booking';
 import { trackedHoldings, walletBalances } from './build';
 import { readExecutor, type AutomationChain } from './chain';
 import type { AutomationStore, DcaPlan, Plan, RebalancePlanRow } from './store';
@@ -122,14 +124,21 @@ export async function runAutomationPass(o: PassOptions): Promise<PassReport> {
           // Read again: the owner may have stopped it since the list was made.
           if (await store.isStopped(plan.id)) continue;
           try {
+            if ((await hasOpenRebalance(o.admin, plan.userId, plan.bagId)) || (await findActiveRedeemIntentForBag(o.admin, plan.userId, plan.bagId))) {
+              await store.update(plan.id, { state: 'BUSY', detail: 'a sale or rebalance of this position is in progress', active: true, waitSeconds: 600 });
+              continue;
+            }
             const extra = await untracked(o, plan);
             if (extra) {
-              await store.update(plan.id, { state: 'EXTRA_TOKENS', detail: extra, active: true, waitSeconds: 3600 });
+              await store.update(plan.id, { state: 'EXTRA_TOKENS', detail: extra, active: true, waitSeconds: 900 });
               continue;
             }
             const step = await stepRebalance(plan.authorization, plan.signature, { chainId: plan.chainId, executor: plan.executor }, {
               publicClient, walletClient, routes, nativeUsd: chain.nativeUsd, maxRunCostWei: chain.maxRunCostWei,
-              onSent: (hash) => store.addTx(plan.id, 'sent', hash),
+              onSent: async (hash, run) => {
+                await store.addTx(plan.id, 'sent', hash);
+                await recordSentRebalance(o.admin, plan, hash, run);
+              },
             });
             await store.update(plan.id, { state: step.state, detail: step.detail, active: !REBALANCE_TERMINAL.includes(step.state), waitSeconds: step.waitSeconds });
           } catch (e) {
@@ -174,8 +183,12 @@ async function bookPlan(o: PassOptions, plan: Plan): Promise<{ booked: number; w
       throw e;
     });
     if (!receipt) {
-      // Still in flight, or it never was mined: only the first holds the plan back.
-      if (await pc.getTransaction({ hash }).then(() => true, () => false)) waiting = true;
+      if (plan.kind === 'REBALANCE') {
+        // In flight, or never mined: the plan waits for the first and gives up on the second after an hour.
+        const inFlight = await pc.getTransaction({ hash }).then(() => true, () => false);
+        if (!inFlight && (await closeLostRebalance(o.admin, plan, hash, false))) await o.store.dropSent(plan.id, hash);
+        else waiting = true;
+      }
       continue;
     }
     if (head - receipt.blockNumber < (o.bookingDepth ?? BigInt(64))) {
@@ -183,6 +196,12 @@ async function bookPlan(o: PassOptions, plan: Plan): Promise<{ booked: number; w
       continue;
     }
     const outcome: BookOutcome = plan.kind === 'DCA' ? await bookDcaRun(o.admin, plan, receipt, o.chain.config.stable) : await bookRebalanceRun(o.admin, plan, receipt);
+    if (plan.kind === 'REBALANCE' && outcome === 'NOT_A_RUN') {
+      await closeLostRebalance(o.admin, plan, hash, true);
+      await o.store.dropSent(plan.id, hash);
+      continue;
+    }
+    if (outcome === 'NOT_BOOKABLE') o.onAlert?.(`${hash} ran but could not be booked`);
     await o.store.addTx(plan.id, 'booked', hash);
     if (outcome === 'BOOKED') booked++;
   }

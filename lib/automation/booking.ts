@@ -7,6 +7,7 @@ import { getBagById } from '@/lib/server/bag-repo';
 import { bookAutomatedPurchase } from '@/lib/server/purchase-execution';
 import { largestRemainderBps } from '@/packages/bag-sdk/src';
 import type { ChainId } from '@/types/basket-protocol';
+import type { RebalanceRun, RebalanceTrade } from '@/lib/rebalance/keeper';
 import type { DcaPlan, RebalancePlanRow } from './store';
 
 // -----------------------------------------------------------------------------
@@ -24,7 +25,8 @@ export function bookingId(chainId: number, hash: string, planId: string): string
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-export type BookOutcome = 'BOOKED' | 'NOT_A_RUN';
+/** NOT_BOOKABLE: it ran, but the position no longer shows what it sold. */
+export type BookOutcome = 'BOOKED' | 'NOT_A_RUN' | 'NOT_BOOKABLE';
 
 export async function bookDcaRun(admin: SupabaseClient, plan: DcaPlan, receipt: TransactionReceipt, stable: { address: string; decimals: number; symbol: string }): Promise<BookOutcome> {
   const auth = plan.authorization;
@@ -54,47 +56,88 @@ export async function bookDcaRun(admin: SupabaseClient, plan: DcaPlan, receipt: 
   return 'BOOKED';
 }
 
-export async function bookRebalanceRun(admin: SupabaseClient, plan: RebalancePlanRow, receipt: TransactionReceipt): Promise<BookOutcome> {
-  if (receipt.status !== 'success') return 'NOT_A_RUN';
-  const auth = plan.authorization;
-  const own = parseEventLogs({ abi: REBALANCE_EXECUTOR_ABI, logs: receipt.logs }).filter((l) => same(l.address, plan.executor) && 'authorizationId' in l.args && same(l.args.authorizationId as Hex, plan.id));
-  if (!own.some((l) => l.eventName === 'Rebalanced')) return 'NOT_A_RUN';
-  const asset = (token: string) => {
-    const a = auth.assets.find((x) => same(x.asset, token));
-    if (!a) throw new Error(`${token} is not an asset of this plan`);
-    return { chain: plan.chain, address: a.asset.toLowerCase(), decimals: a.decimals, symbol: a.symbol };
-  };
-  const sold = own.flatMap((l) => (l.eventName === 'AssetSold' ? [{ ...asset(l.args.token), quantityRaw: l.args.amountIn.toString() }] : []));
-  const boughtLogs = own.flatMap((l) => (l.eventName === 'AssetBought' ? [l.args] : []));
-  const shares = largestRemainderBps(boughtLogs.map((l) => l.hubSpent)).map((w) => Math.max(1, w));
-  const bought = boughtLogs.map((l, i) => ({ ...asset(l.token), quantityRaw: l.received.toString(), weightBps: shares[i] }));
+type Leg = { chain: string; address: string; decimals: number; symbol: string; quantityRaw: string };
 
+const legOf = (plan: RebalancePlanRow, token: string, quantityRaw: bigint): Leg => {
+  const a = plan.authorization.assets.find((x) => same(x.asset, token));
+  if (!a) throw new Error(`${token} is not an asset of this plan`);
+  return { chain: plan.chain, address: a.asset.toLowerCase(), decimals: a.decimals, symbol: a.symbol, quantityRaw: quantityRaw.toString() };
+};
+
+async function insertRebalance(admin: SupabaseClient, plan: RebalancePlanRow, hash: Hex, sold: Leg[], bought: (Leg & { weightBps: number })[]): Promise<string> {
   const bag = await getBagById(admin, plan.bagId);
-  if (!bag) return 'NOT_A_RUN';
-  const id = bookingId(plan.chainId, receipt.transactionHash, plan.id);
+  if (!bag) throw new Error('the Bag of this plan no longer exists');
+  const id = bookingId(plan.chainId, hash, plan.id);
+  const now = new Date().toISOString();
   const { error } = await admin.from('rebalance_intents').insert({
     id,
     user_id: plan.userId,
-    wallet_address: auth.owner.toLowerCase(),
+    wallet_address: plan.authorization.owner.toLowerCase(),
     bag_id: plan.bagId,
-    target_version: Number(bag.currentVersion),
+    target_version: bag.currentVersion,
     status: 'SUBMITTED',
     sells: sold.map(({ quantityRaw, ...s }) => ({ ...s, amountRaw: quantityRaw })),
     buys: bought.map(({ quantityRaw, ...b }) => ({ ...b, expectedOutRaw: quantityRaw, minOutRaw: null })),
+    // `automation` marks a row only this module settles (rebalance-execution.ts leaves it alone).
     composer_transaction: { to: plan.executor, data: '0x', value: '0', chainId: plan.chainId, approvals: [], automation: plan.id },
-    tx_hash: receipt.transactionHash.toLowerCase(),
-    expires_at: new Date().toISOString(),
-    submitted_at: new Date().toISOString(),
+    tx_hash: hash.toLowerCase(),
+    expires_at: now,
+    submitted_at: now,
   });
   if (error && error.code !== '23505') throw new Error(error.message);
-  const { error: applyError } = await admin.rpc('apply_rebalance_execution', {
+  return id;
+}
+
+/**
+ * Recorded the moment the bot sends: while a rebalance is SUBMITTED, wallet reconciliation does not read what it
+ * sold as money leaving the position, and no sale or second rebalance of the position is started.
+ */
+export async function recordSentRebalance(admin: SupabaseClient, plan: RebalancePlanRow, hash: Hex, run: RebalanceRun): Promise<void> {
+  const leg = (t: RebalanceTrade, quantity: bigint) => legOf(plan, plan.authorization.assets[Number(t.assetIndex)].asset, quantity);
+  await insertRebalance(admin, plan, hash, run.sells.map((t) => leg(t, t.amount)), run.buys.map((t) => ({ ...leg(t, t.minOut), weightBps: Number(t.amount) })));
+}
+
+/** Closes the row of a sent rebalance that will never run. False: it was sent less than an hour ago, so it still may. */
+export async function closeLostRebalance(admin: SupabaseClient, plan: RebalancePlanRow, hash: Hex, reverted: boolean): Promise<boolean> {
+  const id = bookingId(plan.chainId, hash, plan.id);
+  const { data, error } = await admin.from('rebalance_intents').select('submitted_at').eq('id', id).maybeSingle<{ submitted_at: string }>();
+  if (error) throw new Error(error.message);
+  if (!data) return true;
+  if (!reverted && Date.now() - Date.parse(data.submitted_at) < 3_600_000) return false;
+  const { error: failed } = await admin
+    .from('rebalance_intents')
+    .update({ status: 'FAILED', failure_code: reverted ? 'TX_REVERTED' : 'TX_NOT_FOUND', failure_message: 'The automatic rebalance did not run. Nothing moved.', updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('status', 'SUBMITTED');
+  if (failed) throw new Error(failed.message);
+  return true;
+}
+
+export async function bookRebalanceRun(admin: SupabaseClient, plan: RebalancePlanRow, receipt: TransactionReceipt): Promise<BookOutcome> {
+  if (receipt.status !== 'success') return 'NOT_A_RUN';
+  const own = parseEventLogs({ abi: REBALANCE_EXECUTOR_ABI, logs: receipt.logs }).filter((l) => same(l.address, plan.executor) && 'authorizationId' in l.args && same(l.args.authorizationId as Hex, plan.id));
+  if (!own.some((l) => l.eventName === 'Rebalanced')) return 'NOT_A_RUN';
+  const sold = own.flatMap((l) => (l.eventName === 'AssetSold' ? [legOf(plan, l.args.token, l.args.amountIn)] : []));
+  const boughtLogs = own.flatMap((l) => (l.eventName === 'AssetBought' ? [l.args] : []));
+  const shares = largestRemainderBps(boughtLogs.map((l) => l.hubSpent)).map((w) => Math.max(1, w));
+  const bought = boughtLogs.map((l, i) => ({ ...legOf(plan, l.token, l.received), weightBps: shares[i] }));
+
+  const id = await insertRebalance(admin, plan, receipt.transactionHash, sold, bought);
+  const { error } = await admin.rpc('apply_rebalance_execution', {
     p_intent_id: id,
     p_user_id: plan.userId,
     p_bag_id: plan.bagId,
     p_sold: sold.map((s) => ({ chain: s.chain, address: s.address, decimals: s.decimals, quantity_raw: s.quantityRaw })),
     p_bought: bought.map((b) => ({ chain: b.chain, address: b.address, decimals: b.decimals, quantity_raw: b.quantityRaw, weight_bps: b.weightBps })),
   });
-  if (applyError) throw new Error(applyError.message);
-  await admin.from('rebalance_intents').update({ result: { sold: sold.map(({ address, quantityRaw }) => ({ address, quantityRaw })), bought: bought.map(({ address, quantityRaw }) => ({ address, quantityRaw })) } }).eq('id', id);
+  const result = { sold: sold.map(({ address, quantityRaw }) => ({ address, quantityRaw })), bought: bought.map(({ address, quantityRaw }) => ({ address, quantityRaw })) };
+  if (error) {
+    // As for a rebalance signed in the app: one that ran but cannot be booked (the sold tokens were already taken off
+    // the position) is never forced. Anything else is tried again.
+    if (!/INVESTOR_HOLDINGS_UNDERFLOW|INVALID_ACCOUNTING_DELTA|INTENT_NOT_EXECUTABLE/.test(error.message)) throw new Error(error.message);
+    await admin.from('rebalance_intents').update({ status: 'FAILED', failure_code: 'ACCOUNTING_FAILED', failure_message: error.message, result }).eq('id', id);
+    return 'NOT_BOOKABLE';
+  }
+  await admin.from('rebalance_intents').update({ result }).eq('id', id);
   return 'BOOKED';
 }

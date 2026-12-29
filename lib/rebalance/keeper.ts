@@ -84,7 +84,7 @@ export interface RebalanceKeeperOptions {
   deadlineSeconds?: bigint;
   receiptTimeoutMs?: number;
   /** Told the hash right after sending, before waiting for the receipt. */
-  onSent?: (hash: Hex) => Promise<void>;
+  onSent?: (hash: Hex, run: RebalanceRun) => Promise<void>;
   /** Seconds between looks at a position that is on target or not worth it. Default 15 min. */
   lookSeconds?: number;
 }
@@ -236,7 +236,7 @@ export async function stepRebalance(auth: RebalanceAuthorization, ownerSignature
   } catch (e) {
     return { state: 'FAILED', detail: revertReasonOf(e), waitSeconds: 300 };
   }
-  await o.onSent?.(hash);
+  await o.onSent?.(hash, p.run!);
   try {
     const receipt = await pc.waitForTransactionReceipt({ hash, timeout: o.receiptTimeoutMs ?? 15_000 });
     if (receipt.status !== 'success') return { state: 'FAILED', detail: 'the transaction reverted; nothing moved', waitSeconds: 300, hash };
