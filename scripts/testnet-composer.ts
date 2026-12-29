@@ -143,11 +143,11 @@ async function main() {
   const common = { chain: 'robinhood', signerAddress: me, slippageBps: 100, apiKey: '' } as const;
   const leg = (i: number, weightBps: number) => ({ address: tokens[i], symbol: STOCKS[i].symbol, weightBps });
 
-  const held = await Promise.all(tokens.map((t) => balance(t)));
+  const [dollarsHeld, ...held] = await Promise.all([venues.stable, ...tokens].map((t) => balance(t)));
   await send('BUY three stocks and the stablecoin with ETH', await composePurchase({ ...common, inputTokenAddress: zeroAddress, inputAmountRaw: SPEND.toString(), legs: [leg(0, 3000), leg(1, 3000), leg(2, 3000), { address: venues.stable, symbol: 'stable', weightBps: 1000 }] }, deps));
   const gained = async () => Promise.all(tokens.map(async (t, i) => (await balance(t)) - held[i]));
   // Every leg of this one crosses the same stablecoin pool: the later legs must be promised what the earlier ones leave.
-  const [first, dollars] = [await gained(), await balance(venues.stable)];
+  const [first, dollars] = [await gained(), (await balance(venues.stable)) - dollarsHeld];
   const together = await composePurchase({ ...common, inputTokenAddress: venues.stable, inputAmountRaw: (dollars / BigInt(2)).toString(), legs: [leg(0, 3400), leg(1, 3300), leg(2, 3300)] }, deps);
   await send('BUY three stocks with the stablecoin, all through one pool', together);
   const bought = await gained();
