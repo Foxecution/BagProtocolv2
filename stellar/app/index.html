@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Buy a basket of assets in one Stellar transaction, from your own wallet." />
+  <meta name="description" content="Split one payment over baskets of assets and lending in one Stellar transaction, from your own wallet." />
   <title>BAG on Stellar</title>
   <link rel="icon" href="./logo.png" />
   <link rel="stylesheet" href="/src/style.css" />
@@ -16,15 +16,21 @@
   </header>
   <main>
     <section class="intro">
-      <h1>One basket, one signature.</h1>
-      <p>Pick a bag and buy every asset in it with a single transaction. The assets go straight to your wallet. If any swap misses its minimum, nothing happens.</p>
+      <h1>One signature, many places.</h1>
+      <p>Split one payment over baskets of assets and lending, or buy a single basket. Everything stays in your own name. If any part misses its minimum, nothing happens.</p>
     </section>
     <p id="status" class="status" role="status" aria-live="polite" hidden></p>
     <div class="layout">
+      <div class="lists">
+      <section id="strategies-section" aria-labelledby="strategies-title" hidden>
+        <div class="row"><h2 id="strategies-title">Strategies</h2><button id="new-strategy" class="quiet" type="button">Create a strategy</button></div>
+        <div id="strategies" class="bags"></div>
+      </section>
       <section aria-labelledby="bags-title">
         <div class="row"><h2 id="bags-title">Bags</h2><button id="new-bag" class="quiet" type="button">Create a bag</button></div>
         <div id="bags" class="bags"><p class="muted">Loading bags…</p></div>
       </section>
+      </div>
       <section id="panel" class="panel" aria-live="polite"><p class="muted">Select a bag to get a quote.</p></section>
     </div>
     <section id="wallet" hidden>
@@ -33,7 +39,7 @@
     </section>
   </main>
   <footer>
-    <p>Test tokens have no value and do not track real prices. Contracts are unaudited.</p>
+    <p>Test tokens have no value and do not track real prices. Lending rates are the test pool's and are far above real ones. Contracts are unaudited.</p>
     <p id="contracts"></p>
   </footer>
   <script type="module" src="/src/main.ts"></script>
