@@ -1,63 +1,49 @@
 import { ChainId } from '@/types/basket-protocol';
 import {
   buildComposerPurchase,
-  COMPOSER_ELIGIBLE_CHAINS,
   ComposerPurchaseLeg,
   composerLegEnforcedMinOutputRaw,
   composerLegSimulatedOutputRaw,
   isComposerEligible,
-} from '@/lib/blockchain/lifi-composer-adapter';
-import { composerFallbackFrom } from '@/lib/blockchain/lifi-purchase-quote';
+} from '@/lib/blockchain/composer';
+import { composerFallbackFrom } from '@/lib/blockchain/purchase-quote';
 import { BagExecutionError } from '../errors';
-import { toLiFiChainId } from '@/lib/blockchain/lifi-config';
 import { BagExecutionGraph, BagExecutionIntent, CompiledExecution, ExpectedOutput } from '../types';
 import { BagExecutionProvider, ProviderCapabilities } from './types';
 import { PartitionError, planPartitionLegs } from '@/packages/bag-sdk/src';
 
 // -----------------------------------------------------------------------------
-// lib/execution/providers/lifi-composer-provider.ts
-//
-// Adapts the EXISTING `lib/blockchain/lifi-composer-adapter.ts`
-// (`buildComposerPurchase`, `isComposerEligible`, `COMPOSER_ELIGIBLE_CHAINS`
-// — none of it modified) to the `BagExecutionProvider` interface. Spec item
-// 5: "BAG Compiler → LiFiComposerProvider → mevcut buildComposerPurchase()."
-//
-// Only handles the flat "one ERC-20 input, N ERC-20-target legs, all on the
-// same chain" shape the underlying adapter itself supports — see
-// `supports()` below, which mirrors `isComposerEligible()` plus the extra
-// "all legs share the same input asset" check the underlying adapter's
-// partition fan-out requires (its own module doc: "one input, N
-// outputs").
+// BAG's own composer (lib/blockchain/composer.ts) behind the BagExecutionProvider
+// interface: one input into N tokens on one chain, in one transaction.
 // -----------------------------------------------------------------------------
+
+export const BAG_COMPOSER_PROVIDER_ID = 'bag-composer';
 
 const CAPABILITIES: ProviderCapabilities = {
   sameChain: true,
   crossChain: false,
   multiAsset: true,
   singleTransaction: true,
-  requiresApproval: true, // Composer's own on-chain-allowance check (`checkOnChainAllowances`) may still require one; see `buildComposerPurchase`'s own comment.
+  requiresApproval: true, // the exact input amount, when the allowance is short
   requiresMultipleSignatures: false,
-  nativeAsset: true, // ERC-20 inputs (`resources.erc20`) and native ETH (`resources.native`, sent as the tx value).
+  nativeAsset: true, // ETH travels as the transaction value
   erc20: true,
   atomic: true,
-  supportsRecipient: false, // `sweepTo: { $ref: 'context.sender' }` is hardcoded in the underlying adapter.
+  supportsRecipient: false, // it always pays the signer
   supportsPermit: false,
   supportsComposer: true,
 };
 
-export interface LiFiComposerProviderConfig {
-  apiKey: string;
-  baseUrl?: string;
-  fetchImpl?: typeof fetch;
-  /** Composer's whole-flow price-impact limit; set only after the buyer accepted a reported impact (same rule as the legacy path). */
+export interface ComposerProviderConfig {
+  /** Set only after the buyer accepted a reported impact. */
   maxPriceImpactBps?: number;
 }
 
-export class LiFiComposerProvider implements BagExecutionProvider {
-  constructor(private readonly config: LiFiComposerProviderConfig) {}
+export class ComposerProvider implements BagExecutionProvider {
+  constructor(private readonly config: ComposerProviderConfig = {}) {}
 
   identify(): string {
-    return 'lifi-composer';
+    return BAG_COMPOSER_PROVIDER_ID;
   }
 
   getCapabilities(): ProviderCapabilities {
@@ -65,7 +51,6 @@ export class LiFiComposerProvider implements BagExecutionProvider {
   }
 
   supports(_intent: BagExecutionIntent, graph: BagExecutionGraph): boolean {
-    if (!COMPOSER_ELIGIBLE_CHAINS.includes(graph.chainId)) return false;
     if (graph.legs.length === 0) return false;
     // One partition fan-out needs exactly one shared input asset.
     const firstInput = graph.legs[0].sourceAsset;
@@ -90,7 +75,6 @@ export class LiFiComposerProvider implements BagExecutionProvider {
 
     let result;
     try {
-      // The request deadline is inside buildComposerPurchase (COMPOSER_COMPILE_TIMEOUT_MS).
       result = await buildComposerPurchase({
         chain: graph.chainId,
         inputTokenAddress: inputAsset.address,
@@ -99,9 +83,6 @@ export class LiFiComposerProvider implements BagExecutionProvider {
         legs,
         signerAddress: graph.wallet,
         slippageBps: uniformSlippageBps,
-        apiKey: this.config.apiKey,
-        baseUrl: this.config.baseUrl,
-        fetchImpl: this.config.fetchImpl,
         ...(this.config.maxPriceImpactBps !== undefined ? { maxPriceImpactBps: this.config.maxPriceImpactBps } : {}),
       });
     } catch (err) {
@@ -111,26 +92,13 @@ export class LiFiComposerProvider implements BagExecutionProvider {
     }
 
     const expectedOutputs: ExpectedOutput[] = [];
-    // Keyed by leg id — see providers/types.ts and this provider's own
-    // note in purchase-intent-bridge.ts: the ONLY place a caller should
-    // read per-leg detail back out of a `CompiledExecution`, never a
-    // provider-specific type reaching outside `lib/execution/`. Mirrors
-    // EXACTLY what `tryBuildComposerSteps()` (lifi-purchase-quote.ts)
-    // already puts on a `PurchaseIntentStepRecord` for a Composer-built
-    // step — `outputDecimals: null`, `route: null`, `lifiStep: null` — so
-    // the bridge can reproduce that record without this provider knowing
-    // `PurchaseIntentStepRecord` exists.
-    const legQuotes: Record<string, { outputAmountRaw: string | null; outputDecimals: number | null; route: string | null; lifiStep: unknown | null }> = {};
+    // Keyed by leg id: the only place a caller reads per-leg detail from.
+    const legQuotes: Record<string, { outputAmountRaw: string | null; outputDecimals: number | null; route: string | null }> = {};
     graph.legs.forEach((leg, graphIndex) => {
       // Composer's `swap_<i>` follows the planner's canonical leg order, not the graph's.
       const index = legIndexOf[graphIndex];
       const outputAmountRaw = composerLegSimulatedOutputRaw(result.outputs, index);
-      // `quotedOutputRaw` is the simulated (expected) output. The leg's swap
-      // itself IS protected on chain — LI.FI's swap reverts below
-      // `amountOutMin` — but that floor is the PROVIDER's, at the swap
-      // boundary, so it goes in `providerEnforcedMinOutputRaw`, never in
-      // `minimumGuaranteedOutputRaw` (BAG's own floor for what reaches the
-      // wallet, which Composer does not give us).
+      // The enforced minimum is the engine's, at the swap; verification still checks what reached the wallet.
       expectedOutputs.push({
         legId: leg.id,
         asset: leg.targetAsset,
@@ -139,18 +107,18 @@ export class LiFiComposerProvider implements BagExecutionProvider {
         minimumGuaranteedOutputRaw: null,
         providerEnforcedMinOutputRaw: composerLegEnforcedMinOutputRaw(result.outputs, index),
       });
-      legQuotes[leg.id] = { outputAmountRaw, outputDecimals: null, route: null, lifiStep: null };
+      legQuotes[leg.id] = { outputAmountRaw, outputDecimals: null, route: null };
     });
 
     return {
       mode: 'SINGLE_TX',
-      chainId: toLiFiChainId(graph.chainId),
+      chainId: result.transactionRequest.chainId,
       transactions: [
         {
           to: result.transactionRequest.to,
           data: result.transactionRequest.data,
           value: result.transactionRequest.value,
-          chainId: result.transactionRequest.chainId ?? toLiFiChainId(graph.chainId),
+          chainId: result.transactionRequest.chainId,
         },
       ],
       expectedOutputs,
@@ -160,14 +128,7 @@ export class LiFiComposerProvider implements BagExecutionProvider {
         userProxy: result.userProxy,
         approvals: result.approvals,
         legQuotes,
-        // Passthrough of the SAME compile() response above — see
-        // lifi-composer-adapter.ts's `ComposerPurchaseResult` doc. Read by
-        // candidate-metrics.ts's Composer-specific extraction; never
-        // interpreted as `estimatedGasUsd` (gasLimitRaw is a gas UNIT
-        // count, not USD — spec item 6's explicit warning).
-        gasLimitRaw: result.gasLimitRaw,
         priceImpact: result.priceImpact,
-        fees: result.fees,
       },
     };
   }

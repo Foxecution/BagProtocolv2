@@ -1,40 +1,17 @@
 import { AssetIdentity, ExecutionPlan } from '@/types/basket-protocol';
 import { PurchaseIntentStepRecord } from '@/types/purchase-intent';
-import { ComposerTransactionSummary } from '@/lib/blockchain/lifi-purchase-quote';
+import { ComposerTransactionSummary } from '@/lib/blockchain/purchase-quote';
 import { CompiledExecution } from './types';
-import { LegQuoteResult } from './providers/lifi-sequential-provider';
+import { BAG_COMPOSER_PROVIDER_ID } from './providers/composer-provider';
 import { BAG_ROUTER_PROVIDER_ID } from './providers/bag-router-provider';
 
 // -----------------------------------------------------------------------------
-// lib/execution/purchase-intent-bridge.ts
+// Turns a provider's CompiledExecution into the step records and transaction a
+// PurchaseIntent stores, so lib/server/purchase-execution.ts never needs to know
+// which provider ran.
 //
-// The seam between the new provider-independent `CompiledExecution` and the
-// EXISTING `PurchaseIntent` persistence shape (`steps`, `composerTransaction`
-// / `bagRouterTransaction` — types/purchase-intent.ts, unchanged otherwise).
-// `lib/server/purchase-execution.ts` calls this INSTEAD of hand-rolling the
-// mapping itself, so it never needs to know which provider produced
-// `compiled` (spec item 6: "purchase-execution.ts provider-specific
-// routing yapmasın") — this file is where that provider-specific knowledge
-// (Composer's single shared tx, the BAG Router's single shared tx WITH a
-// real enforced per-leg minimum, vs sequential's per-leg `lifiStep`) is
-// allowed to live, same boundary `lib/blockchain/lifi-purchase-quote.ts`'s
-// `tryBuildComposerSteps()` already drew for the pre-compiler path.
-//
-// PROVIDER IDENTITY, EXPLICIT (Bag Router execution hardening, checkpoint 1):
-// this file branches on `compiled.providerId` — NEVER on `compiled.mode`.
-// `mode === 'SINGLE_TX'` is true for BOTH `lifi-composer` AND `bag-router`,
-// so mode alone cannot tell them apart; using it as the sole discriminator
-// (as an earlier revision of this file did) silently mapped a BAG Router
-// result into the Composer branch below — wrong on every axis: the
-// Composer branch treats a leg's output as an unenforced SIMULATION
-// (`minOutputRaw: null`), but the BAG Router
-// contract enforces a REAL on-chain minimum for every leg, and a `null`
-// `outputDecimals` step is silently excluded from `apply_purchase_execution`/
-// `apply_partial_purchase_execution`'s holdings credit (purchase-execution.ts)
-// — so a successfully-executed BAG Router purchase would never actually
-// credit the depositor's bag. `providerId` is the fix: an explicit,
-// unambiguous discriminant, never re-derived from a field two providers
-// can share.
+// It branches on `providerId`, never on `mode`: both providers are SINGLE_TX, but
+// a BAG Router minimum is BAG's own floor and a composer one is not.
 //
 // EVERY provider's SWAP step must carry a real `outputDecimals`: the
 // accounting RPC only credits holdings for steps that have one, while it
@@ -59,7 +36,7 @@ import { BAG_ROUTER_PROVIDER_ID } from './providers/bag-router-provider';
 
 export interface CompiledExecutionToStepsResult {
   steps: PurchaseIntentStepRecord[];
-  /** Mirrors `BuildPurchaseIntentStepsResult.allSwapsQuoted` (lifi-purchase-quote.ts) — true iff every SWAP step above ended up with a real, non-FAILED result. */
+  /** True iff every SWAP step has a real result. */
   allSwapsQuoted: boolean;
   firstFailure: { failureCode: 'UNSUPPORTED_ROUTE' | 'PROVIDER_ERROR'; message: string } | null;
   composerTransaction: ComposerTransactionSummary | null;
@@ -85,15 +62,13 @@ export function compiledExecutionToPurchaseIntentSteps(
    * `outputDecimals` (see this file's own doc). Returning `null` from this
    * resolver is treated as a genuine failure for that leg — never silently
    * defaulted — since accounting cannot credit a decimals-less amount.
-   * Unused for sequential legs, which take decimals from LI.FI's own quote.
    */
   resolveOutputDecimals: (asset: AssetIdentity) => number | null
 ): CompiledExecutionToStepsResult {
   const providerId = compiled.providerId;
-  const isComposer = providerId === 'lifi-composer';
+  const isComposer = providerId === BAG_COMPOSER_PROVIDER_ID;
   const isBagRouter = providerId === BAG_ROUTER_PROVIDER_ID;
   const expectedByLegId = new Map(compiled.expectedOutputs.map((o) => [o.legId, o]));
-  const legResults = (compiled.providerMetadata?.legResults as Record<string, LegQuoteResult> | undefined) ?? {};
 
   let swapIndex = 0;
   let firstFailure: { failureCode: 'UNSUPPORTED_ROUTE' | 'PROVIDER_ERROR'; message: string } | null = null;
@@ -114,7 +89,6 @@ export function compiledExecutionToPurchaseIntentSteps(
         outputDecimals: inputDecimals,
         minOutputRaw: null,
         route: null,
-        lifiStep: null,
         status: 'NOT_NEEDED',
         approvalTxHash: null,
         txHash: null,
@@ -138,8 +112,7 @@ export function compiledExecutionToPurchaseIntentSteps(
       approvalTxHash: null,
       txHash: null,
       providerSubstatus: null,
-      // Only a Composer step overrides this (below); BAG Router and
-      // sequential steps never carry a provider-enforced minimum.
+      // Only a composer step sets this (below).
       providerEnforcedMinOutputRaw: null,
     };
 
@@ -158,7 +131,6 @@ export function compiledExecutionToPurchaseIntentSteps(
           outputDecimals: null,
           minOutputRaw: null,
           route: null,
-          lifiStep: null,
           status: 'FAILED' as const,
           failureCode: failure.failureCode,
         };
@@ -176,28 +148,19 @@ export function compiledExecutionToPurchaseIntentSteps(
           outputDecimals: null,
           minOutputRaw: null,
           route: null,
-          lifiStep: null,
           status: 'FAILED' as const,
           failureCode: failure.failureCode,
         };
       }
       return {
         ...base,
-        // `outputAmountRaw` is Composer's simulated (expected) output. Each
-        // leg's swap IS protected on chain by LI.FI's own `amountOutMin`,
-        // recorded as `providerEnforcedMinOutputRaw` — the provider's floor
-        // at the swap boundary, not what is guaranteed to reach the wallet.
-        // So BAG's own `minOutputRaw` stays `null` and verification checks
-        // the receipt's actual transfers, exactly as before. `route` /
-        // `lifiStep` stay `null` (no per-leg LI.FI route exists for a
-        // shared Composer transaction). `outputDecimals` is real — see this
-        // file's header.
+        // The quoted output; replaced by what arrived once verified. The contract's minimum is recorded as
+        // `providerEnforcedMinOutputRaw`, never as BAG's own `minOutputRaw`.
         outputAmountRaw: expected.quotedOutputRaw,
         outputDecimals: composerOutputDecimals,
         minOutputRaw: null,
         providerEnforcedMinOutputRaw: expected.providerEnforcedMinOutputRaw ?? null,
         route: null,
-        lifiStep: null,
         status: 'PENDING' as const,
         failureCode: null,
       };
@@ -218,7 +181,6 @@ export function compiledExecutionToPurchaseIntentSteps(
           outputDecimals: null,
           minOutputRaw: null,
           route: null,
-          lifiStep: null,
           status: 'FAILED' as const,
           failureCode: failure.failureCode,
         };
@@ -240,7 +202,6 @@ export function compiledExecutionToPurchaseIntentSteps(
           outputDecimals: null,
           minOutputRaw: null,
           route: null,
-          lifiStep: null,
           status: 'FAILED' as const,
           failureCode: failure.failureCode,
         };
@@ -264,40 +225,14 @@ export function compiledExecutionToPurchaseIntentSteps(
         outputDecimals,
         minOutputRaw: expected.minimumGuaranteedOutputRaw,
         route: null,
-        lifiStep: null,
         status: 'PENDING' as const,
         failureCode: null,
       };
     }
 
-    const legResult = legResults[legId];
-    if (!legResult || !legResult.ok) {
-      const failure = legResult && !legResult.ok
-        ? { failureCode: legResult.failureCode, message: legResult.message }
-        : { failureCode: 'PROVIDER_ERROR' as const, message: `No quote result for leg "${legId}".` };
-      firstFailure = firstFailure ?? failure;
-      return {
-        ...base,
-        outputAmountRaw: null,
-        outputDecimals: null,
-        minOutputRaw: null,
-        route: null,
-        lifiStep: null,
-        status: 'FAILED' as const,
-        failureCode: failure.failureCode,
-      };
-    }
-
-    return {
-      ...base,
-      outputAmountRaw: legResult.outputAmountRaw,
-      outputDecimals: legResult.outputDecimals,
-      minOutputRaw: legResult.minOutputRaw,
-      route: legResult.route,
-      lifiStep: legResult.lifiStep,
-      status: 'PENDING' as const,
-      failureCode: null,
-    };
+    const failure = { failureCode: 'PROVIDER_ERROR' as const, message: `No result for leg "${legId}" from provider "${providerId}".` };
+    firstFailure = firstFailure ?? failure;
+    return { ...base, outputAmountRaw: null, outputDecimals: null, minOutputRaw: null, route: null, status: 'FAILED' as const, failureCode: failure.failureCode };
   });
 
   const composerTransaction: ComposerTransactionSummary | null = isComposer

@@ -13,13 +13,12 @@ import type { ExecutionProviderKind } from '@/types/strategy-policy';
 
 const PROVIDER_LABEL: Record<ExecutionProviderKind, string> = {
   BAG_ROUTER: 'BAG Router',
-  LIFI_COMPOSER: 'LI.FI Composer',
-  LIFI_SEQUENTIAL: 'LI.FI (one transaction per asset)',
+  BAG_COMPOSER: 'BAG Composer',
   UNKNOWN: 'Unknown provider',
 };
 const SOURCE_LABEL: Record<ReceiptFieldSource, string> = {
   ONCHAIN_DERIVED: 'read from the tx receipt',
-  PROVIDER_REPORTED: 'reported by LI.FI',
+  PROVIDER_REPORTED: 'reported by the provider',
   BAG_RECORDED: 'BAG record',
   EXECUTION_PLAN: 'execution plan',
   BAG_ATTESTED: 'quote',
@@ -59,7 +58,7 @@ function OutputRow({ o, coveredByTotal }: { o: ReceiptOutput; coveredByTotal: bo
       </td>
       <td className="py-1.5 pr-3 font-mono text-xs text-white/70">
         {bagMin && <div title="BAG rejected the execution below this amount (checked by BAG's server).">Min (BAG): {bagMin}</div>}
-        {providerMin && <div title="Enforced on-chain at LI.FI Composer's swap boundary; not a guarantee of what reached the wallet.">Min (on-chain, swap): {providerMin}</div>}
+        {providerMin && <div title="Enforced on-chain at the composer's swap boundary; not a guarantee of what reached the wallet.">Min (on-chain, swap): {providerMin}</div>}
       </td>
       <td className="py-1.5 font-mono text-xs">
         {actual ? (

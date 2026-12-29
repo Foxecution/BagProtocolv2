@@ -70,7 +70,7 @@ vi.mock('@/lib/blockchain/redeem-settlement-event', () => ({ readSettlementResul
 const port = (value: bigint, token: string) => ({ resource: { kind: 'erc20', token }, amount: { estimate: { value }, minimum: { value: (value * BigInt(99)) / BigInt(100) } } });
 /** USDG (6 decimals) that `raw` of an 18-decimal token is worth at the test price. */
 const worth = (token: string, raw: bigint) => (raw * usd(chain.prices.get(token.toLowerCase())!)) / E18;
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
+vi.mock('@/lib/blockchain/composer', async (orig) => ({
   ...(await orig<object>()),
   buildComposerPurchase: async (r: { inputTokenAddress: string; inputAmountRaw: string; legs: { address: string; weightBps: number }[] }) => ({
     userProxy: PROXY,

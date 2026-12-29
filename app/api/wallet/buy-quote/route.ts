@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   if (!limit.allowed) return NextResponse.json(rateLimitedResponseBody(limit.retryAfterSeconds), { status: 429 });
 
   try {
-    const result = await quoteWalletBuy(admin, getChainPublicClient(chain), auth.session.walletAddress, body, { apiKey: process.env.LIFI_API_KEY }, chain);
+    const result = await quoteWalletBuy(admin, getChainPublicClient(chain), auth.session.walletAddress, body, chain);
     if (!result.ok) {
       return NextResponse.json({ error: result.error, ...(result.composerFallback ? { composerFallback: result.composerFallback } : {}) }, { status: result.status });
     }

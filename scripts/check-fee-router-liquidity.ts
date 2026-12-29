@@ -37,7 +37,7 @@ import {
 } from '../lib/config/robinhood-chain';
 import { createRobinhoodUniswapQuoter } from '../lib/blockchain/robinhood-uniswap-quoter';
 import { COMMON_FEE_TIERS } from '../lib/blockchain/robinhood-swap-builder';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '../lib/blockchain/lifi-purchase-quote';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '../lib/blockchain/purchase-quote';
 import { FEE_REDEEM_MAX_PRICE_DEVIATION_BPS } from '../lib/domain/basket-protocol/redeem/redeem-quote-quality';
 import { getPriceProvider } from '../lib/server/price-provider';
 import {

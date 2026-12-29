@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/blockchain/lifi-execution-adapter', () => ({ quoteSwapStep: vi.fn() }));
+vi.mock('@/lib/blockchain/swap-quote', () => ({ quoteSwapStep: vi.fn() }));
 
 import { checkAssetRoute, clearAssetRouteCache } from '../asset-route-check';
 import { PAYMENT_TOKEN_BY_CHAIN } from '../payment-assets';

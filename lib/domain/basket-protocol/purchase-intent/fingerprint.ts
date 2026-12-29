@@ -14,7 +14,7 @@ import { ExecutionPlan } from '@/types/basket-protocol';
 //
 // Deliberately built from `ExecutionPlan` ONLY (not the live LI.FI quote,
 // which is expected to fluctuate run-to-run and is not what "stale" means
-// here) — see lib/blockchain/lifi-purchase-quote.ts for where the real,
+// here) — see lib/blockchain/purchase-quote.ts for where the real,
 // wallet-bound LI.FI quote is fetched fresh, every time, independent of
 // this fingerprint.
 // -----------------------------------------------------------------------------

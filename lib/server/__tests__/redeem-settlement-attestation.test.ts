@@ -108,7 +108,7 @@ vi.mock('@/lib/blockchain/robinhood-public-client', () => ({
     },
   }),
 }));
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
+vi.mock('@/lib/blockchain/composer', async (orig) => ({
   ...(await orig<object>()),
   buildComposerSweep: async (req: { inputs: unknown[] }) => ({
     userProxy: PROXY,

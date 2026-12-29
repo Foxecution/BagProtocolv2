@@ -55,7 +55,7 @@ vi.mock('@/lib/config/robinhood-chain', async (orig) => {
   };
 });
 vi.mock('@/lib/blockchain/redeem-settlement-event', () => ({ readSettlementResult: (...a: unknown[]) => readSettlementResultMock(...a) }));
-vi.mock('@/lib/blockchain/lifi-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepStatusMock(...a) }));
+vi.mock('@/lib/blockchain/step-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepStatusMock(...a) }));
 vi.mock('@/lib/server/price-provider', () => ({ getPriceProvider: () => ({}) }));
 vi.mock('@/lib/server/bag-nav-snapshots', () => ({ recordNavSnapshot: async () => undefined }));
 const measureNativeMock = vi.fn();
@@ -88,7 +88,6 @@ function leg(stepIndex: number, input: string, amount: string, simulated: string
     minOutputRaw: null,
     providerEnforcedMinOutputRaw: null,
     route: null,
-    lifiStep: null,
     status: 'SUBMITTED',
     approvalTxHash: null,
     // Only the first report landed; the other leg still shares the one transaction.

@@ -13,7 +13,7 @@ let rpcConfigured = false;
 
 vi.mock('@lifi/sdk', () => ({ getStatus: (...args: unknown[]) => getStatusMock(...args) }));
 vi.mock('../lifi-config', () => ({ getLiFiClient: () => ({}), toLiFiChainId: () => 1 }));
-vi.mock('../lifi-execution-adapter', () => ({ mapLiFiError: (err: Error) => ({ message: err.message }) }));
+vi.mock('../swap-quote', () => ({ mapLiFiError: (err: Error) => ({ message: err.message }) }));
 vi.mock('@/lib/blockchain/rpc/clients', () => ({
   hasRpcEndpoint: () => rpcConfigured,
   getChainPublicClient: () => ({
@@ -22,7 +22,7 @@ vi.mock('@/lib/blockchain/rpc/clients', () => ({
   }),
 }));
 
-const { trackStepStatus } = await import('../lifi-status');
+const { trackStepStatus } = await import('../step-status');
 
 const WALLET = '0x1111111111111111111111111111111111111111';
 const ATTACKER = '0x9999999999999999999999999999999999999999';

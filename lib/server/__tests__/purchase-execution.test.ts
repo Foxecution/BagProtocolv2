@@ -6,7 +6,7 @@ import { calculateDepositAllocation } from '@/lib/domain/basket-protocol/deposit
 import { buildExecutionPlan } from '@/lib/domain/basket-protocol/deposit/execution-plan';
 import { computeExecutionPlanFingerprint } from '@/lib/domain/basket-protocol/purchase-intent/fingerprint';
 import { buildBagExecutionGraph, computeBagExecutionGraphHash } from '@/lib/execution/plan';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/lifi-purchase-quote';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/purchase-quote';
 import { BagExecutionError } from '@/lib/execution/errors';
 import { CompiledExecution } from '@/lib/execution/types';
 
@@ -71,11 +71,11 @@ vi.mock('@/lib/server/bag-nav', () => ({
 vi.mock('@/lib/server/bag-share-state-repo', () => ({
   getShareSupply: (...args: unknown[]) => getShareSupplyMock(...args),
 }));
-vi.mock('@/lib/blockchain/lifi-purchase-quote', () => ({
+vi.mock('@/lib/blockchain/purchase-quote', () => ({
   buildPurchaseIntentSteps: (...args: unknown[]) => buildPurchaseIntentStepsMock(...args),
   DEFAULT_COMPOSER_SLIPPAGE_BPS: 100,
 }));
-vi.mock('@/lib/blockchain/lifi-status', () => ({
+vi.mock('@/lib/blockchain/step-status', () => ({
   trackStepStatus: (...args: unknown[]) => trackStepStatusMock(...args),
 }));
 vi.mock('@/lib/blockchain/bag-router-status', () => ({
@@ -442,7 +442,7 @@ describe('createPurchaseIntentForUser', () => {
 
   it('persists a FAILED intent (not silently discarded) when a real quote fails', async () => {
     buildPurchaseIntentStepsMock.mockResolvedValue({
-      steps: [swapStepRecord({ status: 'FAILED', failureCode: 'UNSUPPORTED_ROUTE', lifiStep: null })],
+      steps: [swapStepRecord({ status: 'FAILED', failureCode: 'UNSUPPORTED_ROUTE', })],
       allSwapsQuoted: false,
       firstFailure: { failureCode: 'UNSUPPORTED_ROUTE', message: 'No route available for your wallet.' },
       composerTransaction: null,
@@ -594,7 +594,7 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () =>
     expect(insertedInput.executionPlanHash).toBe('test-hash-composer-abc');
     expect(insertedInput.composerTransaction).toEqual({ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 1, userProxy: '0xProxy', approvals: [] });
     expect(insertedInput.steps).toHaveLength(2);
-    expect(insertedInput.steps[0]).toMatchObject({ action: 'SWAP', status: 'PENDING', outputAmountRaw: '10000000000000000000', minOutputRaw: null, route: null, lifiStep: null });
+    expect(insertedInput.steps[0]).toMatchObject({ action: 'SWAP', status: 'PENDING', outputAmountRaw: '10000000000000000000', minOutputRaw: null, route: null, });
     expect(insertedInput.steps[1]).toMatchObject({ action: 'SWAP', status: 'PENDING', outputAmountRaw: '4000000000000000000' });
   });
 
@@ -725,7 +725,6 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () =>
       minOutputRaw: '9950000000000000000',
       outputAmountRaw: '9950000000000000000',
       route: null,
-      lifiStep: null,
     });
     expect(insertedInput.steps[1]).toMatchObject({ outputDecimals: 18, minOutputRaw: '3950000000000000000' });
   });
@@ -1692,7 +1691,6 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           outputDecimals: 18,
           minOutputRaw: '9950000000000000000',
           route: null,
-          lifiStep: null,
         }),
       ],
       ...overrides,
@@ -1746,7 +1744,6 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           outputDecimals: 18,
           minOutputRaw: '9950000000000000000',
           route: null,
-          lifiStep: null,
         }),
         swapStepRecord({
           stepIndex: 1,
@@ -1758,7 +1755,6 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           outputDecimals: 18,
           minOutputRaw: '3950000000000000000',
           route: null,
-          lifiStep: null,
         }),
       ],
     });
@@ -1814,7 +1810,6 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           outputDecimals: 18,
           minOutputRaw: '9950000000000000000',
           route: null,
-          lifiStep: null,
         }),
         swapStepRecord({
           stepIndex: 1,
@@ -1826,7 +1821,6 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           outputDecimals: 18,
           minOutputRaw: '3950000000000000000',
           route: null,
-          lifiStep: null,
         }),
       ],
     });
@@ -2166,7 +2160,6 @@ describe('verifyExecution — providerEnforcedMinOutputRaw never changes the ver
         outputDecimals: 18,
         minOutputRaw: null,
         route: null,
-        lifiStep: null,
         ...(providerMins ? { providerEnforcedMinOutputRaw: providerMins[i] } : {}),
       });
     return intentFixture({

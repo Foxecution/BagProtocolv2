@@ -184,7 +184,6 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
       outputDecimals: 18,
       minOutputRaw: '9950000000000000000',
       route: null,
-      lifiStep: null,
     });
     expect(result.steps[1]).toMatchObject({ outputDecimals: 18, minOutputRaw: '3950000000000000000' });
     expect(result.allSwapsQuoted).toBe(true);

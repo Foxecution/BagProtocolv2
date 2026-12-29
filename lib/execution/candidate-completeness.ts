@@ -31,7 +31,7 @@ import { CandidateFailureReason } from './candidate-types';
 
 const POSITIVE_INTEGER_RE = /^[1-9]\d*$/;
 
-/** True for a raw output string that represents a genuine, non-zero, non-fabricated quantity. Rejects `'0'`, `''`, negative, decimal, and non-numeric strings — a real swap leg never legitimately expects to receive exactly zero of its target asset, so a `'0'` here is always either a missing quote (LI.FI Sequential's per-leg failure) or a provider's own "nothing to report" fallback (Composer's `outputAmountRaw ?? '0'` — see lifi-composer-provider.ts) rather than a real, verifiable minimum. */
+/** True for a raw output string that represents a genuine, non-zero, non-fabricated quantity. Rejects `'0'`, `''`, negative, decimal, and non-numeric strings — a real swap leg never legitimately expects to receive exactly zero of its target asset, so a `'0'` here is always either a missing quote (LI.FI Sequential's per-leg failure) or a provider's own "nothing to report" fallback (Composer's `outputAmountRaw ?? '0'` — see composer-provider.ts) rather than a real, verifiable minimum. */
 function isGenuineRawOutput(raw: string | null | undefined): raw is string {
   return typeof raw === 'string' && POSITIVE_INTEGER_RE.test(raw);
 }

@@ -10,7 +10,7 @@ import { bagSlippageBps } from '@/lib/server/purchase-execution';
 //   max/min weight, max assets  → validateBasketRecipe() at version creation
 //   min investment              → purchase-preview.ts (preview + purchase)
 //   max slippage                → bagSlippageBps(), the per-swap minimum output in the tx
-//   max price impact            → LI.FI Composer's compile limit (Composer purchases only)
+//   max price impact            → the composer's limit (composer purchases only)
 //   consent ceiling             → MAX_ACCEPTABLE_PRICE_IMPACT_BPS, checked by the purchase-intent route
 //   performance fee             → recipe_performance_fee_bps() cap + 0033 lock triggers
 //   no-route policy             → applyUnroutablePolicy() at purchase creation
@@ -18,7 +18,7 @@ import { bagSlippageBps } from '@/lib/server/purchase-execution';
 //   rebalance rule              → stored only; nothing executes it
 // -----------------------------------------------------------------------------
 
-/** LI.FI Composer's own default whole-transaction price-impact limit (see lifi-composer-adapter.ts). */
+/** The composer's own default whole-transaction price-impact limit (see composer.ts). */
 export const COMPOSER_DEFAULT_MAX_PRICE_IMPACT_BPS = 500;
 
 export type PolicyRecipe = Pick<BasketRecipe, 'maxWeightBps' | 'minWeightBps' | 'maxAssets' | 'minInvestment' | 'rebalanceRule'> &
@@ -41,7 +41,7 @@ export function deriveStrategyPolicy(recipe: PolicyRecipe, ctx: PolicyContext): 
 
   const version = { flows: ['VERSION' as const], providers: null };
   const purchase = { flows: ['PURCHASE' as const], providers: null };
-  const composerPurchase = { flows: ['PURCHASE' as const], providers: ['LIFI_COMPOSER' as const] };
+  const composerPurchase = { flows: ['PURCHASE' as const], providers: ['BAG_COMPOSER' as const] };
 
   return {
     schemaVersion: STRATEGY_POLICY_SCHEMA_VERSION,
@@ -68,9 +68,9 @@ export function deriveStrategyPolicy(recipe: PolicyRecipe, ctx: PolicyContext): 
     },
     maxPriceImpactBps: {
       value: COMPOSER_DEFAULT_MAX_PRICE_IMPACT_BPS,
-      // Only LI.FI Composer computes and limits price impact; the BAG Router and sequential paths do not.
+      // Only the composer computes and limits price impact; the BAG Router does not.
       scope: composerPurchase,
-      source: 'LIFI_COMPOSER',
+      source: 'BAG_COMPOSER',
       enforcement: 'COMPOSER_ENFORCED',
       enforcedAt: ['COMPOSER_COMPILE'],
       status: 'ACTIVE',

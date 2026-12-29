@@ -22,7 +22,7 @@ vi.mock('@lifi/sdk', async () => {
 });
 
 // Imported AFTER the mock is registered, per vitest's hoisting contract.
-const { liFiExecutionAdapter } = await import('../lifi-execution-adapter');
+const { liFiExecutionAdapter } = await import('../swap-quote');
 const { resetLiFiClientForTests } = await import('../lifi-config');
 
 const USDC = { chain: 'ethereum' as const, address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' };
@@ -190,7 +190,7 @@ describe('LiFiExecutionAdapter', () => {
   it('a leg that never answers is cut off after PREVIEW_QUOTE_TIMEOUT_MS as a PROVIDER_ERROR, not a no-route', async () => {
     vi.useFakeTimers();
     try {
-      const { PREVIEW_QUOTE_TIMEOUT_MS } = await import('../lifi-execution-adapter');
+      const { PREVIEW_QUOTE_TIMEOUT_MS } = await import('../swap-quote');
       getQuoteMock.mockImplementationOnce(() => new Promise(() => {}));
       const pending = liFiExecutionAdapter.quoteExecutionPlan(plan([swapStep()]));
       await vi.advanceTimersByTimeAsync(PREVIEW_QUOTE_TIMEOUT_MS);
@@ -375,7 +375,7 @@ describe('LiFiExecutionAdapter', () => {
 
     expect(executeRouteSpy).not.toHaveBeenCalled();
     // Adapter module itself only ever imports `getQuote` (plus error
-    // classes) from '@lifi/sdk' — see lifi-execution-adapter.ts's own
+    // classes) from '@lifi/sdk' — see swap-quote.ts's own
     // import list, which this test's mock factory intercepts in full.
     expect(getQuoteMock).toHaveBeenCalledTimes(1);
   });

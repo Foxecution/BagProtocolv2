@@ -57,7 +57,7 @@ export const mockExecutionAdapter: ExecutionAdapter = {
       // in `plan.steps` at all).
       quote: step.action === 'KEEP' ? null : quoteStep(step.route.inputAmountRaw),
       // This mock never fails a quote — `error` only ever fires for a real
-      // provider (see lifi-execution-adapter.ts).
+      // provider (see swap-quote.ts).
       error: null,
     }));
 

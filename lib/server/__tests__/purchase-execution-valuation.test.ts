@@ -32,7 +32,7 @@ vi.mock('@/lib/server/bag-nav', () => ({
   priceHoldingsIndividually: (...a: unknown[]) => priceHoldingsIndividuallyMock(...a),
 }));
 vi.mock('@/lib/server/bag-share-state-repo', () => ({ getShareSupply: async () => supply() }));
-vi.mock('@/lib/blockchain/lifi-purchase-quote', () => ({
+vi.mock('@/lib/blockchain/purchase-quote', () => ({
   buildPurchaseIntentSteps: (...a: unknown[]) => buildPurchaseIntentStepsMock(...a),
   DEFAULT_COMPOSER_SLIPPAGE_BPS: 100,
 }));

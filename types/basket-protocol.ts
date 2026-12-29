@@ -274,7 +274,7 @@ export const DEFAULT_STRATEGY_TYPE: StrategyType = 'STATIC_BASKET';
 //
 // The design questions Phase 11's note above left open are now answered,
 // specific to this protocol's NO-POOLED-CUSTODY architecture
-// (lib/blockchain/lifi-purchase-quote.ts — every swap settles straight to
+// (lib/blockchain/purchase-quote.ts — every swap settles straight to
 // the depositor's own wallet, so there is no vault a fee could be skimmed
 // from at settlement time):
 //   - High Water Mark      — NOT a separate tracked value. Instead,

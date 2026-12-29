@@ -29,7 +29,7 @@ const SOURCE_CLASS: Record<DataSource, string> = {
 };
 const ENFORCEMENT_LABEL: Record<Enforcement, string> = {
   ONCHAIN_ENFORCED: 'On-chain guaranteed',
-  COMPOSER_ENFORCED: 'LI.FI Composer enforced',
+  COMPOSER_ENFORCED: 'BAG Composer enforced',
   DATABASE_TRIGGER: 'Database enforced',
   SERVER_ENFORCED: 'BAG validated',
   ATTESTED_ONLY: 'BAG attested',
@@ -37,7 +37,7 @@ const ENFORCEMENT_LABEL: Record<Enforcement, string> = {
 };
 const ENFORCEMENT_HINT: Record<Enforcement, string> = {
   ONCHAIN_ENFORCED: 'The transaction reverts if this is broken.',
-  COMPOSER_ENFORCED: 'LI.FI Composer refuses to build the transaction otherwise.',
+  COMPOSER_ENFORCED: 'BAG Composer refuses to build the transaction otherwise.',
   DATABASE_TRIGGER: "BAG's database rejects any write that breaks it.",
   SERVER_ENFORCED: "BAG's server checks it before building anything. Not a chain guarantee.",
   ATTESTED_ONLY: 'BAG states it; nothing blocks on it.',
@@ -51,8 +51,8 @@ const ENFORCEMENT_CLASS: Record<Enforcement, string> = {
   ATTESTED_ONLY: 'border-orange-500/30 bg-orange-500/10 text-orange-300',
   DECLARED_ONLY: 'border-white/15 bg-white/5 text-white/50',
 };
-const PROVIDER_LABEL: Record<ExecutionProviderKind, string> = { BAG_ROUTER: 'BAG Router', LIFI_COMPOSER: 'LI.FI Composer', LIFI_SEQUENTIAL: 'LI.FI (sequential)', UNKNOWN: 'unknown provider' };
-const VALUE_SOURCE_LABEL: Record<RuleValueSource, string> = { CREATOR_RECIPE: 'set by creator', BAG_PROTOCOL: 'BAG protocol', LIFI_COMPOSER: 'LI.FI default' };
+const PROVIDER_LABEL: Record<ExecutionProviderKind, string> = { BAG_ROUTER: 'BAG Router', BAG_COMPOSER: 'BAG Composer', UNKNOWN: 'unknown provider' };
+const VALUE_SOURCE_LABEL: Record<RuleValueSource, string> = { CREATOR_RECIPE: 'set by creator', BAG_PROTOCOL: 'BAG protocol', BAG_COMPOSER: 'LI.FI default' };
 
 const pct = (bps: number) => `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
 const short = (v: string | null | undefined, n = 6) => (v ? `${v.slice(0, n)}…${v.slice(-4)}` : '—');
@@ -65,7 +65,7 @@ const RULES: { key: StrategyPolicyKey; label: string; format: (policy: StrategyP
   { key: 'maxAssets', label: 'Max assets', format: (p) => String(p.maxAssets.value) },
   { key: 'minInvestmentUsd', label: 'Min investment (payment token, USDG)', format: (p) => (p.minInvestmentUsd.value > 0 ? `$${p.minInvestmentUsd.value}` : 'None') },
   { key: 'maxSlippageBps', label: 'Max slippage per swap', format: (p) => `${p.maxSlippageBps.value} bps` },
-  { key: 'maxPriceImpactBps', label: 'Max price impact (LI.FI Composer purchases)', format: (p) => pct(p.maxPriceImpactBps.value) },
+  { key: 'maxPriceImpactBps', label: 'Max price impact (BAG Composer purchases)', format: (p) => pct(p.maxPriceImpactBps.value) },
   { key: 'priceImpactConsentCeilingBps', label: 'Most a buyer may accept', format: (p) => pct(p.priceImpactConsentCeilingBps.value) },
   { key: 'performanceFeeBps', label: 'Performance fee', format: (p) => `${pct(p.performanceFeeBps.value)} of realized profit (max ${pct(p.performanceFeeBps.maxBps)})` },
   { key: 'noRouteAssetPolicy', label: 'If an asset has no route', format: (p) => `${p.noRouteAssetPolicy.value} (skip at most ${pct(p.noRouteAssetPolicy.maxUnroutableWeightBps)})` },

@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BagExecutionGraph, BagExecutionIntent } from '../../types';
 
 const buildComposerPurchaseMock = vi.fn();
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/blockchain/composer')>();
   return { ...actual, buildComposerPurchase: (...a: unknown[]) => buildComposerPurchaseMock(...a) };
 });
 
 import { composeError, out } from '@/lib/blockchain/__tests__/composer-fixtures';
-const { LiFiComposerProvider } = await import('../lifi-composer-provider');
+const { LiFiComposerProvider } = await import('../composer-provider');
 
 const USDG = { chain: 'robinhood' as const, address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168' };
 const target = (address: string) => ({ chain: 'robinhood' as const, address });

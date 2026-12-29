@@ -56,7 +56,7 @@ vi.mock('@/lib/domain/basket-protocol/shares/shares', async (orig) => ({
   getRedeemQuote: () => ({ sharesRaw: '10', shareDecimals: 18, sharePrice: '1', grossValue: '10' }),
 }));
 vi.mock('@/lib/server/redeem-composer', async (orig) => ({ ...(await orig<object>()), buildRedeemComposer: (...a: unknown[]) => composerMock(...a) }));
-vi.mock('@/lib/blockchain/lifi-purchase-quote', async (orig) => ({ ...(await orig<object>()), buildPurchaseIntentSteps: (...a: unknown[]) => sequentialMock(...a) }));
+vi.mock('@/lib/blockchain/purchase-quote', async (orig) => ({ ...(await orig<object>()), buildPurchaseIntentSteps: (...a: unknown[]) => sequentialMock(...a) }));
 
 const unsellableMock = vi.fn();
 vi.mock('@/lib/bag-composer/compose', async (orig) => ({ ...(await orig<object>()), findUnsellable: (...a: unknown[]) => unsellableMock(...a) }));

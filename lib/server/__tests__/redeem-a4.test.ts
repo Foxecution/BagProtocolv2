@@ -51,7 +51,7 @@ vi.mock('@/lib/server/position-valuation', () => ({
 }));
 vi.mock('@/lib/blockchain/rpc/clients', () => ({ getChainPublicClient: () => ({}) }));
 vi.mock('@/lib/server/price-provider', () => ({ getPriceProvider: () => ({}) }));
-vi.mock('@/lib/blockchain/lifi-purchase-quote', async (orig) => ({ ...(await orig<object>()), buildPurchaseIntentSteps: (...a: unknown[]) => sequentialMock(...a) }));
+vi.mock('@/lib/blockchain/purchase-quote', async (orig) => ({ ...(await orig<object>()), buildPurchaseIntentSteps: (...a: unknown[]) => sequentialMock(...a) }));
 
 const { createRedeemIntentForUser, prepareRedeemExecution, saleStillCovered } = await import('../redeem-execution');
 

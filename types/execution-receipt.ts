@@ -49,7 +49,7 @@ export type StepOutcome = (typeof STEP_OUTCOMES)[number];
  *   not re-read for this response. (Different from the Passport's `ONCHAIN`, which is a recorded
  *   on-chain fact such as a deployment, not an amount derived from logs.)
  * - `EXECUTION_PLAN`: fixed when the transaction was compiled/quoted, before signing.
- * - `PROVIDER_REPORTED`: reported by the routing provider (LI.FI status API), or read from the receipt as a
+ * - `PROVIDER_REPORTED`: reported by the routing provider, or read from the receipt as a
  *   fallback — which one is not recorded, so the weaker claim is used.
  * - `BAG_RECORDED`: BAG's own accounting/records.
  * - `BAG_ATTESTED`: a provider quote BAG stored; an estimate, never an outcome.
@@ -100,7 +100,7 @@ export interface ReceiptOutput {
   inputAmountRaw: string;
   /** BAG's verification floor: the execution was rejected below it (EXECUTION_PLAN; checked by BAG's server). */
   bagMinimumRaw: string | null;
-  /** Enforced on-chain at the provider's swap boundary (LI.FI Composer only; EXECUTION_PLAN). Not a guarantee of what reached the wallet. */
+  /** Enforced on-chain at the provider's swap boundary (composer only; EXECUTION_PLAN). Not a guarantee of what reached the wallet. */
   providerEnforcedMinimumRaw: string | null;
   /** What was actually received; null when BAG has no trustworthy record — never the quote. */
   actualRaw: string | null;
@@ -133,7 +133,7 @@ export interface ReceiptEvidence {
 /**
  * Redeem only: what reached the wallet in the output asset, over every swap step. Null unless every swap
  * filled and its output is recorded.
- * - LI.FI Composer (one transaction): every leg pays the same token in the same transaction, so only the
+ * - composer (one transaction): every leg pays the same token in the same transaction, so only the
  *   total is observable — read from the receipt's Transfer logs to the wallet (`ONCHAIN_DERIVED`). The legs'
  *   own `actualRaw` stay null rather than show an apportionment as an outcome.
  * - One transaction per asset: the sum of the legs' actuals, with the weakest of their sources.

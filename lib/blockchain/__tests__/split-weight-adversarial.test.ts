@@ -11,8 +11,8 @@ import { describe, expect, it, vi } from 'vitest';
 // target (splitByWeight / distributeExactByWeight) by LESS than V1_EXECUTION_TOLERANCE_BPS (2) of the deposit per asset.
 
 const captured: { legs: { address: string; weightBps: number }[]; inputAmountRaw: string }[] = [];
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/blockchain/composer')>();
   return {
     ...actual,
     buildComposerPurchase: async (req: { legs: { address: string; weightBps: number }[]; inputAmountRaw: string }) => {
@@ -24,8 +24,8 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
 
 import { calculateDepositAllocation } from '@/lib/domain/basket-protocol/deposit/allocation';
 import { buildExecutionPlan } from '@/lib/domain/basket-protocol/deposit/execution-plan';
-import { buildPurchaseIntentSteps } from '@/lib/blockchain/lifi-purchase-quote';
-import { simulatePartition } from '@/lib/blockchain/lifi-composer-adapter';
+import { buildPurchaseIntentSteps } from '@/lib/blockchain/purchase-quote';
+import { simulatePartition } from '@/lib/blockchain/composer';
 import { V1_EXECUTION_TOLERANCE_BPS } from '@/packages/bag-sdk/src/split';
 import type { BasketRecipe } from '@/types/basket-protocol';
 

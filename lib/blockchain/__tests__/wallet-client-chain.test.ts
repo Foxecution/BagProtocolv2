@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ provider: null as null | { request: ReturnType<typeof vi.fn> } }));
 vi.mock('@/lib/wallet/eth-provider', () => ({ getEthereumProvider: () => mocks.provider }));
 
-import { addEthereumChainParams, getBrowserWalletClientForChain, isUnknownChainError } from '../lifi-wallet-client';
+import { addEthereumChainParams, getBrowserWalletClientForChain, isUnknownChainError } from '../wallet-client';
 import { ROBINHOOD_EXPLORER_URL, ROBINHOOD_PUBLIC_RPC_URL } from '@/lib/config/robinhood-chain';
 
 const WALLET = '0x49da00000000000000000000000000000000fe46';

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/wallet/eth-provider', () => ({ getEthereumProvider: () => mocks.provider }));
-vi.mock('../lifi-wallet-client', () => ({
+vi.mock('../wallet-client', () => ({
   ensureErc20AllowanceOnChain: mocks.ensureAllowance,
   simulateTransactionOnChain: mocks.simulate,
   sendComposerTransaction: mocks.send,

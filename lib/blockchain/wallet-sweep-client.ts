@@ -2,7 +2,7 @@ import { createPublicClient, custom, encodeFunctionData, erc20Abi } from 'viem';
 import { hasAtomicBatchCapability } from '@/packages/bag-sdk/src';
 import { getEthereumProvider, type Eip1193Provider } from '@/lib/wallet/eth-provider';
 import { describeWalletError } from './wallet-error';
-import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, sendComposerTransaction, simulateTransactionOnChain } from './lifi-wallet-client';
+import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, sendComposerTransaction, simulateTransactionOnChain } from './wallet-client';
 
 // -----------------------------------------------------------------------------
 // Browser side of the wallet sweep (lib/server/wallet-holdings.ts): approve each

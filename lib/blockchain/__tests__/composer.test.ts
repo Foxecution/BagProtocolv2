@@ -9,7 +9,7 @@ import {
   planPartition,
   simulatePartition,
   PARTITION_MAX_PARTS,
-} from '../lifi-composer-adapter';
+} from '../composer';
 import { composeResponse, out, wireOut } from './composer-fixtures';
 
 // -----------------------------------------------------------------------------

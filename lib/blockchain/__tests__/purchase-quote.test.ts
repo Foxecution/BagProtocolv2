@@ -11,9 +11,9 @@ const getQuoteMock = vi.fn();
 vi.mock('@lifi/sdk', () => ({ getQuote: (...a: unknown[]) => getQuoteMock(...a), HTTPError: class extends Error {} }));
 vi.mock('../lifi-config', () => ({ getLiFiClient: () => ({}), toLiFiChainId: () => 1 }));
 vi.mock('../lifi-token-data', () => ({ getLiFiTokenData: vi.fn() }));
-vi.mock('../lifi-execution-adapter', () => ({ mapLiFiError: () => ({ code: 'PROVIDER_ERROR', message: 'no route in test' }) }));
-vi.mock('../lifi-composer-adapter', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../lifi-composer-adapter')>();
+vi.mock('../swap-quote', () => ({ mapLiFiError: () => ({ code: 'PROVIDER_ERROR', message: 'no route in test' }) }));
+vi.mock('../composer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../composer')>();
   return {
     buildComposerPurchase: (...a: unknown[]) => buildComposerPurchaseMock(...a),
     isComposerEligible: () => true,
@@ -25,7 +25,7 @@ vi.mock('../lifi-composer-adapter', async (importOriginal) => {
   };
 });
 
-const { buildPurchaseIntentSteps, composerFallbackFrom } = await import('../lifi-purchase-quote');
+const { buildPurchaseIntentSteps, composerFallbackFrom } = await import('../purchase-quote');
 const { composeError, out } = await import('./composer-fixtures');
 
 const USDC = { chain: 'ethereum', address: '0xusdc' } as const;

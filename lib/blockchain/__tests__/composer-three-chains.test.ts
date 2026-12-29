@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BAG_CHAINS } from '@/lib/config/chains';
-import { buildComposerPurchase, buildComposerSweep } from '../lifi-composer-adapter';
+import { buildComposerPurchase, buildComposerSweep } from '../composer';
 import { composeResponse, wireOut } from './composer-fixtures';
 
 const wallet = '0x1111111111111111111111111111111111111111';

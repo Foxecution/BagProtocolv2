@@ -46,7 +46,7 @@ Once registered, `supports()` still refuses any graph whose chain does not map
 | `plan.ts` | Existing `ExecutionPlan` → `BagExecutionGraph`, `PurchaseIntent` → `BagExecutionIntent`, graph validation + hashing |
 | `compiler.ts` | Provider capability filtering, ordered fallback, compile-error fallback, error mapping, final `executionPlanHash` stamping |
 | `providers/types.ts` | `BagExecutionProvider` interface + `ProviderCapabilities` |
-| `providers/lifi-composer-provider.ts` | Existing LI.FI Composer flow wrapped as a `SINGLE_TX` provider |
+| `providers/composer-provider.ts` | Existing LI.FI Composer flow wrapped as a `SINGLE_TX` provider |
 | `providers/lifi-sequential-provider.ts` | Existing per-leg LI.FI quote flow wrapped as `MULTI_TX` / `CROSS_CHAIN` fallback |
 | `registry.ts` | Default provider order: BAG Router (when configured) → Composer → sequential LI.FI; Composer is omitted when its API key is unavailable |
 | `purchase-intent-bridge.ts` | Converts provider-independent `CompiledExecution` back to the existing persisted `PurchaseIntent` step shape |

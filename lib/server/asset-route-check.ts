@@ -1,5 +1,5 @@
 import { AssetIdentity, ChainId } from '@/types/basket-protocol';
-import { quoteSwapStep } from '@/lib/blockchain/lifi-execution-adapter';
+import { quoteSwapStep } from '@/lib/blockchain/swap-quote';
 import { PAYMENT_TOKEN_BY_CHAIN } from './payment-assets';
 
 // -----------------------------------------------------------------------------

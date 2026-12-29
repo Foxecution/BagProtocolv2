@@ -11,7 +11,7 @@ import { AssetIdentity, ChainId, ExecutionPlan } from '@/types/basket-protocol';
 // `lib/execution/plan.ts` builds a `BagExecutionGraph` FROM an
 // `ExecutionPlan`, and a later integration pass is what teaches
 // `lib/server/purchase-execution.ts` to go through the compiler below
-// instead of calling `lifi-purchase-quote.ts` directly (see README.md).
+// instead of calling `purchase-quote.ts` directly (see README.md).
 //
 // Naming: "Bag" prefix throughout (`BagExecutionIntent`, `BagExecutionLeg`,
 // ...) to make clear these are BAG's OWN abstraction, not a LI.FI shape —

@@ -11,14 +11,14 @@ import { computePurchasePreview, PREVIEW_DISCLAIMER } from '@/lib/server/purchas
 import { validateRecipeAssetsAgainstRegistry } from '@/lib/domain/basket-protocol/validation/registry-validation';
 import { assetIdentitiesEqual, recipeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identity';
 import { AssetIdentity, DEFAULT_UNROUTABLE_POLICY } from '@/types/basket-protocol';
-import { liFiExecutionAdapter } from '@/lib/blockchain/lifi-execution-adapter';
+import { bagExecutionAdapter } from '@/lib/blockchain/swap-quote';
 import { ExecutionResult } from '@/lib/blockchain/execution-adapter';
 import { isValidDecimalString } from '@/lib/domain/basket-protocol/pricing/price-precision';
 import { checkRateLimit, getClientIp, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 
 // Production-hardening P1-10 — this POST is unauthenticated by design (spec:
 // no wallet needed to preview) and fans out to a REAL LI.FI quote per SWAP
-// leg (liFiExecutionAdapter above) — exactly the "expensive, public,
+// leg (bagExecutionAdapter above) — exactly the "expensive, public,
 // abusable" combination item 10 calls out. IP-based, since there is no
 // session to key on.
 // 40: the purchase modal makes two calls per change (plain preview, then quotes).
@@ -51,8 +51,8 @@ const IP_RATE_LIMIT = { windowSeconds: 60, maxRequests: 40 };
 // asked to route into it.
 //
 // Phase 14 — `POST .../purchase-preview?quotes=true` additionally quotes
-// the computed `executionPlan` against LI.FI (`liFiExecutionAdapter`,
-// lib/blockchain/lifi-execution-adapter.ts) and attaches the result as
+// the computed `executionPlan` against LI.FI (`bagExecutionAdapter`,
+// lib/blockchain/swap-quote.ts) and attaches the result as
 // `preview.quotes`. Deliberately NOT a separate `/purchase-quote` route
 // (spec section 17 explicitly warns against needless duplication): the
 // quote is additional data about the exact same `executionPlan` this
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let quotesError: string | null = null;
   if (wantsQuotes) {
     try {
-      quotes = await liFiExecutionAdapter.quoteExecutionPlan(outcome.executionPlan);
+      quotes = await bagExecutionAdapter.quoteExecutionPlan(outcome.executionPlan);
     } catch (err) {
       quotesError = err instanceof Error ? err.message : 'Unable to fetch live quotes.';
     }

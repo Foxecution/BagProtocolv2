@@ -21,8 +21,8 @@ const listAssets = vi.fn(async (_admin: unknown, filter: { chain: string }) => (
 vi.mock('@/lib/server/asset-repo', () => ({ listAssets: (...a: [unknown, { chain: string }]) => listAssets(...a) }));
 const buildComposerSweep = vi.fn();
 const buildComposerPurchase = vi.fn();
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => {
-  const actual = await orig<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (orig) => {
+  const actual = await orig<typeof import('@/lib/blockchain/composer')>();
   return {
     buildComposerSweep: (...args: unknown[]) => buildComposerSweep(...args),
     buildComposerPurchase: (...args: unknown[]) => buildComposerPurchase(...args),

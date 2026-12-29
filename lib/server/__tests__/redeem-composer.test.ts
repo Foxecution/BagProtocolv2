@@ -93,7 +93,7 @@ describe('buildRedeemComposer', () => {
       [2, 'SWAP', 'PENDING'],
     ]);
     // Leg amounts are Composer's simulation; BAG's own floor stays unset, the on-chain one is recorded separately.
-    expect(built.steps[0]).toMatchObject({ inputAmountRaw: '1000', outputAmountRaw: '6000000', providerEnforcedMinOutputRaw: '5940000', minOutputRaw: null, lifiStep: null });
+    expect(built.steps[0]).toMatchObject({ inputAmountRaw: '1000', outputAmountRaw: '6000000', providerEnforcedMinOutputRaw: '5940000', minOutputRaw: null, });
     expect(built.steps[2]).toMatchObject({ inputAmountRaw: '2000', outputAmountRaw: '4000000', providerEnforcedMinOutputRaw: '3960000' });
   });
 

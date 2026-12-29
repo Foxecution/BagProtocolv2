@@ -24,7 +24,7 @@ vi.mock('@lifi/sdk', () => ({
   executeRoute: (...args: unknown[]) => executeRouteMock(...args),
   convertQuoteToRoute: (...args: unknown[]) => convertQuoteToRouteMock(...args),
 }));
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({
+vi.mock('@/lib/blockchain/wallet-client', () => ({
   getBrowserLiFiClient: vi.fn(() => ({ __fakeLiFiClient: true })),
 }));
 

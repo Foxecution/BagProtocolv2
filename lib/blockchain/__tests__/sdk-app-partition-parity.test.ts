@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from 'vitest';
 // -----------------------------------------------------------------------------
 
 const captured: { legs: { address: string; weightBps: number }[]; inputAmountRaw: string }[] = [];
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/blockchain/composer')>();
   return {
     ...actual,
     buildComposerPurchase: async (req: { legs: { address: string; weightBps: number }[]; inputAmountRaw: string }) => {
@@ -22,7 +22,7 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
 
 import { calculateDepositAllocation } from '@/lib/domain/basket-protocol/deposit/allocation';
 import { buildExecutionPlan } from '@/lib/domain/basket-protocol/deposit/execution-plan';
-import { buildPurchaseIntentSteps } from '@/lib/blockchain/lifi-purchase-quote';
+import { buildPurchaseIntentSteps } from '@/lib/blockchain/purchase-quote';
 import { parseBag, planPartition, planPurchase, PurchasePlanError, type BagDocument, type PurchasePlan } from '@/packages/bag-sdk/src';
 import type { BasketRecipe } from '@/types/basket-protocol';
 

@@ -1,9 +1,9 @@
-import { OWN_COMPOSER_CHAINS, composerApiKey, ownComposerAddress } from '@/lib/bag-composer/config';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HoldingsClients } from '@/lib/server/position-valuation';
 import { ROBINHOOD_REWARD_TOKEN } from '@/lib/config/robinhood-chain';
-import { buildComposerRebalance, composerPortAmounts, rebalanceBuyNodeId, rebalanceSellNodeId, type RebalanceShape } from '@/lib/blockchain/lifi-composer-adapter';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS, composerFallbackFrom } from '@/lib/blockchain/lifi-purchase-quote';
+import { buildComposerRebalance, composerPortAmounts, rebalanceBuyNodeId, rebalanceSellNodeId, type RebalanceShape } from '@/lib/blockchain/composer';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS, composerFallbackFrom } from '@/lib/blockchain/purchase-quote';
 import { PRICE_IMPACT_ACCEPT_BUFFER_BPS, type ComposerFallbackNotice } from '@/types/purchase-intent';
 import { COMPOSER_DEFAULT_MAX_PRICE_IMPACT_BPS } from '@/lib/server/strategy-policy';
 import { loadRebalancePreview } from '@/lib/server/rebalance-preview';
@@ -14,9 +14,9 @@ import { largestRemainderBps } from '@/packages/bag-sdk/src';
 
 // -----------------------------------------------------------------------------
 // Rebalance quote (R2): the position preview (rebalance-preview.ts) turned into
-// a real LI.FI Composer route — what the overweight tokens sell for and what the
-// underweight ones would arrive at, with Composer's own simulated and enforced
-// minimum outputs, price impact and fees.
+// a real route — what the overweight tokens sell for and what the
+// underweight ones would arrive at, with the quoted and enforced minimum
+// outputs and the price impact.
 //
 // `quoteRebalance` never returns the compiled transaction: a rebalance changes
 // what a position holds, so it is signed only through a recorded intent BAG
@@ -66,7 +66,6 @@ export type RebalanceQuoteResult =
       buys: RebalanceQuoteLeg[];
       slippageBps: number;
       priceImpactBps: number | null;
-      fees: { token: string; bps: number; amount: string | null }[];
       approvalsNeeded: number;
     }
   | {
@@ -130,10 +129,8 @@ export async function planRebalance(
   priceProvider: PriceProvider,
   session: { userId: string; walletAddress: string },
   bagId: string,
-  options: { apiKey: string | undefined; fetchImpl?: typeof fetch; acceptedPriceImpactBps?: number }
+  options: { acceptedPriceImpactBps?: number } = {}
 ): Promise<RebalancePlanResult> {
-  const notConfigured = { ok: false, status: 503, error: 'Rebalancing is not configured on this deployment (LIFI_API_KEY).' } as const;
-  if (!options.apiKey && !OWN_COMPOSER_CHAINS.some((c) => ownComposerAddress(c))) return notConfigured;
   const maxPriceImpactBps = rebalancePriceImpactLimitBps(options.acceptedPriceImpactBps);
   if (maxPriceImpactBps === null) {
     return { ok: false, status: 400, error: `A price impact above ${MAX_ACCEPTABLE_REBALANCE_PRICE_IMPACT_BPS / 100}% cannot be accepted for a rebalance.` };
@@ -142,8 +139,7 @@ export async function planRebalance(
   if (!loaded.ok) return loaded;
   const { bag, recipe, holdings, symbols, preview } = loaded;
   if (bag.chain !== 'robinhood') return { ok: false, status: 422, error: 'Rebalancing runs on Robinhood Chain only for now.' };
-  const apiKey = composerApiKey(bag.chain);
-  if (!apiKey) return notConfigured;
+  if (!ownComposerAddress(bag.chain)) return { ok: false, status: 503, error: 'Rebalancing is not available on this network yet.' };
   if (preview.status !== 'OK') return { ok: false, status: 409, error: `No rebalance can be planned right now (${preview.status}).` };
   if (!preview.requiresRebalance) return { ok: false, status: 409, error: 'Your position is within the strategy’s drift threshold; there is nothing to rebalance.' };
 
@@ -171,8 +167,6 @@ export async function planRebalance(
       signerAddress: session.walletAddress,
       slippageBps,
       maxPriceImpactBps,
-      apiKey,
-      fetchImpl: options.fetchImpl,
     });
   } catch (err) {
     const notice = composerFallbackFrom(err);
@@ -220,7 +214,7 @@ export async function planRebalance(
       to: compiled.transactionRequest.to,
       data: compiled.transactionRequest.data,
       value: compiled.transactionRequest.value,
-      chainId: Number(compiled.transactionRequest.chainId),
+      chainId: compiled.transactionRequest.chainId,
     },
     approvals: compiled.approvals,
     targetVersion: preview.targetVersion,
@@ -229,7 +223,6 @@ export async function planRebalance(
     buys: buyLegs,
     slippageBps,
     priceImpactBps: compiled.priceImpact?.impactBps ?? null,
-    fees: compiled.fees.map((f) => ({ token: f.token, bps: f.bps, amount: f.amount ?? null })),
     approvalsNeeded: compiled.approvals.length,
   };
 }

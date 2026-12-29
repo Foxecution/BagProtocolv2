@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildComposerPurchase } from '../lifi-composer-adapter';
+import { buildComposerPurchase } from '../composer';
 import { composeResponse, wireOut } from './composer-fixtures';
 import { compileBag, parseBag, planPurchase, type BagDocument } from '@/packages/bag-sdk/src';
 import { lifiComposer } from '@/packages/bag-sdk/src/adapters/lifi';

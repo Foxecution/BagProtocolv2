@@ -11,7 +11,7 @@ import type { PurchaseIntent, PurchaseIntentStepRecord } from '@/types/purchase-
 // re-check) already had its own tests before this file existed.
 //
 // `@lifi/sdk`'s `executeRoute`/`convertQuoteToRoute` and this app's
-// lib/blockchain/lifi-wallet-client.ts are both mocked — no real wallet, no
+// lib/blockchain/wallet-client.ts are both mocked — no real wallet, no
 // real network, no real transaction. This proves the hook's OWN
 // orchestration logic (which HTTP calls happen in what order, how a LI.FI
 // action tick maps to a step-report event, dedup, sequential-not-parallel
@@ -37,7 +37,7 @@ const ensureErc20AllowanceOnChainMock = vi.fn<(...args: unknown[]) => Promise<`0
 
 const simulateTransactionOnChainMock = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {});
 
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({
+vi.mock('@/lib/blockchain/wallet-client', () => ({
   ensureErc20AllowanceOnChain: (...args: unknown[]) => ensureErc20AllowanceOnChainMock(...args),
   simulateTransactionOnChain: (...args: unknown[]) => simulateTransactionOnChainMock(...args),
   getBrowserLiFiClient: vi.fn(() => ({ __fakeLiFiClient: true })),
@@ -202,7 +202,7 @@ describe('usePurchaseExecution', () => {
     const created = baseIntent({ status: 'DRAFT' });
     const prepared = baseIntent({
       status: 'READY',
-      steps: [baseStep({ action: 'KEEP', lifiStep: null, stepIndex: 0 }), baseStep({ stepIndex: 1 })],
+      steps: [baseStep({ action: 'KEEP', stepIndex: 0 }), baseStep({ stepIndex: 1 })],
     });
     const completed = baseIntent({ status: 'COMPLETED' });
 

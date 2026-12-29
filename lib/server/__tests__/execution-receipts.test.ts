@@ -15,7 +15,7 @@ function step(i: number, address: string, over: Partial<PurchaseIntentStepRecord
   return {
     stepIndex: i, action: 'SWAP', targetSymbol: 'X', inputAsset: { chain: 'robinhood', address: USDG }, outputAsset: { chain: 'robinhood', address },
     sourceChain: 'robinhood', destinationChain: 'robinhood', inputAmountRaw: '500000', targetValueRaw: '500000',
-    outputAmountRaw: '1000', outputDecimals: 18, minOutputRaw: '990', providerEnforcedMinOutputRaw: '985', route: 'composer', lifiStep: null,
+    outputAmountRaw: '1000', outputDecimals: 18, minOutputRaw: '990', providerEnforcedMinOutputRaw: '985', route: 'composer',
     status: 'COMPLETED', approvalTxHash: APPROVE, txHash: TX, providerSubstatus: null, failureCode: null, ...over,
   } as PurchaseIntentStepRecord;
 }

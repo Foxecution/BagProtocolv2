@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { getBrowserWalletClientForChain } from '@/lib/blockchain/lifi-wallet-client';
+import { getBrowserWalletClientForChain } from '@/lib/blockchain/wallet-client';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 
 // -----------------------------------------------------------------------------
@@ -16,7 +16,7 @@ import { describeWalletError } from '@/lib/blockchain/wallet-error';
 //
 // Same shape as hooks/use-purchase-execution.ts: no LI.FI SDK here (this is a
 // single plain calldata transaction, not a route), but the same wallet-client
-// helper (lib/blockchain/lifi-wallet-client.ts's `getBrowserWalletClientForChain`)
+// helper (lib/blockchain/wallet-client.ts's `getBrowserWalletClientForChain`)
 // is reused rather than talking to `window.ethereum` directly a second way.
 //
 // SURVIVES A REFRESH: the pending txHash (between "sent" and "confirmed") is

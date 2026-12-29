@@ -69,8 +69,8 @@ vi.mock('@/lib/server/bag-nav', () => ({ getBagNavSafe: async () => ({ ok: false
 vi.mock('@/lib/server/bag-share-state-repo', () => ({ getShareSupply: async () => ({ bagId: ID, totalSharesRaw: '0', shareDecimals: 18, updatedAt: '' }) }));
 vi.mock('@/lib/server/payment-value', () => ({ valuePayment: async (_: unknown, amount: string) => ({ quoteAmount: amount, inputUsdPrice: '1' }) }));
 vi.mock('@/lib/blockchain/rpc/clients', () => ({ getChainPublicClient: () => chain }));
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({ ...(await orig<object>()), buildComposerPurchase: engine.buy }));
-vi.mock('@/lib/blockchain/lifi-execution-adapter', async (orig) => ({ ...(await orig<object>()), liFiExecutionAdapter: { quoteExecutionPlan: engine.quote } }));
+vi.mock('@/lib/blockchain/composer', async (orig) => ({ ...(await orig<object>()), buildComposerPurchase: engine.buy }));
+vi.mock('@/lib/blockchain/swap-quote', async (orig) => ({ ...(await orig<object>()), liFiExecutionAdapter: { quoteExecutionPlan: engine.quote } }));
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const USDC_ADDRESS = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';

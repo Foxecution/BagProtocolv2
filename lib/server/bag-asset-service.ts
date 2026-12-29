@@ -1,12 +1,10 @@
 import { erc20Abi, zeroAddress, type Hex } from 'viem';
-import { ownComposerAddress } from '@/lib/bag-composer/config';
 import { AssetIdentity, AssetPrice } from '@/types/basket-protocol';
 import { BAG_CHAINS, isBagChain } from '@/lib/config/chains';
 import { PriceProvider } from '@/lib/domain/basket-protocol/pricing/provider';
 import { RobinhoodStockApi, RobinhoodStockQuote } from '@/lib/domain/basket-protocol/pricing/robinhood-stock-api';
-import { getLiFiTokenData, LiFiTokenData, LiFiTokenUnavailableError } from '@/lib/blockchain/lifi-token-data';
 import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
-import { BagAsset, bagAssetFromCrypto, bagAssetFromOnchain, bagAssetFromStockToken } from '@/lib/domain/basket-protocol/assets/bag-asset';
+import { BagAsset, bagAssetFromOnchain, bagAssetFromStockToken } from '@/lib/domain/basket-protocol/assets/bag-asset';
 import { getPriceProvider, getRobinhoodStockApi } from '@/lib/server/price-provider';
 
 // -----------------------------------------------------------------------------
@@ -14,12 +12,11 @@ import { getPriceProvider, getRobinhoodStockApi } from '@/lib/server/price-provi
 // authoritative for each part.
 //   Stock Token (Robinhood registry lists the address): metadata + bid/ask from
 //     Robinhood, price from the price router.
-//   Crypto: metadata from LI.FI; if LI.FI does not know the token, ERC-20
-//     symbol/name/decimals read on-chain through the resilient RPC layer.
-//     Price from the price router (LI.FI, documented fallbacks).
-// Every external call is cached underneath (registry 5 min, stock prices 15 s,
-// LI.FI tokens 60 s) and shared with the NAV/purchase path, so the asset API
-// and the price router never fetch the same token twice.
+//   Crypto: ERC-20 symbol/name/decimals read on-chain through the resilient RPC
+//     layer, price from the price router.
+// Every external call is cached underneath (registry 5 min, prices 15 s) and
+// shared with the NAV/purchase path, so the asset API and the price router never
+// fetch the same token twice.
 // -----------------------------------------------------------------------------
 
 export type ResolveBagAssetResult = { ok: true; asset: BagAsset } | { ok: false; error: 'UNSUPPORTED_CHAIN' | 'STOCK_REGISTRY_UNAVAILABLE' | 'TOKEN_UNAVAILABLE' };
@@ -43,7 +40,6 @@ const readErc20Onchain: Erc20MetadataReader = async (chain, address) => {
 
 export interface BagAssetServiceDeps {
   stockApi: RobinhoodStockApi;
-  lifi: LiFiTokenData;
   prices: PriceProvider;
   readErc20?: Erc20MetadataReader;
 }
@@ -80,15 +76,6 @@ export class BagAssetService {
     }
 
     try {
-      const token = await this.deps.lifi.getToken(identity.chain, identity.address);
-      const p = await this.price(identity);
-      return { ok: true, asset: bagAssetFromCrypto(token, p.price, p.unavailable) };
-    } catch (err) {
-      // Where BAG runs its own engine, an unreachable LI.FI costs a token its logo, not its listing.
-      const known = err instanceof LiFiTokenUnavailableError && err.kind === 'NOT_FOUND';
-      if (!known && !ownComposerAddress(identity.chain)) return { ok: false, error: 'TOKEN_UNAVAILABLE' };
-    }
-    try {
       const meta = await (this.deps.readErc20 ?? readErc20Onchain)(identity.chain, identity.address);
       if (!meta.symbol || !Number.isInteger(meta.decimals) || meta.decimals < 0 || meta.decimals > 36) return { ok: false, error: 'TOKEN_UNAVAILABLE' };
       const p = await this.price(identity);
@@ -101,6 +88,6 @@ export class BagAssetService {
 
 let shared: BagAssetService | null = null;
 export function getBagAssetService(): BagAssetService {
-  if (!shared) shared = new BagAssetService({ stockApi: getRobinhoodStockApi(), lifi: getLiFiTokenData(), prices: getPriceProvider() });
+  if (!shared) shared = new BagAssetService({ stockApi: getRobinhoodStockApi(), prices: getPriceProvider() });
   return shared;
 }

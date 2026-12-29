@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildComposerRebalance, ComposerIneligibleError, rebalanceShape } from '../lifi-composer-adapter';
+import { buildComposerRebalance, ComposerIneligibleError, rebalanceShape } from '../composer';
 import { composeResponse } from './composer-fixtures';
 
 // Same HTTP-boundary mocking as lifi-composer-sweep.test.ts: the real @lifi/composer-sdk builds and serializes the

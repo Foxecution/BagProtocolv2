@@ -272,8 +272,8 @@ describe('annotateCandidateMetrics — LI.FI Sequential gas/fee/duration extract
 
   it('stays null (not zero) when no leg carries a gas/fee/duration figure at all', async () => {
     const legResults = {
-      leg_0: { ok: true, outputAmountRaw: '1000000', outputDecimals: 6, minOutputRaw: '1000000', route: 'uniswap', lifiStep: null },
-      leg_1: { ok: true, outputAmountRaw: '1000000', outputDecimals: 6, minOutputRaw: '1000000', route: 'uniswap', lifiStep: null },
+      leg_0: { ok: true, outputAmountRaw: '1000000', outputDecimals: 6, minOutputRaw: '1000000', route: 'uniswap', },
+      leg_1: { ok: true, outputAmountRaw: '1000000', outputDecimals: 6, minOutputRaw: '1000000', route: 'uniswap', },
     };
     const compiled = sequentialCompiled(legResults);
     const set = makeCandidateSet([compiledCandidate('lifi-sequential', compiled)]);

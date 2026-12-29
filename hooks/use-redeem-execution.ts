@@ -1,41 +1,27 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { executeRoute, convertQuoteToRoute, LiFiStep, RouteExtended, ExecutionAction } from '@lifi/sdk';
 import { RedeemIntent, RedeemIntentFailureCode, RedeemIntentStepRecord } from '@/types/redeem-intent';
-import { getBrowserLiFiClient } from '@/lib/blockchain/lifi-wallet-client';
 import { ensureRouterAllowance, sendRedeemTransaction, collectRequiredApprovals } from '@/lib/blockchain/redeem-fee-router-client';
 import type { FeeAttestation } from '@/lib/server/redeem-fee-attestation';
 import { executeWalletSweep } from '@/lib/blockchain/wallet-sweep-client';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 
 // -----------------------------------------------------------------------------
-// Phase 21 — exit-side counterpart to hooks/use-purchase-execution.ts.
-// Structurally identical (same sequential-not-parallel reasoning, same
-// "never talks to Supabase/LI.FI quote endpoints directly, only
-// executeRoute() for the one thing that must run in-browser" boundary) —
-// see that file's module doc, which applies here unchanged. Only the
-// endpoints and types differ (redeem-intent instead of purchase-intent).
+// Exit-side counterpart to hooks/use-purchase-execution.ts: the server builds and
+// verifies, this hook only asks the wallet to sign and send.
 //
-// V11 — `start()` now prefers the RedeemFeeRouter execution path (server-
-// attested fee, one atomic on-chain redeem() call, real enforced creator
-// fee) whenever NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET is configured. Per
-// the V11 brief's explicit P0 requirement ("LI.FI redemption başarılı ama
-// Vault fee settlement yok — imkânsız olmalı"): once the router is
-// configured, the legacy LI.FI path (`runLegacyLiFiFlow`) is NEVER reached
-// for a real redemption — it exists only as the pre-router fallback for a
-// deployment that hasn't configured the router/vault yet.
-//
-// Within that fallback, an intent built as ONE Composer transaction
-// (`intent.composerTransaction`, lib/server/redeem-composer.ts) is signed
-// once (`executeComposerSale`; approvals batched into the same confirmation
-// when the wallet supports EIP-5792) instead of one LI.FI route per asset.
+// `start()` prefers the RedeemFeeRouter path (server-attested fee, one atomic
+// redeem() call) when NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET is configured.
+// Otherwise the sale is ONE composer transaction (`intent.composerTransaction`,
+// lib/server/redeem-composer.ts), signed once (`executeComposerSale`; approvals
+// batched into the same confirmation when the wallet supports EIP-5792).
 //
 // A Bag with a performance fee is refused by `/execute` (FEE_ROUTER_REQUIRED):
 // when RedeemSettlement is configured (NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET),
 // the sale goes through the two-phase settlement attestation instead
 // (settlement-quote → settlement-attest), and the wallet signs the ONE
-// Composer transaction it returns — swaps, push to RedeemSettlement,
+// composer transaction it returns — swaps, push to RedeemSettlement,
 // settleFlat — which pays the fee to the creator on-chain. Verification then
 // trusts the contract's Settled event, not this hook.
 // -----------------------------------------------------------------------------
@@ -188,49 +174,11 @@ async function verifyIntent(intentId: string): Promise<RedeemIntent> {
   return intent;
 }
 
-function flattenActions(route: RouteExtended): ExecutionAction[] {
-  return route.steps.flatMap((s) => s.execution?.actions ?? []);
-}
-
-const ALLOWANCE_ACTION_TYPES = new Set(['CHECK_ALLOWANCE', 'SET_ALLOWANCE', 'RESET_ALLOWANCE', 'PERMIT', 'NATIVE_PERMIT']);
-const MAIN_ACTION_TYPES = new Set(['SWAP', 'CROSS_CHAIN', 'RECEIVING_CHAIN']);
-
-function isUserRejection(action: ExecutionAction): boolean {
-  const code = action.error?.code;
-  const message = action.error?.message?.toLowerCase() ?? '';
-  return code === 4001 || code === '4001' || message.includes('reject') || message.includes('denied') || message.includes('user cancel');
-}
-
-function mapActionToEvent(action: ExecutionAction, kind: 'approval' | 'main'): Parameters<typeof reportStep>[2] | null {
-  switch (action.status) {
-    case 'ACTION_REQUIRED':
-      return kind === 'approval' ? { type: 'APPROVAL_REQUIRED' } : { type: 'AWAITING_SIGNATURE' };
-    case 'PENDING':
-      if (action.txHash) {
-        return kind === 'approval' ? { type: 'APPROVAL_SUBMITTED', txHash: action.txHash } : { type: 'SUBMITTED', txHash: action.txHash };
-      }
-      return kind === 'approval' ? { type: 'APPROVAL_AWAITING_SIGNATURE' } : { type: 'AWAITING_SIGNATURE' };
-    case 'DONE':
-      return kind === 'approval' ? { type: 'APPROVAL_CONFIRMED' } : action.txHash ? { type: 'SUBMITTED', txHash: action.txHash } : null;
-    case 'FAILED':
-      if (isUserRejection(action)) return { type: 'REJECTED' };
-      return {
-        type: 'FAILED',
-        failureCode: kind === 'approval' ? 'INSUFFICIENT_ALLOWANCE' : 'TRANSACTION_REVERTED',
-        message: action.error?.message,
-      };
-    default:
-      return null;
-  }
-}
-
 export function useRedeemExecution() {
   const [state, setState] = useState<RedeemExecutionState>(INITIAL_STATE);
-  const lastReportedRef = useRef<Map<string, string>>(new Map());
 
   const reset = useCallback(() => {
     setState(INITIAL_STATE);
-    lastReportedRef.current.clear();
   }, []);
 
   const fail = useCallback((error: string, failureCode: RedeemIntentFailureCode | null = null, errorCode: string | null = null) => {
@@ -243,49 +191,6 @@ export function useRedeemExecution() {
 
   const lastStartRef = useRef<{ bagId: string; fractionBps: number; outputAssetId: string; walletAddress: string } | null>(null);
   const startRef = useRef<((bagId: string, fractionBps: number, outputAssetId: string, walletAddress: string, autoCloseBlocker?: boolean) => Promise<void>) | null>(null);
-
-  const executeOneStep = useCallback(async (intentId: string, step: RedeemIntentStepRecord, walletAddress: string): Promise<void> => {
-    if (step.action !== 'SWAP' || !step.lifiStep) return;
-
-    setState((s) => ({ ...s, activeStepIndex: step.stepIndex, phase: 'awaiting_signature' }));
-
-    const client = getBrowserLiFiClient(walletAddress);
-    const route = convertQuoteToRoute(step.lifiStep as LiFiStep);
-
-    const handleUpdate = (updatedRoute: RouteExtended) => {
-      const actions = flattenActions(updatedRoute);
-      const approvalAction = [...actions].reverse().find((a) => ALLOWANCE_ACTION_TYPES.has(a.type));
-      const mainAction = [...actions].reverse().find((a) => MAIN_ACTION_TYPES.has(a.type));
-
-      for (const [kind, action] of [
-        ['approval', approvalAction] as const,
-        ['main', mainAction] as const,
-      ]) {
-        if (!action) continue;
-        const key = `${step.stepIndex}:${kind}`;
-        const dedupeKey = `${action.status}:${action.txHash ?? ''}`;
-        if (lastReportedRef.current.get(key) === dedupeKey) continue;
-        const event = mapActionToEvent(action, kind);
-        if (!event) continue;
-        lastReportedRef.current.set(key, dedupeKey);
-        reportStep(intentId, step.stepIndex, event).catch(() => {});
-        if (event.type === 'SUBMITTED') {
-          setState((s) => ({ ...s, phase: 'confirming' }));
-        }
-      }
-    };
-
-    try {
-      await executeRoute(client, route, { updateRouteHook: handleUpdate });
-    } catch (err) {
-      const key = `${step.stepIndex}:main`;
-      if (!lastReportedRef.current.has(key)) {
-        const message = err instanceof Error ? err.message : 'Wallet execution failed.';
-        await reportStep(intentId, step.stepIndex, { type: 'FAILED', failureCode: 'UNKNOWN_ERROR', message }).catch(() => {});
-      }
-      throw err;
-    }
-  }, []);
 
   /**
    * One-transaction sale (`intent.composerTransaction`, lib/server/redeem-composer.ts): the exact-amount approvals
@@ -434,9 +339,6 @@ export function useRedeemExecution() {
           return;
         }
 
-        // Legacy fallback — see this file's module doc: only reached when
-        // the router/vault haven't been deployed/configured yet, never for
-        // a deployment that has them set.
         setState((s) => ({ ...s, phase: 'preparing' }));
         let prepared: RedeemIntent;
         let deadline: number | undefined;
@@ -459,19 +361,10 @@ export function useRedeemExecution() {
         const swapSteps = prepared.steps.filter((s) => s.action === 'SWAP');
         if (prepared.composerTransaction) {
           await executeComposerSale(prepared.id, prepared.composerTransaction, swapSteps, walletAddress, deadline);
-        } else {
-          for (const [i, step] of swapSteps.entries()) {
-            try {
-              await executeOneStep(prepared.id, step, walletAddress);
-            } catch (stepErr) {
-              // Declined in the wallet: the remaining steps will never be signed either, so close them now instead of
-              // leaving the sale open (it would block the next sale of this position until it expires).
-              if (describeWalletError(stepErr).rejected) {
-                await reportStepsInOrder(prepared.id, swapSteps.slice(i + 1), { type: 'REJECTED' });
-              }
-              throw stepErr;
-            }
-          }
+        } else if (swapSteps.length > 0) {
+          // Nothing to sign, so nothing for /verify to find.
+          fail('This sale has no transaction to sign. Please try again.');
+          return;
         }
       } catch (err) {
         if (err instanceof ResumableRejectionError) {
@@ -518,7 +411,7 @@ export function useRedeemExecution() {
         }
         if (routerAddress) {
           // The router path has no per-step server state machine to fall
-          // through to (unlike the legacy LI.FI path below it) — a
+          // through to (unlike the composer path) — a
           // mid-flow error here (rejected signature, reverted tx, a failed
           // confirm-router-tx call) is the final outcome, not something a
           // polling loop can still resolve.
@@ -533,7 +426,7 @@ export function useRedeemExecution() {
 
       await runVerifyLoop(createdIntentId);
     },
-    [executeOneStep, executeComposerSale, runRouterFlow, runVerifyLoop, offerResume, fail, reset]
+    [executeComposerSale, runRouterFlow, runVerifyLoop, offerResume, fail, reset]
   );
 
   startRef.current = start;

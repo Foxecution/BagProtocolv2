@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeFunctionData, getAddress, zeroAddress, type Hex } from 'viem';
-import { buildComposerPurchase } from '@/lib/blockchain/lifi-composer-adapter';
-import { quoteSwapStep } from '@/lib/blockchain/lifi-execution-adapter';
-import { composerFallbackFrom } from '@/lib/blockchain/lifi-purchase-quote';
+import { buildComposerPurchase } from '@/lib/blockchain/composer';
+import { quoteSwapStep } from '@/lib/blockchain/swap-quote';
+import { composerFallbackFrom } from '@/lib/blockchain/purchase-quote';
 import { BAG_COMPOSER_ABI } from '../abi';
 import { composePurchase, composeRebalance, composeSweep, findUnsellable, splitByBps, type ComposeDeps } from '../compose';
 import { COMPOSER_VENUES, composerApiKey, ownComposerAddress } from '../config';

@@ -1,3 +1,4 @@
+import { BAG_COMPOSER_PROVIDER_ID } from '@/lib/execution/providers/composer-provider';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AssetIdentity, CanonicalAsset, ChainId } from '@/types/basket-protocol';
 import { PurchaseIntent, PurchaseIntentStepRecord, TERMINAL_PURCHASE_INTENT_STATUSES } from '@/types/purchase-intent';
@@ -31,12 +32,10 @@ import { listRedeemIntentsForUserBag } from '@/lib/server/redeem-intent-repo';
 // mapped to the public outcome enums here and never leave this module.
 //
 // Where the actual output comes from:
-//   purchase, LI.FI Composer / BAG Router: verifyExecution() replaced each
-//     completed step's outputAmountRaw with the amount read from the confirmed
-//     receipt's Transfer logs → ONCHAIN_DERIVED.
-//   purchase/redeem, LI.FI sequential: LI.FI's status API or a same-chain
-//     receipt fallback, which one is not recorded → PROVIDER_REPORTED, and only
-//     when a minimum forced a received amount to exist (else null).
+//   composer / BAG Router: verifyExecution() replaced each completed step's
+//     outputAmountRaw with the amount read from the confirmed receipt's Transfer
+//     logs → ONCHAIN_DERIVED.
+//   provider UNKNOWN (intents recorded before BAG's own engine): no actual.
 //   any step that did not complete: actual null; the stored value is a quote.
 // -----------------------------------------------------------------------------
 
@@ -122,37 +121,33 @@ function asset(id: AssetIdentity, ctx: ReceiptContext, fallback: { symbol?: stri
 }
 
 /** Provider of a purchase, from what BAG recorded server-side (never from the client). */
-export function purchaseProvider(intent: Pick<PurchaseIntent, 'providerId' | 'composerTransaction' | 'bagRouterTransaction' | 'steps'>): ExecutionProviderKind {
+export function purchaseProvider(intent: Pick<PurchaseIntent, 'providerId' | 'composerTransaction' | 'bagRouterTransaction'>): ExecutionProviderKind {
   if (intent.providerId) {
     if (intent.providerId === BAG_ROUTER_PROVIDER_ID) return 'BAG_ROUTER';
-    if (intent.providerId === 'lifi-composer') return 'LIFI_COMPOSER';
-    if (intent.providerId === 'lifi-sequential') return 'LIFI_SEQUENTIAL';
+    if (intent.providerId === BAG_COMPOSER_PROVIDER_ID) return 'BAG_COMPOSER';
     return 'UNKNOWN';
   }
-  if (intent.composerTransaction) return 'LIFI_COMPOSER';
+  if (intent.composerTransaction) return 'BAG_COMPOSER';
   if (intent.bagRouterTransaction) return 'BAG_ROUTER';
-  if (intent.steps.some((s) => s.action === 'SWAP' && s.lifiStep)) return 'LIFI_SEQUENTIAL';
   return 'UNKNOWN';
 }
 
 /** Provider of a redeem, from what BAG recorded server-side. */
-export function redeemProvider(intent: Pick<RedeemIntent, 'steps' | 'composerTransaction'>): ExecutionProviderKind {
-  if (intent.composerTransaction) return 'LIFI_COMPOSER';
-  return intent.steps.some((s) => s.action === 'SWAP' && s.lifiStep) ? 'LIFI_SEQUENTIAL' : 'UNKNOWN';
+export function redeemProvider(intent: Pick<RedeemIntent, 'composerTransaction'>): ExecutionProviderKind {
+  return intent.composerTransaction ? 'BAG_COMPOSER' : 'UNKNOWN';
 }
 
 /**
  * A one-transaction (Composer) redeem pays every leg in the same token in the same transaction: only the total is
  * observable on-chain, and the per-leg amounts BAG stores are an apportionment of it (splitReceivedAcrossLegs).
  */
-const legActualsApportioned = (kind: 'PURCHASE' | 'REDEEM', provider: ExecutionProviderKind) => kind === 'REDEEM' && provider === 'LIFI_COMPOSER';
+const legActualsApportioned = (kind: 'PURCHASE' | 'REDEEM', provider: ExecutionProviderKind) => kind === 'REDEEM' && provider === 'BAG_COMPOSER';
 
 function actualFor(step: PurchaseIntentStepRecord, provider: ExecutionProviderKind, apportioned: boolean): { raw: string | null; source: ReceiptFieldSource | null } {
   if (step.action === 'KEEP') return { raw: step.inputAmountRaw, source: 'BAG_RECORDED' };
   if (apportioned) return { raw: null, source: null };
   if (step.status !== 'COMPLETED' || !step.outputAmountRaw) return { raw: null, source: null };
-  if (provider === 'LIFI_COMPOSER' || provider === 'BAG_ROUTER') return { raw: step.outputAmountRaw, source: 'ONCHAIN_DERIVED' };
-  if (provider === 'LIFI_SEQUENTIAL' && step.minOutputRaw !== null) return { raw: step.outputAmountRaw, source: 'PROVIDER_REPORTED' };
+  if (provider === 'BAG_COMPOSER' || provider === 'BAG_ROUTER') return { raw: step.outputAmountRaw, source: 'ONCHAIN_DERIVED' };
   return { raw: null, source: null };
 }
 

@@ -22,7 +22,7 @@ import { ExecutionResult } from '@/lib/blockchain/execution-adapter';
 // caller. Every repository module the route touches (bag-repo, asset-repo,
 // bag-nav, bag-share-state-repo, supabase/server) is mocked — no real
 // network or database call happens here, same "no real I/O in the unit
-// suite" rule `lifi-execution-adapter.test.ts` documents for LI.FI itself.
+// suite" rule `swap-quote.test.ts` documents for LI.FI itself.
 //
 // Placed under `lib/server/__tests__` (importing the route handler from its
 // real `app/api/...` path) rather than under `app/api/...`, since
@@ -75,7 +75,7 @@ vi.mock('@/lib/server/bag-share-state-repo', () => ({
   getShareSupply: (...args: unknown[]) => getShareSupplyMock(...args),
 }));
 
-vi.mock('@/lib/blockchain/lifi-execution-adapter', () => ({
+vi.mock('@/lib/blockchain/swap-quote', () => ({
   liFiExecutionAdapter: {
     name: 'lifi',
     isLive: true,

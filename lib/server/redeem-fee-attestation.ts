@@ -12,7 +12,7 @@ import { feeRedemptionPath } from '@/lib/server/fee-redemption-path';
 import { buildRobinhoodSwapLeg, COMMON_FEE_TIERS } from '@/lib/blockchain/robinhood-swap-builder';
 import { createRobinhoodUniswapQuoter } from '@/lib/blockchain/robinhood-uniswap-quoter';
 import { getRobinhoodPublicClient } from '@/lib/blockchain/robinhood-public-client';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/lifi-purchase-quote';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/purchase-quote';
 import {
   FEE_ATTESTATION_TYPES,
   REDEEM_FEE_ROUTER_EIP712_DOMAIN_NAME,

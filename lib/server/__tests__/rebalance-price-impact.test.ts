@@ -10,8 +10,8 @@ const E18 = BigInt(10) ** BigInt(18);
 const load = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/rebalance-preview', () => ({ loadRebalancePreview: load }));
 const buildComposerRebalance = vi.fn();
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => {
-  const actual = await orig<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (orig) => {
+  const actual = await orig<typeof import('@/lib/blockchain/composer')>();
   return { ...actual, buildComposerRebalance: (...args: unknown[]) => buildComposerRebalance(...args) };
 });
 const { composeError } = await import('@/lib/blockchain/__tests__/composer-fixtures');

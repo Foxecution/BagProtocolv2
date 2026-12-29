@@ -13,7 +13,7 @@ beforeEach(() => clearCompileCache());
 // `compiler.ts` — pure, in-memory mock providers, no network, no real LI.FI
 // SDK. Provider-specific behavior (Composer flow building, LI.FI quoting)
 // is covered by the existing tests for those modules
-// (lifi-composer-adapter.test.ts, lifi-execution-adapter.test.ts); this
+// (composer.test.ts, swap-quote.test.ts); this
 // file only needs to prove the compiler picks the RIGHT one and fails the
 // RIGHT way when it should.
 // -----------------------------------------------------------------------------

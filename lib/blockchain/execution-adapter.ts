@@ -29,7 +29,7 @@ import { AssetIdentity, ExecutionPlan, ExecutionStep } from '@/types/basket-prot
  * for a `KEEP` step: there is nothing to quote when nothing is swapped.
  *
  * Phase 14 — fields below `executionFeeRaw` were added for
- * `LiFiExecutionAdapter` (lifi-execution-adapter.ts). Every one of them is
+ * `LiFiExecutionAdapter` (swap-quote.ts). Every one of them is
  * `null` unless the adapter's underlying provider genuinely returned a
  * value for it (spec section 13: "Fake/default values oluşturma. Veri
  * yoksa null olarak bırak.") — `MockExecutionAdapter` sets every new field

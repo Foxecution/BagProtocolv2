@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FlowSchema } from '@lifi/compose-spec';
 import { Schema } from 'effect';
-import { buildComposerSettlementRedeem, SETTLE_FLAT_SIGNATURE } from '../lifi-composer-adapter';
+import { buildComposerSettlementRedeem, SETTLE_FLAT_SIGNATURE } from '../composer';
 
 // The final flow of a fee-paying redemption (the push shape proven live in P1 SP2): every held token sold into
 // USDG, a USDG holding going in as is, the outputs merged, the merged USDG transferred to the settlement contract,

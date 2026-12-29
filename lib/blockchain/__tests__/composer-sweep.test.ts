@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildComposerSweep, ComposerIneligibleError, composerPortAmounts } from '../lifi-composer-adapter';
+import { buildComposerSweep, ComposerIneligibleError, composerPortAmounts } from '../composer';
 import { composeResponse, wireOut } from './composer-fixtures';
 
-// Same HTTP-boundary mocking as lifi-composer-adapter.test.ts: the real
+// Same HTTP-boundary mocking as composer.test.ts: the real
 // @lifi/composer-sdk builds and serializes the flow, only the response is fake.
 
 const A = '0x00000000000000000000000000000000000000a1';

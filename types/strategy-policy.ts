@@ -26,7 +26,7 @@ export type DataSource = 'ONCHAIN' | 'DATABASE' | 'BAG_DERIVED' | 'BAG_ATTESTED'
 /**
  * Who makes a rule hold:
  * - `ONCHAIN_ENFORCED`: the executed transaction reverts otherwise.
- * - `COMPOSER_ENFORCED`: LI.FI Composer refuses to compile the transaction otherwise.
+ * - `COMPOSER_ENFORCED`: BAG's composer refuses to compile the transaction otherwise.
  * - `DATABASE_TRIGGER`: a Postgres constraint/trigger rejects the write.
  * - `SERVER_ENFORCED`: BAG's backend refuses before it writes or builds a transaction. Not on-chain, not
  *   immutable (a BAG release can change it) and not binding on a direct database write by an operator.
@@ -35,8 +35,8 @@ export type DataSource = 'ONCHAIN' | 'DATABASE' | 'BAG_DERIVED' | 'BAG_ATTESTED'
  */
 export type Enforcement = 'ONCHAIN_ENFORCED' | 'COMPOSER_ENFORCED' | 'DATABASE_TRIGGER' | 'SERVER_ENFORCED' | 'ATTESTED_ONLY' | 'DECLARED_ONLY';
 
-/** Who chose the value: the creator's recipe, a BAG protocol constant/default, or LI.FI Composer's default. */
-export type RuleValueSource = 'CREATOR_RECIPE' | 'BAG_PROTOCOL' | 'LIFI_COMPOSER';
+/** Who chose the value: the creator's recipe, a BAG protocol constant/default, or the composer's default. */
+export type RuleValueSource = 'CREATOR_RECIPE' | 'BAG_PROTOCOL' | 'BAG_COMPOSER';
 
 /** `LOCKED`: can no longer change. `NOT_EXECUTED`: stated but nothing acts on it today. */
 export type RuleStatus = 'ACTIVE' | 'LOCKED' | 'NOT_EXECUTED';
@@ -48,7 +48,7 @@ export type EnforcementPoint = 'VERSION_CREATE' | 'PURCHASE_CREATE' | 'PURCHASE_
 export type PolicyFlow = 'VERSION' | 'PURCHASE' | 'REDEEM';
 
 /** Execution providers BAG can record. Unknown values from future providers map to `UNKNOWN`. */
-export type ExecutionProviderKind = 'BAG_ROUTER' | 'LIFI_COMPOSER' | 'LIFI_SEQUENTIAL' | 'UNKNOWN';
+export type ExecutionProviderKind = 'BAG_ROUTER' | 'BAG_COMPOSER' | 'UNKNOWN';
 
 export interface PolicyScope {
   flows: PolicyFlow[];
@@ -79,7 +79,7 @@ export interface StrategyPolicy {
   minInvestmentUsd: PolicyRule<number> & { measuredAs: 'PAYMENT_TOKEN_AMOUNT' };
   /** Per swap of a purchase; each swap's minimum output is in the transaction. Redeem swaps use the routing provider's own slippage. */
   maxSlippageBps: PolicyRule<number>;
-  /** Whole purchase, LI.FI Composer only: Composer refuses to compile above it. Nothing checks it on-chain. */
+  /** Whole purchase, composer only: it refuses to compile above it. Nothing checks it on-chain. */
   maxPriceImpactBps: PolicyRule<number>;
   /** The most a buyer may accept when Composer reports a higher impact; BAG's backend refuses more. */
   priceImpactConsentCeilingBps: PolicyRule<number>;
