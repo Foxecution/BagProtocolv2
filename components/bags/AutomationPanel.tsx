@@ -6,6 +6,7 @@ import { useWallet } from '@/lib/wallet-context';
 import { fromBigJson, toBigJson } from '@/lib/automation/json';
 import type { planView, PreparedPlan } from '@/lib/automation/service';
 import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, sendComposerTransaction } from '@/lib/blockchain/lifi-wallet-client';
+import { PlanYield } from '@/components/yield/PlanYield';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 
 // -----------------------------------------------------------------------------
@@ -164,6 +165,7 @@ function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanVie
           : 'Brings your position back to the target weights when it has drifted, only when the correction is worth its cost, and only within the limits you sign.'}
       </p>
       {plan && <PlanCard plan={plan} busy={!!busy} onStop={() => stop(plan.id)} onRun={() => runNow(plan.id)} />}
+      {plan?.active && plan.kind === 'DCA' && <PlanYield key={plan.id} url={`${s.url}/${plan.id}/yield`} wallet={s.wallet} chainId={s.chainId} />}
       {!plan?.active &&
         (prepared ? (
           <Review prepared={prepared} symbol={s.symbol} busy={!!busy} onBack={() => setPrepared(null)} onSign={() => signAndStart(prepared)} />

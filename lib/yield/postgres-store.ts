@@ -35,6 +35,10 @@ export class PostgresYieldStore implements YieldAuthorizationStore {
     );
   }
 
+  async remove(dcaAuthorizationId: Hex): Promise<void> {
+    await this.pool.query('delete from idle_yield.authorizations where dca_authorization_id = $1', [dcaAuthorizationId.toLowerCase()]);
+  }
+
   async find(dcaAuthorizationId: Hex): Promise<SignedYieldAuthorization | null> {
     const { rows } = await this.pool.query('select doc from idle_yield.authorizations where dca_authorization_id = $1', [dcaAuthorizationId.toLowerCase()]);
     const doc = rows[0]?.doc;

@@ -72,16 +72,23 @@ $100 a week for 12 weeks at 4% earns about $5 in total. At $5 a week it earns ab
 
 ## Running it
 
-- App panel on the Portfolio page: `NEXT_PUBLIC_IDLE_YIELD=true`.
-- Keeper: `DCA_YIELD_TOP_UP` and `DCA_YIELD_PRIVATE_KEY`, a separate gas-only key. It must not be
-  the keeper's key, whose nonces are allocated in the keeper's database. Then
-  `dca-keeper-worker.ts add-yield <file.json>`. `authorizeYieldForDca` in `lib/yield/client.ts`
-  makes the user's part of that file. No screen calls it yet.
+- Vault panel on the Portfolio page: `NEXT_PUBLIC_IDLE_YIELD=true`.
+- Funding automatic purchases: also set `YIELD_TOP_UP_ADDRESS_<CHAIN>`, `YIELD_TOP_UP_CODE_HASH_<CHAIN>`,
+  `YIELD_CALLER_ADDRESS` and `YIELD_CALLER_PRIVATE_KEY`, on top of the automation settings. An active buying
+  plan then shows "Fund purchases from the vault". The scheduled pass (`/api/cron/run-automation`) does the
+  top-up just before a due purchase. The signed limits are in the automation database, schema `idle_yield`.
+- `YIELD_CALLER_ADDRESS` is a gas-only account. It must not be the automation keeper, whose nonces are
+  allocated in the keeper's database. BAG pays its gas.
+- "Stop using the vault" makes BAG forget the signed limits. The share approval stays until the owner
+  revokes it; it only allows withdrawals to the owner's own wallet.
+- On a local fork, `scripts/dca-keeper-worker.ts` does the same with `DCA_YIELD_TOP_UP`,
+  `DCA_YIELD_PRIVATE_KEY` and `add-yield <file.json>`.
 
 ## Checks
 
 ```
 npx hardhat test contracts/test/BagYieldTopUp.test.ts contracts/test/BagYieldDca.test.ts
+TEST_DATABASE_URL=… npx vitest run --config vitest.integration.config.ts lib/yield   # the app's scheduled pass
 npx tsx scripts/check-yield-vaults.ts                      # vault list against the chains, read-only
 BASE_FORK_RPC_URL=… ROBINHOOD_MAINNET_RPC_URL=… npx hardhat test contracts/test/fork/IdleYieldVaults.fork.test.ts
 ```
@@ -92,5 +99,7 @@ Behind an HTTPS proxy, set `NODE_USE_ENV_PROXY=1` for the second one. Run the la
 
 Delete `contracts/yield`, `contracts/mocks/YieldVaultMock.sol`, `lib/yield`, `components/yield`,
 `lib/config/yield-vaults.ts`, their tests and `scripts/check-yield-vaults.ts`; then the
-`IdleYieldPanel` line in the Portfolio page, the `yield` lines in `scripts/dca-keeper-worker.ts` and
-`baseFork` in `hardhat.config.ts`. Users' money is unaffected: they withdraw at the vault.
+`IdleYieldPanel` line in the Portfolio page, the `PlanYield` line in `components/bags/AutomationPanel.tsx`,
+the `automation/[planId]/yield` route, `beforeRun` in `app/api/cron/run-automation/route.ts`, the `yield` lines in
+`scripts/dca-keeper-worker.ts` and `baseFork` in `hardhat.config.ts`. The portfolio overview also reads the vault
+list (`lib/server/portfolio/yield-source.ts`). Users' money is unaffected: they withdraw at the vault.
