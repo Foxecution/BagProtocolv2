@@ -1,60 +1,27 @@
-// How a purchase works, in five verbs, plus the path the money takes.
-// Execution: BAG Router (Bag's own router, Robinhood Chain) or LI.FI; the user
-// signs every transaction; the server verifies receipts before any accounting.
+// What happens between "I want this" and "I have it".
 
 const STEPS = [
-  { k: 'Choose', body: 'Pick a Bag.' },
-  { k: 'Allocate', body: 'Enter an amount. It is split by the Bag’s published weights.' },
-  { k: 'Route', body: 'Execution routes are found and quoted, with a guaranteed minimum output.' },
-  { k: 'Execute', body: 'You sign in your own wallet. Trades execute on the Bag’s chain.' },
-  { k: 'Reconcile', body: 'What actually arrived is verified on-chain before it counts.' },
-];
-
-const PATH = [
-  { label: 'You', value: 'amount' },
-  { label: 'Strategy', value: 'the Bag' },
-  { label: 'Allocation', value: 'per-asset amounts' },
-  { label: 'Execution', value: 'BAG Composer', hi: true },
-  { label: 'Result', value: 'portfolio in your wallet' },
+  { k: 'Choose', body: 'Pick a basket, a swap or a plan, and enter an amount in the token you already hold.' },
+  { k: 'Check the quote', body: 'BAG searches the pools for the best route and shows the least you will receive.' },
+  { k: 'Sign', body: 'Your wallet signs. All swaps go through together in one transaction, or none do.' },
+  { k: 'Follow it', body: 'BAG reads the result from the network and shows what you hold and what it earned or lost.' },
 ];
 
 export default function HowItWorks() {
   return (
     <section className="wrap" id="how-it-works">
       <div className="section-head" data-reveal>
-        <span className="kicker">How Bag works</span>
-        <h2>Strategy in. Portfolio out.</h2>
-        <p>
-          The only decisions are which Bag and how much. Everything between is handled — and
-          checked against the chain, not just estimated.
-        </p>
+        <h2>You decide. BAG does the legwork.</h2>
       </div>
-
-      <ol className="steps5" data-reveal>
+      <ol className="steps5 lp-steps" data-reveal>
         {STEPS.map((s, i) => (
           <li key={s.k}>
-            <span className="s5-n mono">{String(i + 1).padStart(2, '0')}</span>
+            <span className="s5-n mono">{i + 1}</span>
             <h3>{s.k}</h3>
             <p>{s.body}</p>
           </li>
         ))}
       </ol>
-
-      <div className="exec-diagram" data-reveal role="img" aria-label="You, then the strategy, then the allocation, then execution through BAG Composer, then the portfolio in your wallet">
-        {PATH.map((n, i) => (
-          <div className="exec-seg" key={n.label}>
-            <div className={`exec-node${n.hi ? ' hi' : ''}`}>
-              <div className="en-label">{n.label}</div>
-              <div className="en-value">{n.value}</div>
-            </div>
-            {i < PATH.length - 1 && <span className="exec-arrow" aria-hidden="true">→</span>}
-          </div>
-        ))}
-      </div>
-      <p className="path-caption">
-        Non-custodial: Bag never pools deposits and never signs for you. A quote is not an
-        execution — accounting follows confirmed receipts only.
-      </p>
     </section>
   );
 }

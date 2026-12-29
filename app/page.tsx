@@ -1,30 +1,24 @@
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import Hero from "@/components/landing/Hero";
-import Thesis from "@/components/landing/Thesis";
-import Problem from "@/components/landing/Problem";
-import Primitive from "@/components/landing/Primitive";
-import CreatorFi from "@/components/landing/CreatorFi";
-import ForkLineage from "@/components/landing/ForkLineage";
-import Audiences from "@/components/landing/Audiences";
-import FeaturedBagsSection from "@/components/landing/FeaturedBagsSection";
+import Features from "@/components/landing/Features";
 import HowItWorks from "@/components/landing/HowItWorks";
 import Networks from "@/components/landing/Networks";
-import Different from "@/components/landing/Different";
-import Spec from "@/components/landing/Spec";
+import Control from "@/components/landing/Control";
+import FeaturedBagsSection from "@/components/landing/FeaturedBagsSection";
+import CreatorFi from "@/components/landing/CreatorFi";
 import Architecture from "@/components/landing/Architecture";
+import Spec from "@/components/landing/Spec";
 import Roadmap from "@/components/landing/Roadmap";
 import CTA from "@/components/landing/CTA";
 import ScrollReveal from "@/components/animations/ScrollReveal";
 
 // -----------------------------------------------------------------------------
-// Landing story, one question per section:
-//   What is Bag? (Hero + Thesis) → Why does it exist? (Problem) → What is new?
-//   (Primitive) → Why create on it? (CreatorFi, ForkLineage) → Who is it for?
-//   (Audiences) → What does a strategy look like? (Discovery) → How does it
-//   work? (HowItWorks) → Where? (Networks) → Why is it different? (Different)
-//   → What is the format / stack? (Spec, Architecture) → What is live?
-//   (Roadmap/Status) → CTA.
+// The home page, one question per section: what is BAG (Hero), what can I do
+// (Features), how (HowItWorks), where does it really work (Networks), who controls
+// my money (Control), what can I buy (Featured), can I earn as a creator
+// (CreatorFi), what is it built on (Architecture, Spec), what is done (Roadmap).
+// Claims per network live in lib/landing/feature-status.ts only.
 // -----------------------------------------------------------------------------
 
 export default function LandingPage() {
@@ -37,19 +31,15 @@ export default function LandingPage() {
       <Header />
       <main id="main">
         <Hero />
-        <Thesis />
-        <Problem />
-        <Primitive />
-        <CreatorFi />
-        <ForkLineage />
-        <Audiences />
-        <FeaturedBagsSection />
+        <Features />
         <HowItWorks />
         <Networks />
-        <Different />
+        <Control />
+        <FeaturedBagsSection />
+        <CreatorFi />
         <div id="protocol">
-          <Spec />
           <Architecture />
+          <Spec />
         </div>
         <Roadmap />
         <CTA />

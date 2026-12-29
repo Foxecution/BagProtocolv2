@@ -1,10 +1,10 @@
 export const NAV_LINKS = [
-  { href: "/dashboard/explore", label: "Explore" },
-  { href: "/dashboard/create", label: "Create" },
-  { href: "#creatorfi", label: "CreatorFi" },
+  { href: "#features", label: "Features" },
   { href: "#how-it-works", label: "How it works" },
-  { href: "#protocol", label: "Protocol" },
-  { href: "#roadmap", label: "Roadmap" },
+  { href: "#networks", label: "Networks" },
+  { href: "#creators", label: "Creators" },
+  { href: "#protocol", label: "Developers" },
+  { href: "#roadmap", label: "Status" },
 ] as const;
 
 // Public project links shown in the footer. Left empty on purpose: set them to

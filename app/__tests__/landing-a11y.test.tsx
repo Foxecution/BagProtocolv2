@@ -4,6 +4,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import axe from 'axe-core';
 import { FOOTER_SECTION_LINKS } from '@/components/layout/Footer';
 import { NAV_LINKS } from '@/lib/constants';
+import { FEATURES, LANDING_NETWORKS, STATE_LABEL, networksIn } from '@/lib/landing/feature-status';
 
 // -----------------------------------------------------------------------------
 // Landing page (Header + all sections + Footer) — automated accessibility and
@@ -132,24 +133,44 @@ describe('landing page — copy says only what the code does', () => {
     expect(details.slice(1).every((d) => !d.hasAttribute('open'))).toBe(true);
   });
 
-  it('positions Bag as multi-chain (four EVM chains, no Solana) and non-custodial', async () => {
+  it('positions Bag as multi-chain (four networks, no Solana) and non-custodial', async () => {
     await renderLanding();
     const text = document.body.textContent ?? '';
-    for (const chain of ['Ethereum', 'Arbitrum', 'Base', 'Robinhood Chain']) expect(text).toContain(chain);
+    for (const chain of ['Stellar', 'Arbitrum', 'Base', 'Robinhood Chain']) expect(text).toContain(chain);
     expect(text).not.toMatch(/Solana/i);
     expect(text).not.toMatch(/pools? (your |user )?deposits into a vault/i);
     expect(text).toMatch(/never pools deposits/i);
   });
 
-  it('story order: hero → problem → primitive → CreatorFi → … → status → final CTA', async () => {
+  it('story order: what it does → where it works → who is in control → … → status → final CTA', async () => {
     await renderLanding();
-    const ids = ['why', 'primitive', 'creatorfi', 'forks', 'audiences', 'featured-bags', 'how-it-works', 'networks', 'different', 'spec', 'architecture', 'roadmap', 'start'];
+    const ids = ['features', 'how-it-works', 'networks', 'control', 'featured-bags', 'creators', 'architecture', 'spec', 'roadmap', 'start'];
     const positions = ids.map((id) => {
       const el = document.getElementById(id);
       expect(el, id).not.toBeNull();
       return Array.from(document.querySelectorAll('[id]')).indexOf(el!);
     });
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  it('says it is a test-network product, and that nothing was audited', async () => {
+    await renderLanding();
+    const text = document.body.textContent ?? '';
+    expect(text).toMatch(/runs on test networks only/i);
+    expect(text).toMatch(/not had an independent audit/i);
+  });
+
+  it('the network table shows exactly what feature-status.ts records, and the cards claim no more', async () => {
+    await renderLanding();
+    const rows = Array.from(document.querySelectorAll('.lp-matrix tbody tr'));
+    expect(rows).toHaveLength(FEATURES.length);
+    rows.forEach((row, i) => {
+      const cells = Array.from(row.querySelectorAll('td')).map((td) => td.textContent);
+      expect(cells).toEqual(LANDING_NETWORKS.map((n) => STATE_LABEL[FEATURES[i].states[n.id]]));
+    });
+    const claims = Array.from(document.querySelectorAll('.lp-tested')).map((el) => el.textContent);
+    const allowed = FEATURES.map((f) => `Tested on ${networksIn(f.id, 'tested').join(', ')}`);
+    for (const claim of claims) expect(allowed).toContain(claim);
   });
 
   it('no fabricated creator metrics on the homepage', async () => {

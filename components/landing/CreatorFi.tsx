@@ -1,73 +1,73 @@
-// CreatorFi — the creator lifecycle and the economics behind "Earn".
+import Link from 'next/link';
+
+// Creators: publish a basket, others buy or copy it, the author is paid.
 // Numbers are protocol constants: FORK_ROYALTY_FEE_SHARE_BPS = 2000
 // (lib/config/rewards.ts, = RedeemSettlement.FORK_ROYALTY_SHARE_BPS) and
 // MAX_PERFORMANCE_FEE_BPS = 3000 (types/basket-protocol.ts). The fee is charged
 // only on a seller's realized gain and is locked once outside capital arrives
 // (migration 0033). RedeemSettlement pays it in the sale's transaction, and on a
-// fork splits it: the root creator's share, the rest to the fork's creator. The
-// investor pays nothing extra; a fork with a 0% fee pays no royalty.
+// fork splits it: the root creator's share, the rest to the fork's creator.
 
-const LIFECYCLE = [
-  { k: 'Create', body: 'Pick assets and weights, write the thesis, set a performance fee.' },
-  { k: 'Publish', body: 'The strategy becomes a Bag: identifiable, versioned, tied to its creator.' },
-  { k: 'Discover', body: 'Investors find the strategy — and who made it — in Explore.' },
-  { k: 'Invest', body: 'One action instead of rebuilding the portfolio position by position.' },
-  { k: 'Fork', body: 'Another creator adapts it and publishes a new Bag. The lineage stays.' },
-  { k: 'Earn', body: 'A fee on investors’ realized profit, and a share of what every fork of your Bag earns.' },
+const CHAIN = [
+  { creator: 'Creator A', name: 'AI Infrastructure', assets: 'NVDA · MSFT · AMD' },
+  { creator: 'Creator B', name: 'AI + Semiconductors', assets: 'NVDA · AMD · TSM · ASML' },
+  { creator: 'Creator C', name: 'AI + Semis + Crypto', assets: 'NVDA · TSM · ETH · BTC' },
 ];
 
 const GUARANTEES = [
-  'Fee only on realized profit — never on losses',
-  'Performance fee capped at 30%',
-  'Fee locked once outside capital arrives',
-  'Fork royalty comes out of the fork’s fee — investors pay nothing extra',
+  'No profit, no fee',
+  'The fee is locked once other people invest',
+  'A copy’s royalty costs its investors nothing extra',
 ];
 
 export default function CreatorFi() {
   return (
-    <section id="creatorfi" className="wrap">
+    <section id="creators" className="wrap">
       <div className="section-head" data-reveal>
-        <span className="kicker">CreatorFi</span>
-        <h2>From publishing ideas to building investable strategies.</h2>
+        <h2>Good at picking? Publish a basket and earn from it.</h2>
         <p>
-          On Bag, a creator&apos;s work is not a post that gets copied. It is a product that
-          people invest in, that others build on, and that pays its author as it spreads.
+          Choose the assets and weights and set your fee. Others can buy your basket, or copy it and
+          publish their own version, which always points back to yours.
         </p>
       </div>
 
-      <ol className="lifecycle" data-reveal>
-        {LIFECYCLE.map((s, i) => (
-          <li key={s.k} className={s.k === 'Earn' ? 'hi' : ''}>
-            <span className="lc-n mono">{String(i + 1).padStart(2, '0')}</span>
-            <h3>{s.k}</h3>
-            <p>{s.body}</p>
-          </li>
-        ))}
-      </ol>
+      <figure className="lineage-fig" data-reveal>
+        <ol className="lineage-chain">
+          {CHAIN.map((node, i) => (
+            <li key={node.name} className={i === 0 ? 'root' : ''}>
+              {i > 0 && (
+                <span className="fork-edge mono" aria-hidden="true">
+                  copy
+                </span>
+              )}
+              <div className="lineage-node">
+                <span className="ln-creator">{node.creator}</span>
+                <span className="ln-name">{node.name}</span>
+                <span className="ln-assets">{node.assets}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <figcaption className="lineage-royalty">
+          When Creator B or C earns a fee on a sale, 20% of it goes to Creator A in the same transaction.{' '}
+          <span className="lineage-example">Illustrative example.</span>
+        </figcaption>
+      </figure>
 
       <div className="reward-cards" data-reveal>
         <div className="reward-card">
-          <span className="rc-tag mono">Fork royalty</span>
-          <div className="rc-num">20%</div>
-          <h3>of the performance fee every fork of your Bag earns</h3>
-          <p>
-            Paid to the root creator by the settlement contract, in the same transaction as the
-            sale — forks of forks still point back to the original. It comes out of the fork
-            creator&apos;s fee, so a fork with no fee pays no royalty.
-          </p>
+          <div className="rc-num">0–30%</div>
+          <h3>of an investor’s profit, set by you</h3>
+          <p>Taken only when someone sells your basket at a gain, and only from that gain.</p>
         </div>
         <div className="reward-card">
-          <span className="rc-tag mono">Performance fee</span>
-          <div className="rc-num">0–30%</div>
-          <h3>of an investor&apos;s realized profit, set by you</h3>
-          <p>
-            Charged only when an investor redeems with a gain, on that gain. Your incentive is
-            the same as theirs.
-          </p>
+          <div className="rc-num">20%</div>
+          <h3>of the fee every copy of your basket earns</h3>
+          <p>It comes out of the copier’s fee. Copies of copies still pay the original creator.</p>
         </div>
       </div>
 
-      <ul className="reasons guarantees" data-reveal aria-label="Enforced by the protocol">
+      <ul className="reasons guarantees" data-reveal aria-label="Rules for creator fees">
         {GUARANTEES.map((g) => (
           <li className="reason-chip" key={g}>
             <span className="check" aria-hidden="true">✓</span>
@@ -75,6 +75,11 @@ export default function CreatorFi() {
           </li>
         ))}
       </ul>
+      <p className="lp-after">
+        <Link className="btn btn-ghost" href="/dashboard/create">
+          Create a basket
+        </Link>
+      </p>
     </section>
   );
 }
