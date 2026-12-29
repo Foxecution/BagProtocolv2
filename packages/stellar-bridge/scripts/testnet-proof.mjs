@@ -9,7 +9,7 @@
  * Costs nothing. Testnet only. Set BASE_RECIPIENT to choose the receiving address.
  */
 import { Asset, BASE_FEE, Horizon, Keypair, Operation, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
-import { CHAINS, assertCanReceive, evmMintCall, fetchAttestation, planBurn, stellarBurnOps } from "../src/index.ts";
+import { CHAINS, assertCanReceive, evmMintCall, fetchAttestation, planBurn, readPayload, stellarBurnOps } from "../src/index.ts";
 
 const { stellar, base } = CHAINS.testnet;
 const ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
@@ -35,7 +35,7 @@ swap.sign(key);
 console.log("bought 1 USDC", (await horizon.submitTransaction(swap)).hash);
 assertCanReceive(key.publicKey(), true);
 
-const burn = planBurn({ from: stellar, to: base, recipient, amount: 1_000_000n, maxFee: 0n });
+const burn = planBurn({ from: stellar, to: base, recipient, amount: 1_000_000n, maxFee: 0n, payload: new TextEncoder().encode("BAG") });
 const expires = (await soroban.getLatestLedger()).sequence + 100;
 let burnHash;
 for (const [name, op] of ["approve", "burn"].map((n, i) => [n, stellarBurnOps(burn, key.publicKey(), expires)[i]])) {
@@ -54,6 +54,7 @@ for (let i = 0; i < 40 && !attested; i++) {
   attested = await fetchAttestation("testnet", burn, burnHash);
 }
 if (!attested) throw new Error(`No attestation yet for ${burnHash}`);
+if (new TextDecoder().decode(readPayload(attested.decoded, base)) !== "BAG") throw new Error("The payload was lost");
 console.log("attested", attested.decoded.amount, "fee", attested.decoded.feeExecuted);
 
 const call = evmMintCall(burn, attested.message, attested.attestation);

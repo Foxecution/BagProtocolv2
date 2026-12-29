@@ -11,6 +11,7 @@ iris-api-sandbox.circle.com and sepolia.base.org. Behind a proxy, set NODE_USE_E
 ## Flow
 
 1. `planBurn` checks the request. Transfers into Stellar always go through Circle's forwarder; any other setting locks the USDC for good.
+   An optional `payload`, such as the order the money is for, travels inside the burn and can be read back from it.
 2. `evmBurnCalls` or `stellarBurnOps` gives the unsigned approve and burn.
 3. `fetchAttestation` returns Circle's signature once ready and checks that the message is our own burn. Store the burn hash: a transfer can be resumed from it at any time.
 4. `evmMintCall` or `stellarMintOp` gives the unsigned mint, which anyone may send.

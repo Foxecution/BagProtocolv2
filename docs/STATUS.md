@@ -26,6 +26,7 @@ evidence and are never counted as each other. **No contract in this repository h
 | `@bagprotocol/sdk` 0.3.0 | **Published on npm (2026-10-30)** · LIVE VERIFIED purchase (2026-10-30, Robinhood) | `docs/SDK_RELEASE_PREPARATION.md` |
 | `@bagprotocol/sdk` 0.4.0 (delivery proof, `DELIVERY_LOG`) | MERGED (#143) · **candidate, NOT published** (`publicationApproved: false`) · LIVE VERIFIED purchase from the candidate tarball (2026-11-02) | `packages/bag-sdk/release-gates.json`; source version 0.4.0 ≠ published 0.3.0 |
 | LI.FI Composer integration | MERGED · LIVE (Robinhood purchases and sales); package `@lifi/composer-sdk` 0.11.3; production factory = VM 1.2 (pinned) | `docs/SDK_COMPOSER_TRUST.md`, `docs/SDK_DEPLOYMENT_PIN_ROBINHOOD.md`; Composer's own VM is not audited by BAG |
+| BAG's own composer and route search (Robinhood Chain, Base) | IMPLEMENTED · **not deployed, not audited, no real transaction yet**. Off until `BAG_COMPOSER_ADDRESS_<CHAIN>` is set; LI.FI Composer stays in use until then | `docs/BAG_COMPOSER.md` |
 | `BagFactory` / `Bag` (Robinhood) | DEPLOYED · LIVE VERIFIED (user-signed `createBag`) · NOT AUDITED | §0; the address lives in `FACTORY_ADDRESS_ROBINHOOD` (no deployment record on `main`) |
 | `StrategyRegistry` (Robinhood) | DEPLOYED (`0x907c…09a8`) · LIVE VERIFIED registration · NOT AUDITED | `docs/STRATEGY_REGISTRY_DESIGN.md` §0 |
 | `RedeemSettlement` v2 (Robinhood, `0x3eCD…F8A3`) | DEPLOYED and configured · **no live settlement through v2 is recorded in this repository** · **fee > 0 NOT VERIFIED** (on any version) · fork royalty NOT VERIFIED · NOT AUDITED. The one recorded live settlement (2026-10-06, fee 0) went through **v1** `0x934a…70a0`, now superseded | `docs/REDEEM_SETTLEMENT_DEPLOYMENT.md` §0, §5a |
@@ -132,6 +133,7 @@ prove behavior against a local chain, never against Robinhood Chain.
 | `README.md` | CURRENT | Entry point |
 | `docs/archive/DEMO_READINESS.md` | HISTORICAL | Evidence levels as of 2026-10-05; §0 and §1 of this page are current |
 | `docs/STATUS.md` | CURRENT | This page |
+| `docs/BAG_COMPOSER.md` | CURRENT | Own composer: design, limits, deployment, switching on and back |
 | `docs/ACCOUNTING_V2_DESIGN.md` | CURRENT | A1–A4 implemented (0048–0051) |
 | `docs/BAG_JSON_V1_DESIGN.md` | CURRENT | bag.json v1, `definitionHash` |
 | `packages/bag-sdk/README.md` | CURRENT | Standalone `@bagprotocol/sdk`: **0.3.0 published on npm 2026-10-30** (`latest`, integrity identical to the checked candidate), approved after all release gates closed (live signed purchase VERIFIED on Robinhood Chain; `docs/SDK_RELEASE_PREPARATION.md`); 0.2.1 was the previous npm release. Chain support table in the package README. Includes bag.json v1 parse/validate/normalize/hash, registry verification, and unsigned purchase compilation via a LI.FI Composer adapter. No live LI.FI run from CI |

@@ -27,6 +27,7 @@ buy_bag (Registry)      splits the payment by the bag's weights
 | --- | --- |
 | `contracts/registry` | Publishes immutable bags and turns a purchase into legs |
 | `contracts/composer` | BAG Composer: runs up to 8 swaps atomically and holds no funds |
+| `contracts/arrival` | Buys a bag with money that arrives from another chain |
 | `packages/sdk` | Route search, quotes, price-impact limit, authorization guard, execution |
 | `app` | Web app for the Varial wallet (formerly Freighter) |
 | `contracts/demo-token`, `contracts/demo-amm` | Testnet and test helpers only |
@@ -48,6 +49,7 @@ The account needs some test XLM for fees.
 ### Tests
 
 ```
+stellar contract build   # first: the arrival tests deploy compiled code
 cargo test     # contracts, including a purchase through Soroswap's real compiled contracts
 npm test       # SDK
 ```
@@ -64,6 +66,29 @@ npm run deploy:testnet
 The script creates a testnet account, deploys everything, publishes two bags and
 buys one through the SDK as an end-to-end check. To publish the app on GitHub Pages, set
 **Settings > Pages > Source** to *GitHub Actions* and run the **Publish Stellar app** workflow.
+
+## Paying from another chain
+
+Every order has its own Stellar address, computed from its contents: owner, bag,
+routes, minimum amounts and deadline. A payer on Base or Arbitrum names that address as
+the recipient of a USDC transfer over Circle's CCTP (see `packages/stellar-bridge` in this
+repository). Nothing has to exist at the address beforehand.
+
+When the money is there, anyone can call `execute`. It buys the bag and delivers it to the
+owner, who signs nothing on Stellar. The caller cannot change the owner or the minimums,
+because a changed order has a different address. After the deadline anyone can call `refund`,
+which sends the money to the owner; the owner can do that at any time.
+
+- **Keep the order.** The money can only be reached by presenting it. `orderToBytes` lets the
+  order travel inside the CCTP burn, so the burn's hash is enough to find it again.
+- The owner's account must exist and hold trustlines for the assets that need them.
+- `npm run arrival:testnet` deploys the contract next to an existing deployment and tests a
+  purchase and a refund with a plain Stellar payment.
+- `scripts/cross-chain.mjs` runs the whole path from Base Sepolia. Its Stellar half has been
+  run with Circle's test USDC; the CCTP transfer from Base has not been tried yet.
+- `quoteBag` prices each asset on its own. If several of them go through one shallow pool, the
+  purchase can miss a minimum. It then fails without moving money.
+- The app does not offer this yet.
 
 ## SDK
 

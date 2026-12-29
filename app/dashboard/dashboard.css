@@ -560,6 +560,40 @@ header .brand { flex-shrink: 0; white-space: nowrap; }
 .positions-table th { text-align: left; font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--mute); padding: 10px 16px; border-bottom: 1px solid var(--line-soft); }
 .positions-table td { padding: 13px 16px; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
 .positions-table tr:last-child td { border-bottom: none; }
+.pf-up { color: var(--emerald); }
+.pf-down { color: #E0847A; }
+.pf-warn { font-size: 10.5px; color: #E0B97A; }
+.pf-sub { font-size: 11px; color: var(--mute); margin-top: 2px; }
+.pf-tag { font-size: 11px; color: var(--mute); border: 1px solid var(--line-soft); border-radius: 999px; padding: 2px 9px; }
+.pf-note { color: var(--ink-soft); font-size: 12.5px; margin-top: 10px; }
+.pf-note.pf-down { color: #E0847A; }
+.pf-link { color: var(--gold-lt); text-decoration: underline; background: none; border: none; font: inherit; cursor: pointer; }
+.pf-networks { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 28px; }
+.pf-refresh { margin-left: auto; padding: 6px 12px; font-size: 12.5px; align-self: center; }
+.pf-table { margin-top: 0; }
+.pf-name { font-weight: 600; overflow-wrap: anywhere; }
+.pf-toggle { text-align: right; }
+.pf-toggle .btn { padding: 6px 9px; }
+.pf-asset td { background: var(--surface-2); }
+.pf-asset .pf-name { font-weight: 400; padding-left: 32px; }
+.pf-stellar { margin-top: 12px; font-size: 13px; color: var(--ink-soft); }
+.pf-stellar > div { display: flex; gap: 8px; margin-top: 8px; max-width: 620px; }
+.pf-stellar input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink); font-family: var(--font-mono), monospace; font-size: 12.5px; }
+/* Phones: each row becomes a block with its own labels, so no number is cut off or needs sideways scrolling. */
+@media (max-width: 760px) {
+  .pf-table thead { display: none; }
+  .pf-table, .pf-table tbody { display: block; }
+  .pf-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; padding: 14px 16px; position: relative; border-bottom: 1px solid var(--line-soft); }
+  .pf-table tr:last-child { border-bottom: none; }
+  .pf-table td { display: block; padding: 0; border: none; background: none; }
+  .pf-table td:empty { display: none; }
+  .pf-table .pf-name { grid-column: 1 / -1; padding-right: 48px; }
+  .pf-table td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; color: var(--mute); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+  .pf-table .pf-toggle { position: absolute; top: 12px; right: 12px; }
+  .pf-asset { background: var(--surface-2); }
+  .pf-asset .pf-name { padding-left: 0; }
+  .pf-refresh { margin-left: 0; }
+}
 .positions-empty { padding: 32px 16px; text-align: center; color: var(--mute); font-size: 13px; }
 .market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 14px; }
 .market-tile { border: 1px solid var(--line-soft); border-radius: 12px; background: var(--surface-2); padding: 14px 16px; cursor: pointer; transition: border-color .15s ease; text-align: left; }
