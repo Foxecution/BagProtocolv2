@@ -780,9 +780,8 @@ This local-only script deploys a fixture and submits three local transactions in
 
 Helpers for `contracts/dca/BagDcaExecutor.sol` (not deployed, not audited). The owner signs one EIP-712
 `DcaAuthorization` and approves the executor for exactly the total budget; funds stay in the wallet until each run.
-Only the keeper the owner signed (`allowedCaller`, required, never zero) can call `execute`; the contract re-checks
-every limit and buys every asset through a pinned Uniswap v3
-SwapRouter02 adapter, delivering straight to the signed recipient with one `AssetDelivered` event per asset.
+Only the keeper the owner signed (`allowedCaller`, required, never zero) or the owner can call `execute`; the contract
+re-checks every limit and buys every asset through the one swap adapter it was deployed with, delivering straight to the signed recipient with one `AssetDelivered` event per asset.
 
 ```ts
 import { buildDcaAuthorization, dcaAuthorizationTypedData, summarizeDcaAuthorization, verifyDcaReceipt } from '@bagprotocol/sdk/dca';
@@ -799,6 +798,21 @@ const v = await verifyDcaReceipt({ client, transactionHash, auth, deployment: { 
 ceiling the whole run reverts and that window is lost (no catch-up). The verifier's trust root is the executor code at
 `deployment.executor`: `expectedExecutorCodeHash` (from the reviewed build) is required for VERIFIED;
 `allowUncheckedExecutorCode: true` exists for tests and local tooling only.
+
+## Automatic rebalancing (unreleased, `@bagprotocol/sdk/rebalance`)
+
+Helpers for `contracts/rebalance/BagRebalanceExecutor.sol` (not deployed, not audited). The owner signs USD limits per run
+and in total, a period, the drift that starts a run and the most a run may cost. The contract judges the result at
+Chainlink prices and reverts a run that is not worth it.
+
+```ts
+import { buildRebalanceAuthorization, planRebalance, rebalancePosition, rebalanceWorth } from '@bagprotocol/sdk/rebalance';
+
+const auth = buildRebalanceAuthorization({ bag, owner, hubToken, allowedCaller: keeper, registry, priceFeeds, reserves, limits, route, nonce });
+const before = rebalancePosition(auth.assets, balances, prices); // the executor's own arithmetic
+const plan = planRebalance(auth.assets, before, prices, limits.maxPerRunUsd);
+const { costBps } = rebalanceWorth(before, after, networkFeeUsd); // cost against value put back in place, not a profit forecast
+```
 
 ## Error handling and HTTP retrieval
 
