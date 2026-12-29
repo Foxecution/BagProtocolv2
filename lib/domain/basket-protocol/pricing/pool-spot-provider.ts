@@ -39,6 +39,9 @@ interface SpotPool {
   price: bigint;
 }
 
+/** A pool with this many dollars in it is priced from directly. */
+const USABLE_DOLLARS = BigInt(5) * ONE;
+
 export class PoolSpotPriceProvider implements PriceProvider {
   private readonly prices = new Map<string, { at: number; value: Promise<AssetPrice> }>();
   private readonly now: () => number;
@@ -91,14 +94,15 @@ export class PoolSpotPriceProvider implements PriceProvider {
       ),
     ]);
 
-    // Both kinds of pool compared by the dollars they hold.
+    // A pool against the stablecoin says the price itself; one against WETH says it through what ETH is worth here, which
+    // test networks get wrong. It wins unless it is nearly empty; then the pool holding more dollars does.
     const heldInDollar = dollar ? (dollar.held * ONE) / BigInt(10) ** BigInt(stable.decimals) : BigInt(0);
     const heldInEther = ether && wethPrice ? (ether.held * wethPrice.usd) / WETH_UNIT : BigInt(0);
     const answer = (price: bigint, source: string): AssetPrice => {
       if (price <= BigInt(0)) throw new PriceDataGapError(asset, 'pool-spot', 'the pool price rounds to zero');
       return { asset, price: formatNavValue(price, NAV_VALUE_DECIMALS), quoteCurrency: 'USD', timestamp, source };
     };
-    if (ether && wethPrice && heldInEther > heldInDollar) return answer((ether.price * wethPrice.usd) / ONE, `uniswap-v3-spot:${ether.pool.toLowerCase()}:WETH|${wethPrice.source}`);
+    if (ether && wethPrice && heldInDollar < USABLE_DOLLARS && heldInEther > heldInDollar) return answer((ether.price * wethPrice.usd) / ONE, `uniswap-v3-spot:${ether.pool.toLowerCase()}:WETH|${wethPrice.source}`);
     if (dollar) return answer(dollar.price, `uniswap-v3-spot:${dollar.pool.toLowerCase()}:${stable.symbol}`);
     throw new PriceDataGapError(asset, 'pool-spot', 'no pool with liquidity');
   }

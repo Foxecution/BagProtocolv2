@@ -58,10 +58,10 @@ describe('PoolSpotPriceProvider', () => {
     expect((await p.getPrice(at(STOCK))).source).toMatch(/:WETH\|uniswap-v3-spot:.*:USDC$/);
   });
 
-  it('takes the pool that holds the most dollars, whatever it is quoted in, and skips an empty one', async () => {
-    // 0.1 WETH is 250 dollars.
-    expect(await price(provider([wethDollar(), stockWeth(), stockDollar(BigInt(249) * e(6))]), STOCK)).toBeCloseTo(100, 6);
-    expect(await price(provider([wethDollar(), stockWeth(), stockDollar(BigInt(251) * e(6))]), STOCK)).toBeCloseTo(400, 6);
+  it('prefers a usable dollar pool, else the pool that holds the most dollars, and skips an empty one', async () => {
+    // 0.1 WETH is 250 dollars, and the price through it still loses to a direct pool with a few dollars in it.
+    expect(await price(provider([wethDollar(), stockWeth(), stockDollar(BigInt(4) * e(6))]), STOCK)).toBeCloseTo(100, 6);
+    expect(await price(provider([wethDollar(), stockWeth(), stockDollar(BigInt(5) * e(6))]), STOCK)).toBeCloseTo(400, 6);
     expect(await price(provider([wethDollar(), stockWeth(), stockDollar(e(12), 500, BigInt(0))]), STOCK)).toBeCloseTo(100, 6);
   });
 
