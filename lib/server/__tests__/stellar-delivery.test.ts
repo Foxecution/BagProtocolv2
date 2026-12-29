@@ -14,7 +14,7 @@ function deps(over: Partial<Omit<DeliveryDeps, 'client'>> & { client?: Partial<D
   const order = { owner: 'G', bagId: 1, tokenIn, minAmountIn: 1n, routes: [], deadline, nonce: new Uint8Array(32) };
   return {
     signer: keypairSigner(key), find: vi.fn(async () => ({ order, message: '0x01', attestation: '0x02' })), outcome: vi.fn(async () => null), waiting: vi.fn(async () => 0n),
-    fund: vi.fn(async () => {}), sleep: async () => {}, ...rest, client: calls as unknown as DeliveryDeps['client'],
+    fund: vi.fn(async () => {}), sleep: async () => {}, mayPay: async () => true, ...rest, client: calls as unknown as DeliveryDeps['client'],
   } satisfies DeliveryDeps;
 }
 const run = (d: DeliveryDeps) => deliverOnStellar('base', '0x1', d);
@@ -50,6 +50,16 @@ describe('BAG finishing a purchase on Stellar', () => {
     expect(d.fund).toHaveBeenCalledExactlyOnceWith(key.publicKey());
   });
 
+  it('pays for nothing once the budget is used up, and looking stays free', async () => {
+    const mayPay = vi.fn(async () => false);
+    const d = deps({ mayPay });
+    await expect(run(d)).rejects.toThrow(/budget/);
+    expect(d.client.callOpen).not.toHaveBeenCalled();
+    mayPay.mockClear();
+    expect(await run(deps({ mayPay, find: vi.fn(async () => null) }))).toEqual({ state: 'pending' });
+    expect(mayPay).not.toHaveBeenCalled();
+  });
+
   it('refuses other tokens, and never spends without an answer about the last try', async () => {
     await expect(run(deps({ tokenIn: 'C' }))).rejects.toThrow(/not a BAG order/);
     const unsure = vi.fn(async () => { throw new BagError('UNCONFIRMED', 'x'); });
@@ -58,9 +68,14 @@ describe('BAG finishing a purchase on Stellar', () => {
   });
 
   it('makes the same account from the same secret, and none without one', () => {
-    const env = (SESSION_SECRET?: string) => ({ SESSION_SECRET }) as unknown as NodeJS.ProcessEnv;
+    const env = (SESSION_SECRET?: string, STELLAR_DELIVERY_SECRET?: string) => ({ SESSION_SECRET, STELLAR_DELIVERY_SECRET }) as unknown as NodeJS.ProcessEnv;
     expect(deliveryKey(env('a'.repeat(32)))!.publicKey()).toBe(deliveryKey(env('a'.repeat(32)))!.publicKey());
     expect(deliveryKey(env('b'.repeat(32)))!.publicKey()).not.toBe(deliveryKey(env('a'.repeat(32)))!.publicKey());
     expect(deliveryKey(env('short'))).toBeNull();
+    // A secret of its own wins, so a new sign-in secret does not change the account.
+    const own = deliveryKey(env('a'.repeat(32), 'c'.repeat(32)))!.publicKey();
+    expect(own).not.toBe(deliveryKey(env('a'.repeat(32)))!.publicKey());
+    expect(deliveryKey(env('b'.repeat(32), 'c'.repeat(32)))!.publicKey()).toBe(own);
+    expect(deliveryKey(env('a'.repeat(32), 'short'))).toBeNull();
   });
 });

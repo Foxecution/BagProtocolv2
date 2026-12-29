@@ -11,7 +11,7 @@ import { parseDec } from '@/lib/domain/basket-protocol/accounting/decimal';
 // A throwaway key generated for this test only; it controls nothing.
 const ATTESTOR_KEY = `0x${'22'.repeat(32)}` as const;
 const SETTLEMENT = '0x00000000000000000000000000000000000005e1';
-const PROXY = '0xad834b4de0295622a4042a3caa62ce5b961578e7';
+const PROXY = '0x00000000000000000000000000000000000c0de0';
 const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const AMKR = '0xdd356aa38f40a7b7076755ac854b6fbb1f0d305b';
 const SPY = '0x117cc2133c37b721f49de2a7a74833232b3b4c0c';

@@ -7,7 +7,8 @@ import { checkRateLimit, getClientIp, rateLimitedResponseBody } from '@/lib/serv
 const VERIFY_RATE_LIMIT = { windowSeconds: 60, maxRequests: 20 };
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
-const SIGNATURE_RE = /^0x[a-fA-F0-9]+$/;
+/** Contract wallets sign with more than one 65-byte signature; the bound keeps the check cheap. */
+const SIGNATURE_RE = /^0x[a-fA-F0-9]{1,16384}$/;
 
 export async function POST(req: NextRequest) {
   if (!isSupabaseConfigured()) {

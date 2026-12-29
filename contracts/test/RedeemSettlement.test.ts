@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { network } from 'hardhat';
 import { computeB0Fee } from '../../lib/domain/basket-protocol/redeem/performance-fee-b0';
-import { SETTLEMENT_TYPES, computeSettlementContextHash, computeSettlementRoyalty, packFeeRateAndDeadline, settlementDomain, toCompactSignature } from '../../lib/blockchain/redeem-settlement-eip712';
+import { SETTLEMENT_TYPES, computeSettlementContextHash, computeSettlementRoyalty, settlementDomain, toCompactSignature } from '../../lib/blockchain/redeem-settlement-eip712';
 import { SETTLED_EVENT_ABI, settlementResultFromLogs } from '../../lib/blockchain/redeem-settlement-event';
 import { privateKeyToAccount } from 'viem/accounts';
 import { encodeFunctionData, getAddress, keccak256, parseEventLogs, parseSignature, signatureToCompactSignature, toFunctionSelector, toHex, zeroAddress, type Hex } from 'viem';
@@ -54,7 +54,9 @@ const ERRORS: Record<string, string> = {
   AlreadySettled: 'AlreadySettled(bytes32)',
   BelowMinimum: 'BelowMinimum(uint256,uint256)',
   NothingReceived: 'NothingReceived()',
-  BalanceLeft: 'BalanceLeft(uint256)',
+  AmountNotReceived: 'AmountNotReceived(uint256,uint256)',
+  WrongBalanceLeft: 'WrongBalanceLeft(uint256,uint256)',
+  NotPendingOwner: 'NotPendingOwner()',
   Expired: 'Expired(uint256,uint256)',
   ReentrancyGuardReentrantCall: 'ReentrancyGuardReentrantCall()',
   NotOwner: 'NotOwner()',
@@ -77,7 +79,7 @@ async function setup() {
   const now = (await publicClient.getBlock()).timestamp;
 
   const sign = (s: Settlement, signer = attestorW, verifyingContract = settlement.address) =>
-    signer.signTypedData({ domain: { name: 'BagRedeemSettlement', version: '2', chainId, verifyingContract }, types: TYPES, primaryType: 'Settlement', message: s });
+    signer.signTypedData({ domain: { name: 'BagRedeemSettlement', version: '3', chainId, verifyingContract }, types: TYPES, primaryType: 'Settlement', message: s });
   const base = (over: Partial<Settlement> = {}): Settlement => ({
     redemptionId: id('redemption-1'),
     user: user.account.address,
@@ -261,21 +263,20 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
     }
   });
 
-  it('settleFlat (the Composer form): same result as settle; executor is msg.sender; tampering or another caller recovers a wrong signer', async () => {
+  it('settleCompact (the BagComposer form): same result as settle; tampering or another caller is refused', async () => {
     const { usdg, settlement, executor, otherExecutor, user, creator, sign, base, publicClient } = await setup();
-    const flat = (s: Settlement, sig: Hex) => {
+    const flat = (s: Settlement, sig: Hex, amount = 2_150_000n) => {
       const { r, yParityAndS } = signatureToCompactSignature(parseSignature(sig));
       return encodeFunctionData({
         abi: settlement.abi,
-        functionName: 'settleFlat',
-        args: [s.redemptionId, s.user, s.creator, s.rootCreator, s.contextHash, s.consumedBasis, s.lossCarry, s.minUserProceeds, packFeeRateAndDeadline(s.feeRateBps, s.deadline), r, yParityAndS],
+        functionName: 'settleCompact',
+        args: [s, amount, r, yParityAndS],
       });
     };
     const s = base({ consumedBasis: 1_000_000n, lossCarry: 100_000n, feeRateBps: 1000n, minUserProceeds: 2_000_000n });
     const sig = await sign(s);
-    // Another caller: the attested executor is `executor`, so msg.sender = otherExecutor recovers someone else.
-    await assert.rejects(otherExecutor.write.pushAndSettleFlat([usdg.address, settlement.address, 2_150_000n, flat(s, sig)]), err('InvalidSignature'));
-    // A flat field changed after signing.
+    await assert.rejects(otherExecutor.write.pushAndSettleFlat([usdg.address, settlement.address, 2_150_000n, flat(s, sig)]), err('WrongExecutor'));
+    // A field changed after signing.
     await assert.rejects(executor.write.pushAndSettleFlat([usdg.address, settlement.address, 2_150_000n, flat({ ...s, lossCarry: 0n }, sig)]), err('InvalidSignature'));
     const hash = await executor.write.pushAndSettleFlat([usdg.address, settlement.address, 2_150_000n, flat(s, sig)]);
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -297,7 +298,7 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
     await assert.rejects(executor.write.pushAndSettle([usdg.address, settlement.address, 1n, s, sig]), err('AlreadySettled'));
   });
 
-  it('backend library ↔ contract: the typehash matches, and a struct signed by the backend\'s own code (attestor key, canonical context, compact signature) settles through settleFlat', async () => {
+  it('backend library ↔ contract: the typehash matches, and a struct signed by the backend\'s own code (attestor key, canonical context, compact signature) settles through settleCompact', async () => {
     const { viem, usdg, ownerW, executor, user, creator, publicClient } = await setup();
     // The backend signs with a raw key, as lib/server/redeem-settlement-attestation.ts does. Throwaway test key.
     const backendKey = `0x${'33'.repeat(32)}` as const;
@@ -344,8 +345,8 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
     const { r, vs } = toCompactSignature(signature);
     const call = encodeFunctionData({
       abi: settlement.abi,
-      functionName: 'settleFlat',
-      args: [message.redemptionId, message.user, message.creator, message.rootCreator, message.contextHash, message.consumedBasis, message.lossCarry, message.minUserProceeds, packFeeRateAndDeadline(message.feeRateBps, message.deadline), r, vs],
+      functionName: 'settleCompact',
+      args: [message, 1_500_000n, r, vs],
     });
     const hash = await executor.write.pushAndSettleFlat([usdg.address, settlement.address, 1_500_000n, call]);
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -365,7 +366,7 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
     const { viem, settlement, stranger, sign, base } = await setup();
     const s = base();
     const asStranger = await viem.getContractAt('RedeemSettlement', settlement.address, { client: { wallet: stranger } });
-    await assert.rejects(asStranger.write.settle([s, await sign(s)]), err('WrongExecutor'));
+    await assert.rejects(asStranger.write.settle([s, 2_000_000n, await sign(s)]), err('WrongExecutor'));
   });
 
   it('every signed field is bound: changing any one after signing invalidates the signature', async () => {
@@ -428,14 +429,14 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
     const other = await viem.deployContract('HookERC20', []);
     await other.write.mint([executor.address, 5_000_000n]);
     const s = base({ minUserProceeds: 0n });
-    await assert.rejects(executor.write.pushAndSettle([other.address, settlement.address, 5_000_000n, s, await sign(s)]), err('NothingReceived'));
+    await assert.rejects(executor.write.pushAndSettle([other.address, settlement.address, 5_000_000n, s, await sign(s)]), err('AmountNotReceived'));
     assert.equal(await settlement.read.usdg(), getAddress(usdg.address));
   });
 
   it('reentrancy: a token that calls back into settle mid-transfer is blocked', async () => {
     const { usdg, settlement, sign, base, run, user } = await setup();
     const inner = base({ redemptionId: id('inner') });
-    const innerCall = encodeFunctionData({ abi: settlement.abi, functionName: 'settle', args: [inner, await sign(inner)] });
+    const innerCall = encodeFunctionData({ abi: settlement.abi, functionName: 'settle', args: [inner, 1n, await sign(inner)] });
     await usdg.write.arm([settlement.address, settlement.address, innerCall, false]);
     const s = base();
     await assert.rejects(run(s, await sign(s), 2_000_000n), err('ReentrancyGuardReentrantCall'));
@@ -446,16 +447,25 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
     const { usdg, settlement, sign, base, run } = await setup();
     await usdg.write.arm([settlement.address, zeroAddress, '0x', true]);
     const s = base();
-    await assert.rejects(run(s, await sign(s), 2_000_000n), err('BalanceLeft'));
+    await assert.rejects(run(s, await sign(s), 2_000_000n), err('WrongBalanceLeft'));
   });
 
-  it('a stray balance (donation) goes to the next settlement\'s user and cannot block it', async () => {
-    const { usdg, settlement, user, sign, base, run } = await setup();
-    await usdg.write.mint([settlement.address, 1n]);
+  it('money somebody else sent here is not proceeds: it changes neither the fee nor the payout nor the event, and blocks nothing', async () => {
+    const { usdg, settlement, user, creator, sign, base, run } = await setup();
+    await usdg.write.mint([settlement.address, 1_000_000_000n]);
+    const s = base({ consumedBasis: 1_000_000n, feeRateBps: 1000n });
+    const receipt = await run(s, await sign(s), 2_000_000n);
+    const [e] = parseEventLogs({ abi: settlement.abi, logs: receipt.logs, eventName: 'Settled' });
+    assert.deepEqual([e.args.received, e.args.feeBase, e.args.fee, e.args.userProceeds], [2_000_000n, 1_000_000n, 100_000n, 1_900_000n]);
+    assert.equal(await usdg.read.balanceOf([user.account.address]), 1_900_000n);
+    assert.equal(await usdg.read.balanceOf([creator.account.address]), 100_000n);
+    assert.equal(await usdg.read.balanceOf([settlement.address]), 1_000_000_000n);
+  });
+
+  it('an executor cannot settle more than is there', async () => {
+    const { usdg, settlement, executor, sign, base } = await setup();
     const s = base();
-    await run(s, await sign(s), 2_000_000n);
-    assert.equal(await usdg.read.balanceOf([user.account.address]), 2_000_001n);
-    assert.equal(await usdg.read.balanceOf([settlement.address]), 0n);
+    await assert.rejects(executor.write.pushAndClaim([usdg.address, settlement.address, 2_000_000n, 2_000_001n, s, await sign(s)]), err('AmountNotReceived'));
   });
 
   it('admin: only the owner rotates the attestor or owner; zero addresses refused; old attestor stops working', async () => {
@@ -470,6 +480,27 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
     await run(s, await sign(s, stranger), 2_000_000n);
   });
 
+  it('admin: a new owner takes over only by accepting; until then the old one keeps every power and can call it off', async () => {
+    const { viem, settlement, ownerW, stranger, otherUser } = await setup();
+    const as = (wallet: typeof stranger) => viem.getContractAt('RedeemSettlement', settlement.address, { client: { wallet } });
+    const [next, other] = [await as(stranger), await as(otherUser)];
+    await assert.rejects(settlement.write.setOwner([zeroAddress]), err('ZeroAddress'));
+    await assert.rejects(next.write.acceptOwner(), err('NotPendingOwner'));
+    await settlement.write.setOwner([stranger.account.address]);
+    assert.equal(await settlement.read.owner(), getAddress(ownerW.account.address));
+    await assert.rejects(next.write.setAttestor([stranger.account.address]), err('NotOwner'));
+    await assert.rejects(other.write.acceptOwner(), err('NotPendingOwner'));
+    // Called off, then named again.
+    await settlement.write.setOwner([ownerW.account.address]);
+    await assert.rejects(next.write.acceptOwner(), err('NotPendingOwner'));
+    await settlement.write.setOwner([stranger.account.address]);
+    await next.write.acceptOwner();
+    assert.equal(await settlement.read.owner(), getAddress(stranger.account.address));
+    assert.equal(await settlement.read.pendingOwner(), zeroAddress);
+    await assert.rejects(settlement.write.setAttestor([ownerW.account.address]), err('NotOwner'));
+    await assert.rejects(next.write.acceptOwner(), err('NotPendingOwner'));
+  });
+
   it('constructor refuses zero addresses', async () => {
     const { viem, usdg, attestorW, ownerW } = await setup();
     await assert.rejects(viem.deployContract('RedeemSettlement', [zeroAddress, attestorW.account.address, ownerW.account.address]), err('ZeroAddress'));
@@ -477,25 +508,27 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
     await assert.rejects(viem.deployContract('RedeemSettlement', [usdg.address, attestorW.account.address, zeroAddress]), err('ZeroAddress'));
   });
 
-  it('property: for random amounts, bases, carries, rates, floors and stray balances, it settles iff received > 0 and received − fee ≥ floor, with fee = floor(max(0, received − basis − carry) × rate); the creator gets exactly the fee, the user exactly the rest; the contract ends at 0', async () => {
+  it('property: for random amounts, bases, carries, rates, floors and stray balances, it settles iff amount > 0 and amount − fee ≥ floor, with fee = floor(max(0, amount − basis − carry) × rate); the creator gets exactly the fee, the user exactly the rest; stray money never moves', async () => {
     const { usdg, settlement, user, creator, sign, base, run } = await setup();
     let seed = 0x5eed1234;
     const rand = (max: number) => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
       return BigInt(seed % (max + 1));
     };
+    let strays = 0n;
     for (let i = 0; i < 40; i++) {
       const amount = i % 7 === 0 ? 0n : rand(5_000_000_000);
       const stray = i % 5 === 0 ? rand(1_000) : 0n;
-      const floor = rand(Number(amount + stray + 1_000n));
+      const floor = rand(Number(amount + 1_000n));
       const rate = i % 3 === 0 ? 0n : rand(3000);
       const basis = rand(Number(amount + 1_000n));
       const carry = i % 4 === 0 ? rand(100_000) : 0n;
       if (stray > 0n) await usdg.write.mint([settlement.address, stray]);
+      strays += stray;
       const s = base({ redemptionId: id(`prop-${i}`), minUserProceeds: floor, consumedBasis: basis, lossCarry: carry, feeRateBps: rate });
       const userBefore = (await usdg.read.balanceOf([user.account.address])) as bigint;
       const creatorBefore = (await usdg.read.balanceOf([creator.account.address])) as bigint;
-      const received = amount + stray;
+      const received = amount;
       const gain = received > basis + carry ? received - basis - carry : 0n;
       const fee = (gain * rate) / 10000n;
       const shouldSettle = received > 0n && received - fee >= floor;
@@ -506,13 +539,8 @@ describe('RedeemSettlement — settlement primitive with the creator fee on actu
       } else {
         await assert.rejects(run(s, await sign(s), amount), err('BelowMinimum', 'NothingReceived'), `case ${i}`);
         assert.equal(await usdg.read.balanceOf([user.account.address]), userBefore, `case ${i}`);
-        // A reverted case leaves its stray balance for the next one; clear it so cases stay independent.
-        if (stray > 0n) {
-          const clear = base({ redemptionId: id(`clear-${i}`), minUserProceeds: 0n });
-          await run(clear, await sign(clear), 0n);
-        }
       }
-      assert.equal(await usdg.read.balanceOf([settlement.address]), 0n, `case ${i}`);
+      assert.equal(await usdg.read.balanceOf([settlement.address]), strays, `case ${i}`);
       assert.equal(await settlement.read.settled([s.redemptionId]), shouldSettle, `case ${i}`);
     }
   });

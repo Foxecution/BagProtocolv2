@@ -304,6 +304,9 @@ export async function quoteSettlement(admin: SupabaseClient, userId: string, int
     slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
   });
 
+  // The contract takes the amount received from its executor, so only BAG's own composer may be one.
+  if (getAddress(quote.userProxy) !== ownComposerAddress(chain)) throw new ExecutorMismatchError(String(ownComposerAddress(chain)), quote.userProxy);
+
   // #16 price quality: each leg's quoted output against its value at BAG's verified price.
   const priceProvider = getPriceProvider();
   const decimalsByKey = new Map(

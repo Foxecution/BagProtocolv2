@@ -23,7 +23,7 @@ Nobody can pause, change or upgrade these: `BagComposer`, `BagSteps`, `BagArriva
 | Contract | The owner can | The owner cannot |
 |---|---|---|
 | `BagFactory` | Change the fee for creating a basket, up to a maximum fixed at deployment, change where it goes, and hand over ownership | Create, edit or remove a basket |
-| `RedeemSettlement` | Replace the key that confirms sales, and hand over ownership | Change the 30% limit on fees or the 20% share of the original creator |
+| `RedeemSettlement` | Replace the key that confirms sales, and hand over ownership, which the new owner has to accept | Change the 30% limit on fees or the 20% share of the original creator |
 | Stellar `Composer` | Add an exchange after 24 hours in public, or remove one at once | Move users' funds |
 
 On the EVM networks the owner is one wallet of the project, not a group of signers.

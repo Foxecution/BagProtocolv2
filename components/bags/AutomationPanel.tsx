@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CalendarClock, Loader2, Scale } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { AlertTriangle, CalendarClock, Check, Loader2, Scale } from 'lucide-react';
 import { useWallet } from '@/lib/wallet-context';
 import { fromBigJson, toBigJson } from '@/lib/automation/json';
 import type { planView, PreparedPlan } from '@/lib/automation/service';
-import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, sendComposerTransaction } from '@/lib/blockchain/wallet-client';
+import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, lowerErc20AllowanceOnChain, sendAndConfirmTransaction, sendComposerTransaction } from '@/lib/blockchain/wallet-client';
 import { PlanYield } from '@/components/yield/PlanYield';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 
@@ -19,6 +19,7 @@ type PlanView = Awaited<ReturnType<typeof planView>>;
 type DcaView = Extract<PlanView, { kind: 'DCA' }>;
 type RebalanceView = Extract<PlanView, { kind: 'REBALANCE' }>;
 type Kind = PlanView['kind'];
+type Leftover = NonNullable<PlanView['approvals']>[number];
 interface Listing {
   available: { dca: boolean; rebalance: boolean; chainId: number | null; symbol: string | null };
   plans: PlanView[];
@@ -78,7 +79,8 @@ export interface AutomationState {
   active: boolean;
 }
 
-export function AutomationPanel({ bagId, refreshKey, onState }: { bagId: string; refreshKey?: string | number; onState?: (state: AutomationState) => void }) {
+/** With `planId` it manages that one plan, also when the Bag has a newer one, and offers no new setup. */
+export function AutomationPanel({ bagId, planId, refreshKey, onState }: { bagId: string; planId?: string; refreshKey?: string | number; onState?: (state: AutomationState) => void }) {
   const { authUser } = useWallet();
   const [data, setData] = useState<Listing | null>(null);
   const url = `/api/bags/${encodeURIComponent(bagId)}/automation`;
@@ -95,11 +97,14 @@ export function AutomationPanel({ bagId, refreshKey, onState }: { bagId: string;
   useEffect(() => onState?.({ canBuy, active }), [onState, canBuy, active]);
 
   if (!data || !authUser || (!data.available.dca && !data.available.rebalance)) return null;
+  const only = planId ? data.plans.find((p) => p.id === planId) : undefined;
+  if (planId && !only) return null;
   const shared = { url, wallet: authUser.walletAddress, chainId: data.available.chainId!, symbol: data.available.symbol ?? '', onChange: load };
   return (
     <div className="space-y-6" data-testid="automation-panel">
-      {data.available.dca && <Automation {...shared} kind="DCA" plans={data.plans.filter((p) => p.kind === 'DCA')} />}
-      {data.available.rebalance && <Automation {...shared} kind="REBALANCE" plans={data.plans.filter((p) => p.kind === 'REBALANCE')} />}
+      {only && <Automation {...shared} key={only.id} kind={only.kind} plans={[only]} fixed />}
+      {!only && data.available.dca && <Automation {...shared} kind="DCA" plans={data.plans.filter((p) => p.kind === 'DCA')} />}
+      {!only && data.available.rebalance && <Automation {...shared} kind="REBALANCE" plans={data.plans.filter((p) => p.kind === 'REBALANCE')} />}
     </div>
   );
 }
@@ -112,7 +117,7 @@ interface Shared {
   onChange: () => void;
 }
 
-function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanView[] }) {
+function Automation({ kind, plans, fixed, ...s }: Shared & { kind: Kind; plans: PlanView[]; fixed?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -151,11 +156,22 @@ function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanVie
 
   const stop = (id: string) =>
     run('Stopping…', async () => {
-      const { revoke } = await call<{ revoke: { to: string; data: string; value: string; chainId: number } }>(`${s.url}/${id}/stop`);
+      const { revoke, approvals } = await call<{ revoke: { to: string; data: string; value: string; chainId: number }; approvals: Leftover[] | null }>(`${s.url}/${id}/stop`);
       s.onChange();
-      setBusy('BAG’s bot has stopped. Confirm in your wallet to end the permission on-chain too…');
-      await sendComposerTransaction(s.wallet, revoke);
+      // From here each line of the card stands on its own: a request the user turns down stays there with its button.
+      setBusy('BAG’s bot has stopped. Confirm in your wallet to end the permission you signed…');
+      await sendAndConfirmTransaction(s.wallet, revoke);
+      s.onChange();
+      await takeBack(approvals ?? []);
     });
+
+  const takeBack = async (approvals: Leftover[]) => {
+    for (const [i, a] of approvals.entries()) {
+      setBusy(`Confirm in your wallet to take back the ${a.symbol} approval (${i + 1} of ${approvals.length})…`);
+      await lowerErc20AllowanceOnChain(s.wallet, s.chainId, a.token, a.spender, a.keepRaw);
+      s.onChange();
+    }
+  };
 
   const runNow = (id: string) =>
     run('Preparing the transaction…', async () => {
@@ -175,9 +191,9 @@ function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanVie
           ? 'Buys this Bag on a schedule, or only when it gets cheaper. Your money stays in your wallet until each purchase, and never more than the budget you sign can be spent.'
           : 'Brings your position back to the target weights when it has drifted, only when the correction is worth its cost, and only within the limits you sign.'}
       </p>
-      {plan && <PlanCard plan={plan} busy={!!busy} onStop={() => stop(plan.id)} onRun={() => runNow(plan.id)} />}
+      {plan && <PlanCard plan={plan} busy={!!busy} onStop={() => stop(plan.id)} onRun={() => runNow(plan.id)} onTakeBack={(a) => run('Check your wallet…', () => takeBack(a))} />}
       {plan?.active && plan.kind === 'DCA' && <PlanYield key={plan.id} url={`${s.url}/${plan.id}/yield`} wallet={s.wallet} chainId={s.chainId} />}
-      {!plan?.active &&
+      {!plan?.active && !fixed &&
         (prepared ? (
           <Review prepared={prepared} symbol={s.symbol} busy={!!busy} onBack={() => setPrepared(null)} onSign={() => signAndStart(prepared)} />
         ) : open ? (
@@ -211,7 +227,7 @@ export function stateText(plan: PlanView): string {
   return STATE[plan.state] ?? plan.state;
 }
 
-function PlanCard({ plan, busy, onStop, onRun }: { plan: PlanView; busy: boolean; onStop: () => void; onRun: () => void }) {
+function PlanCard({ plan, busy, onStop, onRun, onTakeBack }: { plan: PlanView; busy: boolean; onStop: () => void; onRun: () => void; onTakeBack: (a: Leftover[]) => void }) {
   return (
     <div className="text-sm mb-4">
       <p className="text-white/90 mb-2" data-testid="automation-state">{stateText(plan)}</p>
@@ -224,13 +240,56 @@ function PlanCard({ plan, busy, onStop, onRun }: { plan: PlanView; busy: boolean
           </button>
         </div>
       )}
-      {plan.revoked === false && (
-        <div className="mt-3">
-          <p className="text-amber-400 mb-2">BAG’s bot no longer uses this plan. The permission you signed stays valid on-chain until it ends or you revoke it.</p>
-          <button type="button" className="btn btn-ghost" disabled={busy} onClick={onStop}>Revoke on-chain</button>
-        </div>
-      )}
+      {!plan.active && <Permissions plan={plan} busy={busy} onRevoke={onStop} onTakeBack={onTakeBack} />}
     </div>
+  );
+}
+
+function Line({ done, title, children }: { done: boolean; title: string; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-2">
+      {done ? <Check size={16} className="text-green-400 mt-0.5 shrink-0" aria-label="Done" /> : <AlertTriangle size={16} className="text-amber-400 mt-0.5 shrink-0" aria-label="Open" />}
+      <div><p className="text-white/90">{title}</p>{children}</div>
+    </li>
+  );
+}
+
+/** After a plan has ended: the signed permission and the token approvals are two things, each shown as the chain has it. */
+function Permissions({ plan, busy, onRevoke, onTakeBack }: { plan: PlanView; busy: boolean; onRevoke: () => void; onTakeBack: (a: Leftover[]) => void }) {
+  const stopped = plan.state === 'STOPPED';
+  const { revoked, approvals } = plan;
+  if (!stopped && approvals?.length === 0) return null;
+  return (
+    <ul className="mt-3 space-y-3 text-white/60" data-testid="plan-permissions">
+      {stopped && (
+        <Line done={revoked === true} title="The permission you signed">
+          {revoked === true && <p>Ended on-chain. Nobody can use it any more.</p>}
+          {revoked === null && <p>Could not be checked just now. BAG’s bot no longer uses it.</p>}
+          {revoked === false && (
+            <>
+              <p className="mb-2">BAG’s bot no longer uses it, but it stays valid on-chain until it runs out or you end it.</p>
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={onRevoke}>End it on-chain</button>
+            </>
+          )}
+        </Line>
+      )}
+      <Line done={approvals?.length === 0} title="Token approvals">
+        {approvals === null && <p>Could not be checked just now.</p>}
+        {approvals?.length === 0 && <p>Nothing left over from this plan.</p>}
+        {!!approvals?.length && (
+          <>
+            <ul className="mb-2">
+              {approvals.map((a) => (
+                <li key={a.token + a.spender}>
+                  {money(a.left, a.symbol)} still approved to the contract{a.keepRaw > BigInt(0) && `; your other plans need ${money(a.keep, a.symbol)}`}
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => onTakeBack(approvals)}>Take back</button>
+          </>
+        )}
+      </Line>
+    </ul>
   );
 }
 
@@ -372,7 +431,7 @@ function Review({ prepared, symbol, busy, onBack, onSign }: { prepared: Prepared
         <li>You approve {prepared.kind === 'DCA' ? `exactly the budget still open (${symbol})` : 'a bounded amount of each token'}, never an unlimited amount.</li>
         <li>Only BAG’s bot or you can trigger a run, and the contract refuses anything outside these limits. Bought tokens can only go to your wallet.</li>
         <li>BAG takes no fee and pays the network fee of each run. Pool fees are part of the price. Approving and stopping cost you a small network fee.</li>
-        <li>If BAG’s bot stops, nothing is traded. You can stop at any time.</li>
+        <li>If BAG’s bot stops, nothing is traded. You can stop at any time; stopping also offers to take these approvals back.</li>
         <li>These contracts have not been audited by an outside firm.</li>
       </ul>
       <div className="flex flex-wrap gap-2 pt-1">

@@ -11,9 +11,12 @@ import { CHAINS } from '@/packages/stellar-bridge/src/index';
 // order names its owner and its minimums, so all this account can do is pay the network fee. The SDK refuses to sign
 // any call that asks for this account's permission.
 
-/** One account for this server, from its secret, so there is nothing to set up. It holds test lumens for fees only. */
+/**
+ * One account for this server. It holds test lumens for fees only. STELLAR_DELIVERY_SECRET gives it a secret of its own,
+ * so changing the sign-in secret keeps the account; without it the account is derived from SESSION_SECRET.
+ */
 export function deliveryKey(env: NodeJS.ProcessEnv = process.env): Keypair | null {
-  const secret = env.SESSION_SECRET;
+  const secret = env.STELLAR_DELIVERY_SECRET?.trim() || env.SESSION_SECRET;
   if (!secret || secret.length < 32) return null;
   return Keypair.fromRawEd25519Seed(Buffer.from(hkdfSync('sha256', secret, '', 'bag-stellar-delivery', 32)));
 }
@@ -27,8 +30,11 @@ export interface DeliveryDeps {
   /** Opens the account on the test network when it is missing. */
   fund(address: string): Promise<void>;
   sleep(ms: number): Promise<void>;
+  /** Asked before every transaction this account pays for. False: the budget is used up, so nothing is sent. */
+  mayPay(): Promise<boolean>;
 }
-const depsFor = (key: Keypair): DeliveryDeps => ({
+const depsFor = (key: Keypair, mayPay: DeliveryDeps['mayPay']): DeliveryDeps => ({
+  mayPay,
   signer: keypairSigner(key), find: findArrival, outcome: outcomeOf, waiting: waitingFor, client: bagClient,
   fund: async (address) => {
     const res = await fetch(`https://friendbot.stellar.org/?addr=${address}`);
@@ -40,14 +46,19 @@ const depsFor = (key: Keypair): DeliveryDeps => ({
 const bytes = (hex: string) => nativeToScVal(Buffer.from(hex.slice(2), 'hex'), { type: 'bytes' });
 
 /** Null when this server has no secret to make its account from. */
-export async function deliverOnStellar(source: PaidOn, hash: string, deps?: DeliveryDeps): Promise<Delivery | null> {
-  const key = deps ? null : deliveryKey();
-  if (!deps && !key) return null;
-  const { signer, find, outcome, waiting, client, fund, sleep } = deps ?? depsFor(key!);
+export async function deliverOnStellar(source: PaidOn, hash: string, using: DeliveryDeps | Pick<DeliveryDeps, 'mayPay'>): Promise<Delivery | null> {
+  let deps = 'signer' in using ? using : null;
+  if (!deps) {
+    const key = deliveryKey();
+    if (!key) return null;
+    deps = depsFor(key, using.mayPay);
+  }
+  const { signer, find, outcome, waiting, client, fund, sleep, mayPay } = deps;
 
   // Two purchases at once use the same account, and the second is refused for its number.
   const send = async <T>(job: () => Promise<T>): Promise<T> => {
     for (let i = 0; ; i++) {
+      if (!(await mayPay())) throw new Error('The fee budget for this hour is used up.');
       try {
         return await job();
       } catch (error) {

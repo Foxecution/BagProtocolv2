@@ -28,14 +28,19 @@ there is not deployed, and the feature that needs it stays off. `BagArrival` add
 ## Creator fee
 
 Paid by `RedeemSettlement` when a holder sells at a profit, on Robinhood Chain, Base and Arbitrum, in that chain's
-stablecoin. Stellar has no creator fee. Tried through the app on 2026-12-29 with a 10% fee, a creator wallet and a
-second wallet as the holder:
+stablecoin. Stellar has no creator fee. Version 3 of the contract, with a new `BagComposer`, was deployed and tried through
+the app on 2026-12-29 with a 10% fee, a creator wallet and a second wallet as the holder:
 
 | Network | Profit | Fee paid to the creator | Transaction |
 |---|---|---|---|
-| Robinhood Chain Testnet | 0.068651 USDG | 0.006865 | `0x3723d41c53623f1749ac0902efcdf473ae34af1de03d1072febae9eefe28ffb1` |
-| Base Sepolia | 0.334113 USDC | 0.033411 | `0x91af105df33f71567754e59cf1725b15d1f8b91d5df3aaf13c5247c862a6fa6f` |
-| Arbitrum Sepolia | 0.016220 USDC | 0.001622 | `0x92ad8fe44acd099c413c07d98e9100acb7e744f75004ba31fa5f5b0996ca00ea` |
+| Robinhood Chain Testnet | 0.081101 USDG | 0.008110 | `0x3b93fe6a82273fd944070094ccb4297485d223b991711f516298418bef23f8fd` |
+| Base Sepolia | 0.306150 USDC | 0.030615 | `0x453a9c9c929405ca2e3f2680f6a102fbb84a3e18f38043f89a16d736022efc69` |
+| Arbitrum Sepolia | 4.459269 USDC | 0.445926 | `0xd86f12dc13a6c0ace98b18e7ed69bdef082d262dcd4bd5cca408c12cb19b3050` |
+
+Version 3 settles only what the composer measured for that sale. Before the Base sale 0.1 USDC was sent to the contract on
+purpose (`0x0901515da9b81f32df7245403950311fdcefb411e5ac93b3adbb5290eb369972`): the sale did not count it, and it is still
+there. Automatic buying, combined steps and arrivals from another network keep the composer they were deployed with; they
+pay no creator fee.
 
 One signing key (`REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY`) serves all three; the signature names the chain.
 

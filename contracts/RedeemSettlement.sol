@@ -8,15 +8,14 @@ import {EIP712} from '@openzeppelin/contracts/utils/cryptography/EIP712.sol';
 import {ECDSA} from '@openzeppelin/contracts/utils/cryptography/ECDSA.sol';
 
 /// @title RedeemSettlement — settlement primitive with the creator fee on actual proceeds (B)
-/// @notice The on-chain end of a redemption executed elsewhere (a LI.FI
-/// Composer flow, or any other executor). The executor sells the user's
-/// holdings into `usdg`, transfers ALL of that USDG to this contract, then
-/// calls `settle` in the same transaction ("push" model — proven live on
-/// Robinhood Chain,).
+/// @notice The on-chain end of a redemption executed elsewhere (by
+/// BagComposer). The executor sells the user's holdings into `usdg`, transfers
+/// ALL of that USDG to this contract, then calls `settle` with that amount in
+/// the same transaction ("push" model).
 ///
 /// This contract never swaps, never calls an executor or a DEX, and never
-/// takes custody between transactions: every `settle` forwards its whole
-/// balance and must end at zero.
+/// takes custody between transactions: every `settle` pays out
+/// exactly what arrived for it.
 ///
 /// Fee (B, docs/FEE_ECONOMICS_DESIGN.md): computed HERE from the amount that
 /// actually arrived, not from a quote or a server-computed figure:
@@ -53,19 +52,16 @@ import {ECDSA} from '@openzeppelin/contracts/utils/cryptography/ECDSA.sol';
 /// in it (for Composer: the user's own execution proxy, taken from that
 /// redemption's compile result). `tx.origin` is never used.
 ///
-/// `received` is this contract's USDG balance at settlement time — NOT
-/// strictly "this redemption's execution output". In the push model it
-/// cannot be a before/after delta: the executor's transfer runs no code
-/// here, so there is no "before" to read. Every successful settlement ends
-/// at zero, and a failed one rolls back its own transaction — but USDG that
-/// a third party sent here in an EARLIER, separate transaction is not rolled
-/// back and is counted into the next settlement's `received`. That can only
-/// add to that user's proceeds (they get donation × (1 − rate) ≥ 70% of it;
-/// the creator the rest above basis); the donor alone loses. Not used,
-/// on purpose: an amount argument passed by the executor (it comes from the
-/// user's own Composer transaction, so the user could understate it to cut
-/// the fee) and an exact "balance == amount pushed" rule (a 1-unit donation
-/// would block every settlement).
+/// `amount` is what the executor says it transferred here for this sale, and
+/// the only money a settlement touches (v3). USDG that somebody else sent to
+/// this address is never counted as proceeds: it would let anyone inflate a
+/// sale's recorded result, the creator's fee included, and get most of the
+/// money straight back. Such a transfer stays here for good; there is
+/// no function that takes it out. It is not a reason to refuse a sale either,
+/// or one unit sent by a stranger would block every settlement.
+/// The executor is trusted with `amount` exactly as it already is with the
+/// transfer itself: the attestor only signs for BagComposer, which measures it
+/// as the gain in this contract's balance and never takes it from the user.
 contract RedeemSettlement is ReentrancyGuard, EIP712 {
     using SafeERC20 for IERC20;
 
@@ -111,12 +107,15 @@ contract RedeemSettlement is ReentrancyGuard, EIP712 {
     /// by `owner` (expected: a multisig) if compromised.
     address public attestor;
     address public owner;
+    /// @notice Named by `owner`, and owner only once it calls `acceptOwner` itself.
+    address public pendingOwner;
 
     /// @notice A redemption can be settled at most once, by any path.
     mapping(bytes32 => bool) public settled;
 
     error ZeroAddress();
     error NotOwner();
+    error NotPendingOwner();
     error Expired(uint256 deadline, uint256 nowTs);
     error AlreadySettled(bytes32 redemptionId);
     error WrongExecutor(address caller, address expected);
@@ -124,7 +123,8 @@ contract RedeemSettlement is ReentrancyGuard, EIP712 {
     error FeeRateTooHigh(uint256 feeRateBps);
     error BelowMinimum(uint256 userProceeds, uint256 minUserProceeds);
     error NothingReceived();
-    error BalanceLeft(uint256 remaining);
+    error AmountNotReceived(uint256 balance, uint256 amount);
+    error WrongBalanceLeft(uint256 remaining, uint256 expected);
 
     event Settled(
         bytes32 indexed redemptionId,
@@ -142,6 +142,7 @@ contract RedeemSettlement is ReentrancyGuard, EIP712 {
     /// `fee − royalty`.
     event RoyaltyPaid(bytes32 indexed redemptionId, address indexed rootCreator, address indexed creator, uint256 royalty);
     event AttestorUpdated(address indexed previous, address indexed current);
+    event OwnerProposed(address indexed current, address indexed proposed);
     event OwnerUpdated(address indexed previous, address indexed current);
 
     modifier onlyOwner() {
@@ -149,62 +150,29 @@ contract RedeemSettlement is ReentrancyGuard, EIP712 {
         _;
     }
 
-    constructor(address _usdg, address _attestor, address _owner) EIP712('BagRedeemSettlement', '2') {
+    constructor(address _usdg, address _attestor, address _owner) EIP712('BagRedeemSettlement', '3') {
         if (_usdg == address(0) || _attestor == address(0) || _owner == address(0)) revert ZeroAddress();
         usdg = IERC20(_usdg);
         attestor = _attestor;
         owner = _owner;
     }
 
-    /// @notice Settles one redemption: computes the fee on what actually
-    /// arrived, pays it to `s.creator` (a fork's root creator gets their share
+    /// @notice Settles one redemption: computes the fee on `amount`, the USDG the
+    /// caller transferred here for it, pays it to `s.creator` (a fork's root creator gets their share
     /// of it), and everything else to `s.user`.
-    function settle(Settlement calldata s, bytes calldata signature) external nonReentrant returns (uint256 userProceeds) {
+    function settle(Settlement calldata s, uint256 amount, bytes calldata signature) external nonReentrant returns (uint256 userProceeds) {
         Settlement memory m = s;
-        return _settle(m, ECDSA.recover(_hashTypedDataV4(_hashSettlement(m)), signature));
+        return _settle(m, amount, ECDSA.recover(_hashTypedDataV4(_hashSettlement(m)), signature));
     }
 
-    /// @notice The same settlement with flat, static arguments — the form a
-    /// LI.FI Composer `core.call` can encode (static Solidity types only; a
-    /// tuple or a dynamic `bytes` argument is not relied on). The executor is
-    /// `msg.sender`: the attestor signed the expected executor, so a call from
-    /// anyone else recovers a different signer and is refused. The signature
-    /// is passed in EIP-2098 compact form (r, vs) — one argument fewer than
-    /// (v, r, s) — and the fee rate travels with the deadline in one word
-    /// (`feeRateAndDeadline = deadline << 16 | feeRateBps`, the rate ≤ 3000
-    /// fits 16 bits); both keep this within the legacy code generator's stack
-    /// limit without switching the whole project to via-IR. The signed struct
-    /// still has them as separate fields.
-    function settleFlat(
-        bytes32 redemptionId,
-        address user,
-        address creator,
-        address rootCreator,
-        bytes32 contextHash,
-        uint256 consumedBasis,
-        uint256 lossCarry,
-        uint256 minUserProceeds,
-        uint256 feeRateAndDeadline,
-        bytes32 r,
-        bytes32 vs
-    ) external nonReentrant returns (uint256) {
-        Settlement memory m = Settlement({
-            redemptionId: redemptionId,
-            user: user,
-            creator: creator,
-            rootCreator: rootCreator,
-            executor: msg.sender,
-            contextHash: contextHash,
-            consumedBasis: consumedBasis,
-            lossCarry: lossCarry,
-            feeRateBps: feeRateAndDeadline & 0xFFFF,
-            minUserProceeds: minUserProceeds,
-            deadline: feeRateAndDeadline >> 16
-        });
-        return _settle(m, ECDSA.recover(_hashTypedDataV4(_hashSettlement(m)), r, vs));
+    /// @notice The same settlement as BagComposer calls it: the signature in
+    /// EIP-2098 compact form (r, vs), so every argument is a static type.
+    function settleCompact(Settlement calldata s, uint256 amount, bytes32 r, bytes32 vs) external nonReentrant returns (uint256) {
+        Settlement memory m = s;
+        return _settle(m, amount, ECDSA.recover(_hashTypedDataV4(_hashSettlement(m)), r, vs));
     }
 
-    function _settle(Settlement memory s, address recovered) private returns (uint256 userProceeds) {
+    function _settle(Settlement memory s, uint256 received, address recovered) private returns (uint256 userProceeds) {
         if (block.timestamp > s.deadline) revert Expired(s.deadline, block.timestamp);
         if (settled[s.redemptionId]) revert AlreadySettled(s.redemptionId);
         if (msg.sender != s.executor) revert WrongExecutor(msg.sender, s.executor);
@@ -216,8 +184,9 @@ contract RedeemSettlement is ReentrancyGuard, EIP712 {
         // Effects before the external transfers.
         settled[s.redemptionId] = true;
 
-        uint256 received = usdg.balanceOf(address(this));
         if (received == 0) revert NothingReceived();
+        uint256 balance = usdg.balanceOf(address(this));
+        if (balance < received) revert AmountNotReceived(balance, received);
 
         (uint256 feeBase, uint256 fee) = computeFee(received, s.consumedBasis, s.lossCarry, s.feeRateBps);
         userProceeds = received - fee;
@@ -226,9 +195,9 @@ contract RedeemSettlement is ReentrancyGuard, EIP712 {
         _payFee(s, fee);
         usdg.safeTransfer(s.user, userProceeds);
 
-        // Never hold anything between transactions.
+        // Exactly this sale's money left, nothing of it stays.
         uint256 remaining = usdg.balanceOf(address(this));
-        if (remaining != 0) revert BalanceLeft(remaining);
+        if (remaining != balance - received) revert WrongBalanceLeft(remaining, balance - received);
 
         emit Settled(s.redemptionId, s.user, s.creator, s.executor, s.contextHash, received, feeBase, fee, userProceeds);
     }
@@ -291,15 +260,25 @@ contract RedeemSettlement is ReentrancyGuard, EIP712 {
         );
     }
 
+    /// @notice One step on purpose: a leaked attestor key has to be replaced at once, and a wrong one is replaced again.
     function setAttestor(address newAttestor) external onlyOwner {
         if (newAttestor == address(0)) revert ZeroAddress();
         emit AttestorUpdated(attestor, newAttestor);
         attestor = newAttestor;
     }
 
+    /// @notice Names the next owner. Nothing changes until that address accepts, so a mistyped one cannot lock the
+    /// contract. Calling it again replaces the name; naming the current owner calls the transfer off.
     function setOwner(address newOwner) external onlyOwner {
         if (newOwner == address(0)) revert ZeroAddress();
-        emit OwnerUpdated(owner, newOwner);
-        owner = newOwner;
+        pendingOwner = newOwner == owner ? address(0) : newOwner;
+        emit OwnerProposed(owner, newOwner);
+    }
+
+    function acceptOwner() external {
+        if (msg.sender != pendingOwner) revert NotPendingOwner();
+        emit OwnerUpdated(owner, msg.sender);
+        owner = msg.sender;
+        pendingOwner = address(0);
     }
 }

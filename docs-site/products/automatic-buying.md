@@ -34,7 +34,12 @@ A plan by price looks at the basket as a whole and counts the pool fees. One ass
 
 ## Stop
 
-Press stop at any time. BAG's bot stops at once. Then confirm in your wallet to end the permission on the network too. After that, nobody can use it. If your wallet still lists the token approval, set that to zero too.
+Press stop at any time. BAG's bot stops at once. Two things then remain on the network, and the app shows each one until it is gone:
+
+- **The permission you signed.** Confirm in your wallet to end it. After that, nobody can use it.
+- **The token approval.** On the EVM networks this is separate. Confirm once more to take it back. The app keeps only what your other running plans still need. On Stellar, ending the plan takes the approval back in the same step.
+
+A plan that ended by itself can leave an approval behind too. It stays in your portfolio until you take it back.
 
 ## What it costs
 

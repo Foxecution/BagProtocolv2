@@ -20,6 +20,11 @@ They sign one EIP-712 message with those limits and approve a bounded amount. **
 wallet**; no contract holds a balance between runs. They can stop at any time: BAG's bot stops at once, and a `revoke`
 transaction ends the permission on chain, which BAG cannot undo.
 
+Ending a plan and its token approvals are two things on chain. The panel shows them as two lines, each read from the
+chain: the permission that was signed, and what the contract may still take. Stopping asks for both. An approval that
+other running purchase plans share is lowered to what they still need; a token another rebalancing plan uses is left as
+it is. On Stellar one transaction does both.
+
 ## What the contracts enforce
 
 Nobody can go past these, BAG and its bot included. None of the contracts has an owner, an admin or an upgrade.
@@ -175,7 +180,8 @@ schedule, and a browser wallet.
 - It also pauses while part of the position is not in the wallet (`MISSING_TOKENS`), for example deposited in Aave.
 - The ceiling is the investor's own limit, not a fair price. Between the quote and the ceiling the bot is trusted to
   route well; the feed check narrows that.
-- Contract wallets can sign if they support ERC-1271.
+- Contract wallets can sign, and sign in to BAG, if they support ERC-1271 and are deployed. An address with code on
+  several of BAG's networks has to accept the sign-in on each of them. Not tried with a real contract wallet.
 
 ## Before real money
 

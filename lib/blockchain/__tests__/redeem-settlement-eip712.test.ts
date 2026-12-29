@@ -86,7 +86,7 @@ describe('computeSettlementContextHash — one logical state, one hash', () => {
   });
 });
 
-describe('fork royalty and settleFlat packing (RedeemSettlement.computeRoyalty, settleFlat)', () => {
+describe('fork royalty and SettleArgs packing (RedeemSettlement.computeRoyalty, BagComposer.SettleArgs)', () => {
   const creator = '0x00000000000000000000000000000000000000c1';
   const root = '0x00000000000000000000000000000000000000A1';
 

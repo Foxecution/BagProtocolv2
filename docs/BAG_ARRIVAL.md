@@ -100,7 +100,10 @@ confirmations for USDC, three for ETH, all on the paying network, and none on St
 - `POST /api/stellar/deliver` takes the payment's hash, brings the USDC in and buys the basket. Anyone may do both: the
   order names its owner and its minimums. The server's account can only lose network fees, and the SDK refuses to sign a
   call that asks for that account's permission. Asking again for a finished payment sends nothing and returns how it ended.
-- That account is made from `SESSION_SECRET` and opened by the test network's faucet, so there is nothing to set up.
+- That account is made from `STELLAR_DELIVERY_SECRET`, or from `SESSION_SECRET` when that is not set, and opened by the
+  test network's faucet, so there is nothing to set up.
+- Limits: 20 requests a minute per caller, 16 per payment, and 200 transactions an hour for everybody together. All of
+  them refuse when the counter cannot be read. Past them the buyer's own Stellar wallet is asked instead.
 - When BAG cannot do it, the buyer's own Stellar wallet is asked, for two confirmations.
 - Less than the order's minimum by the time it runs: the money waits at the order's address. Try again, or take it back,
   which needs the buyer's signature and USDC added to their Stellar wallet. After two hours only the way back is left.
