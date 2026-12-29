@@ -100,3 +100,18 @@ test("an attested message must be our own burn", async () => {
   await assert.rejects(get(reply(200, one(message(burn, { fee: BigInt(501) })))), /different fee/);
   await assert.rejects(get(reply(200, one(message(plan(base, stellar, Keypair.random().publicKey()))))), /different hook/);
 });
+
+test("a payload travels with the burn in both directions", () => {
+  const payload = Uint8Array.from([1, 2, 3]);
+  const toStellar = plan(base, stellar, G, { payload });
+  assertPayload(toStellar);
+  assertPayload(plan(base, stellar, G, { payload: new Uint8Array() }), new Uint8Array());
+  const toBase = plan(stellar, base, EVM, { payload });
+  assertPayload(toBase);
+  const [, op] = b.stellarBurnOps(toBase, G, 123);
+  assert.ok(Buffer.from(op.toXDR()).includes("deposit_for_burn_with_hook"));
+
+  function assertPayload(burn: b.Burn, expected = payload) {
+    assert.deepEqual(b.readPayload(b.decodeMessage(message(burn)), burn.to), expected);
+  }
+});
