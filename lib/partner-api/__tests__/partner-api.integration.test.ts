@@ -79,7 +79,7 @@ vi.mock('@/lib/blockchain/composer', async (orig) => ({
     outputs: Object.fromEntries(
       r.legs.map((l, i) => [`swap_${i}.amountOut`, port((((BigInt(r.inputAmountRaw) * BigInt(l.weightBps)) / BigInt(10000)) * E18) / usd(chain.prices.get(l.address.toLowerCase())!), l.address)])
     ),
-    priceImpact: null, gasLimitRaw: null, fees: [],
+    priceImpact: null,
   }),
   buildComposerSweep: async (r: { inputs: { address: string; amountRaw: string }[] }) => ({
     userProxy: PROXY,

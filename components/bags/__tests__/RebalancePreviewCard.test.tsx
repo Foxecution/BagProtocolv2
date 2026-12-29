@@ -106,11 +106,11 @@ describe('RebalancePreviewCard', () => {
     sweepMock.mockResolvedValue('0x' + 'ab'.repeat(32));
     render(<RebalancePreviewCard bagId="b1" />);
     fireEvent.click(await screen.findByText('Rebalance now'));
-    await waitFor(() => expect(screen.getByTestId('rebalance-impact-offer').textContent).toMatch(/7\.20% price impact.*at most 8\.20%/));
+    await waitFor(() => expect(screen.getByTestId('rebalance-impact-offer').textContent).toMatch(/lose about 7\.20%.*at most 8\.20%/));
     expect(sweepMock).not.toHaveBeenCalled();
     expect(intentBodies).toEqual([null]);
 
-    fireEvent.click(screen.getByText('Rebalance anyway at 7.20% impact'));
+    fireEvent.click(screen.getByText('Rebalance anyway at 7.20% cost'));
     await waitFor(() => expect(screen.getByText(/Rebalanced\./)).toBeTruthy());
     expect(intentBodies[1]).toBe(JSON.stringify({ acceptedPriceImpactBps: 720 }));
   });
