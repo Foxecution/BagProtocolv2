@@ -12,6 +12,14 @@ remain unproven until the transactions below exist and verify.
 The owner performs the transactions with their own wallets. Nothing here needs or uses a private key in
 the repository. Verification is read-only: `scripts/verify-money-flows.ts`.
 
+## Testnet rehearsal (Base Sepolia)
+
+`npx tsx scripts/verify-creator-earnings-testnet.ts` runs the fee, fork royalty, loss, loss-carry, vault credit and
+withdrawal flows with a throwaway token, plus the calls that must be refused. By default it **simulates** them on the live
+testnet state (`eth_simulateV1`) and sends nothing; `--broadcast` sends them and needs a throwaway key with a little Base
+Sepolia ETH. Simulation passed on 2026-12-29; no broadcast is recorded yet. Neither replaces the live tests below: a swap
+through Composer and the real USDG are not part of it.
+
 ## How the money moves (from the contracts)
 
 - **Performance fee**: in the sale transaction itself. `RedeemSettlement.settleFlat` computes the fee

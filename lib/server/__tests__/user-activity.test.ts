@@ -52,7 +52,7 @@ describe('loadUserActivity', () => {
       },
       calls
     );
-    const items = await loadUserActivity(admin, 'user-1');
+    const items = await loadUserActivity(admin, 'user-1', '0x' + '1'.repeat(40));
     expect(items).toEqual([{ id: 'a1', action: 'Bought $4.00 of asdasdad', timestamp: Date.parse('2026-10-03T16:40:00Z'), kind: 'PURCHASE', bagId: BAG }]);
     expect(calls.find((c) => c.table === 'activities')!.filters).toContainEqual(['user_id', 'user-1']);
     expect(calls.find((c) => c.table === 'purchase_intents')!.filters).toContainEqual(['user_id', 'user-1']);
