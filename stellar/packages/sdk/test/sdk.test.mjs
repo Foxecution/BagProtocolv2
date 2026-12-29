@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, xdr, Address } from "@stellar/stellar-sdk";
+import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr, Address } from "@stellar/stellar-sdk";
 import {
-  BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedTransfers, candidatePaths,
-  formatUnits, keypairSigner, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute,
+  BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedArms, assertOnlyExpectedTransfers, candidatePaths,
+  formatUnits, keypairSigner, lendingRate, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute,
 } from "../dist/index.js";
 
 const id = (n) => StrKey.encodeContract(new Uint8Array(32).fill(n));
@@ -48,6 +48,63 @@ test("guard refuses anything beyond it", () => {
   for (const [name, roots] of Object.entries(bad)) {
     assert.throws(() => assertOnlyExpectedTransfers(roots, expected), code("UNSAFE_AUTHORIZATION"), name);
   }
+});
+
+const STRATEGIES = id(8);
+const LENDER = id(9);
+const submit = (amount, type, children, o = {}) =>
+  call(LENDER, "submit", [user, o.spender ?? user, o.to ?? user, [{ address: o.asset ?? USD, amount, request_type: type }]], children);
+const strategyCall = (method, arms) => ({ user, strategies: STRATEGIES, registry: REGISTRY, composer: COMPOSER, base: USD, method, arms });
+
+test("strategy guard accepts exactly the quoted arms", () => {
+  const pay = call(USD, "transfer", [user, LENDER, 50n]);
+  const [buy] = tree(legs.map((l) => swap(l)));
+  assertOnlyExpectedArms([call(STRATEGIES, "open", [user], [buy, submit(50n, 0, [pay])])],
+    strategyCall("open", [{ kind: "buy", legs }, { kind: "lend", pool: LENDER, amount: 50n }]));
+  const sales = legs.map((l) => ({ ...l, path: [...l.path].reverse() }));
+  assertOnlyExpectedArms(
+    [call(STRATEGIES, "close", [user], [call(COMPOSER, "compose", [user], sales.map((l) => swap(l))), submit(50n, 1, [])])],
+    strategyCall("close", [{ kind: "sell", legs: sales }, { kind: "withdraw", pool: LENDER, amount: 50n }]));
+});
+
+test("strategy guard refuses anything beyond them", () => {
+  const pay = (o = {}) => call(o.token ?? USD, o.fn ?? "transfer", [user, o.to ?? LENDER, o.amount ?? 50n], o.children);
+  const lendArm = strategyCall("open", [{ kind: "lend", pool: LENDER, amount: 50n }]);
+  const open = (...arms) => [call(STRATEGIES, "open", [user], arms)];
+  const bad = {
+    "more lent": open(submit(51n, 0, [pay({ amount: 51n })])),
+    "paid elsewhere": open(submit(50n, 0, [pay({ to: POOL })])),
+    "a larger payment": open(submit(50n, 0, [pay({ amount: 51n })])),
+    "another token": open(submit(50n, 0, [pay({ token: AAA })])),
+    "an approval": open(submit(50n, 0, [pay({ fn: "approve" })])),
+    "a nested call": open(submit(50n, 0, [pay({ children: [pay()] })])),
+    "a second payment": open(submit(50n, 0, [pay(), pay()])),
+    borrowing: open(submit(50n, 4, [pay()])),
+    "another recipient": open(submit(50n, 0, [pay()], { to: POOL })),
+    "an extra arm": open(submit(50n, 0, [pay()]), submit(50n, 0, [pay()])),
+    "another pool": open(call(POOL, "submit", [user, user, user, []], [pay()])),
+    "close instead of open": [call(STRATEGIES, "close", [user], [submit(50n, 0, [pay()])])],
+    nothing: [],
+  };
+  for (const [name, roots] of Object.entries(bad)) {
+    assert.throws(() => assertOnlyExpectedArms(roots, lendArm), code("UNSAFE_AUTHORIZATION"), name);
+  }
+  const out = strategyCall("close", [{ kind: "withdraw", pool: LENDER, amount: 50n }]);
+  for (const node of [submit(50n, 1, [pay()]), submit(50n, 1, [], { to: POOL }), submit(49n, 1, [])]) {
+    assert.throws(() => assertOnlyExpectedArms([call(STRATEGIES, "close", [user], [node])], out), code("UNSAFE_AUTHORIZATION"));
+  }
+});
+
+test("lending rate follows Blend's three slopes", () => {
+  const config = { index: 0, util: 5_000_000, r_base: 100_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000 };
+  const at = (used) => lendingRate({
+    config, data: { b_rate: 10n ** 12n, b_supply: 1_000_000n, d_rate: 10n ** 12n, d_supply: BigInt(used * 1e6), ir_mod: 10_000_000n },
+  }, 1_000_000);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  near(at(0), 0);
+  near(at(0.5), 0.05 * 0.5 * 0.9);
+  near(at(0.95), 0.25 * 0.95 * 0.9);
+  near(at(1), 1.25 * 0.9);
 });
 
 const pool = (ra, rb) => (x) => (x * 997n * rb) / (ra * 1000n + x * 997n);
@@ -154,6 +211,9 @@ test("client quotes and buys a bag", async () => {
   const result = await bag.buyBag(quote, keypairSigner(buyer));
   assert.deepEqual(result, { hash: "abc", value: [599_000n, 399_000n] });
   assert.equal(server.sent[0].signatures.length, 1);
+  // The simulation reported no slack, so the client has to add some.
+  const { resources, resourceFee } = server.sent[0].toEnvelope().value.tx.ext.value;
+  assert.ok(resources.instructions >= 500_000 && resources.writeBytes >= 256 && BigInt(resourceFee) > 100n);
 });
 
 test("client never signs when the simulation asks for more", async () => {
@@ -200,4 +260,70 @@ test("an order's address is fixed by everything in the order", () => {
     assert.throws(() => orderFromBytes(bad), code("INVALID_INPUT"));
   }
   assert.throws(() => at({ nonce: new Uint8Array(31) }), code("INVALID_INPUT"));
+});
+
+/** Answers the calls that orders make. `auth` is what the simulation asks the signer to authorize. */
+function orderServer({ auth = () => [], pairs = true } = {}) {
+  const server = fakeServer();
+  const calls = [];
+  const factory = id(20);
+  return Object.assign(server, {
+    calls,
+    async simulateTransaction(tx) {
+      const func = tx.operations[0].func;
+      const { contractAddress, functionName, args } = func.value ?? func.invokeContract;
+      const fn = String(functionName);
+      const contract = Address.fromScAddress(contractAddress).toString();
+      calls.push({ contract, fn, args });
+      const answer = (retval, entries = []) => ({
+        _parsed: true, id: "1", latestLedger: 1, events: [], minResourceFee: "100",
+        transactionData: new SorobanDataBuilder(), result: { auth: entries, retval },
+      });
+      if (fn === "get_factory") {
+        return pairs ? answer(addr(factory)) : { _parsed: true, id: "1", latestLedger: 1, events: [], error: "no such function" };
+      }
+      if (fn === "get_pair") return answer(addr(POOL));
+      return answer(xdr.ScVal.scvVoid(), auth(contract, fn, args).map((rootInvocation) => new xdr.SorobanAuthorizationEntry({
+        credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(), rootInvocation,
+      })));
+    },
+  });
+}
+const ARRIVAL = id(21);
+const orderClient = (server) => new BagClient({ rpcUrl: "", registry: REGISTRY, composer: COMPOSER, venues: [VENUE], arrival: ARRIVAL, server });
+const later = () => Math.floor(Date.now() / 1000) + 600;
+const paid = (change = {}) => ({
+  owner: user, bagId: 0, tokenIn: USD, minAmountIn: 99n, deadline: later(), nonce: new Uint8Array(32).fill(8),
+  routes: [{ venue: VENUE, path: [USD, AAA], minOut: 60n }, { venue: USD, path: [], minOut: 0n }], ...change,
+});
+
+test("anyone can execute an order, with the pools looked up", async () => {
+  for (const [pairs, expectedPool] of [[true, POOL], [false, VENUE]]) {
+    const server = orderServer({ pairs });
+    const result = await orderClient(server).executeOrder(paid({ owner: StrKey.encodeEd25519PublicKey(new Uint8Array(32).fill(9)) }), keypairSigner(buyer));
+    assert.equal(result.hash, "abc");
+    const { contract, args } = server.calls.find((c) => c.fn === "execute");
+    assert.equal(contract, ARRIVAL);
+    // The leg that is already in the right token needs no pool.
+    assert.deepEqual(scValToNative(args[1]), [expectedPool]);
+  }
+});
+
+test("an order call that asks for the signer's authority is never signed", async () => {
+  const server = orderServer({ auth: () => [invocation(USD, "transfer", [addr(user), addr(POOL), i128(1n)])] });
+  const bag = orderClient(server);
+  const signer = { address: user, signTransaction: async () => assert.fail("signed") };
+  await assert.rejects(bag.executeOrder(paid(), signer), code("UNSAFE_AUTHORIZATION"));
+  await assert.rejects(bag.callOpen(VENUE, "mint_and_forward", [], signer), code("UNSAFE_AUTHORIZATION"));
+  await assert.rejects(bag.refundOrder(paid(), signer), code("UNSAFE_AUTHORIZATION"));
+  assert.equal(server.sent.length, 0);
+});
+
+test("the owner can refund an order, and an expired one cannot be executed", async () => {
+  const server = orderServer({ auth: (contract, fn, args) => [invocation(contract, fn, args)] });
+  const bag = orderClient(server);
+  assert.equal((await bag.refundOrder(paid(), keypairSigner(buyer))).hash, "abc");
+  assert.equal(server.sent.length, 1);
+  await assert.rejects(bag.executeOrder(paid({ deadline: 1 }), keypairSigner(buyer)), code("QUOTE_EXPIRED"));
+  await assert.rejects(client(server).executeOrder(paid(), keypairSigner(buyer)), code("INVALID_INPUT"));
 });

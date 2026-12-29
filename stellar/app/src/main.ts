@@ -1,14 +1,19 @@
-import { BagClient, BagError, formatUnits, parseUnits, type Bag, type BagQuote, type Signer } from "@bagprotocol/stellar";
+import { BagClient, BagError, StrategyClient, parseUnits, type Bag, type BagQuote, type Signer } from "@bagprotocol/stellar";
+import {
+  SOURCES, USDC, closePayment, collect, findArrival, leastArriving, openPayments, payFrom, type Payment, type Source,
+} from "./cross-pay";
+import { mountStrategies, type StrategyView } from "./strategies";
+import { bar, el, percent, show } from "./ui";
 import { connectWallet } from "./wallet";
 
 interface Token { symbol: string; name: string; address: string; faucet: boolean }
 interface Deployment {
-  rpcUrl: string; networkPassphrase: string; registry: string; composer: string;
+  rpcUrl: string; networkPassphrase: string; registry: string; composer: string; arrival?: string;
   venue: { name: string; address: string }; tokens: Token[];
+  strategies?: { address: string; base: Omit<Token, "faucet">; pools: { name: string; address: string }[] };
 }
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
-const COLORS = ["#ff9a5c", "#f6d28b", "#7fb8d6", "#b79ae0", "#7fd6a4", "#e88fb0", "#9fb0c0", "#d6b27f"];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 let deployment: Deployment;
@@ -19,14 +24,10 @@ let bags: { bag: Bag; buys: number }[] = [];
 let selected: number | undefined;
 let quote: BagQuote | undefined;
 let quoteRun = 0;
+/** Where the money comes from: another chain, or Stellar when null. */
+let source: Source | null = null;
 let busy = false;
-
-/** Builds elements from text only: bag names come from strangers. */
-function el(tag: string, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElement {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
+let strategies: StrategyView | undefined;
 
 function status(message: string, kind: "" | "good" | "bad" = "", hash?: string) {
   const box = $("status");
@@ -68,31 +69,15 @@ async function act(waiting: string, action: () => Promise<{ message: string; has
   }
 }
 
-const tokenOf = (address: string) => deployment.tokens.find((t) => t.address === address);
-const symbolOf = (address: string) => tokenOf(address)?.symbol ?? `${address.slice(0, 4)}…${address.slice(-4)}`;
-const show = (value: bigint) => {
-  const [whole = "0", fraction = ""] = formatUnits(value).split(".");
-  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ",");
-  return fraction ? `${grouped}.${fraction.slice(0, 4)}` : grouped;
-};
-const percent = (bps: number) => `${bps / 100}%`;
-
+const tokenOf = (address: string) => address === USDC ? { symbol: "USDC" } : deployment.tokens.find((t) => t.address === address);
+const symbolOf = (address: string) =>
+  tokenOf(address)?.symbol ?? (address === deployment.strategies?.base.address ? deployment.strategies.base.symbol : undefined) ?? `${address.slice(0, 4)}…${address.slice(-4)}`;
 function renderBags() {
   if (!bags.length) return $("bags").replaceChildren(el("p", { className: "muted" }, "No bags yet. Create the first one."));
   $("bags").replaceChildren(...bags.map(({ bag, buys }) => {
-    const bar = el("div", { className: "bar" });
-    const key = el("div", { className: "key" });
-    bag.assets.forEach((asset, i) => {
-      const color = COLORS[i % COLORS.length]!;
-      const part = el("i");
-      part.style.cssText = `flex:${asset.weightBps};background:${color}`;
-      bar.append(part);
-      const dot = el("i");
-      dot.style.background = color;
-      key.append(el("span", {}, dot, `${symbolOf(asset.token)} ${percent(asset.weightBps)}`));
-    });
+    const parts = bag.assets.map((asset) => ({ label: symbolOf(asset.token), weightBps: asset.weightBps }));
     const card = el("button", { type: "button", className: "bag", onclick: () => select(bag.id) },
-      el("span", { className: "meta" }, buys === 1 ? "1 buy" : `${buys} buys`), el("strong", {}, bag.name), bar, key);
+      el("span", { className: "meta" }, buys === 1 ? "1 buy" : `${buys} buys`), el("strong", {}, bag.name), ...bar(parts));
     card.setAttribute("aria-pressed", String(bag.id === selected));
     return card;
   }));
@@ -101,11 +86,19 @@ function renderBags() {
 function select(id: number, scroll = true) {
   selected = id;
   quote = undefined;
+  strategies?.deselect();
   const bag = bags.find((b) => b.bag.id === id)!.bag;
-  const amount = el("input", { id: "amount", inputMode: "decimal", autocomplete: "off", value: "100" }) as HTMLInputElement;
+  const amount = el("input", { id: "amount", inputMode: "decimal", autocomplete: "off", value: source ? "0.1" : "100" }) as HTMLInputElement;
+  const sources = el("select", { id: "source", onchange: (e: Event) => {
+    source = ((e.target as HTMLSelectElement).value || null) as Source | null;
+    select(id, false);
+    $("source").focus();
+  } }, el("option", { value: "" }, `${cash.symbol} on Stellar`),
+    ...Object.entries(SOURCES).map(([key, { chain }]) => el("option", { value: key, selected: key === source }, `USDC on ${chain.name}`)));
   const form = el("form", { onsubmit: (e: Event) => { e.preventDefault(); void buy(); } },
     el("h2", {}, `Buy ${bag.name}`),
-    el("label", {}, `Pay with ${cash.symbol}`, amount),
+    ...(deployment.arrival ? [el("label", {}, "Pay with", sources)] : []),
+    el("label", {}, source ? "Amount in USDC" : `Amount in ${cash.symbol}`, amount),
     el("div", { id: "quote" }),
     el("button", { id: "buy", type: "submit" }, "Buy"));
   $("panel").replaceChildren(form);
@@ -118,7 +111,19 @@ function select(id: number, scroll = true) {
   };
   renderBags();
   void refreshQuote();
-  if (scroll && matchMedia("(max-width: 760px)").matches) $("panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (scroll) showPanel();
+}
+
+function showPanel() {
+  if (matchMedia("(max-width: 760px)").matches) $("panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** Leaves the bag screens, so that another section can use the panel. */
+function leaveBags() {
+  selected = undefined;
+  quote = undefined;
+  quoteRun++;
+  renderBags();
 }
 
 async function refreshQuote() {
@@ -130,7 +135,10 @@ async function refreshQuote() {
   box.replaceChildren(el("p", { className: "muted" }, "Finding the best routes…"));
   render();
   try {
-    const fresh = await client.quoteBag(selected, cash.address, parseUnits(input.value));
+    // The price can move while the money travels, so these orders accept 3% instead of 0.5%.
+    const fresh = source
+      ? await client.quoteBag(selected, USDC, leastArriving(usdcAmount(input.value)), { slippageBps: 300 })
+      : await client.quoteBag(selected, cash.address, parseUnits(input.value));
     if (run !== quoteRun) return; // a newer amount or bag replaced this one
     quote = fresh;
     const rows = fresh.positions.map((p) => el("tr", {},
@@ -139,7 +147,7 @@ async function refreshQuote() {
     const impact = Math.max(0, ...fresh.positions.map((p) => p.leg?.priceImpactBps ?? 0));
     box.replaceChildren(
       el("table", {}, el("thead", {}, el("tr", {}, ...["Asset", "Spend", "Expect", "At least"].map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, ...rows)),
-      el("p", { className: "muted", style: "margin-top:10px;font-size:.875rem" }, `Via ${deployment.venue.name}. Highest price impact ${(impact / 100).toFixed(2)}%.`));
+      el("p", { className: "muted", style: "margin-top:10px;font-size:.875rem" }, `Via ${deployment.venue.name}. Highest price impact ${(impact / 100).toFixed(2)}%.${source ? ` Up to 1% goes to Circle for the transfer. You confirm twice on ${SOURCES[source].chain.name} and twice on Stellar.` : ""}`));
   } catch (error) {
     if (run !== quoteRun) return;
     box.replaceChildren(el("p", { className: "bad" }, explain(error)));
@@ -147,11 +155,65 @@ async function refreshQuote() {
   render();
 }
 
+/** USDC has 6 decimals on other chains, 7 on Stellar. */
+function usdcAmount(text: string): bigint {
+  const units = parseUnits(text);
+  if (units % 10n !== 0n) throw new Error("USDC has at most 6 decimals.");
+  return units / 10n;
+}
+
+function buyFrom(from: Source, wallet: Signer, current: BagQuote) {
+  const name = bags.find((b) => b.bag.id === current.bagId)!.bag.name;
+  const amount = usdcAmount(($("amount") as HTMLInputElement).value);
+  return act(`Connecting your ${SOURCES[from].chain.name} wallet…`, async () => {
+    try {
+      const hash = await payFrom(from, client, current, name, amount, wallet.address, status);
+      return await collectWhenReady({ source: from, hash }, wallet);
+    } finally {
+      renderPayments();
+    }
+  });
+}
+
+async function collectWhenReady(payment: Pick<Payment, "source" | "hash">, wallet: Signer, refund = false) {
+  status("Paid. Waiting for Circle to sign the transfer, usually under a minute. You can close this page and collect later.");
+  renderPayments();
+  let arrived = await findArrival(client, payment);
+  for (let i = 0; !arrived && i < 24; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+    arrived = await findArrival(client, payment);
+  }
+  if (!arrived) return { message: "The transfer is still on its way. Use Collect below in a few minutes." };
+  const { hash: done, received } = await collect(client, arrived, wallet, refund, status);
+  closePayment(payment.hash);
+  await Promise.allSettled([loadBags(), loadBalances()]);
+  return { message: received ? "The bag you paid for is in the owner's Stellar wallet." : "The USDC was refunded to the owner's Stellar wallet.", hash: done };
+}
+
+function renderPayments() {
+  const list = openPayments();
+  $("payments").hidden = !list.length;
+  $("payment-list").replaceChildren(...list.map(({ source: from, hash, bag, amount }) => el("li", {},
+    el("span", {}, `${amount} USDC on ${SOURCES[from].chain.name} for ${bag} `, el("a", { href: `${SOURCES[from].explorer}/tx/${hash}`, target: "_blank", rel: "noopener" }, "View payment")),
+    el("span", { className: "actions" },
+      ...[false, true].map((refund) => el("button", { type: "button", className: refund ? "quiet" : "", disabled: busy, onclick: () => {
+        if (!signer) return void connect();
+        const wallet = signer;
+        void act("Looking for your payment…", () => collectWhenReady({ source: from, hash }, wallet, refund));
+      } }, refund ? "Refund" : "Collect")),
+      el("button", { type: "button", className: "quiet", disabled: busy, onclick: () => {
+        if (!confirm(`Remove this payment from the list? Its hash is the only way to collect the bag:\n${hash}`)) return;
+        closePayment(hash);
+        renderPayments();
+      } }, "Remove")))));
+}
+
 function buy() {
   if (!signer) return connect();
   const current = quote;
   if (!current) return;
   const wallet = signer;
+  if (source) return buyFrom(source, wallet, current);
   return act("Confirm the purchase in your wallet…", async () => {
     // Fail before the wallet opens when the balance is short.
     if ((await client.balance(cash.address, wallet.address)) < current.amountIn) {
@@ -169,10 +231,8 @@ function buy() {
 }
 
 function openCreate() {
-  selected = undefined;
-  quote = undefined;
-  quoteRun++;
-  renderBags();
+  leaveBags();
+  strategies?.deselect();
   const name = el("input", { maxLength: 48, required: true, autocomplete: "off", placeholder: "My bag" }) as HTMLInputElement;
   const inputs = deployment.tokens.map((token) => {
     const input = el("input", { type: "number", min: "0", max: "100", step: "0.01", placeholder: "0", inputMode: "decimal" }) as HTMLInputElement;
@@ -210,7 +270,7 @@ function openCreate() {
 function connect() {
   return act("Waiting for your wallet…", async () => {
     signer = await connectWallet(deployment.networkPassphrase);
-    await loadBalances();
+    await Promise.all([loadBalances(), strategies?.refresh().catch(console.error)]);
     return { message: "Wallet connected." };
   });
 }
@@ -222,11 +282,13 @@ function render() {
   $<HTMLButtonElement>("faucet").disabled = busy;
   const button = document.getElementById("buy") as HTMLButtonElement | null;
   if (button) {
-    button.textContent = signer ? "Buy" : "Connect wallet to buy";
+    button.textContent = !signer ? "Connect Stellar wallet to buy" : source ? `Pay on ${SOURCES[source].chain.name}` : "Buy";
     button.disabled = busy || (Boolean(signer) && !quote);
   }
+  renderPayments();
   const create = document.getElementById("create") as HTMLButtonElement | null;
   if (create) create.form?.dispatchEvent(new Event("input"));
+  strategies?.render();
 }
 
 async function loadBags() {
@@ -243,6 +305,8 @@ async function loadBalances() {
   if (!signer) return;
   const owner = signer.address;
   const rows = await Promise.all(deployment.tokens.map(async (t) => [t, await client.balance(t.address, owner)] as const));
+  const base = deployment.strategies?.base;
+  if (base) rows.push([{ ...base, faucet: false }, await client.balance(base.address, owner)]);
   $("balances").replaceChildren(...rows.map(([t, value]) => el("div", {}, el("dt", {}, t.symbol), el("dd", {}, show(value)))));
 }
 
@@ -264,8 +328,20 @@ async function start() {
   });
   const link = (name: string, address: string) => el("a", { href: `${EXPLORER}/contract/${address}`, target: "_blank", rel: "noopener" }, name);
   $("contracts").replaceChildren("Contracts: ", link("Registry", deployment.registry), ", ", link("Composer", deployment.composer), ", ", link(deployment.venue.name, deployment.venue.address));
+  renderPayments();
   await loadBags();
-  if (bags[0]) select(bags[0].bag.id, false);
+  const plan = deployment.strategies;
+  if (plan) {
+    $("contracts").append(", ", link("Strategy", plan.address), ", ", ...plan.pools.map((p) => link(p.name, p.address)));
+    strategies = mountStrategies({
+      client: new StrategyClient(client, plan.address), base: plan.base, pools: plan.pools, symbolOf, explain, act, connect,
+      signer: () => signer, busy: () => busy, bags: () => bags.map((b) => b.bag),
+      takePanel: leaveBags, showPanel, refreshBalances: loadBalances,
+    });
+    // The bags above keep working even if this section cannot load.
+    await strategies.load().catch((error) => { console.error(error); $("strategies-section").hidden = true; strategies = undefined; });
+  }
+  if (!strategies?.selectFirst() && bags[0]) select(bags[0].bag.id, false);
 }
 
 start().catch((error) => {

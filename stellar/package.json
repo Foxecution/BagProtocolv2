@@ -8,6 +8,7 @@
     "test": "npm test -w packages/sdk",
     "deploy:testnet": "npm run build -w packages/sdk && node scripts/deploy.mjs",
     "arrival:testnet": "npm run build -w packages/sdk && node scripts/arrival.mjs",
+    "strategy:testnet": "npm run build -w packages/sdk && node scripts/strategy.mjs",
     "dev": "npm run build -w packages/sdk && npm run dev -w app"
   },
   "engines": { "node": ">=22" }

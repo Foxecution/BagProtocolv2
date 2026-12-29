@@ -5,7 +5,7 @@ import type { PortfolioNetwork, PortfolioPart, PortfolioPosition } from '../type
 const net = (id: string, over: Partial<PortfolioNetwork> = {}): PortfolioNetwork => ({ id, name: id, testnet: false, status: 'OK', ...over });
 const pos = (id: string, network: string, over: Partial<PortfolioPosition> = {}): PortfolioPosition => ({
   id, name: id, symbol: null, href: null, networks: [network], testnet: false, closed: false, assets: [],
-  exposure: '110', value: '110', costBasis: '100', realizedPnl: '0', ...over,
+  exposure: '110', value: '110', costBasis: '100', realizedPnl: '0', interest: '0', ...over,
 });
 const part = (over: Partial<PortfolioPart>): PortfolioPart => ({ networks: [], positions: [], yields: [], ...over });
 const build = (...parts: PortfolioPart[]) => buildOverview(parts, '2026-12-29T00:00:00Z');
@@ -32,6 +32,11 @@ describe('portfolio summary', () => {
       ['robinhood', 1, '110', 1000],
       ['base', 1, '60.5', -2000],
     ]);
+  });
+
+  it('Aave interest adds to the result, not to the value; unknown interest is flagged', () => {
+    const o = build(part({ networks: [net('base')], positions: [pos('a', 'base', { interest: '2' }), pos('b', 'base', { interest: null })] }));
+    expect(o.totals).toMatchObject({ value: { amount: '220', complete: true }, yieldEarned: { amount: '2', complete: false }, totalPnl: { amount: '22', complete: false } });
   });
 
   it('testnet money never enters a total', () => {

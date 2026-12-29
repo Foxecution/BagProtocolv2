@@ -7,6 +7,7 @@ import { computePositionPnl, type PositionPnl } from '@/lib/domain/basket-protoc
 import { listAssets } from '@/lib/server/asset-repo';
 import { getBagById } from '@/lib/server/bag-repo';
 import { listAllLedgerEventsForPosition, listBagIdsWithSales } from '@/lib/server/ledger-repo';
+import { loadAaveInterest } from '@/lib/server/portfolio/aave-interest';
 import { assetKey, valueUserPositions, type StrategyPositionValue } from '@/lib/server/position-valuation';
 import { getDisplayPriceProvider } from '@/lib/server/price-provider';
 import { settleUnsettledPurchasesForUser } from '@/lib/server/purchase-execution';
@@ -67,6 +68,7 @@ export async function loadEvmPortfolio(admin: SupabaseClient, user: PortfolioUse
       listBagIdsWithSales(admin, user.userId),
     ]);
 
+    const interestOf = await loadAaveInterest(admin, user);
     const positions = await Promise.all(
       [...new Set([...values.keys(), ...soldIds])].map(async (bagId): Promise<PortfolioPosition | null> => {
         const [bag, pnl] = await Promise.all([
@@ -77,6 +79,7 @@ export async function loadEvmPortfolio(admin: SupabaseClient, user: PortfolioUse
         ]);
         if (!bag) return null;
         const held = values.get(bagId);
+        const interest = await interestOf(bag);
         return {
           id: bag.id,
           name: bag.name,
@@ -84,6 +87,7 @@ export async function loadEvmPortfolio(admin: SupabaseClient, user: PortfolioUse
           href: `/dashboard/bag/${bag.id}`,
           testnet: false,
           realizedPnl: pnl?.netRealizedPnlQuote ?? null,
+          interest,
           ...(held
             ? openPosition(held, pnl)
             : { closed: true, networks: [bag.chain], assets: [], exposure: null, value: null, costBasis: null }),

@@ -53,3 +53,24 @@ Added by `scripts/arrival.mjs`. Buys a bag with money that arrives from another 
 | buy 1 test USDC | [`c6bab0ed8e32b2c3ddae9d217ddb4e679054e765fe112eb3d7e61db2223b3317`](https://stellar.expert/explorer/testnet/tx/c6bab0ed8e32b2c3ddae9d217ddb4e679054e765fe112eb3d7e61db2223b3317) |
 | send 1 USDC to a new order's address | [`4bf17457f4313326c05add05e98ff6c975391af92d0517db509931fdd495337f`](https://stellar.expert/explorer/testnet/tx/4bf17457f4313326c05add05e98ff6c975391af92d0517db509931fdd495337f) |
 | refund | [`79bc704ad67d8fcfa5d93f8b3daa16dfa96aaf065d4f998bd1772e77b3ad6ad9`](https://stellar.expert/explorer/testnet/tx/79bc704ad67d8fcfa5d93f8b3daa16dfa96aaf065d4f998bd1772e77b3ad6ad9) |
+
+## Strategy
+
+Added by `scripts/strategy.mjs`. Splits one payment over bags and lending, and brings it back.
+
+| Contract | Address |
+| --- | --- |
+| Strategy | [`CCXNX7UW6O2O7YYHQLYCFPAUGJO4ZFKRAGBW4JN6RPU7EK6Z4UGVURIJ`](https://stellar.expert/explorer/testnet/contract/CCXNX7UW6O2O7YYHQLYCFPAUGJO4ZFKRAGBW4JN6RPU7EK6Z4UGVURIJ) |
+| Lending pool: Blend `TestnetV2` (not ours) | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
+
+| Transaction | Hash |
+| --- | --- |
+| pool XLM/tUSD on Soroswap | [`cbc374fee1cc3a1bf41fbdb582851682c82490a037517fe201212f9bfd841bba`](https://stellar.expert/explorer/testnet/tx/cbc374fee1cc3a1bf41fbdb582851682c82490a037517fe201212f9bfd841bba) |
+| upload bag_strategy | [`4c73f6f1dd1bb08c3db792ba353fa0ef1edfc9ebf09e17772c02d5af5302a898`](https://stellar.expert/explorer/testnet/tx/4c73f6f1dd1bb08c3db792ba353fa0ef1edfc9ebf09e17772c02d5af5302a898) |
+| create strategy contract | [`acfb270d698cb039aeab6d1835367365e23b0d58b4fd8bd5422bd27ea22d080f`](https://stellar.expert/explorer/testnet/tx/acfb270d698cb039aeab6d1835367365e23b0d58b4fd8bd5422bd27ea22d080f) |
+| create strategy: Steady | [`786284cf3c06c98834deb7077b91938ac90293e20c4f61406e97fb33a56ede4d`](https://stellar.expert/explorer/testnet/tx/786284cf3c06c98834deb7077b91938ac90293e20c4f61406e97fb33a56ede4d) |
+| create strategy: Growth | [`1e6e9b779dbdb1b3be0882fc077b673a4d77297a2b008b5f71a64898dc3c4b7c`](https://stellar.expert/explorer/testnet/tx/1e6e9b779dbdb1b3be0882fc077b673a4d77297a2b008b5f71a64898dc3c4b7c) |
+| create strategy: Octopus | [`030326764d497220bb4afdcc2736a8e350232d01ca9ecd25ff91ffd7e5f7a694`](https://stellar.expert/explorer/testnet/tx/030326764d497220bb4afdcc2736a8e350232d01ca9ecd25ff91ffd7e5f7a694) |
+| open: 100 XLM into Octopus, one signature | [`7ba928a36688c33b52f73ac4fab4c58b982c723467eb0df410edad351c5246be`](https://stellar.expert/explorer/testnet/tx/7ba928a36688c33b52f73ac4fab4c58b982c723467eb0df410edad351c5246be) |
+| close: half of the lending arm | [`c0db7d2589891716b96e2d592540fd38c09ef4d63dab6d42fd4a63881ffef98f`](https://stellar.expert/explorer/testnet/tx/c0db7d2589891716b96e2d592540fd38c09ef4d63dab6d42fd4a63881ffef98f) |
+| close: everything, one signature | [`26a0c46e06c95d7b5c23e1d26b91b2b5b8fdf67080a82520c141f0e030f5e1f1`](https://stellar.expert/explorer/testnet/tx/26a0c46e06c95d7b5c23e1d26b91b2b5b8fdf67080a82520c141f0e030f5e1f1) |

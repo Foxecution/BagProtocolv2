@@ -204,6 +204,11 @@ export async function prepareRebalancePlan(admin: SupabaseClient, c: AutomationC
     walletBalances(c.chain, c.owner, c.assets.map((a) => a.asset)),
   ]);
   if (![...tracked.values()].some((x) => x > BigInt(0))) refuse('You do not hold this Bag yet. Buy it first.');
+  const away = c.assets.find((a, i) => {
+    const held = tracked.get(a.asset.toLowerCase()) ?? BigInt(0);
+    return balances[i] + held / BigInt(1000) < held;
+  });
+  if (away) refuse(`Part of this position's ${away.symbol} is not in your wallet. If it is earning in Aave, withdraw it first.`);
   // Whatever else the wallet holds of these tokens is not part of this position.
   const reserves = Object.fromEntries(c.assets.map((a, i) => {
     const held = tracked.get(a.asset.toLowerCase()) ?? BigInt(0);

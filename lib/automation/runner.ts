@@ -128,9 +128,9 @@ export async function runAutomationPass(o: PassOptions): Promise<PassReport> {
               await store.update(plan.id, { state: 'BUSY', detail: 'a sale or rebalance of this position is in progress', active: true, waitSeconds: 600 });
               continue;
             }
-            const extra = await untracked(o, plan);
-            if (extra) {
-              await store.update(plan.id, { state: 'EXTRA_TOKENS', detail: extra, active: true, waitSeconds: 900 });
+            const mismatch = await positionMismatch(o, plan);
+            if (mismatch) {
+              await store.update(plan.id, { ...mismatch, active: true, waitSeconds: 900 });
               continue;
             }
             const step = await stepRebalance(plan.authorization, plan.signature, { chainId: plan.chainId, executor: plan.executor }, {
@@ -155,17 +155,20 @@ export async function runAutomationPass(o: PassOptions): Promise<PassReport> {
 }
 
 /**
- * The signed reserves are what the wallet held besides this position on signing day. Tokens that arrived since would be
- * counted as the position and could be sold, so the plan waits until the owner sets it up again.
+ * The executor counts wallet balances above the signed reserves (what the wallet held besides this position on signing
+ * day). When they are not this position, because other tokens arrived or some of it left (sent away, or earning in
+ * Aave), a run would trade on a wrong picture, so the plan waits.
  */
-async function untracked(o: PassOptions, plan: RebalancePlanRow): Promise<string | null> {
+export async function positionMismatch(o: Pick<PassOptions, 'admin' | 'chain'>, plan: RebalancePlanRow): Promise<{ state: 'EXTRA_TOKENS' | 'MISSING_TOKENS'; detail: string } | null> {
   const { assets, owner } = plan.authorization;
   const [tracked, balances] = await Promise.all([trackedHoldings(o.admin, plan.userId, plan.bagId, plan.chain), walletBalances(o.chain, owner, assets.map((a) => a.asset))]);
-  const extra = assets.find((a, i) => {
+  for (const [i, a] of assets.entries()) {
     const held = tracked.get(a.asset.toLowerCase()) ?? BigInt(0);
-    return balances[i] > a.reserveRaw + held + held / BigInt(1000);
-  });
-  return extra ? `the wallet holds ${extra.symbol} that is not part of this Bag` : null;
+    const tolerance = held / BigInt(1000);
+    if (balances[i] > a.reserveRaw + held + tolerance) return { state: 'EXTRA_TOKENS', detail: `the wallet holds ${a.symbol} that is not part of this Bag` };
+    if (balances[i] + tolerance < a.reserveRaw + held) return { state: 'MISSING_TOKENS', detail: `part of this position's ${a.symbol} is not in the wallet` };
+  }
+  return null;
 }
 
 /** Books every run of a plan that is deep enough. `waiting`: some run is known but not booked yet. */

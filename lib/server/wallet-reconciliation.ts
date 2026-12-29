@@ -2,6 +2,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { BAG_CHAINS, isBagChain, type BagChain } from '@/lib/config/chains';
 import type { HoldingsClients } from '@/lib/server/position-valuation';
 import { readBalancesAtBlock } from '@/lib/server/wallet-balances';
+import { heldRaw, readHeldBalancesAtBlock } from '@/lib/server/aave-balances';
 import { verifyRedeemExecution } from '@/lib/server/redeem-execution';
 import { settleUnsettledPurchasesForUser } from '@/lib/server/purchase-execution';
 import { listUnsettledRedeemIntentsForUser } from '@/lib/server/redeem-intent-repo';
@@ -71,7 +72,8 @@ export async function reconcileWallet(
       const client = typeof clients === 'function' ? clients(chain) : clients;
       if (await client.getChainId() !== BAG_CHAINS[chain].chainId) throw new Error('RPC chain mismatch');
       blockNumber = await client.getBlockNumber();
-      balances = await readBalancesAtBlock(client, user.walletAddress, group, blockNumber);
+      // Tokens deposited in Aave are still the user's: they must never be booked as an outflow.
+      balances = (await readHeldBalancesAtBlock(client, chain, user.walletAddress, group, blockNumber)).map((h) => h && heldRaw(h));
       blocks.set(chain, blockNumber);
     } catch {
       out.push(...group.map((a) => ({ chain, address: a.address, status: 'UNREADABLE' as const, observedRaw: null })));
