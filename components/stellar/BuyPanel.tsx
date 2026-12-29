@@ -1,127 +1,127 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { parseUnits, type Signer } from '@bagprotocol/stellar';
-import { STELLAR, STELLAR_CASH, stellarSymbol } from '@/lib/config/stellar';
+import { parseUnits, type BagQuote } from '@bagprotocol/stellar';
+import { TransferNote } from '@/components/swap/TransferNote';
+import { useAssetBalance } from '@/hooks/use-asset-balance';
+import { useTransfer } from '@/hooks/use-transfer';
+import type { Asset } from '@/lib/bridge-router';
+import { assetDecimals, showAsset, showCost, showSeconds } from '@/lib/bridge-router/assets';
+import { planStellarBasket, type StellarAsk, type StellarPlan } from '@/lib/bridge-router/stellar-basket';
+import type { TransferEnd } from '@/lib/bridge-router/transfer';
+import { networkName } from '@/lib/config/networks';
+import { STELLAR, STELLAR_CASH, stellarBagId, stellarSymbol } from '@/lib/config/stellar';
+import { parseDecimalToRaw } from '@/lib/format';
+import type { PaidOn } from '@/lib/stellar/arrival';
 import type { StellarBagRecord } from '@/lib/stellar/bag-view';
 import { bagClient, showUnits } from '@/lib/stellar/client';
 import { useQuote } from '@/lib/stellar/use-quote';
 import { useStellarAction } from '@/lib/stellar/use-stellar-action';
 import { useStellarWallet } from '@/lib/stellar/wallet-context';
 import { useWallet } from '@/lib/wallet-context';
-import { getEthereumProvider } from '@/lib/wallet/eth-provider';
-import { SOURCES, USDC, closePayment, collect, findArrival, leastArriving, openPayments, payFrom, type Payment, type Source } from '@/stellar/app/src/cross-pay';
 import { ActionNote } from './ActionNote';
 
-// Buying a Bag on Stellar: with the test dollar on Stellar in one signature, or with USDC on Base or Arbitrum. The
-// second needs both wallets. No server is involved: the order travels inside Circle's transfer, so the payment's hash
-// is enough to collect the Bag later or take a refund.
+// Buying a Bag on Stellar: with the test dollar on Stellar in one signature, or with USDC or ETH on Base or Arbitrum,
+// where everything is confirmed on the paying network and BAG finishes the purchase on Stellar.
 
 const cash = STELLAR_CASH;
-/** The price can move while the money travels, so these orders accept 3% instead of 0.5%. */
-const TRAVEL_SLIPPAGE_BPS = 300;
-const POLL_MS = 5_000;
-const POLLS = 24;
 
-/** USDC has 6 decimals on the EVM chains, 7 on Stellar. */
-function usdcAmount(text: string): bigint {
-  const units = parseUnits(text);
-  if (units % 10n !== 0n) throw new Error('USDC has at most 6 decimals.');
-  return units / 10n;
+interface Source {
+  network: PaidOn;
+  asset: Asset;
 }
+const SOURCES: Source[] = [
+  { network: 'base', asset: 'stable' },
+  { network: 'arbitrum', asset: 'stable' },
+  { network: 'base', asset: 'eth' },
+  { network: 'arbitrum', asset: 'eth' },
+];
+const START = { stable: '1', eth: '0.0005' };
 
 export function BuyPanel({ bag, balances, onTraded }: { bag: StellarBagRecord; balances: ReadonlyMap<string, bigint | null>; onTraded: () => Promise<void> }) {
-  const { signer, connect, isConnecting, error: walletError } = useStellarWallet();
+  const stellar = useStellarWallet();
+  const { signer, connect } = stellar;
   const evm = useWallet();
-  const { status, busy, run, progress } = useStellarAction();
+  const action = useStellarAction();
+  const transfer = useTransfer();
   const [source, setSource] = useState<Source | null>(null);
   const [amount, setAmount] = useState('100');
   const [round, setRound] = useState(0);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  useEffect(() => setPayments(openPayments()), []);
 
-  const { quote, error, loading } = useQuote(
-    `${bag.id}:${source}:${amount}`,
-    () =>
-      source
-        ? bagClient.quoteBag(bag.id, USDC, leastArriving(usdcAmount(amount)), { slippageBps: TRAVEL_SLIPPAGE_BPS })
-        : bagClient.quoteBag(bag.id, cash.address, parseUnits(amount)),
-    round
-  );
+  const payer = evm.isConnected ? evm.walletAddress : null;
+  const held = useAssetBalance(source?.network ?? 'base', source?.asset ?? 'stable', source ? payer : null, undefined);
+  const raw = source ? parseDecimalToRaw(amount, assetDecimals(source.network, source.asset)) : null;
+  const tooMuch = !!source && raw !== null && held.usable !== null && BigInt(raw) > held.usable;
+  const busy = action.busy || transfer.busy;
+
+  const here = useQuote<BagQuote>(source ? null : `${bag.id}:${amount}`, () => bagClient.quoteBag(bag.id, cash.address, parseUnits(amount)), round);
+  const ask: StellarAsk | null =
+    source && payer && signer && raw !== null && BigInt(raw) > 0n ? { bagId: stellarBagId(bag.id), from: { ...source, amountRaw: raw }, payer, owner: signer.address } : null;
+  // One payment at a time: another is not offered while the last is on its way.
+  const far = useQuote<StellarPlan | null>(ask && !tooMuch && !busy && !transfer.saved ? JSON.stringify(ask) : null, () => planStellarBasket(ask!), round);
+  const plan = source ? far.quote : null;
+  const quote = source ? plan?.quote : here.quote;
+  const { error, loading } = source ? far : here;
   const impact = Math.max(0, ...(quote?.positions.map((p) => p.leg?.priceImpactBps ?? 0) ?? []));
   const balance = balances.get(cash.address);
 
   const choose = (next: Source | null) => {
     setSource(next);
-    setAmount(next ? '0.1' : '100');
+    setAmount(next ? START[next.asset] : '100');
+    transfer.clear();
   };
 
-  /** Waits for Circle to sign the transfer, then delivers it and buys the Bag (or pays it back). */
-  const collectWhenReady = async (payment: Pick<Payment, 'source' | 'hash'>, wallet: Signer, refund = false) => {
-    progress('Paid. Waiting for Circle to sign the transfer, usually under a minute. You can close this page and collect later.');
-    setPayments(openPayments());
-    let arrived = await findArrival(bagClient, payment);
-    for (let i = 0; !arrived && i < POLLS; i++) {
-      await new Promise((done) => setTimeout(done, POLL_MS));
-      arrived = await findArrival(bagClient, payment);
-    }
-    if (!arrived) return { message: 'The transfer is still on its way. Use Collect below in a few minutes.' };
-    const { hash, received } = await collect(bagClient, arrived, wallet, refund, progress);
-    closePayment(payment.hash);
-    await onTraded();
-    return { message: received ? "The bag you paid for is in the owner's Stellar wallet." : "The USDC was refunded to the owner's Stellar wallet.", hash };
-  };
-
-  const buy = async () => {
-    if (!signer) return void connect();
-    if (!quote) return;
-    if (!source) {
-      await run('Confirm the purchase in your wallet…', async () => {
-        if ((await bagClient.balance(cash.address, signer.address)) < quote.amountIn) throw new Error(`You do not have enough ${cash.symbol}. Get some for free below.`);
-        const { hash, value } = await bagClient.buyBag(quote, signer);
-        await onTraded();
-        return { message: `Bought ${quote.positions.map((p, i) => `${showUnits(value[i])} ${stellarSymbol(p.token)}`).join(', ')}.`, hash };
-      });
-    } else {
-      const provider = evm.isConnected ? getEthereumProvider() : null;
-      if (!provider) return void evm.connect();
-      const from = SOURCES[source].chain.name;
-      await run(`Confirm in your ${from} wallet…`, async () => {
-        const hash = await payFrom(source, bagClient, quote, bag.name, usdcAmount(amount), signer.address, progress, provider);
-        return collectWhenReady({ source, hash }, signer);
-      });
-      setPayments(openPayments());
-    }
+  const buyHere = async () => {
+    if (!signer || !here.quote) return;
+    const order = here.quote;
+    await action.run('Confirm the purchase in your wallet…', async () => {
+      if ((await bagClient.balance(cash.address, signer.address)) < order.amountIn) throw new Error(`You do not have enough ${cash.symbol}. Get some for free below.`);
+      const { hash, value } = await bagClient.buyBag(order, signer);
+      await onTraded();
+      return { message: `Bought ${order.positions.map((p, i) => `${showUnits(value[i])} ${stellarSymbol(p.token)}`).join(', ')}.`, hash };
+    });
     setRound((n) => n + 1);
   };
 
-  const finish = async (payment: Payment, refund: boolean) => {
-    const wallet = signer ?? (await connect());
-    if (!wallet) return;
-    await run('Looking for your payment…', () => collectWhenReady(payment, wallet, refund));
-    setPayments(openPayments());
+  const act = async (job: () => Promise<TransferEnd | null>) => {
+    const end = await job();
+    held.refetch();
+    if (end) await onTraded();
+    setRound((n) => n + 1);
+  };
+
+  const press = () => {
+    if (!signer) return void connect();
+    if (!source) return void buyHere();
+    if (!payer) return void evm.connect();
+    if (ask && plan) void act(() => transfer.buyOnStellar(ask, plan));
   };
 
   const faucet = async () => {
     if (!signer) return void connect();
-    await run('Confirm the faucet in your wallet…', async () => {
+    await action.run('Confirm the faucet in your wallet…', async () => {
       const { hash } = await bagClient.claimFaucet(cash.address, signer);
       await onTraded();
       return { message: `1,000 ${cash.symbol} added.`, hash };
     });
   };
 
-  const label = !signer ? 'Connect Stellar wallet' : source ? (evm.isConnected ? `Pay on ${SOURCES[source].chain.name}` : `Connect ${SOURCES[source].chain.name} wallet`) : 'Buy';
+  const symbol = source ? (source.asset === 'eth' ? 'ETH' : 'USDC') : cash.symbol;
+  const ready = !!signer && (!source || !!payer);
+  const label = !signer ? 'Connect Stellar wallet' : !source ? 'Buy' : payer ? `Buy from ${networkName(source.network)}` : `Connect ${networkName(source.network)} wallet`;
 
   return (
     <div>
       <div className="invest-presets" role="group" aria-label="Pay with" style={{ marginBottom: 14 }}>
-        {[null, ...(Object.keys(SOURCES) as Source[])].map((s) => (
-          <button key={s ?? 'stellar'} type="button" aria-pressed={source === s} disabled={busy} className={`invest-preset ${source === s ? 'active' : ''}`} onClick={() => choose(s)}>
-            {s ? `USDC on ${SOURCES[s].chain.name}` : `${cash.symbol} on Stellar`}
-          </button>
-        ))}
+        {[null, ...SOURCES].map((s) => {
+          const active = s?.network === source?.network && s?.asset === source?.asset;
+          return (
+            <button key={s ? `${s.network}:${s.asset}` : 'stellar'} type="button" aria-pressed={active} disabled={busy} className={`invest-preset ${active ? 'active' : ''}`} onClick={() => choose(s)}>
+              {s ? `${s.asset === 'eth' ? 'ETH' : 'USDC'} on ${networkName(s.network)}` : `${cash.symbol} on Stellar`}
+            </button>
+          );
+        })}
       </div>
       <div className="swap-box">
         <div className="swap-box-label">
@@ -134,22 +134,25 @@ export function BuyPanel({ bag, balances, onTraded }: { bag: StellarBagRecord; b
               </button>
             </span>
           )}
+          {source && payer && held.usable !== null && <span className="mono swap-balance">Balance {showAsset(source.network, source.asset, `${held.usable}`)}</span>}
         </div>
         <div className="swap-amount-row">
           <input
             className="swap-amount mono"
             inputMode="decimal"
-            aria-label={`Amount in ${source ? 'USDC' : cash.symbol}`}
+            aria-label={`Amount in ${symbol}`}
             value={amount}
             disabled={busy}
             onChange={(e) => setAmount(e.target.value.replace(',', '.'))}
           />
-          <b>{source ? 'USDC' : cash.symbol}</b>
+          <b>{symbol}</b>
         </div>
       </div>
 
+      {tooMuch && <p role="alert" className="pf-note pf-down">You do not have enough {symbol} on {networkName(source.network)}.</p>}
       {error && <p role="alert" className="pf-note pf-down">{error}</p>}
       {loading && <p className="pf-note">Finding the best routes…</p>}
+      {source && ask && !loading && !error && far.quote === null && !tooMuch && !busy && !transfer.saved && <p className="pf-note">No bridge takes this amount right now. Try a larger one.</p>}
       {quote && (
         <>
           <table className="positions-table">
@@ -174,68 +177,41 @@ export function BuyPanel({ bag, balances, onTraded }: { bag: StellarBagRecord; b
           </table>
           <p className="pf-note">
             Via {STELLAR.venue.name}. Highest price impact {(impact / 100).toFixed(2)}%.
-            {source && ` Up to 1% goes to Circle for the transfer. You confirm twice on ${SOURCES[source].chain.name} and twice on Stellar.`}
           </p>
         </>
       )}
+      {source && plan && (
+        <>
+          <p className="pf-note">
+            Moving the money costs {showCost(plan.route.costBps)}, network fees included, with {plan.route.legs[0].bridge} and takes {showSeconds(plan.route.seconds)}. {plan.route.legs[0].calls.length} confirmations, all on {networkName(source.network)}.
+          </p>
+          {plan.dollars * 100n < plan.quote.amountIn * 95n && (
+            <p className="pf-note pf-down">
+              Baskets here are priced in {cash.symbol}, and the test pool only gives {showUnits(plan.dollars, 2)} {cash.symbol} for {showUnits(plan.quote.amountIn, 2)} USDC. Paying with {cash.symbol} on Stellar buys more.
+            </p>
+          )}
+        </>
+      )}
 
-      <button type="button" className="btn btn-primary swap-cta" disabled={busy || isConnecting || (!!signer && !quote)} onClick={() => void buy()}>
-        {(busy || isConnecting) && <Loader2 size={14} className="animate-spin" />}
+      <button
+        type="button"
+        className="btn btn-primary swap-cta"
+        disabled={busy || stellar.isConnecting || (ready && (!quote || tooMuch || (!!source && !!transfer.saved)))}
+        onClick={press}
+      >
+        {(busy || stellar.isConnecting) && <Loader2 size={14} className="animate-spin" />}
         {label}
       </button>
-      {walletError && !signer && <p role="alert" className="pf-note pf-down">{walletError}</p>}
-      <ActionNote status={status} />
-
-      {payments.length > 0 && (
-        <div className="create3-section" style={{ marginTop: 18 }}>
-          <span className="lbl">Payments from other networks</span>
-          {payments.map((p) => (
-            <PaymentRow key={p.hash} payment={p} busy={busy} onFinish={finish} onRemoved={() => setPayments(openPayments())} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PaymentRow({ payment, busy, onFinish, onRemoved }: { payment: Payment; busy: boolean; onFinish: (p: Payment, refund: boolean) => Promise<void>; onRemoved: () => void }) {
-  const [removing, setRemoving] = useState(false);
-  const { chain, explorer } = SOURCES[payment.source];
-  return (
-    <div className="oct-arm" style={{ flexWrap: 'wrap' }}>
-      <div>
-        {payment.amount} USDC on {chain.name} for {payment.bag}{' '}
-        <a className="pf-link" href={`${explorer}/tx/${payment.hash}`} target="_blank" rel="noreferrer">View payment</a>
-        {removing && (
-          <div className="pf-warn" style={{ overflowWrap: 'anywhere' }}>
-            This hash is the only way to collect the bag. Keep it if you have not received it: {payment.hash}
-          </div>
-        )}
-      </div>
-      <div className="swap-actions" style={{ marginTop: 0 }}>
-        {removing ? (
-          <>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={busy}
-              onClick={() => {
-                closePayment(payment.hash);
-                onRemoved();
-              }}
-            >
-              Remove for good
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setRemoving(false)}>Keep</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void onFinish(payment, false)}>Collect</button>
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void onFinish(payment, true)}>Refund</button>
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setRemoving(true)}>Remove</button>
-          </>
-        )}
-      </div>
+      {stellar.error && !signer && <p role="alert" className="pf-note pf-down">{stellar.error}</p>}
+      <ActionNote status={action.status} />
+      <TransferNote
+        transfer={{
+          ...transfer,
+          resume: async () => (await act(transfer.resume), null),
+          buyAgain: async () => (await act(transfer.buyAgain), null),
+          moneyBack: async () => (await act(transfer.moneyBack), null),
+        }}
+      />
     </div>
   );
 }

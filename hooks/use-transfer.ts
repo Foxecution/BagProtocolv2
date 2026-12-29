@@ -5,6 +5,7 @@ import { describeWalletError } from '@/lib/blockchain/wallet-error';
 import { quote, status, type QuoteRequest, type RouteOption } from '@/lib/bridge-router';
 import { StillOnTheWay, followTransfer, startTransfer, type Transfer, type TransferDeps, type TransferEnd } from '@/lib/bridge-router/transfer';
 import { retryBasket, settleBasket, startBasket, takeBack, type BasketAsk } from '@/lib/bridge-router/basket';
+import { retryStellarBasket, settleStellarBasket, startStellarBasket, stellarSide, takeBackStellar, type StellarAsk, type StellarPlan, type StellarSide } from '@/lib/bridge-router/stellar-basket';
 import { loadTransfer, storeTransfer } from '@/lib/bridge-router/saved';
 import { sendWithWallet } from '@/lib/bridge-router/wallets';
 import { useStellarWallet } from '@/lib/stellar/wallet-context';
@@ -41,13 +42,14 @@ export function useTransfer() {
   latest.current = wallets;
 
   const run = useCallback(
-    async (job: (deps: TransferDeps) => Promise<TransferEnd>): Promise<TransferEnd | null> => {
+    async (job: (deps: TransferDeps, side: StellarSide) => Promise<TransferEnd>): Promise<TransferEnd | null> => {
       if (running.current) return null;
       running.current = true;
       setError(null);
       setEnd(null);
       setStep('Preparing…');
       try {
+        const side = stellarSide(() => latest.current.stellar);
         const deps: TransferDeps = {
           quote,
           status,
@@ -56,9 +58,9 @@ export function useTransfer() {
           step: setStep,
           sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
           cancelled: () => gone.current,
-          settle: (transfer, basket, hash) => settleBasket(deps, transfer, basket, hash),
+          settle: (transfer, basket, hash) => (basket.network === 'stellar' ? settleStellarBasket(deps, transfer, basket, side) : settleBasket(deps, transfer, basket, hash)),
         };
-        const done = await job(deps);
+        const done = await job(deps, side);
         setEnd(done);
         return done;
       } catch (err) {
@@ -79,18 +81,20 @@ export function useTransfer() {
     return transfer ? run((deps) => followTransfer(deps, transfer)) : Promise.resolve(null);
   }, [run, saved]);
   const buy = useCallback((ask: BasketAsk, option: RouteOption) => run((deps) => startBasket(deps, ask, option)), [run]);
+  const buyOnStellar = useCallback((ask: StellarAsk, plan: StellarPlan) => run((deps) => startStellarBasket(deps, ask, plan)), [run]);
   /** For a basket whose money arrived without the purchase. */
-  const onHeld = (job: (deps: TransferDeps, transfer: Transfer) => Promise<TransferEnd>) => {
+  const onHeld = (job: (deps: TransferDeps, transfer: Transfer, side: StellarSide) => Promise<TransferEnd>) => {
     const transfer = loadTransfer() ?? saved;
-    return transfer?.basket ? run((deps) => job(deps, transfer)) : Promise.resolve(null);
+    return transfer?.basket ? run((deps, side) => job(deps, transfer, side)) : Promise.resolve(null);
   };
-  const buyAgain = () => onHeld(retryBasket);
-  const moneyBack = () => onHeld(takeBack);
+  const onStellar = (transfer: Transfer) => transfer.basket?.network === 'stellar';
+  const buyAgain = () => onHeld((deps, transfer, side) => (onStellar(transfer) ? retryStellarBasket(deps, transfer, side) : retryBasket(deps, transfer)));
+  const moneyBack = () => onHeld((deps, transfer, side) => (onStellar(transfer) ? takeBackStellar(deps, transfer, side) : takeBack(deps, transfer)));
   const forget = useCallback(() => save(null), [save]);
   const clear = useCallback(() => {
     setEnd(null);
     setError(null);
   }, []);
 
-  return { saved, step, busy: step !== null, error, end, start, resume, buy, buyAgain, moneyBack, forget, clear };
+  return { saved, step, busy: step !== null, error, end, start, resume, buy, buyOnStellar, buyAgain, moneyBack, forget, clear };
 }
