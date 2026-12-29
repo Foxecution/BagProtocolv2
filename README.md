@@ -80,6 +80,7 @@ stellar/            BAG on Stellar: Soroban contracts, SDK and app (separate wor
 supabase/           Schema and numbered migrations
 scripts/            Deploy, import and diagnostic scripts (read-only unless noted)
 docs/               Design docs; docs/STATUS.md says what is current and live
+docs-site/          Public documentation for users and integrators (VitePress)
 ```
 
 ## Getting started
@@ -116,6 +117,7 @@ CI runs the same checks plus a secret scan (`.github/workflows/`).
 
 ## Documentation
 
+- [docs-site](docs-site/README.md) — the public documentation site
 - [docs/STATUS.md](docs/STATUS.md) — what is deployed, what was tried, and which
   document is current
 - [docs/ROADMAP.md](docs/ROADMAP.md) — direction

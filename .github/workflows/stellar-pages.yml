@@ -1,10 +1,18 @@
-name: Publish Stellar app
+name: Publish GitHub Pages
 
-# Run by hand from the Actions tab. Publishes stellar/app on GitHub Pages with the
-# addresses in stellar/app/public/deployment.json. Does not deploy contracts and does
-# not touch the main site. Needs Settings > Pages > Source = "GitHub Actions".
+# Run by hand from the Actions tab. GitHub Pages holds one site, so this publishes both parts together:
+#   /BagProtocolv2/        stellar/app and the quantum wallet, with the addresses in stellar/app/public/deployment.json
+#   /BagProtocolv2/docs/   docs-site
+# The Stellar app is built from `stellar_ref`, not from main: the hackathon's judges open it, so publishing the docs must
+# not change it. To update the app, give another commit or `main`, and make that the default afterwards.
+# Does not deploy contracts and does not touch the main site. Needs Settings > Pages > Source = "GitHub Actions".
 on:
   workflow_dispatch:
+    inputs:
+      stellar_ref:
+        description: Commit (or branch) the Stellar app is built from
+        default: 80a96925a21f9044e03c2d7bbd931108d6980bc0
+        required: true
 
 permissions:
   contents: read
@@ -21,14 +29,24 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: main
+          fetch-depth: 0 # each docs page shows when it last changed
+      - uses: actions/checkout@v4
+        with:
+          path: app
+          ref: ${{ inputs.stellar_ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: npm ci && npm run build
-        working-directory: stellar
+        working-directory: app/stellar
+      - run: npm ci && npm run build
+        working-directory: main/docs-site
+      - run: cp -r main/docs-site/.vitepress/dist app/stellar/app/dist/docs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: stellar/app/dist
+          path: app/stellar/app/dist
       - id: pages
         uses: actions/deploy-pages@v4
