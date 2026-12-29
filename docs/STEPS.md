@@ -1,7 +1,9 @@
 # Chained steps
 
 Several actions one after another, each spending what the one before produced: swap, buy a basket, lend on Aave, deposit
-into a vault, and send the rest to another network and carry on there. Test networks only, not audited, no app screen yet.
+into a vault, and send the rest to another network and carry on there. Test networks only, not audited. Screen: Swap,
+"Combine steps" (`components/swap/ComposeSteps.tsx`); `lib/steps/run.ts` carries a chain out and saves where the money is the
+moment a transaction is sent.
 
 ```ts
 const q = await quoteFlow(money, steps, { evm: owner });  // the whole chain, priced and tried; signs nothing

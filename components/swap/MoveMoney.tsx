@@ -17,12 +17,12 @@ import { TransferNote } from './TransferNote';
 // Moves money between the four networks: the user types an amount, the bridge router (lib/bridge-router) compares the
 // ways and the best one is picked already. docs/BRIDGE_ROUTER.md.
 
-type Side = { network: NetworkId; asset: Asset };
+export type Side = { network: NetworkId; asset: Asset };
 
 const assetsOn = (network: NetworkId): Asset[] => (network === 'stellar' ? ['stable'] : ['stable', 'eth']);
 const settle = (side: Side): Side => (assetsOn(side.network).includes(side.asset) ? side : { ...side, asset: 'stable' });
 
-function SidePicker({ label, side, disabled, onChange }: { label: string; side: Side; disabled: boolean; onChange: (side: Side) => void }) {
+export function SidePicker({ label, side, disabled, onChange }: { label: string; side: Side; disabled: boolean; onChange: (side: Side) => void }) {
   return (
     <span className="side-picker">
       <select aria-label={`${label}: token`} value={side.asset} disabled={disabled} onChange={(e) => onChange({ ...side, asset: e.target.value as Asset })}>
