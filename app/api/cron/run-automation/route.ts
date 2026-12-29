@@ -9,7 +9,7 @@ import { isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase/server';
 // -----------------------------------------------------------------------------
 // POST /api/cron/run-automation: one pass over the signed automatic purchases
 // and rebalances (lib/automation/runner.ts). Called every 15 minutes by
-// netlify/functions/run-automation.mts. Sends transactions only with
+// supabase/cron.sql. Sends transactions only with
 // AUTOMATION_SEND=true, and only inside what each owner signed.
 // -----------------------------------------------------------------------------
 

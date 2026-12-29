@@ -6,7 +6,7 @@ import { snapshotActiveBags } from '@/lib/server/nav-snapshot-sweep';
 // -----------------------------------------------------------------------------
 // GET|POST /api/cron/snapshot-bag-navs — the hourly NAV pass
 // (lib/server/nav-snapshot-sweep.ts): keeps TVL, returns and the leaderboard
-// current for every live Bag. Scheduled by netlify/functions/snapshot-bag-navs.mts;
+// current for every live Bag. Scheduled by supabase/cron.sql;
 // CRON_SECRET auth (fails closed).
 // -----------------------------------------------------------------------------
 

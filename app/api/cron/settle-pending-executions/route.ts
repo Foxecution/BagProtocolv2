@@ -7,7 +7,7 @@ import { reconcilePendingExecutions } from '@/lib/server/execution-reconciler';
 // GET|POST /api/cron/settle-pending-executions — settles purchases and
 // redemptions whose transaction is on chain but were never verified because
 // the user left before confirmation (lib/server/execution-reconciler.ts).
-// Scheduled by netlify/functions/settle-pending-executions.mts; same
+// Scheduled by supabase/cron.sql; same
 // CRON_SECRET auth as the other cron routes (fails closed when unset).
 // -----------------------------------------------------------------------------
 

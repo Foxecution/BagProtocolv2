@@ -41,7 +41,7 @@ transactions and verifies receipts on-chain; it never signs for a user.
 ## Stack
 
 Next.js (App Router) · TypeScript · Supabase (PostgreSQL) · viem ·
-Solidity (Hardhat) · Vitest · hosted on Netlify.
+Solidity (Hardhat) · Vitest · hosted on Vercel, scheduled jobs in Supabase ([docs/HOSTING.md](docs/HOSTING.md)).
 
 ## Repository layout
 

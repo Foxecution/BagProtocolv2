@@ -54,7 +54,7 @@ one-time `DEPLOYER_PRIVATE_KEY` with a little ETH. It reads the contract back (c
 balance) and prints `VERIFIED`. Then:
 
 1. Run migration `0060_strategy_compositions.sql` in the Supabase SQL Editor.
-2. Set `STRATEGY_COMPOSITIONS_ADDRESS_ROBINHOOD_TESTNET` in Netlify (not secret).
+2. Set `STRATEGY_COMPOSITIONS_ADDRESS_ROBINHOOD_TESTNET` on the web host (not secret).
 3. Remove `DEPLOYER_PRIVATE_KEY` from `.env.local`.
 4. Live test: register a Bag, publish its weights from the panel, and check them with `readOnchainComposition`.
    Until then: **not verified live**.
