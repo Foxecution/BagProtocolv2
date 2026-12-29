@@ -286,6 +286,7 @@ export class BagClient implements ChainQuoter {
     const sim = await this.simulate(raw);
     checkAuth(sim.result!.auth.map((entry) => buildInvocationTree(entry.rootInvocation)));
 
+    addHeadroom(sim);
     const prepared = rpc.assembleTransaction(raw, sim).build();
     const signedXdr = await signer.signTransaction(prepared.toXDR(), this.#passphrase);
     const signed = TransactionBuilder.fromXDR(signedXdr, this.#passphrase);
@@ -319,6 +320,22 @@ export function keypairSigner(keypair: Keypair): Signer {
       return tx.toXDR();
     },
   };
+}
+
+/**
+ * The simulated limits have no slack, and pool state changes between simulation and
+ * execution. Without this, a transaction can fail by a few instructions, or by the
+ * bytes of one stored amount that interest kept above zero.
+ */
+function addHeadroom(sim: rpc.Api.SimulateTransactionSuccessResponse): void {
+  const used = sim.transactionData.build().resources;
+  const extra = Math.max(Math.ceil(used.instructions * 0.15), 500_000);
+  const extraBytes = Math.max(Math.ceil(used.writeBytes * 0.1), 256);
+  const fee = (BigInt(sim.minResourceFee) * 12n) / 10n + BigInt(Math.ceil(extra / 200) + extraBytes * 10);
+  sim.transactionData
+    .setResources(used.instructions + extra, used.diskReadBytes, used.writeBytes + extraBytes)
+    .setResourceFee(fee);
+  sim.minResourceFee = fee.toString();
 }
 
 /** @internal */

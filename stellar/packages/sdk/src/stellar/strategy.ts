@@ -118,6 +118,7 @@ export class StrategyClient {
   async position(user: string, id: number): Promise<StrategyPosition | null> {
     const [strategy, raw] = await Promise.all([this.get(id), this.raw(user, id)]);
     if (!raw) return null;
+    const available = await this.available(user, strategy, raw.holdings);
     const arms = await Promise.all(strategy.arms.map(async (arm, i): Promise<ArmPosition> => {
       const held = raw.holdings[i]!;
       if (arm.kind === "lend") {
@@ -125,15 +126,11 @@ export class StrategyClient {
         const amount = (shares * reserve.data.b_rate) / RATE_ONE;
         return { arm, value: amount, assets: [{ token: strategy.base, amount, value: amount }], moved: shares < held[0]! };
       }
-      const bag = await this.bags.getBag(arm.bagId);
-      let moved = false;
-      const assets = await Promise.all(bag.assets.map(async ({ token }, j): Promise<HeldAsset> => {
-        const amount = min(held[j]!, await this.bags.balance(token, user));
-        if (amount < held[j]!) moved = true;
+      const assets = await Promise.all(available[i]!.map(async ({ token, amount }): Promise<HeldAsset> => {
         if (token === strategy.base || amount === 0n) return { token, amount, value: amount };
         return { token, amount, value: await this.price(token, strategy.base, amount) };
       }));
-      return { arm, value: sum(assets.map((a) => a.value)), assets, moved };
+      return { arm, value: sum(assets.map((a) => a.value)), assets, moved: assets.some((a, j) => a.amount < held[j]!) };
     }));
     const value = sum(arms.map((a) => a.value));
     return {
@@ -172,8 +169,10 @@ export class StrategyClient {
       throw new BagError("INVALID_INPUT", "Give each arm a share between 0 and 10,000 basis points.");
     }
 
+    const released = raw.holdings.map((held, i) => held.map((h) => (h * BigInt(list[i]!)) / BigInt(TOTAL_BPS)));
+    const available = await this.available(user, strategy, released);
     const arms = await Promise.all(strategy.arms.map(async (arm, i) => {
-      const portions = raw.holdings[i]!.map((h) => (h * BigInt(list[i]!)) / BigInt(TOTAL_BPS));
+      const portions = released[i]!;
       const none = { ...arm, legs: [], withdraw: 0n, expectedOut: 0n, minOut: 0n };
       if (arm.kind === "lend") {
         if (portions[0] === 0n) return { ...none, shareBps: 0 };
@@ -183,14 +182,12 @@ export class StrategyClient {
         return { ...none, shareBps: list[i]!, withdraw, expectedOut: withdraw, minOut: withdraw };
       }
       if (portions.every((p) => p === 0n)) return { ...none, shareBps: 0 };
-      const bag = await this.bags.getBag(arm.bagId);
       let kept = 0n;
-      const legs = await Promise.all(bag.assets.map(async ({ token }, j) => {
+      const legs = await Promise.all(available[i]!.map(async ({ token, amount: amountIn }) => {
         if (token === strategy.base) {
-          kept += portions[j]!;
+          kept += amountIn;
           return null;
         }
-        const amountIn = min(portions[j]!, await this.bags.balance(token, user));
         if (amountIn === 0n) return null;
         return this.bags.quoteSwap({ tokenIn: token, tokenOut: strategy.base, amountIn }, { ...DEFAULTS, ...options });
       }));
@@ -289,6 +286,23 @@ export class StrategyClient {
 
   private reserve(pool: string, token: string): Promise<RawReserve> {
     return this.bags.read<RawReserve>(pool, "get_reserve", arg.address(token));
+  }
+
+  /**
+   * Caps each bag asset at what the wallet still holds. Arms are served in order, as
+   * the contract does, because two bags can hold the same asset.
+   */
+  private async available(user: string, { base, arms }: Strategy, wanted: bigint[][]) {
+    const bags = await Promise.all(arms.map((arm) => (arm.kind === "bag" ? this.bags.getBag(arm.bagId) : null)));
+    const tokens = [...new Set(bags.flatMap((bag) => bag?.assets.map((a) => a.token) ?? []))].filter((t) => t !== base);
+    const left = new Map(await Promise.all(tokens.map(async (t) => [t, await this.bags.balance(t, user)] as const)));
+    return bags.map((bag, i) => (bag?.assets ?? []).map(({ token }, j) => {
+      const want = wanted[i]![j]!;
+      if (token === base) return { token, amount: want };
+      const amount = min(want, left.get(token)!);
+      left.set(token, left.get(token)! - amount);
+      return { token, amount };
+    }));
   }
 
   /** The user may have withdrawn in Blend directly, so never count more than is still there. */
