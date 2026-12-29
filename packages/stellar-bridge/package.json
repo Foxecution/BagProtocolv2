@@ -1,0 +1,8 @@
+{
+  "name": "@bagprotocol/stellar-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Moves native USDC between Stellar and EVM chains by calling Circle CCTP contracts directly.",
+  "type": "module",
+  "main": "./src/index.ts"
+}
