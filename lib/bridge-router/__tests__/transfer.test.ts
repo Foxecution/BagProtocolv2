@@ -27,6 +27,7 @@ function world(over: Partial<TransferDeps> = {}) {
     step: () => {},
     sleep: async () => {},
     cancelled: () => false,
+    settle: async () => { throw new Error('no basket here'); },
     ...over,
   };
   return { deps, sent, saves };

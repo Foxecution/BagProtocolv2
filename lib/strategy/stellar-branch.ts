@@ -49,15 +49,30 @@ export async function swapOnStellar(to: 'xlm' | 'stable', amount: bigint, maxCos
 /** What swapping USDC for XLM loses, for the preview. Null when no pool takes it. */
 export const swapCost = (usdc: bigint): Promise<number | null> => bagClient.quoteSwap({ tokenIn: USDC, tokenOut: XLM, amountIn: usdc }, ANY).then((l) => l.priceImpactBps, () => null);
 
-export async function openOnStellar(strategyId: number, amount: bigint, maxCostBps: number, signer: Signer): Promise<{ hash: string; shareBps: number }> {
-  // One position per strategy and wallet: remember which part of it is this branch's.
-  const before = (await strategyClient.position(signer.address, strategyId))?.value ?? 0n;
-  const { hash } = await strategyClient.open(await strategyClient.quoteOpen(strategyId, amount, { maxPriceImpactBps: maxCostBps }), signer);
-  return { hash, shareBps: before <= 0n ? TOTAL_BPS : Math.max(1, Number((amount * BigInt(TOTAL_BPS)) / (before + amount))) };
+/** What this wallet holds in a strategy, one number per arm: the first asset of a bag, or the lending shares. */
+async function held(strategyId: number, user: string): Promise<bigint[] | null> {
+  const args = [new Address(user).toScVal(), xdr.ScVal.scvU32(strategyId)];
+  const raw = await bagClient.read<{ holdings: bigint[][] } | null | undefined>(strategyClient.address, 'position', ...args);
+  return raw ? raw.holdings.map((h) => h[0] ?? 0n) : null;
 }
 
-export async function closeOnStellar(strategyId: number, shareBps: number, signer: Signer): Promise<{ hash: string; received: bigint }> {
-  const { hash, value } = await strategyClient.close(await strategyClient.quoteClose(signer.address, strategyId, shareBps), signer);
+/** A strategy has one position per wallet, however often it was opened, so this returns what this opening added to it. */
+export async function openOnStellar(strategyId: number, amount: bigint, maxCostBps: number, signer: Signer): Promise<{ hash: string; units: bigint[] }> {
+  const { hash, value } = await strategyClient.open(await strategyClient.quoteOpen(strategyId, amount, { maxPriceImpactBps: maxCostBps }), signer);
+  return { hash, units: value.map((arm) => arm[0] ?? 0n) };
+}
+
+/** `units` of each arm as a share of what is there now, which other openings and withdrawals may have changed. */
+export function sharesOf(units: readonly bigint[], now: readonly bigint[]): number[] {
+  return now.map((n, i) => (n <= 0n ? 0 : units[i] >= n ? TOTAL_BPS : Number((units[i] * BigInt(TOTAL_BPS) + n / 2n) / n)));
+}
+
+/** Null when that part of the position is already gone. */
+export async function closeOnStellar(strategyId: number, units: readonly bigint[] | null, signer: Signer): Promise<{ hash: string; received: bigint } | null> {
+  const now = await held(strategyId, signer.address);
+  const shares = now ? sharesOf(units ?? now, now) : [];
+  if (shares.every((s) => s === 0)) return null;
+  const { hash, value } = await strategyClient.close(await strategyClient.quoteClose(signer.address, strategyId, shares), signer);
   return { hash, received: value };
 }
 

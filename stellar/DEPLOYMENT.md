@@ -78,26 +78,30 @@ Added by `scripts/strategy.mjs`. Splits one payment over bags and lending, and b
 ## Autopilot
 
 Added by `scripts/autopilot.mjs`. Automatic buying and rebalancing within limits the owner signs once.
+The owner in this trial signed every transaction 20 seconds late, as a person would. This contract replaces
+`CAFRSTQZWJ4YG2PPZSRD4WCL7CAU4MKIDXPDPHML7T7PIJWCXJAV6D3Z`, on which a plan signed that slowly failed.
 
 | Contract | Address |
 | --- | --- |
-| Autopilot | [`CAFRSTQZWJ4YG2PPZSRD4WCL7CAU4MKIDXPDPHML7T7PIJWCXJAV6D3Z`](https://stellar.expert/explorer/testnet/contract/CAFRSTQZWJ4YG2PPZSRD4WCL7CAU4MKIDXPDPHML7T7PIJWCXJAV6D3Z) |
+| Autopilot | [`CBPAYYMH6PNFCD4Q7A3TKFCJLGLR4ZNH4VU4JHUXXRXA46AX4GZIGLJL`](https://stellar.expert/explorer/testnet/contract/CBPAYYMH6PNFCD4Q7A3TKFCJLGLR4ZNH4VU4JHUXXRXA46AX4GZIGLJL) |
 | Demo price source, testnet only | [`CCE6CTTTS2ZD6Y7J5336GLKIF7DV2KZSUD3LSDLP7NCP7LU2TD7CPKV3`](https://stellar.expert/explorer/testnet/contract/CCE6CTTTS2ZD6Y7J5336GLKIF7DV2KZSUD3LSDLP7NCP7LU2TD7CPKV3) |
 | Keeper (the bot's account) | [`GBFQZURBZWZ4XHVKW2APVYFJLPI4O5X25RJVBG7DRFS4SYJ4LFJURYQ4`](https://stellar.expert/explorer/testnet/account/GBFQZURBZWZ4XHVKW2APVYFJLPI4O5X25RJVBG7DRFS4SYJ4LFJURYQ4) |
 
 | Transaction | Hash |
 | --- | --- |
-| plan: 50 tUSD into Tech & Gold every hour, 3 times, one signature | [`9a5e9413ec28a182918d0351692282c08a335edfc2767ddf18f3f0979b736b3c`](https://stellar.expert/explorer/testnet/tx/9a5e9413ec28a182918d0351692282c08a335edfc2767ddf18f3f0979b736b3c) |
-| run: the keeper makes the first purchase | [`956099ca5349da8cac9301c2a07cf917596f680263321820026e434c674ea022`](https://stellar.expert/explorer/testnet/tx/956099ca5349da8cac9301c2a07cf917596f680263321820026e434c674ea022) |
-| market: buys tAAPL | [`545709096857bb7f17e11789aa210264cbbfb4486daebe65f2f4da77655ca90e`](https://stellar.expert/explorer/testnet/tx/545709096857bb7f17e11789aa210264cbbfb4486daebe65f2f4da77655ca90e) |
-| market: buys tNVDA | [`e0e54cdb67aea13a9ae8be5774e240e8abcd45786eb00697485d993948e41c7f`](https://stellar.expert/explorer/testnet/tx/e0e54cdb67aea13a9ae8be5774e240e8abcd45786eb00697485d993948e41c7f) |
-| market: buys tGOLD | [`1f2e703caa12ee31407b6cd5642362eb0b700a99057a63321f1193d897c5b5aa`](https://stellar.expert/explorer/testnet/tx/1f2e703caa12ee31407b6cd5642362eb0b700a99057a63321f1193d897c5b5aa) |
-| plan: 50 tUSD once the bag is 0.5% cheaper than today | [`6ea9af740ea6a53440d6af95b6b84630dd737ae12c7c3b7675d197b155c88d00`](https://stellar.expert/explorer/testnet/tx/6ea9af740ea6a53440d6af95b6b84630dd737ae12c7c3b7675d197b155c88d00) |
-| market: sells tAAPL | [`09f87f4c32829d26a34288122a62987123550526a150ad7f73bc5255ef2e8b2d`](https://stellar.expert/explorer/testnet/tx/09f87f4c32829d26a34288122a62987123550526a150ad7f73bc5255ef2e8b2d) |
-| market: sells tNVDA | [`680ba9b387d977f5dab8612766b772e0a7891f5f5d238fbabe0b6cc6ab402019`](https://stellar.expert/explorer/testnet/tx/680ba9b387d977f5dab8612766b772e0a7891f5f5d238fbabe0b6cc6ab402019) |
-| market: sells tGOLD | [`016767dbdcb6f4eec69028b52c482753c147c3ba18053de946b46e3e2cdfd191`](https://stellar.expert/explorer/testnet/tx/016767dbdcb6f4eec69028b52c482753c147c3ba18053de946b46e3e2cdfd191) |
-| run: the keeper buys at the lower price | [`5e88797ead859bc6b3433c2088adbf34beca196f81c0228678f13ba68a3f4be0`](https://stellar.expert/explorer/testnet/tx/5e88797ead859bc6b3433c2088adbf34beca196f81c0228678f13ba68a3f4be0) |
-| the owner buys 60 tUSD of tAAPL on their own | [`2dffa04dca02387987f6e87a237cb3dac0f2b957c02d7d133a010c120146eef2`](https://stellar.expert/explorer/testnet/tx/2dffa04dca02387987f6e87a237cb3dac0f2b957c02d7d133a010c120146eef2) |
-| plan: rebalance above 5% drift, at most 2% cost, one signature | [`6ad2d7a15a7bed6da7275c9314b35efde5faa938c13da6d4e4da7471cefe3d5c`](https://stellar.expert/explorer/testnet/tx/6ad2d7a15a7bed6da7275c9314b35efde5faa938c13da6d4e4da7471cefe3d5c) |
-| run: the keeper rebalances | [`0c692522974a491ac8c8c9207fb96dd940ac70ae56d7b54472232df146972f19`](https://stellar.expert/explorer/testnet/tx/0c692522974a491ac8c8c9207fb96dd940ac70ae56d7b54472232df146972f19) |
-| cancel: the owner ends the rebalancing | [`7238bec13dafb0cdc7a86160704e3fe0c3b821465e0fe58d0b0be7a6b8a8e178`](https://stellar.expert/explorer/testnet/tx/7238bec13dafb0cdc7a86160704e3fe0c3b821465e0fe58d0b0be7a6b8a8e178) |
+| upload bag_autopilot | [`bdf0e1b3098b94f24b7299ee789150f31510b0a307baa90ba6c2f4cc88697719`](https://stellar.expert/explorer/testnet/tx/bdf0e1b3098b94f24b7299ee789150f31510b0a307baa90ba6c2f4cc88697719) |
+| create bag_autopilot | [`afdbe738f45d12b29e11fc58279bb27845c5b17718fcf1d36a6c7299f8142486`](https://stellar.expert/explorer/testnet/tx/afdbe738f45d12b29e11fc58279bb27845c5b17718fcf1d36a6c7299f8142486) |
+| plan: 50 tUSD into Tech & Gold every hour, 3 times, one signature | [`605d5c30c2c2d13b417f16638cc1a60d85608e5bb9c3de46bfe31dc55e9b0a56`](https://stellar.expert/explorer/testnet/tx/605d5c30c2c2d13b417f16638cc1a60d85608e5bb9c3de46bfe31dc55e9b0a56) |
+| run: the keeper makes the first purchase | [`b0634e2de1bc1bb9b3747f385c584df02f25a2fafa1f0a657284f9257330ae9a`](https://stellar.expert/explorer/testnet/tx/b0634e2de1bc1bb9b3747f385c584df02f25a2fafa1f0a657284f9257330ae9a) |
+| market: buys tAAPL | [`913b2cf6a9c2e1099fa150a18d9a5de9cefb4eb3a8ed55026a7b3b6d24b18dfd`](https://stellar.expert/explorer/testnet/tx/913b2cf6a9c2e1099fa150a18d9a5de9cefb4eb3a8ed55026a7b3b6d24b18dfd) |
+| market: buys tNVDA | [`5c1e3ab252e53322b9aded7862c5c598d884482036f59f45f42a08017b049f98`](https://stellar.expert/explorer/testnet/tx/5c1e3ab252e53322b9aded7862c5c598d884482036f59f45f42a08017b049f98) |
+| market: buys tGOLD | [`1288204ab0c352115eb85cd7afe67a762283c144b5c6e718c9b764236e22de98`](https://stellar.expert/explorer/testnet/tx/1288204ab0c352115eb85cd7afe67a762283c144b5c6e718c9b764236e22de98) |
+| plan: 50 tUSD once the bag is 0.5% cheaper than today | [`1aa34a157cd032972c2f9e90790b49fd21b6b2c65a0bd8659e72bc2d11566711`](https://stellar.expert/explorer/testnet/tx/1aa34a157cd032972c2f9e90790b49fd21b6b2c65a0bd8659e72bc2d11566711) |
+| market: sells tAAPL | [`849f0db6498ee22dac93faaa950118c2d65322c5266da72def4f3e64dff62896`](https://stellar.expert/explorer/testnet/tx/849f0db6498ee22dac93faaa950118c2d65322c5266da72def4f3e64dff62896) |
+| market: sells tNVDA | [`941278ef847ca0e48cd48ca771ffe3552715b4d01cdc076828ddf2a280df1eec`](https://stellar.expert/explorer/testnet/tx/941278ef847ca0e48cd48ca771ffe3552715b4d01cdc076828ddf2a280df1eec) |
+| market: sells tGOLD | [`de0eae15db0d49ef9756d52c7fe9c9cc3c9a70822b71b331f613e7633db17590`](https://stellar.expert/explorer/testnet/tx/de0eae15db0d49ef9756d52c7fe9c9cc3c9a70822b71b331f613e7633db17590) |
+| run: the keeper buys at the lower price | [`f6b80c65dff310f9c4e676a77d6f9960daadac5662bfbc2ba4c18e73e48d7c37`](https://stellar.expert/explorer/testnet/tx/f6b80c65dff310f9c4e676a77d6f9960daadac5662bfbc2ba4c18e73e48d7c37) |
+| the owner buys 60 tUSD of tAAPL on their own | [`3392edb65e57facd2149e4545ad1fb591633ecdcb2d8d60cb5e97f55d11f56d9`](https://stellar.expert/explorer/testnet/tx/3392edb65e57facd2149e4545ad1fb591633ecdcb2d8d60cb5e97f55d11f56d9) |
+| plan: rebalance above 5% drift, at most 2% cost, one signature | [`d48cffaf9dd75c883bfeb99d8e65b294e64173c4775d9676e9936c5fdf4ae6de`](https://stellar.expert/explorer/testnet/tx/d48cffaf9dd75c883bfeb99d8e65b294e64173c4775d9676e9936c5fdf4ae6de) |
+| run: the keeper rebalances | [`97a44772824db64bb68596bb4589255ec56b28daa80b25902a82d62b350aa95d`](https://stellar.expert/explorer/testnet/tx/97a44772824db64bb68596bb4589255ec56b28daa80b25902a82d62b350aa95d) |
+| cancel: the owner ends the rebalancing | [`feadcd3673f696e5cb77d6cabbd306ef68465f845f092027f23cbcc66619b6b9`](https://stellar.expert/explorer/testnet/tx/feadcd3673f696e5cb77d6cabbd306ef68465f845f092027f23cbcc66619b6b9) |

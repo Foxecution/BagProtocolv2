@@ -36,6 +36,7 @@ export const BAG_ARRIVAL_ABI = [
   { type: 'function', name: 'addressOf', stateMutability: 'view', inputs: [ORDER], outputs: [{ type: 'address' }] },
   { type: 'function', name: 'execute', stateMutability: 'nonpayable', inputs: [ORDER], outputs: [] },
   { type: 'function', name: 'refund', stateMutability: 'nonpayable', inputs: [ORDER, { name: 'token', type: 'address' }], outputs: [{ type: 'uint256' }] },
+  { type: 'event', name: 'Executed', inputs: [{ name: 'owner', type: 'address', indexed: true }, { name: 'vault', type: 'address', indexed: true }] },
   { type: 'error', name: 'Expired', inputs: [] },
   { type: 'error', name: 'NotArrived', inputs: [{ name: 'balance', type: 'uint256' }, { name: 'required', type: 'uint256' }] },
   { type: 'error', name: 'NothingToRefund', inputs: [] },

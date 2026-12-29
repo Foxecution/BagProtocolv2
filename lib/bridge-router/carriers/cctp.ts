@@ -46,10 +46,14 @@ const HEADER = 32;
 const ORDER = stringToHex('bag-order', { size: 24 });
 const frame = (name: Hex, content: Hex) => concat([name, toHex(1, { size: 4 }), toHex(size(content), { size: 4 }), content]);
 /**
- * Gas for the purchase. Measured: up to 2.1M for three assets with five swaps, the order's own address included.
- * Circle asks more for more, and stops pricing at about 3M. With too little the money waits for a second try or a refund.
+ * Gas for the purchase, about 100,000 above what was measured on both networks for one to five assets with one to seven
+ * swaps. Most of it creates the order's own address. Circle asks more for more, and stops pricing at about 3M. With too
+ * little the money waits for a second try or a refund.
  */
-const purchaseGas = (order: Hex) => 1_250_000 + 230_000 * decodeOrder(order).shares.reduce((n, s) => n + s.hops.length, 0);
+export const purchaseGas = (order: Hex) => {
+  const { shares } = decodeOrder(order);
+  return 1_400_000 + 40_000 * shares.length + 205_000 * shares.reduce((n, s) => n + s.hops.length, 0);
+};
 export const landingHooks = (order: Hex) => concat([frame(stringToHex('cctp-forward', { size: 24 }), '0x'), frame(ORDER, concat([toHex(purchaseGas(order), { size: 4 }), order]))]);
 /** The order without its gas, or 0x. */
 export function orderInHooks(hooks: Hex): Hex {
