@@ -39,7 +39,7 @@ const fail = (message: string): never => {
 };
 
 async function main() {
-  const address = (arg('address') ?? DEPLOYED_CONTRACTS.redeemSettlement ?? fail('No settlement address: set REDEEM_SETTLEMENT_ADDRESS_TESTNET (it lives in Netlify, not always in .env.local) or pass --address=0x….')).toLowerCase() as Hex;
+  const address = (arg('address') ?? DEPLOYED_CONTRACTS.redeemSettlement ?? fail('No settlement address: set REDEEM_SETTLEMENT_ADDRESS_TESTNET (it lives on the web host, not always in .env.local) or pass --address=0x….')).toLowerCase() as Hex;
   if (!/^0x[0-9a-f]{40}$/.test(address)) fail('--address is not an address.');
   const fromArg = arg('from-block');
   const fromBlock = fromArg ? BigInt(fromArg) : DEPLOY_BLOCKS[address] ?? fail('Unknown deploy block for this address: pass --from-block.');

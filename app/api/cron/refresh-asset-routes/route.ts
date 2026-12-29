@@ -7,7 +7,7 @@ import { refreshAssetRouteStatuses } from '@/lib/server/asset-route-refresh';
 // GET|POST /api/cron/refresh-asset-routes — refreshes the stored liquidity
 // status of up to 40 registry assets per call (lib/server/asset-route-
 // refresh.ts), oldest-checked first. Scheduled by
-// netlify/functions/refresh-asset-routes.mts; same CRON_SECRET auth as the
+// supabase/cron.sql; same CRON_SECRET auth as the
 // other cron routes. For a one-off full pass, run
 // scripts/refresh-asset-routes.ts instead.
 // -----------------------------------------------------------------------------

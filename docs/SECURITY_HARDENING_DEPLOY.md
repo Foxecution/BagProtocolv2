@@ -6,7 +6,7 @@ to take effect.
 ## 0. Set APP_ORIGIN
 
 Set `APP_ORIGIN` to the site's public origin (e.g. `https://bagprotocol.xyz`)
-in Netlify. The wallet sign-in message names this domain; without it the
+on the web host. The wallet sign-in message names this domain; without it the
 domain comes from the request.
 
 ## 1. Rotate every secret that ever left the server
@@ -19,7 +19,7 @@ removed:
 | --- | --- |
 | `SUPABASE_SERVICE_ROLE_KEY_TESTNET` | Supabase → Project settings → API → roll the service role / secret key |
 | `SESSION_SECRET` | New random value, **at least 32 characters** (`openssl rand -base64 48`). Rotating it signs everyone out. |
-| `REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY` (the **active** sale-settlement attestor) | New plain EOA holding nothing. The RedeemSettlement owner calls `setAttestor(new)` on the configured contract (`REDEEM_SETTLEMENT_ADDRESS_TESTNET`), then the new key is set in Netlify and the site redeployed. Until `setAttestor` lands, sales with the new key are refused on chain; with the old key still configured after it lands, likewise. |
+| `REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY` (the **active** sale-settlement attestor) | New plain EOA holding nothing. The RedeemSettlement owner calls `setAttestor(new)` on the configured contract (`REDEEM_SETTLEMENT_ADDRESS_TESTNET`), then the new key is set on the web host and the site redeployed. Until `setAttestor` lands, sales with the new key are refused on chain; with the old key still configured after it lands, likewise. |
 | `DEPLOYER_PRIVATE_KEY`, `CREATOR_REWARDS_DEPLOYER_PRIVATE_KEY`, `CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY`, `BAG_ROUTER_PLAN_SIGNER_KEY`, `REDEEM_FEE_ATTESTOR_PRIVATE_KEY` (legacy `RedeemFeeRouter`, not the active sale path) | New wallets. Move any funds off the old ones, then point the contracts at the new addresses (`setPlanSigner`, `setFeeAttestor`, `setSettler`). |
 | `LIFI_API_KEY`, `ALCHEMY_API_KEY`, `COINGECKO_API_KEY` | Provider dashboards |
 | `CRON_SECRET` | New random value |
@@ -63,27 +63,6 @@ execution-authorization keys:
 - alert on unexpected `ExecutionCompleted` / `Redeemed` volume;
 - make the contracts' `owner` a multisig.
 
-## 4. Scheduled jobs on Netlify
+## 4. Scheduled jobs
 
-Netlify does not read `vercel.json` crons. `netlify/functions/` contains
-Scheduled Functions that call the cron routes with `Authorization: Bearer
-$CRON_SECRET`:
-
-- `settle-pending-executions` — hourly
-- `reconcile-wallets` — hourly (plus a check of each wallet when it connects)
-- `snapshot-bag-navs` — hourly (a Bag page visit also records one when the last is over 15 minutes old)
-- `settle-creator-rewards` — every 15 minutes; skipped while
-  `CREATOR_REWARDS_VAULT_ADDRESS_TESTNET` or `CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY` is unset
-- `refresh-asset-routes` — hourly
-- `reconcile-creator-rewards` — hourly; skipped while `CREATOR_REWARDS_VAULT_ADDRESS_TESTNET` is unset
-
-They need `CRON_SECRET` in the Netlify environment (`URL` is set by
-Netlify). Without it they log and skip; the routes also refuse all calls.
-Each run costs Netlify credits, so a job whose configuration is missing
-returns before invoking its route.
-
-`netlify.toml` skips builds whose changes cannot affect the site (docs,
-Markdown, tests, CI workflows, contracts, operator scripts;
-`scripts/netlify-skip-build.sh`). A manual redeploy of the same commit,
-e.g. after changing an environment variable, always builds.
-After deploying, check Netlify → Functions → Scheduled for their runs.
+They run in Supabase, not on the web host: see [HOSTING.md](HOSTING.md).
