@@ -17,7 +17,7 @@ describe('a branch on another network', () => {
     expect([step(), statusOf(j, b)]).toEqual(['CLAIM', 'NEEDS_CLAIM']);
     b = advance(b, { kind: 'ARRIVED', money: money('arbitrum', 99), hash: '0x2' });
     expect(nextStep(j, b)).toEqual({ kind: 'OPEN', network: 'arbitrum', money: money('arbitrum', 99) });
-    b = advance(b, { kind: 'OPENED', position: { id: 'p', shareBps: 10000 }, hash: '0x3' });
+    b = advance(b, { kind: 'OPENED', position: { id: 'p', units: null }, hash: '0x3' });
     expect([step(), statusOf(j, b)]).toEqual(['NONE', 'INVESTED']);
     b = advance(b, { kind: 'GOAL', goal: 'RETURN' });
     expect(step()).toBe('CLOSE');
