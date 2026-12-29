@@ -4,7 +4,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import { formatDecimalString, formatDecimalStringUsd } from '@/lib/format';
-import { looksLikeStellarAddress } from '@/lib/config/stellar';
+import { STELLAR_NETWORK_ID, looksLikeStellarAddress } from '@/lib/config/stellar';
 import { returnBps, unrealizedPnl } from '@/lib/portfolio/summary';
 import type { PartialSum, PortfolioOverview, PortfolioPosition, PortfolioTotals, PortfolioYield } from '@/lib/portfolio/types';
 
@@ -36,7 +36,7 @@ function Stat({ label, children, detail }: { label: string; children: ReactNode;
 function Totals({ t, showYield }: { t: PortfolioTotals; showYield: boolean }) {
   return (
     <div className="portfolio-summary" style={{ marginTop: 24 }}>
-      <Stat label="Total value">
+      <Stat label="Total value" detail="Test money">
         {usd(t.value.amount)}
         {star(t.value)}
       </Stat>
@@ -205,7 +205,7 @@ function StellarAddress({ address, onChange }: { address: string | null; onChang
         if (looksLikeStellarAddress(v)) onChange(v);
       }}
     >
-      <label htmlFor="stellar-address">Add your Stellar address to see bags you bought on testnet. It is only read, never signed with.</label>
+      <label htmlFor="stellar-address">Add your Stellar address to see the bags you bought on Stellar. It is only read, never signed with.</label>
       <div>
         <input id="stellar-address" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="G…" autoComplete="off" spellCheck={false} aria-invalid={invalid} />
         <button type="submit" className="btn btn-ghost">Add</button>
@@ -226,21 +226,19 @@ export interface PortfolioOverviewViewProps {
 export function PortfolioOverviewView({ data, loading, onReload, stellar }: PortfolioOverviewViewProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const networkName = (id: string) => data.networks.find((n) => n.id === id)?.name ?? id;
-  const real = data.networks.filter((n) => !n.testnet);
-  const test = data.networks.filter((n) => n.testnet);
   // A network can leave the list on reload: fall back to all of them.
-  const active = real.find((n) => n.id === selected) ?? null;
+  const active = data.networks.find((n) => n.id === selected) ?? null;
   const totals = active?.totals ?? data.totals;
-  const shown = <T extends { testnet: boolean }>(items: T[], on: (item: T) => string[]) => items.filter((i) => !i.testnet && (!active || on(i).includes(active.id)));
-  const positions = shown(data.positions, (p) => p.networks);
-  const yields = shown(data.yields, (y) => [y.network]);
-  const testPositions = data.positions.filter((p) => p.testnet);
+  const positions = data.positions.filter((p) => !active || p.networks.includes(active.id));
+  const yields = data.yields.filter((y) => !active || y.network === active.id);
+  const stellarRead = data.networks.some((n) => n.id === STELLAR_NETWORK_ID && n.status === 'OK');
   const incomplete = !totals.value.complete || !totals.totalPnl.complete || !totals.costBasis.complete;
-  const failed = (active ? [active] : real).some((n) => n.status === 'ERROR');
+  const failed = (active ? [active] : data.networks).some((n) => n.status === 'ERROR');
 
   return (
     <>
       <Totals t={totals} showYield={yields.length > 0 || positions.some(hasInterest)} />
+      <p className="pf-note">Every network here is a test network. The amounts are test money and have no real value.</p>
       {incomplete && <p className="pf-note">* Leaves out amounts that could not be read or are not on record.</p>}
 
       <div className="pf-networks" role="group" aria-label="Network">
@@ -251,7 +249,7 @@ export function PortfolioOverviewView({ data, loading, onReload, stellar }: Port
             {star(data.totals.value)}
           </span>
         </button>
-        {real.map((n) => (
+        {data.networks.map((n) => (
           <button key={n.id} type="button" className={active?.id === n.id ? 'sweep-chain active' : 'sweep-chain'} aria-pressed={active?.id === n.id} onClick={() => setSelected(n.id)}>
             <span>{n.name}</span>
             <span className="mono">
@@ -264,7 +262,7 @@ export function PortfolioOverviewView({ data, loading, onReload, stellar }: Port
           <RefreshCw size={13} className={loading ? 'animate-spin' : undefined} /> Refresh
         </button>
       </div>
-      {(active ? [active] : real)
+      {(active ? [active] : data.networks)
         .filter((n) => n.note)
         .map((n) => (
           <p key={n.id} className={n.status === 'ERROR' ? 'pf-note pf-down' : 'pf-note'} role={n.status === 'ERROR' ? 'alert' : undefined}>
@@ -292,18 +290,13 @@ export function PortfolioOverviewView({ data, loading, onReload, stellar }: Port
 
       {yields.length > 0 && <YieldTable yields={yields} networkName={networkName} />}
 
-      {(stellar || test.length > 0) && (
+      {stellar && (
         <div style={{ marginTop: 40 }}>
-          <span className="section-label">Stellar testnet</span>
-          <p className="pf-note" style={{ margin: '0 0 12px' }}>Test tokens have no value and are not part of the totals above.</p>
-          {test.filter((n) => n.note).map((n) => (
-            <p key={n.id} className={n.status === 'ERROR' ? 'pf-note pf-down' : 'pf-note'}>{n.note}</p>
-          ))}
-          {testPositions.length > 0 && <PositionsTable positions={testPositions} networkName={networkName} />}
-          {stellar?.address && testPositions.length === 0 && test.every((n) => n.status === 'OK') && !loading && (
+          <span className="section-label">Stellar address</span>
+          {stellar.address && stellarRead && !loading && !data.positions.some((p) => p.networks.includes(STELLAR_NETWORK_ID)) && (
             <div className="leaderboard-card positions-empty">No bags found for this address.</div>
           )}
-          {stellar && <StellarAddress {...stellar} />}
+          <StellarAddress {...stellar} />
         </div>
       )}
     </>
