@@ -21,22 +21,30 @@ export interface Transfer {
 }
 
 /** An order for BagArrival, planned by BAG's server for one Bag. */
-export interface BasketOrder {
+export interface EvmBasket {
   bagId: string;
   network: EvmId;
   order: Hex;
   vault: Hex;
 }
+/** An order for BAG Arrival on Stellar, planned in the browser (./stellar-basket.ts). */
+export interface StellarBasket {
+  bagId: string;
+  network: 'stellar';
+  order: Hex;
+  vault: string;
+}
+export type BasketOrder = EvmBasket | StellarBasket;
 
 type Arrived = { state: 'arrived'; asset: Asset; amountRaw: string; hash: string | null };
 export type TransferEnd =
   | Arrived
   | { state: 'refunded'; hash: string | null }
   /** `note`: it is in the wallet, but something about BAG's own records needs saying. */
-  | { state: 'bought'; network: NetworkId; hash: string; note: string | null }
+  | { state: 'bought'; network: NetworkId; hash: string | null; note: string | null }
   | { state: 'held' }
   /** The owner took the money of a basket that was not bought. */
-  | { state: 'returned'; network: NetworkId; hash: string };
+  | { state: 'returned'; network: NetworkId; hash: string | null };
 
 export interface TransferDeps {
   quote(request: QuoteRequest): Promise<QuoteResult>;
@@ -131,7 +139,7 @@ export async function followTransfer(deps: TransferDeps, start: Transfer): Promi
       continue;
     }
     const { ref } = transfer.at;
-    const end = await arrive(deps, ref);
+    const end = await arrive(deps, ref, transfer.basket?.network === 'stellar');
     if (end.state === 'arrived' && transfer.basket) return deps.settle(transfer, transfer.basket, end.hash);
     if (end.state === 'refunded' || ref.to === transfer.to.network) {
       deps.save(null);
@@ -144,7 +152,8 @@ export async function followTransfer(deps: TransferDeps, start: Transfer): Promi
   }
 }
 
-async function arrive(deps: TransferDeps, ref: TransferRef): Promise<Arrived | { state: 'refunded'; hash: string | null }> {
+/** `delivered`: BAG brings it in together with the purchase, so there is nothing to claim here. */
+async function arrive(deps: TransferDeps, ref: TransferRef, delivered: boolean): Promise<Arrived | { state: 'refunded'; hash: string | null }> {
   for (let i = 0; i < MAX_POLLS; i++) {
     stopIfCancelled(deps);
     deps.step(`On the way to ${nameOf(ref.to)}. You can close this and continue later under Swap, Move money.`);
@@ -153,6 +162,7 @@ async function arrive(deps: TransferDeps, ref: TransferRef): Promise<Arrived | {
     if (now.state === 'arrived') return { state: 'arrived', asset: now.asset, amountRaw: now.amountRaw, hash: now.destinationTxHash };
     if (now.state === 'refunded') return { state: 'refunded', hash: now.refundTxHash };
     if (now.state === 'failed') throw new BridgeRouterError(now.reason);
+    if (now.state === 'needsClaim' && delivered) return { state: 'arrived', asset: now.asset, amountRaw: now.amountRaw, hash: null };
     if (now.state === 'needsClaim') {
       stopIfCancelled(deps);
       deps.step(`It is there. ${now.claim.label} on ${nameOf(ref.to)}: confirm in your wallet…`);

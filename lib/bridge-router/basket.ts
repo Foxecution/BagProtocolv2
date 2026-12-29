@@ -2,8 +2,8 @@ import { encodeFunctionData, erc20Abi, isAddressEqual, parseEventLogs, type Hex 
 import { BAG_ARRIVAL_ABI, decodeOrder } from '../bag-arrival/order';
 import { DEPLOYMENTS } from '../config/deployments';
 import { quote as askRouter } from './index';
-import { evm, nameOf, type EvmId } from './networks';
-import { DRIFT_BPS, followTransfer, pay, stillGood, type BasketOrder, type Transfer, type TransferDeps, type TransferEnd } from './transfer';
+import { evm, nameOf, type EvmId, type EvmNetwork } from './networks';
+import { DRIFT_BPS, followTransfer, pay, stillGood, type EvmBasket, type Transfer, type TransferDeps, type TransferEnd } from './transfer';
 import { BridgeRouterError, type Call, type QuoteRequest, type QuoteResult, type RouteOption } from './types';
 
 // A Bag bought from another network with nothing to sign on its own: the payment carries the order, and Circle's
@@ -13,7 +13,7 @@ import { BridgeRouterError, type Call, type QuoteRequest, type QuoteResult, type
 export interface BasketPlan {
   request: QuoteRequest;
   route: RouteOption;
-  basket: BasketOrder;
+  basket: EvmBasket;
 }
 export interface BasketAsk {
   bagId: string;
@@ -24,12 +24,12 @@ export interface BasketAsk {
   owner: string;
 }
 
-class ServerRefusal extends BridgeRouterError {
+export class ServerRefusal extends BridgeRouterError {
   constructor(message: string, readonly status: number) {
     super(message);
   }
 }
-async function post<T>(path: string, body: unknown): Promise<T> {
+export async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
   if (!res) throw new ServerRefusal('BAG could not be reached.', 0);
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -45,7 +45,7 @@ export interface BasketDeps {
 const DEPS: BasketDeps = { quote: askRouter, plan: (bagId, amountRaw) => post(`/api/bags/${bagId}/arrival/plan`, { amountRaw }) };
 
 /** The arriving money has to cover what the order was planned for, or the purchase would only wait there. */
-function covered(route: RouteOption, basket: BasketOrder): RouteOption {
+function covered(route: RouteOption, basket: EvmBasket): RouteOption {
   if (BigInt(route.received.minimumRaw) < decodeOrder(basket.order).minAmountIn) throw new BridgeRouterError('The price moved. Nothing was sent. Look at the new prices first.');
   return route;
 }
@@ -54,7 +54,7 @@ function covered(route: RouteOption, basket: BasketOrder): RouteOption {
 export async function planBasket(ask: BasketAsk, deps: BasketDeps = DEPS, arrivesRaw?: string): Promise<BasketPlan | null> {
   if (!DEPLOYMENTS[ask.network].landing || ask.from.network === ask.network) return null;
   const price = async (amountRaw: string): Promise<BasketPlan | null> => {
-    const basket: BasketOrder = { bagId: ask.bagId, network: ask.network, ...(await deps.plan(ask.bagId, amountRaw)) };
+    const basket: EvmBasket = { bagId: ask.bagId, network: ask.network, ...(await deps.plan(ask.bagId, amountRaw)) };
     if (!isAddressEqual(decodeOrder(basket.order).owner, ask.owner as Hex)) throw new BridgeRouterError('You are signed in with another wallet than the one you pay with.');
     const request: QuoteRequest = {
       from: { network: ask.from.network, asset: 'stable', amountRaw: ask.from.amountRaw }, to: { network: ask.network, asset: 'stable' },
@@ -94,10 +94,29 @@ export function oneGoIsBetter(oneGo: { costBps: number; paidRaw: bigint }, bring
 }
 
 const arrivalOn = (network: EvmId) => DEPLOYMENTS[network].arrival as Hex;
-const orderCall = (basket: BasketOrder, label: string, data: Hex): Call => ({ kind: 'evm', network: basket.network, label, to: arrivalOn(basket.network), data, value: '0' });
+const orderCall = (basket: EvmBasket, label: string, data: Hex): Call => ({ kind: 'evm', network: basket.network, label, to: arrivalOn(basket.network), data, value: '0' });
+
+const LOOK_BACK = 9_000;
+/** Some public nodes answer for 200 blocks at a time only. */
+const SMALL_WINDOW = 200;
+async function executedLogs(client: EvmNetwork['client'], address: Hex, vault: Hex) {
+  const latest = Number(await client.getBlockNumber());
+  const look = (from: number, to: number) => client.getContractEvents({ address, abi: BAG_ARRIVAL_ABI, eventName: 'Executed', args: { vault }, fromBlock: BigInt(Math.max(0, from)), toBlock: BigInt(to) });
+  try {
+    return await look(latest - LOOK_BACK, latest);
+  } catch {
+    // Newest first, a few at a time.
+    for (let to = latest; to > Math.max(0, latest - LOOK_BACK); to -= SMALL_WINDOW * 5) {
+      const ends = [0, 1, 2, 3, 4].map((i) => to - i * SMALL_WINDOW).filter((end) => end >= 0);
+      const found = (await Promise.all(ends.map((end) => look(end - SMALL_WINDOW + 1, end)))).flat();
+      if (found.length > 0) return found;
+    }
+    return [];
+  }
+}
 
 /** The transaction that bought the basket, `held` while the money still waits there, or null when neither shows yet. */
-export async function purchaseOf(basket: BasketOrder, hash: string | null): Promise<{ hash: string } | 'held' | null> {
+export async function purchaseOf(basket: EvmBasket, hash: string | null): Promise<{ hash: string } | 'held' | null> {
   const [{ client }, order, address] = [evm(basket.network), decodeOrder(basket.order), arrivalOn(basket.network)];
   if (hash) {
     const receipt = await client.getTransactionReceipt({ hash: hash as Hex }).catch(() => null);
@@ -107,20 +126,18 @@ export async function purchaseOf(basket: BasketOrder, hash: string | null): Prom
   }
   if ((await client.readContract({ address: order.tokenIn, abi: erc20Abi, functionName: 'balanceOf', args: [basket.vault] })) >= order.minAmountIn) return 'held';
   // Someone else ran it: anyone may.
-  const latest = await client.getBlockNumber();
-  const back = BigInt(9_000);
-  const logs = await client.getContractEvents({ address, abi: BAG_ARRIVAL_ABI, eventName: 'Executed', args: { vault: basket.vault }, fromBlock: latest > back ? latest - back : BigInt(0), toBlock: latest });
+  const logs = await executedLogs(client, address, basket.vault);
   return logs.length > 0 ? { hash: logs[logs.length - 1].transactionHash } : null;
 }
 
 export interface SettleDeps {
-  purchaseOf(basket: BasketOrder, hash: string | null): Promise<{ hash: string } | 'held' | null>;
-  book(basket: BasketOrder, hash: string): Promise<void>;
+  purchaseOf(basket: EvmBasket, hash: string | null): Promise<{ hash: string } | 'held' | null>;
+  book(basket: EvmBasket, hash: string): Promise<void>;
 }
 const SETTLE: SettleDeps = { purchaseOf, book: async ({ bagId, order }, txHash) => void (await post(`/api/bags/${bagId}/arrival/book`, { txHash, order })) };
 
 /** The money is there. Finds out whether the basket was bought and has BAG add it to the position. */
-export async function settleBasket(deps: Pick<TransferDeps, 'save' | 'step' | 'sleep' | 'cancelled'>, transfer: Transfer, basket: BasketOrder, hash: string | null, on: SettleDeps = SETTLE): Promise<TransferEnd> {
+export async function settleBasket(deps: Pick<TransferDeps, 'save' | 'step' | 'sleep' | 'cancelled'>, transfer: Transfer, basket: EvmBasket, hash: string | null, on: SettleDeps = SETTLE): Promise<TransferEnd> {
   deps.step('The money is there. Looking at the purchase…');
   let found: Awaited<ReturnType<typeof purchaseOf>> = null;
   // Public nodes lag behind each other.
@@ -156,7 +173,7 @@ export async function settleBasket(deps: Pick<TransferDeps, 'save' | 'step' | 's
 
 /** Buys a held basket after all, at the prices the owner agreed to when paying. */
 export async function retryBasket(deps: TransferDeps, transfer: Transfer): Promise<TransferEnd> {
-  const basket = transfer.basket!;
+  const basket = transfer.basket as EvmBasket;
   const order = decodeOrder(basket.order);
   if (order.deadline * BigInt(1000) < BigInt(Date.now())) throw new BridgeRouterError('It is too late to buy at the agreed prices. Take the money back and buy again.');
   const { client } = evm(basket.network);
@@ -175,7 +192,7 @@ export async function retryBasket(deps: TransferDeps, transfer: Transfer): Promi
 
 /** Sends the money of a held basket to its owner, on the Bag's network. */
 export async function takeBack(deps: TransferDeps, transfer: Transfer): Promise<TransferEnd> {
-  const basket = transfer.basket!;
+  const basket = transfer.basket as EvmBasket;
   const order = decodeOrder(basket.order);
   deps.step(`Taking the money back on ${nameOf(basket.network)}: confirm in your wallet…`);
   const { hash, mined } = await deps.send(orderCall(basket, 'Take the money back', encodeFunctionData({ abi: BAG_ARRIVAL_ABI, functionName: 'refund', args: [order, order.tokenIn] })));
