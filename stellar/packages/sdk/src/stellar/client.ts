@@ -1,0 +1,336 @@
+import {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  Keypair,
+  Networks,
+  TransactionBuilder,
+  buildInvocationTree,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  xdr,
+} from "@stellar/stellar-sdk";
+import { quoteBestRoute } from "../routing.js";
+import {
+  BagError,
+  type ChainQuoter,
+  type Leg,
+  type QuotedLeg,
+  type QuoteOptions,
+  type Signer,
+  type SwapRequest,
+} from "../types.js";
+import { assertOnlyExpectedTransfers } from "./auth-guard.js";
+import type { InvocationTree } from "./sdk-types.js";
+
+export interface StellarConfig {
+  rpcUrl: string;
+  networkPassphrase?: string;
+  registry: string;
+  composer: string;
+  venues: string[];
+  hubs?: string[];
+  /** Replaces the RPC client, for tests. */
+  server?: Pick<rpc.Server, "getAccount" | "simulateTransaction" | "sendTransaction" | "pollTransaction">;
+}
+
+export interface Bag {
+  id: number;
+  creator: string;
+  name: string;
+  assets: { token: string; weightBps: number }[];
+  createdAt: number;
+}
+
+export interface BagQuote {
+  bagId: number;
+  tokenIn: string;
+  amountIn: bigint;
+  /** One entry per asset in the bag's order. `leg` is null for the payment token's own share. */
+  positions: { token: string; weightBps: number; amountIn: bigint; leg: QuotedLeg | null }[];
+  /** Unix seconds. Execution fails after this. */
+  deadline: number;
+}
+
+export interface TxResult<T> {
+  hash: string;
+  value: T;
+}
+
+const arg = {
+  address: (v: string) => new Address(v).toScVal(),
+  i128: (v: bigint) => nativeToScVal(v, { type: "i128" }),
+  u32: (v: number) => nativeToScVal(v, { type: "u32" }),
+  u64: (v: number) => nativeToScVal(BigInt(v), { type: "u64" }),
+  string: (v: string) => nativeToScVal(v, { type: "string" }),
+  path: (v: string[]) => xdr.ScVal.scvVec(v.map((a) => new Address(a).toScVal())),
+};
+
+/** A contract struct: a map whose keys must be sorted symbols. */
+function struct(fields: Record<string, xdr.ScVal>): xdr.ScVal {
+  return xdr.ScVal.scvMap(
+    Object.keys(fields)
+      .sort()
+      .map((key) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val: fields[key]! })),
+  );
+}
+
+// Read-only calls are only simulated, so this account does not need to exist.
+const READER = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const QUOTE_LIFETIME = 300;
+
+/** Quotes, buys and publishes bags on Stellar. */
+export class BagClient implements ChainQuoter {
+  readonly venues: readonly string[];
+  readonly hubs: readonly string[];
+  readonly #server: NonNullable<StellarConfig["server"]>;
+  readonly #passphrase: string;
+
+  constructor(readonly config: StellarConfig) {
+    this.venues = config.venues;
+    this.hubs = config.hubs ?? [];
+    this.#passphrase = config.networkPassphrase ?? Networks.TESTNET;
+    this.#server = config.server ?? new rpc.Server(config.rpcUrl);
+  }
+
+  // ---- Reading ----
+
+  async bagCount(): Promise<number> {
+    return this.read<number>(this.config.registry, "bag_count");
+  }
+
+  async getBag(id: number): Promise<Bag> {
+    const raw = await this.read<{
+      creator: string;
+      name: string;
+      assets: { token: string; weight_bps: number }[];
+      created_at: bigint;
+    }>(this.config.registry, "get_bag", arg.u32(id));
+    return {
+      id,
+      creator: raw.creator,
+      name: raw.name,
+      assets: raw.assets.map((a) => ({ token: a.token, weightBps: a.weight_bps })),
+      createdAt: Number(raw.created_at),
+    };
+  }
+
+  async buys(id: number): Promise<number> {
+    return this.read<number>(this.config.registry, "buys", arg.u32(id));
+  }
+
+  async balance(token: string, owner: string): Promise<bigint> {
+    return this.read<bigint>(token, "balance", arg.address(owner));
+  }
+
+  /** A failed simulation means this venue cannot fill the route. */
+  async quoteRoute(venue: string, path: string[], amountIn: bigint): Promise<bigint | null> {
+    try {
+      return await this.read<bigint>(
+        this.config.composer,
+        "quote",
+        arg.address(venue),
+        arg.path(path),
+        arg.i128(amountIn),
+      );
+    } catch (error) {
+      if (error instanceof BagError && error.code === "SIMULATION_FAILED") return null;
+      throw error;
+    }
+  }
+
+  // ---- Quoting ----
+
+  quoteSwap(request: SwapRequest, options?: QuoteOptions): Promise<QuotedLeg> {
+    return quoteBestRoute(this, request, options);
+  }
+
+  async quoteBag(bagId: number, tokenIn: string, amountIn: bigint, options?: QuoteOptions): Promise<BagQuote> {
+    if (amountIn <= 0n) throw new BagError("INVALID_INPUT", "Amount must be positive.");
+    const [bag, parts] = await Promise.all([
+      this.getBag(bagId),
+      this.read<bigint[]>(this.config.registry, "split", arg.u32(bagId), arg.i128(amountIn)),
+    ]);
+    const positions = await Promise.all(
+      bag.assets.map(async ({ token, weightBps }, i) => {
+        const part = parts[i]!;
+        const leg =
+          token === tokenIn ? null : await this.quoteSwap({ tokenIn, tokenOut: token, amountIn: part }, options);
+        return { token, weightBps, amountIn: part, leg };
+      }),
+    );
+    return { bagId, tokenIn, amountIn, positions, deadline: now() + QUOTE_LIFETIME };
+  }
+
+  // ---- Transactions ----
+
+  /** Buys every asset of the bag in one transaction. Resolves to the amounts received. */
+  async buyBag(quote: BagQuote, signer: Signer): Promise<TxResult<bigint[]>> {
+    checkDeadline(quote.deadline);
+    const routes = quote.positions.map(({ leg }) =>
+      struct({
+        venue: arg.address(leg?.venue ?? this.config.composer),
+        path: arg.path(leg?.path ?? []),
+        min_out: arg.i128(leg?.minOut ?? 0n),
+      }),
+    );
+    const legs = quote.positions.flatMap(({ leg }) => (leg ? [leg] : []));
+    const { registry, composer } = this.config;
+    return this.invoke<bigint[]>(
+      signer,
+      registry,
+      "buy_bag",
+      [
+        arg.address(signer.address),
+        arg.u32(quote.bagId),
+        arg.address(quote.tokenIn),
+        arg.i128(quote.amountIn),
+        xdr.ScVal.scvVec(routes),
+        arg.u64(quote.deadline),
+      ],
+      (roots) => assertOnlyExpectedTransfers(roots, { user: signer.address, composer, registry, legs }),
+    );
+  }
+
+  /** Runs any set of swaps atomically, without a bag. */
+  async compose(legs: Leg[], signer: Signer, deadline = now() + QUOTE_LIFETIME): Promise<TxResult<bigint[]>> {
+    checkDeadline(deadline);
+    const { composer } = this.config;
+    const encoded = legs.map((leg) =>
+      struct({
+        venue: arg.address(leg.venue),
+        path: arg.path(leg.path),
+        amount_in: arg.i128(leg.amountIn),
+        min_out: arg.i128(leg.minOut),
+      }),
+    );
+    return this.invoke<bigint[]>(
+      signer,
+      composer,
+      "compose",
+      [arg.address(signer.address), xdr.ScVal.scvVec(encoded), arg.u64(deadline)],
+      (roots) => assertOnlyExpectedTransfers(roots, { user: signer.address, composer, legs }),
+    );
+  }
+
+  async createBag(
+    name: string,
+    assets: { token: string; weightBps: number }[],
+    signer: Signer,
+  ): Promise<TxResult<number>> {
+    if (assets.reduce((sum, a) => sum + a.weightBps, 0) !== 10_000) {
+      throw new BagError("INVALID_INPUT", "Weights must add up to 100%.");
+    }
+    const { registry } = this.config;
+    return this.invoke<number>(
+      signer,
+      registry,
+      "create_bag",
+      [
+        arg.address(signer.address),
+        arg.string(name),
+        xdr.ScVal.scvVec(
+          assets.map((a) => struct({ token: arg.address(a.token), weight_bps: arg.u32(a.weightBps) })),
+        ),
+      ],
+      (roots) => expectSingleCall(roots, registry, "create_bag"),
+    );
+  }
+
+  /** Testnet demo tokens only. */
+  async claimFaucet(token: string, signer: Signer): Promise<TxResult<bigint>> {
+    return this.invoke<bigint>(signer, token, "faucet", [arg.address(signer.address)], (roots) =>
+      expectSingleCall(roots, token, "faucet"),
+    );
+  }
+
+  // ---- Plumbing ----
+
+  private async read<T>(contract: string, method: string, ...args: xdr.ScVal[]): Promise<T> {
+    const tx = this.build(new Account(READER, "0"), contract, method, args);
+    const sim = await this.simulate(tx);
+    return scValToNative(sim.result!.retval) as T;
+  }
+
+  private build(source: Account, contract: string, method: string, args: xdr.ScVal[]) {
+    return new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: this.#passphrase })
+      .addOperation(new Contract(contract).call(method, ...args))
+      .setTimeout(QUOTE_LIFETIME)
+      .build();
+  }
+
+  private async simulate(tx: Parameters<rpc.Server["simulateTransaction"]>[0]) {
+    const sim = await this.#server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) throw new BagError("SIMULATION_FAILED", sim.error);
+    if (!sim.result) throw new BagError("SIMULATION_FAILED", "The network returned no result.");
+    return sim;
+  }
+
+  private async invoke<T>(
+    signer: Signer,
+    contract: string,
+    method: string,
+    args: xdr.ScVal[],
+    checkAuth: (roots: InvocationTree[]) => void,
+  ): Promise<TxResult<T>> {
+    const source = await this.#server.getAccount(signer.address);
+    const raw = this.build(source, contract, method, args);
+    const sim = await this.simulate(raw);
+    checkAuth(sim.result!.auth.map((entry) => buildInvocationTree(entry.rootInvocation)));
+
+    const prepared = rpc.assembleTransaction(raw, sim).build();
+    const signedXdr = await signer.signTransaction(prepared.toXDR(), this.#passphrase);
+    const signed = TransactionBuilder.fromXDR(signedXdr, this.#passphrase);
+    // The hash covers everything but signatures: a wallet must not alter the transaction.
+    if (hex(signed.hash()) !== hex(prepared.hash())) {
+      throw new BagError("UNSAFE_AUTHORIZATION", "The wallet returned a different transaction.");
+    }
+
+    const sent = await this.#server.sendTransaction(signed);
+    if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {
+      throw new BagError("SUBMIT_FAILED", `The network did not accept the transaction (${sent.status}).`, sent.hash);
+    }
+    const done = await this.#server.pollTransaction(sent.hash, { attempts: 30 });
+    if (done.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+      return { hash: sent.hash, value: (done.returnValue ? scValToNative(done.returnValue) : undefined) as T };
+    }
+    if (done.status === rpc.Api.GetTransactionStatus.FAILED) {
+      throw new BagError("TRANSACTION_FAILED", "The transaction failed and nothing was swapped.", sent.hash);
+    }
+    throw new BagError("UNCONFIRMED", "Not confirmed yet. Check the transaction before trying again.", sent.hash);
+  }
+}
+
+/** Signs with a secret key. For scripts and tests, never for a browser. */
+export function keypairSigner(keypair: Keypair): Signer {
+  return {
+    address: keypair.publicKey(),
+    async signTransaction(envelope, networkPassphrase) {
+      const tx = TransactionBuilder.fromXDR(envelope, networkPassphrase);
+      tx.sign(keypair);
+      return tx.toXDR();
+    },
+  };
+}
+
+function expectSingleCall(roots: InvocationTree[], contract: string, fn: string): void {
+  const root = roots[0];
+  const call = root?.args as { source?: string; function?: string } | undefined;
+  if (roots.length !== 1 || root!.invocations.length !== 0 || call?.source !== contract || call.function !== fn) {
+    throw new BagError("UNSAFE_AUTHORIZATION", `Refusing to sign: ${fn} asks for more than it needs.`);
+  }
+}
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function now(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+function checkDeadline(deadline: number): void {
+  if (now() >= deadline) throw new BagError("QUOTE_EXPIRED", "This quote expired. Get a new one.");
+}

@@ -54,6 +54,8 @@ contracts/          Solidity: BagFactory, Bag, StrategyRegistry, RedeemSettlemen
                     RedeemFeeRouter, BagExecutionRouter, CreatorRewardsVault,
                     BagComposer (docs/BAG_COMPOSER.md, not deployed yet) (+ tests)
 packages/bag-sdk/   Standalone SDK for bag.json and registry verification
+stellar/            BAG on Stellar: Soroban contracts, SDK and app (separate workspace,
+                    see stellar/README.md)
 supabase/           Schema and numbered migrations
 scripts/            Deploy, import and diagnostic scripts (read-only unless noted)
 docs/               Design docs; docs/STATUS.md says what is current and live
