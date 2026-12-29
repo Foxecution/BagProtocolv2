@@ -6,20 +6,23 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {BagSwapVenues, Factory, Hop, IPoolManager, IWrappedNative} from "./BagSwapVenues.sol";
 
+/// @dev contracts/RedeemSettlement.sol, ABI only.
 interface IRedeemSettlement {
-    function settleFlat(
-        bytes32 redemptionId,
-        address user,
-        address creator,
-        address rootCreator,
-        bytes32 contextHash,
-        uint256 consumedBasis,
-        uint256 lossCarry,
-        uint256 minUserProceeds,
-        uint256 feeRateAndDeadline,
-        bytes32 r,
-        bytes32 vs
-    ) external returns (uint256);
+    struct Settlement {
+        bytes32 redemptionId;
+        address user;
+        address creator;
+        address rootCreator;
+        address executor;
+        bytes32 contextHash;
+        uint256 consumedBasis;
+        uint256 lossCarry;
+        uint256 feeRateBps;
+        uint256 minUserProceeds;
+        uint256 deadline;
+    }
+
+    function settleCompact(Settlement calldata s, uint256 amount, bytes32 r, bytes32 vs) external returns (uint256);
 }
 
 /// @title BagComposer
@@ -30,7 +33,7 @@ interface IRedeemSettlement {
 /// Why it is safe to approve:
 ///  - Funds are only ever pulled from `msg.sender`. No function takes a payer.
 ///  - No arbitrary call: the only external calls are to the tokens in a route, pools resolved from the fixed
-///    factories, the v4 PoolManager, WETH, and `settleFlat` on the settlement contract the caller named.
+///    factories, the v4 PoolManager, WETH, and `settleCompact` on the settlement contract the caller named.
 ///  - It holds nothing between transactions, and there is no owner, no fee, no pause and no upgrade.
 ///  - Every swap has a non-zero minimum, checked against what the recipient's balance actually gained.
 /// NOT AUDITED.
@@ -58,7 +61,9 @@ contract BagComposer is BagSwapVenues, ReentrancyGuard {
         Hop[] hops;
     }
 
-    /// @notice RedeemSettlement.settleFlat's arguments, without the user: that is always `msg.sender`.
+    /// @notice What RedeemSettlement's attestor signed, without the user and the executor (always `msg.sender` and
+    /// this contract). `feeRateAndDeadline` is `deadline << 16 | feeRateBps`. The amount settled is not here: it is
+    /// what the settlement contract's balance gained in this call.
     struct SettleArgs {
         bytes32 redemptionId;
         address creator;
@@ -154,35 +159,38 @@ contract BagComposer is BagSwapVenues, ReentrancyGuard {
     {
         if (legs.length == 0) revert NoLegs();
         address output = legs[0].tokenOut;
+        uint256 proceeds;
         for (uint256 i = 0; i < legs.length; i++) {
             Leg calldata leg = legs[i];
             if (leg.tokenIn == NATIVE || leg.tokenOut != output || output == NATIVE) revert BadRoute();
             if (leg.tokenIn == output) {
                 if (leg.hops.length != 0) revert BadRoute();
                 if (leg.amountIn == 0) revert ZeroAmount();
+                uint256 balance = IERC20(output).balanceOf(settlement);
                 IERC20(output).safeTransferFrom(msg.sender, settlement, leg.amountIn);
+                proceeds += IERC20(output).balanceOf(settlement) - balance;
             } else {
-                _runLeg(leg, settlement);
+                proceeds += _runLeg(leg, settlement);
             }
         }
-        return _settle(settlement, a);
+        return _settle(settlement, a, proceeds);
     }
 
-    /// @dev Fixed selector, encoded in three parts: eleven arguments in one call are too deep for the stack.
-    function _settle(address settlement, SettleArgs calldata a) private returns (uint256) {
-        if (settlement.code.length == 0) revert BadRoute();
-        bytes memory data = bytes.concat(
-            abi.encodeWithSelector(IRedeemSettlement.settleFlat.selector, a.redemptionId, msg.sender, a.creator, a.rootCreator),
-            abi.encode(a.contextHash, a.consumedBasis, a.lossCarry, a.minUserProceeds),
-            abi.encode(a.feeRateAndDeadline, a.r, a.vs)
-        );
-        (bool ok, bytes memory result) = settlement.call(data);
-        if (!ok) {
-            assembly {
-                revert(add(result, 32), mload(result))
-            }
-        }
-        return abi.decode(result, (uint256));
+    function _settle(address settlement, SettleArgs calldata a, uint256 amount) private returns (uint256) {
+        IRedeemSettlement.Settlement memory s = IRedeemSettlement.Settlement({
+            redemptionId: a.redemptionId,
+            user: msg.sender,
+            creator: a.creator,
+            rootCreator: a.rootCreator,
+            executor: address(this),
+            contextHash: a.contextHash,
+            consumedBasis: a.consumedBasis,
+            lossCarry: a.lossCarry,
+            feeRateBps: a.feeRateAndDeadline & 0xFFFF,
+            minUserProceeds: a.minUserProceeds,
+            deadline: a.feeRateAndDeadline >> 16
+        });
+        return IRedeemSettlement(settlement).settleCompact(s, amount, a.r, a.vs);
     }
 
     /// @dev The caller's ETH must be exactly what the native legs spend.

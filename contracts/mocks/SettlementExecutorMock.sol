@@ -17,7 +17,16 @@ contract SettlementExecutorMock {
         bytes calldata signature
     ) external returns (uint256) {
         if (amount > 0) token.transfer(address(settlement), amount);
-        return settlement.settle(s, signature);
+        return settlement.settle(s, amount, signature);
+    }
+
+    /// An executor that claims another amount than it transferred.
+    function pushAndClaim(IERC20 token, RedeemSettlement settlement, uint256 amount, uint256 claimed, RedeemSettlement.Settlement calldata s, bytes calldata signature)
+        external
+        returns (uint256)
+    {
+        token.transfer(address(settlement), amount);
+        return settlement.settle(s, claimed, signature);
     }
 
     /// The Composer shape: push, then the flat-argument entry (executor = this contract as msg.sender).

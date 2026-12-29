@@ -20,6 +20,7 @@ plan or another host.
 |---|---|
 | `SUPABASE_URL_TESTNET`, `SUPABASE_SERVICE_ROLE_KEY_TESTNET` | from the Supabase project's API settings |
 | `SESSION_SECRET`, `CRON_SECRET` | two different long random strings |
+| `STELLAR_DELIVERY_SECRET` | optional, a third random string: keeps the Stellar delivery account when `SESSION_SECRET` changes |
 | `NEXT_PUBLIC_IDLE_YIELD` | `true` |
 | `REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY` | signs creator fees on sales, on all three EVM networks |
 | `AUTOMATION_*` | automatic buying and rebalancing, see [AUTOMATION.md](AUTOMATION.md) |

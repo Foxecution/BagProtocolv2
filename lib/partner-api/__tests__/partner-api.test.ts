@@ -15,6 +15,8 @@ const track = vi.hoisted(() => vi.fn());
 const store = vi.hoisted(() => ({ nonces: new Map<string, { nonce: string; wallet_address: string; message: string; expires_at: string }>(), intents: new Map<string, any>() }));
 const chain = vi.hoisted(() => ({ getBalance: vi.fn(), readContract: vi.fn() }));
 
+// A wallet with code on some network would be asked there (lib/auth/contract-wallet.ts); these are plain keys.
+vi.mock('@/lib/auth/contract-wallet', () => ({ contractWalletSigned: async () => false }));
 vi.mock('@/lib/supabase/server', () => ({ isSupabaseConfigured: () => true, supabaseAdmin: () => ({
   from: () => ({ insert: async (row: { nonce: string; wallet_address: string; message: string; expires_at: string }) => (store.nonces.set(row.nonce, row), { error: null }) }),
   rpc: async (fn: string, a: Record<string, string>) => {

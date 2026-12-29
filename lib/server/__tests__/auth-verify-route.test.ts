@@ -24,6 +24,9 @@ vi.mock('viem', () => ({
   verifyMessage: (...args: unknown[]) => verifyMessageMock(...args),
 }));
 
+const contractWalletMock = vi.fn();
+vi.mock('@/lib/auth/contract-wallet', () => ({ contractWalletSigned: (...args: unknown[]) => contractWalletMock(...args) }));
+
 vi.mock('@/lib/auth/session', () => ({
   createSessionToken: (...args: unknown[]) => createSessionTokenMock(...args),
   setSessionCookie: (...args: unknown[]) => setSessionCookieMock(...args),
@@ -58,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   consumeNonceMock.mockResolvedValue('sign this message');
   verifyMessageMock.mockResolvedValue(true);
+  contractWalletMock.mockResolvedValue(false);
   createSessionTokenMock.mockResolvedValue('token');
   rpcMock.mockResolvedValue({
     data: [{ id: 'user_1', wallet_address: WALLET.toLowerCase(), display_name: null, was_created: true }],
@@ -132,6 +136,26 @@ describe('POST /api/auth/verify', () => {
     const res = await POST(postRequest({ walletAddress: WALLET, signature: SIGNATURE, nonce: NONCE }));
 
     expect(res.status).toBe(401);
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('signs in a contract wallet whose own contract accepts the signature, and asks no contract for a normal one', async () => {
+    await POST(postRequest({ walletAddress: WALLET, signature: SIGNATURE, nonce: NONCE }));
+    expect(contractWalletMock).not.toHaveBeenCalled();
+
+    verifyMessageMock.mockRejectedValue(new Error('not a 65-byte signature'));
+    contractWalletMock.mockResolvedValue(true);
+    const res = await POST(postRequest({ walletAddress: WALLET, signature: SIGNATURE, nonce: NONCE }));
+    expect(res.status).toBe(200);
+    expect(contractWalletMock).toHaveBeenCalledWith(WALLET, 'sign this message', SIGNATURE);
+  });
+
+  it('a network that cannot be read opens no session', async () => {
+    verifyMessageMock.mockResolvedValue(false);
+    contractWalletMock.mockRejectedValue(new Error('https://rpc.example/key timed out'));
+    const res = await POST(postRequest({ walletAddress: WALLET, signature: SIGNATURE, nonce: NONCE }));
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toMatch(/could not be checked/);
     expect(rpcMock).not.toHaveBeenCalled();
   });
 });

@@ -147,16 +147,29 @@ export async function ensureErc20AllowanceOnChain(
     args: [owner, spender as `0x${string}`],
   });
   if (current >= required) return null;
-  const hash = await walletClient.writeContract({
-    account: owner,
-    chain: walletClient.chain,
-    address: token as `0x${string}`,
-    abi: erc20Abi,
-    functionName: 'approve',
-    args: [spender as `0x${string}`, required],
-  });
+  return approveExactly(walletClient, publicClient, owner, token as `0x${string}`, spender as `0x${string}`, required);
+}
+
+async function approveExactly(walletClient: WalletClient, publicClient: { waitForTransactionReceipt(a: { hash: `0x${string}` }): Promise<{ status: string }> }, owner: `0x${string}`, token: `0x${string}`, spender: `0x${string}`, amount: bigint): Promise<`0x${string}`> {
+  const hash = await walletClient.writeContract({ account: owner, chain: walletClient.chain, address: token, abi: erc20Abi, functionName: 'approve', args: [spender, amount] });
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') throw new Error('The token approval transaction failed.');
+  return hash;
+}
+
+/** Lowers an approval to `amountRaw` (usually 0) and waits until the network has it. */
+export async function lowerErc20AllowanceOnChain(walletAddress: string, numericChainId: number, token: string, spender: string, amountRaw: bigint): Promise<`0x${string}`> {
+  const walletClient = await getBrowserWalletClientForChain(walletAddress, numericChainId);
+  const publicClient = createPublicClient({ chain: walletClient.chain, transport: custom(requireInjectedProvider()) });
+  return approveExactly(walletClient, publicClient, walletAddress as `0x${string}`, token as `0x${string}`, spender as `0x${string}`, amountRaw);
+}
+
+/** Sends a transaction and waits until the network has carried it out. */
+export async function sendAndConfirmTransaction(walletAddress: string, tx: { to: string; data: string; value: string; chainId: number }): Promise<`0x${string}`> {
+  const hash = await sendComposerTransaction(walletAddress, tx);
+  const { chain } = await getBrowserWalletClientForChain(walletAddress, tx.chainId);
+  const receipt = await createPublicClient({ chain, transport: custom(requireInjectedProvider()) }).waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') throw new Error('The network refused the transaction. Nothing changed.');
   return hash;
 }
 

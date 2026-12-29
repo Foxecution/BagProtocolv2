@@ -27,11 +27,10 @@ database and needed a funded settler wallet. Purchases no longer accrue it
 1. **Attestation** (`lib/server/redeem-settlement-attestation.ts`). The backend resolves the Bag's
    root (`bag.rootBagId`) and, when the root's creator is someone else, their wallet. That address is
    `rootCreator` in the canonical settlement context (`BAG_SETTLEMENT_CONTEXT_V2`, so it is inside
-   `contextHash`) and in the signed EIP-712 `Settlement` struct (domain version `2`). Phase 2
+   `contextHash`) and in the signed EIP-712 `Settlement` struct (domain version `3`). Phase 2
    re-reads it and refuses to sign if it changed; the USDG freeze preflight covers it too.
-2. **Composer flow** (`lib/blockchain/lifi-composer-adapter.ts`). `settleFlat` gains `rootCreator`,
-   and takes the fee rate and deadline packed in one word (`deadline << 16 | feeRateBps`) to stay
-   within the legacy code generator's stack limit. The signed struct keeps them as separate fields.
+2. **Composer flow** (`contracts/composer/BagComposer.sol`, `sellAndSettle`). It sells into the settlement
+   contract and calls `settleCompact` with the signed struct and the amount the sale brought in.
 3. **Contract** (`contracts/RedeemSettlement.sol`). After computing the fee it pays
    `fee − royalty` to `creator` and `royalty` to `rootCreator`, and emits `RoyaltyPaid` next to
    `Settled`. `Settled.fee` stays the whole fee. A frozen root creator reverts the whole sale, like a

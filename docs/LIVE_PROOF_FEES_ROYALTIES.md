@@ -23,7 +23,7 @@ Rehearsal contracts, not for the app: RedeemSettlement `0x2af5bEadfc6956f5fF26E8
 
 ## How the money moves (from the contracts)
 
-- **Performance fee**: in the sale transaction itself. `RedeemSettlement.settleFlat` computes the fee
+- **Performance fee**: in the sale transaction itself. `RedeemSettlement` computes the fee
   on realized gain above the investor's basis (high-water mark, loss carry), transfers it in USDG
   **directly to the creator's wallet**, the rest to the investor, and emits `Settled`. No vault in
   between.

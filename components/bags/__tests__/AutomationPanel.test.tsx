@@ -11,6 +11,8 @@ vi.mock('@/lib/blockchain/wallet-client', () => ({
   getBrowserWalletClientForChain: async () => ({ signTypedData }),
   ensureErc20AllowanceOnChain: async (_w: string, _c: number, token: string, spender: string, amount: string) => void steps.push(`approve ${token} ${spender} ${amount}`),
   sendComposerTransaction: (...a: unknown[]) => send(...a),
+  sendAndConfirmTransaction: (...a: unknown[]) => (steps.push('revoke'), send(...a)),
+  lowerErc20AllowanceOnChain: async (_w: string, _c: number, token: string, spender: string, amount: bigint) => void steps.push(`lower ${token} ${spender} ${amount}`),
 }));
 
 import { fromBigJson, toBigJson } from '@/lib/automation/json';
@@ -19,7 +21,7 @@ import { AutomationPanel } from '../AutomationPanel';
 const ID = `0x${'a'.repeat(64)}`;
 const available = { dca: true, rebalance: false, chainId: 84532, symbol: 'USDC' };
 const terms = { perRun: '50', total: '600', symbol: 'USDC', runs: 12, periodSeconds: 604800, startsAt: 1_800_000_000, expiresAt: 1_807_000_000, dropBps: null, targetCost: null };
-const plan = { kind: 'DCA', id: ID, state: 'DONE_THIS_WINDOW', detail: null, active: true, revoked: null, createdAt: 'x', executor: '0xe', terms, runs: 3, spent: '150', nextAt: null, history: [], missed: [] };
+const plan = { kind: 'DCA', id: ID, state: 'DONE_THIS_WINDOW', detail: null, active: true, revoked: null, approvals: [], createdAt: 'x', executor: '0xe', terms, runs: 3, spent: '150', nextAt: null, history: [], missed: [] };
 const prepared = {
   kind: 'DCA', id: ID, authorization: { budget: BigInt(600_000_000) }, typedData: { domain: {}, types: {}, primaryType: 'DcaAuthorization', message: {} },
   approvals: [{ token: '0xusdc', symbol: 'USDC', spender: '0xexecutor', amountRaw: BigInt(600_000_000) }],
@@ -118,19 +120,46 @@ describe('AutomationPanel', () => {
     expect(screen.queryByText('Set up')).toBeNull();
   });
 
-  it('stopping stops the bot first, then asks the wallet to end the permission on-chain', async () => {
+  const leftover = { token: '0xusdc', symbol: 'USDC', spender: '0xe', left: '450', keepRaw: BigInt(0), keep: '0' };
+
+  it('stopping stops the bot first, then ends the permission on-chain, then takes the approval back', async () => {
     plans = [plan];
-    answers[`/${ID}/stop`] = { revoke: { to: '0xe', data: '0x1', value: '0', chainId: 84532 } };
+    answers[`/${ID}/stop`] = { revoke: { to: '0xe', data: '0x1', value: '0', chainId: 84532 }, approvals: [leftover] };
     render(<AutomationPanel bagId="b1" />);
     fireEvent.click(await screen.findByText('Stop'));
     await waitFor(() => expect(send).toHaveBeenCalledWith(WALLET, { to: '0xe', data: '0x1', value: '0', chainId: 84532 }));
     expect(posts[0].url).toBe(`/api/bags/b1/automation/${ID}/stop`);
+    await waitFor(() => expect(steps).toEqual(['revoke', 'lower 0xusdc 0xe 0']));
   });
 
-  it('a stopped plan that is still valid on-chain says so and can be revoked', async () => {
+  it('shows the signed permission and the approvals of a stopped plan as two things, each with its own button', async () => {
+    plans = [{ ...plan, state: 'STOPPED', active: false, revoked: true, approvals: [{ ...leftover, keepRaw: BigInt(100_000_000), keep: '100' }] }];
+    render(<AutomationPanel bagId="b1" />);
+    const box = await screen.findByTestId('plan-permissions');
+    expect(box.textContent).toMatch(/Ended on-chain/);
+    expect(box.textContent).toMatch(/450 USDC still approved to the contract; your other plans need 100 USDC/);
+    expect(screen.queryByText('End it on-chain')).toBeNull();
+    fireEvent.click(screen.getByText('Take back'));
+    await waitFor(() => expect(steps).toEqual(['lower 0xusdc 0xe 100000000']));
+    expect(posts).toEqual([]);
+  });
+
+  it('never calls an unread approval done, and says nothing about a finished plan that left none', async () => {
+    plans = [{ ...plan, state: 'STOPPED', active: false, revoked: null, approvals: null }];
+    const { unmount } = render(<AutomationPanel bagId="b1" />);
+    expect((await screen.findByTestId('plan-permissions')).textContent).toMatch(/Could not be checked/);
+    expect(screen.queryByLabelText('Done')).toBeNull();
+    unmount();
+    plans = [{ ...plan, state: 'COMPLETED', active: false }];
+    render(<AutomationPanel bagId="b1" />);
+    await screen.findByTestId('automation-state');
+    expect(screen.queryByTestId('plan-permissions')).toBeNull();
+  });
+
+  it('a stopped plan that is still valid on-chain says so and can be ended', async () => {
     plans = [{ ...plan, state: 'STOPPED', active: false, revoked: false }];
     render(<AutomationPanel bagId="b1" />);
-    expect(await screen.findByText('Revoke on-chain')).toBeTruthy();
+    expect(await screen.findByText('End it on-chain')).toBeTruthy();
     expect(screen.getByText('Set up')).toBeTruthy();
   });
 

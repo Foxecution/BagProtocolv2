@@ -96,6 +96,8 @@ describe('BagComposer: the four flows, engine to chain', () => {
     const settlement = await c.viem.deployContract('RedeemSettlement', [c.usd.address, c.attestor.account.address, c.owner.account.address]);
     await c.aapl.write.mint([c.me, E18]);
     await c.usd.write.mint([c.me, 50n * 10n ** 6n]);
+    // Somebody sent money to the settlement contract before: not part of this sale.
+    await c.usd.write.mint([settlement.address, 777n * 10n ** 6n]);
     const deadline = 10n ** 11n;
     const message = {
       redemptionId: keccak256(toHex('r1')), user: getAddress(c.me), creator: getAddress(c.creator.account.address), rootCreator: zeroAddress as Hex,
@@ -103,7 +105,7 @@ describe('BagComposer: the four flows, engine to chain', () => {
     };
     const field = (name: string, type: string) => ({ name, type });
     const signature = await c.attestor.signTypedData({
-      domain: { name: 'BagRedeemSettlement', version: '2', chainId: await c.pub.getChainId(), verifyingContract: settlement.address },
+      domain: { name: 'BagRedeemSettlement', version: '3', chainId: await c.pub.getChainId(), verifyingContract: settlement.address },
       types: { Settlement: [field('redemptionId', 'bytes32'), field('user', 'address'), field('creator', 'address'), field('rootCreator', 'address'), field('executor', 'address'), field('contextHash', 'bytes32'), field('consumedBasis', 'uint256'), field('lossCarry', 'uint256'), field('feeRateBps', 'uint256'), field('minUserProceeds', 'uint256'), field('deadline', 'uint256')] },
       primaryType: 'Settlement',
       message,
@@ -126,6 +128,7 @@ describe('BagComposer: the four flows, engine to chain', () => {
     const fee = ((received - 100n * 10n ** 6n) * 1000n) / 10000n;
     assert.equal(await c.balance(c.usd, c.creator.account.address), fee);
     assert.equal(await c.balance(c.usd, c.me), received - fee);
+    assert.equal(await c.balance(c.usd, settlement.address), 777n * 10n ** 6n);
     await c.holdsNothing();
   });
 });

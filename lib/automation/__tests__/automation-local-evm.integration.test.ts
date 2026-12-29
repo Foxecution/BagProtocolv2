@@ -202,13 +202,20 @@ describe('automatic buying', () => {
     await pass();
     const before = await wallet();
     await expect(stopPlan(deps, { userId: '00000000-0000-4000-8000-000000000000', walletAddress: owner() }, bagId, planId)).rejects.toThrow(/not found/);
-    const { revoke } = await stopPlan(deps, session(), bagId, planId);
+    const { revoke, approvals } = await stopPlan(deps, session(), bagId, planId);
+    // One of three purchases is still open: its approval is what is left, and nothing else needs it.
+    expect(approvals).toEqual([{ token: c.usdg.address.toLowerCase(), symbol: 'USDG', spender: c.executor.address.toLowerCase(), left: '100', keepRaw: big(0), keep: '0' }]);
     await later(DAY);
     await pass();
     expect((await wallet()).usdg).toBe(before.usdg);
     expect(await store.get(planId)).toMatchObject({ state: 'STOPPED', active: false });
     await c.owner.sendTransaction({ to: revoke.to, data: revoke.data });
     expect(((await c.executor.read.getState([c.owner.account.address, planId])) as { revoked: boolean }).revoked).toBe(true);
+    // Ending the signature leaves the approval; taking it back is its own transaction.
+    const view = async () => planView(deps, (await store.get(planId))!);
+    expect(await view()).toMatchObject({ revoked: true, approvals: [{ left: '100' }] });
+    await (await c.viem.getContractAt('DcaToken', approvals![0].token, { client: { wallet: c.owner } })).write.approve([approvals![0].spender, approvals![0].keepRaw]);
+    expect(await view()).toMatchObject({ revoked: true, approvals: [] });
   });
 
   it('with the bot gone the owner can still run a due purchase, and BAG books it when it returns', async () => {

@@ -10,6 +10,7 @@ import {
   AutomationRefusal, automationContext, checkSubmittedDca, checkSubmittedRebalance, currentPosition, dcaApprovals, prepareDca, prepareRebalancePlan, priceDropBps, rebalanceApprovals, revokeTransaction,
   type Approval, type DcaInput, type PreparedTransaction, type RebalanceInput,
 } from './build';
+import { leftoverApprovals, type LeftoverApproval } from './approvals';
 import { readExecutor, type AutomationChain } from './chain';
 import { dcaKeeper, positionMismatch } from './runner';
 import { PlanConflictError, type AutomationStore, type DcaPlan, type Plan, type PlanKind } from './store';
@@ -113,11 +114,15 @@ async function ownPlan(d: Pick<Deps, 'store'>, s: Session, bagId: string, planId
   return plan;
 }
 
-/** The bot stops at once; the returned transaction ends the authorization on chain as well. */
-export async function stopPlan(d: Pick<Deps, 'store'>, s: Session, bagId: string, planId: string): Promise<{ revoke: PreparedTransaction }> {
-  const plan = await ownPlan(d, s, bagId, planId);
-  await d.store.stop(plan.id, s.userId);
-  return { revoke: revokeTransaction(plan) };
+/**
+ * The bot stops at once. `revoke` ends the authorization on chain as well, and `approvals` are the token approvals to
+ * take back: separate transactions of the owner. `approvals` is null when they could not be read; planView shows them.
+ */
+export async function stopPlan(d: Pick<Deps, 'store' | 'chain'>, s: Session, bagId: string, planId: string): Promise<{ revoke: PreparedTransaction; approvals: LeftoverApproval[] | null }> {
+  const { id } = await ownPlan(d, s, bagId, planId);
+  await d.store.stop(id, s.userId);
+  const plan = await ownPlan(d, s, bagId, id);
+  return { revoke: revokeTransaction(plan), approvals: await leftoverApprovals(d.store, d.chain, plan, (p) => dcaSpent(d.store, p)).catch(() => null) };
 }
 
 /** The due run as a transaction the owner sends without the bot. */
@@ -171,7 +176,8 @@ export async function planView(d: Pick<Deps, 'store' | 'chain'>, plan: Plan) {
   const revoked = plan.state !== 'STOPPED' ? null : await d.chain.publicClient
     .readContract({ address: plan.executor, abi: plan.kind === 'DCA' ? DCA_EXECUTOR_ABI : REBALANCE_EXECUTOR_ABI, functionName: 'getState', args: [plan.authorization.owner, plan.id] } as never)
     .then((s) => (s as { revoked: boolean }).revoked, () => null);
-  const base = { revoked, id: plan.id, state: plan.state, detail: plan.detail, active: plan.active, createdAt: plan.createdAt, executor: plan.executor };
+  const approvals = await leftoverApprovals(d.store, d.chain, plan, (p) => dcaSpent(d.store, p));
+  const base = { revoked, approvals, id: plan.id, state: plan.state, detail: plan.detail, active: plan.active, createdAt: plan.createdAt, executor: plan.executor };
   if (plan.kind === 'REBALANCE') {
     const st = plan.active ? await rebalanceState(d.chain.publicClient, plan.authorization, { chainId: plan.chainId, executor: plan.executor }).catch(() => null) : null;
     return { ...base, kind: 'REBALANCE' as const, terms: rebalanceTerms(plan.authorization), runs: st?.runs ?? plan.booked.length, movedUsd: st && formatUnits(st.soldUsd, 18), history: plan.sent.map((hash) => ({ hash, booked: plan.booked.includes(hash) })) };

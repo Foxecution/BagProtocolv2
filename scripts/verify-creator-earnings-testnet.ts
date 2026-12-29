@@ -18,7 +18,7 @@ import {
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { baseSepolia } from 'viem/chains';
-import { SETTLEMENT_TYPES, packFeeRateAndDeadline, settlementDomain, toCompactSignature, type SettlementMessage } from '../lib/blockchain/redeem-settlement-eip712';
+import { SETTLEMENT_TYPES, settlementDomain, toCompactSignature, type SettlementMessage } from '../lib/blockchain/redeem-settlement-eip712';
 import { settlementResultFromLogs } from '../lib/blockchain/redeem-settlement-event';
 
 type Address = `0x${string}`;
@@ -66,11 +66,8 @@ async function main() {
     };
     const signature = await signer.signTypedData({ domain: settlementDomain(baseSepolia.id, settlement), types: SETTLEMENT_TYPES, primaryType: 'Settlement', message: m });
     const { r, vs } = toCompactSignature(signature);
-    const flat = encodeFunctionData({
-      abi: SETTLEMENT.abi, functionName: 'settleFlat',
-      args: [m.redemptionId, m.user, m.creator, m.rootCreator, m.contextHash, m.consumedBasis, m.lossCarry, m.minUserProceeds, packFeeRateAndDeadline(m.feeRateBps, m.deadline), r, vs],
-    });
-    const call = (received: bigint) => encodeFunctionData({ abi: EXECUTOR.abi, functionName: 'pushAndSettleFlat', args: [token, settlement, received, flat] });
+    const settle = (amount: bigint) => encodeFunctionData({ abi: SETTLEMENT.abi, functionName: 'settleCompact', args: [m, amount, r, vs] });
+    const call = (received: bigint) => encodeFunctionData({ abi: EXECUTOR.abi, functionName: 'pushAndSettleFlat', args: [token, settlement, received, settle(received)] });
     return { m, call };
   };
   const own = await sale('own', {});

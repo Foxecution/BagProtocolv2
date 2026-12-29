@@ -46,6 +46,7 @@ export function validateSettlementDeployConfig(c: SettlementDeployConfig): strin
 const SETTLEMENT_READ_ABI = [
   { type: 'function', name: 'usdg', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
   { type: 'function', name: 'owner', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
+  { type: 'function', name: 'pendingOwner', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
   { type: 'function', name: 'attestor', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
   { type: 'function', name: 'MAX_FEE_RATE_BPS', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
   { type: 'function', name: 'FORK_ROYALTY_SHARE_BPS', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
@@ -64,10 +65,6 @@ const SETTLEMENT_READ_ABI = [
       { name: 'extensions', type: 'uint256[]' },
     ],
   },
-] as const;
-
-const ERC20_BALANCE_ABI = [
-  { type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] },
 ] as const;
 
 export interface SettlementExpectation {
@@ -126,7 +123,7 @@ export interface DeploymentCheck {
  * run (no early exit) so a report shows everything that is wrong at once.
  */
 export async function verifySettlementDeployment(client: PublicClient, address: `0x${string}`, expected: SettlementExpectation): Promise<DeploymentCheck[]> {
-  const read = <F extends 'usdg' | 'owner' | 'attestor' | 'MAX_FEE_RATE_BPS' | 'FORK_ROYALTY_SHARE_BPS' | 'eip712Domain'>(functionName: F) =>
+  const read = <F extends 'usdg' | 'owner' | 'pendingOwner' | 'attestor' | 'MAX_FEE_RATE_BPS' | 'FORK_ROYALTY_SHARE_BPS' | 'eip712Domain'>(functionName: F) =>
     client.readContract({ address, abi: SETTLEMENT_READ_ABI, functionName });
   const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   const check = (name: string, actual: string, want: string, same = eq): DeploymentCheck => ({ name, ok: same(actual, want), actual, expected: want });
@@ -134,7 +131,7 @@ export async function verifySettlementDeployment(client: PublicClient, address: 
   const code = await client.getCode({ address });
   if (!code || code === '0x') return [check('contract code', 'none', 'deployed bytecode', () => false)];
 
-  const [chainId, usdg, owner, attestor, maxFee, royaltyShare, domain] = await Promise.all([
+  const [chainId, usdg, owner, attestor, maxFee, royaltyShare, domain, pendingOwner] = await Promise.all([
     client.getChainId(),
     read('usdg'),
     read('owner'),
@@ -143,9 +140,10 @@ export async function verifySettlementDeployment(client: PublicClient, address: 
     // A deployment from before the fork royalty has no such getter: reported as missing, not thrown.
     read('FORK_ROYALTY_SHARE_BPS').then(String, () => 'missing'),
     read('eip712Domain'),
+    // Missing before the two-step owner transfer: reported, not thrown.
+    read('pendingOwner').catch(() => 'missing'),
   ]);
   const [, name, version, domainChainId, verifyingContract] = domain;
-  const balance = await client.readContract({ address: usdg, abi: ERC20_BALANCE_ABI, functionName: 'balanceOf', args: [address] });
   const [ownerKind, attestorKind] = await Promise.all([accountKind(client, owner), accountKind(client, attestor)]);
   const signable = (k: string) => k === 'EOA' || k === 'EOA_7702';
 
@@ -160,7 +158,7 @@ export async function verifySettlementDeployment(client: PublicClient, address: 
     check('EIP-712 version', version, REDEEM_SETTLEMENT_EIP712_DOMAIN_VERSION, (a, b) => a === b),
     check('EIP-712 chainId', String(domainChainId), String(expected.chainId)),
     check('EIP-712 verifyingContract', verifyingContract, address),
-    check('USDG balance held', String(balance), '0'),
+    check('pending owner', pendingOwner, zeroAddress),
     check('owner account', ownerKind, expected.allowContractOwner ? 'EOA, EOA_7702 or CONTRACT' : 'EOA or EOA_7702', (a) => signable(a) || (expected.allowContractOwner === true && a === 'CONTRACT')),
     check('attestor account', attestorKind, expected.allow7702Attestor ? 'EOA or EOA_7702' : 'EOA (plain, no delegation)', (a) => a === 'EOA' || (expected.allow7702Attestor === true && a === 'EOA_7702')),
   ];

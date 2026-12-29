@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { verifyMessage } from 'viem';
 import { STARTING_DEMO_BALANCE } from '@/lib/config/market';
+import { contractWalletSigned } from './contract-wallet';
 import { consumeNonce, type SignInPurpose } from './nonce';
 
 // Wallet -> Sign -> Nonce -> User: shared by the web sign-in (app/api/auth/verify) and the partner API.
@@ -22,11 +23,13 @@ export async function signInWallet(
   const message = await consumeNonce(input.walletAddress, input.nonce, purpose);
   if (!message) return { ok: false, reason: 'NONCE' };
 
-  const valid = await verifyMessage({
-    address: input.walletAddress as `0x${string}`,
-    message,
-    signature: input.signature as `0x${string}`,
-  }).catch(() => false);
+  const [address, signature] = [input.walletAddress as `0x${string}`, input.signature as `0x${string}`];
+  const valid =
+    (await verifyMessage({ address, message, signature }).catch(() => false)) ||
+    (await contractWalletSigned(address, message, signature).catch((e) => {
+      console.error('[sign-in] contract wallet check:', e instanceof Error ? e.message.split('\n')[0] : e);
+      throw new Error('Your wallet could not be checked on the network just now. Try again.');
+    }));
   if (!valid) return { ok: false, reason: 'SIGNATURE' };
 
   // Production-hardening P1-9 — atomic get-or-create (supabase/migrations/

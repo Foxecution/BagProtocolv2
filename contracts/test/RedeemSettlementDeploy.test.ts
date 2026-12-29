@@ -29,7 +29,7 @@ describe('RedeemSettlement deployment checks (scripts/deploy-redeem-settlement.t
     assert.deepEqual(failed(checks), []);
     assert.deepEqual(
       checks.map((c) => c.name),
-      ['chain', 'usdg', 'owner', 'attestor', 'MAX_FEE_RATE_BPS', 'FORK_ROYALTY_SHARE_BPS', 'EIP-712 name', 'EIP-712 version', 'EIP-712 chainId', 'EIP-712 verifyingContract', 'USDG balance held', 'owner account', 'attestor account']
+      ['chain', 'usdg', 'owner', 'attestor', 'MAX_FEE_RATE_BPS', 'FORK_ROYALTY_SHARE_BPS', 'EIP-712 name', 'EIP-712 version', 'EIP-712 chainId', 'EIP-712 verifyingContract', 'pending owner', 'owner account', 'attestor account']
     );
   });
 
@@ -45,11 +45,12 @@ describe('RedeemSettlement deployment checks (scripts/deploy-redeem-settlement.t
     assert.deepEqual(failed(checks), ['chain', 'usdg', 'owner', 'attestor', 'EIP-712 chainId']);
   });
 
-  it('a stray USDG balance at the contract is flagged', async () => {
-    const { publicClient, settlement, usdg, expected } = await deployed();
+  it('an owner transfer that is not finished is flagged; money sent to the contract by a stranger is not', async () => {
+    const { publicClient, settlement, usdg, expected, other } = await deployed();
     await usdg.write.mint([settlement.address, 1n]);
-    const checks = await verifySettlementDeployment(publicClient as never, settlement.address, expected);
-    assert.deepEqual(failed(checks), ['USDG balance held']);
+    assert.deepEqual(failed(await verifySettlementDeployment(publicClient as never, settlement.address, expected)), []);
+    await settlement.write.setOwner([other.account.address]);
+    assert.deepEqual(failed(await verifySettlementDeployment(publicClient as never, settlement.address, expected)), ['pending owner']);
   });
 
   it('an address with no contract fails immediately', async () => {

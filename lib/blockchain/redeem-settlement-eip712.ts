@@ -6,12 +6,12 @@ import { computeOnChainBagId } from '../domain/basket-protocol/onchain';
 // settlement context hash — imported by the server-side signer
 // (lib/server/redeem-settlement-attestation.ts) and by tests. Must stay
 // byte-for-byte in sync with contracts/RedeemSettlement.sol's
-// SETTLEMENT_TYPEHASH and EIP712('BagRedeemSettlement', '2').
+// SETTLEMENT_TYPEHASH and EIP712('BagRedeemSettlement', '3').
 // -----------------------------------------------------------------------------
 
 export const REDEEM_SETTLEMENT_EIP712_DOMAIN_NAME = 'BagRedeemSettlement';
-/** '2': the fork royalty deployment (Settlement gained `rootCreator`). A '1' signature never verifies on it. */
-export const REDEEM_SETTLEMENT_EIP712_DOMAIN_VERSION = '2';
+/** '3': the sale's amount is an argument and stray balances are never proceeds. A signature for an older version never verifies on it. */
+export const REDEEM_SETTLEMENT_EIP712_DOMAIN_VERSION = '3';
 
 export const SETTLEMENT_TYPES = {
   Settlement: [
@@ -48,7 +48,7 @@ export function settlementDomain(chainId: number, verifyingContract: `0x${string
   return { name: REDEEM_SETTLEMENT_EIP712_DOMAIN_NAME, version: REDEEM_SETTLEMENT_EIP712_DOMAIN_VERSION, chainId, verifyingContract } as const;
 }
 
-/** EIP-2098 compact form (r, vs) that `RedeemSettlement.settleFlat` takes. */
+/** EIP-2098 compact form (r, vs) that `RedeemSettlement.settleCompact` takes. */
 export function toCompactSignature(signature: Hex): { r: Hex; vs: Hex } {
   const { r, yParityAndS } = signatureToCompactSignature(parseSignature(signature));
   return { r, vs: yParityAndS };
@@ -166,7 +166,7 @@ export function computeSettlementRoyalty(fee: bigint, creator: string, rootCreat
   return (fee * FORK_ROYALTY_SHARE_BPS) / BigInt(10000);
 }
 
-/** settleFlat's packed last word: `deadline << 16 | feeRateBps` (RedeemSettlement.settleFlat). */
+/** BagComposer.SettleArgs.feeRateAndDeadline: `deadline << 16 | feeRateBps`. */
 export function packFeeRateAndDeadline(feeRateBps: bigint, deadline: bigint): bigint {
   if (feeRateBps < BigInt(0) || feeRateBps > BigInt(0xffff)) throw new Error('feeRateBps does not fit 16 bits');
   return (deadline << BigInt(16)) | feeRateBps;

@@ -73,7 +73,9 @@ A trade is recorded under a wallet, so the wallet proves itself once:
 
 The token opens and reads this wallet's orders in this API. It cannot move funds and is not a session on the BAG site.
 Keep it private. The signed text names BAG's domain, so a wallet that compares it with the page asking for the
-signature may show a warning. Wallets that sign with a contract (ERC-1271) are not supported, as on the BAG site.
+signature may show a warning. A wallet that is a contract can sign in when it is
+deployed on one of BAG's networks and accepts the signature itself (ERC-1271), on every one of them where its address
+holds code. This was tried with test contracts, not with a real contract wallet.
 
 ## Sell
 

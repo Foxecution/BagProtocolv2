@@ -6,7 +6,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 // Postgres-backed rather than in-memory, and why a fixed window rather than
 // a sliding one.
 //
-// FAIL OPEN, deliberately, on any error talking to the rate-limit table
+// FAIL OPEN by default, deliberately, on any error talking to the rate-limit table
 // itself (network hiccup, RPC error): this is an abuse/availability
 // safeguard, not this app's actual security boundary — every route this is
 // applied to already has its own independent, real enforcement (session
@@ -25,6 +25,8 @@ export interface RateLimitConfig {
   windowSeconds: number;
   /** Max requests allowed per bucket per window. */
   maxRequests: number;
+  /** Refuse when the counter cannot be read. For requests that cost this server money, where there is no other limit. */
+  failClosed?: boolean;
 }
 
 export interface RateLimitResult {
@@ -33,7 +35,7 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-const ALLOW_ON_ERROR: RateLimitResult = { allowed: true, retryAfterSeconds: 0 };
+const onError = (config: RateLimitConfig): RateLimitResult => (config.failClosed ? { allowed: false, retryAfterSeconds: config.windowSeconds } : { allowed: true, retryAfterSeconds: 0 });
 
 /**
  * Checks and increments the counter for `bucketKey` in one atomic
@@ -50,18 +52,18 @@ export async function checkRateLimit(admin: SupabaseClient, bucketKey: string, c
       p_max_requests: config.maxRequests,
     });
     if (error) {
-      console.error(`checkRateLimit(${bucketKey}): RPC error, failing open:`, error.message);
-      return ALLOW_ON_ERROR;
+      console.error(`checkRateLimit(${bucketKey}): RPC error, failing ${config.failClosed ? 'closed' : 'open'}:`, error.message);
+      return onError(config);
     }
     const row = (Array.isArray(data) ? data[0] : data) as { allowed: boolean; retry_after_seconds: number } | undefined;
     if (!row) {
-      console.error(`checkRateLimit(${bucketKey}): RPC returned no row, failing open.`);
-      return ALLOW_ON_ERROR;
+      console.error(`checkRateLimit(${bucketKey}): RPC returned no row, failing ${config.failClosed ? 'closed' : 'open'}.`);
+      return onError(config);
     }
     return { allowed: row.allowed, retryAfterSeconds: row.retry_after_seconds };
   } catch (err) {
-    console.error(`checkRateLimit(${bucketKey}): threw, failing open:`, err instanceof Error ? err.message : err);
-    return ALLOW_ON_ERROR;
+    console.error(`checkRateLimit(${bucketKey}): threw, failing ${config.failClosed ? 'closed' : 'open'}:`, err instanceof Error ? err.message : err);
+    return onError(config);
   }
 }
 
