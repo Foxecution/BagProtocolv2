@@ -80,12 +80,15 @@ owner, who signs nothing on Stellar. The caller cannot change the owner or the m
 because a changed order has a different address. After the deadline anyone can call `refund`,
 which sends the money to the owner; the owner can do that at any time.
 
-- **Keep the order.** The money can only be reached by presenting it. An app must store it
-  before the payer signs.
+- **Keep the order.** The money can only be reached by presenting it. `orderToBytes` lets the
+  order travel inside the CCTP burn, so the burn's hash is enough to find it again.
 - The owner's account must exist and hold trustlines for the assets that need them.
 - `npm run arrival:testnet` deploys the contract next to an existing deployment and tests a
-  purchase and a refund with a plain Stellar payment. An actual CCTP transfer into an order's
-  address has not been tried yet.
+  purchase and a refund with a plain Stellar payment.
+- `scripts/cross-chain.mjs` runs the whole path from Base Sepolia. Its Stellar half has been
+  run with Circle's test USDC; the CCTP transfer from Base has not been tried yet.
+- `quoteBag` prices each asset on its own. If several of them go through one shallow pool, the
+  purchase can miss a minimum. It then fails without moving money.
 - The app does not offer this yet.
 
 A separate trial, `npm run quantum:testnet`, creates an account with an ML-DSA-65 key and buys a bag with it from the

@@ -1,4 +1,4 @@
-import { Address, StrKey, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Address, StrKey, hash, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { BagError } from "../types.js";
 
 /** A purchase paid from another chain. Mirrors `Order` in contracts/arrival. */
@@ -54,4 +54,28 @@ export function arrivalAddress(arrival: string, order: ArrivalOrder, networkPass
     }),
   );
   return StrKey.encodeContract(hash(preimage.toXDR()));
+}
+
+/** The order as bytes, to travel with the payment. */
+export const orderToBytes = (order: ArrivalOrder): Uint8Array => Uint8Array.from(orderToScVal(order).toXDR());
+
+export function orderFromBytes(bytes: Uint8Array): ArrivalOrder {
+  let order: ArrivalOrder;
+  try {
+    const raw = scValToNative(xdr.ScVal.fromXDR(bytes));
+    order = {
+      owner: raw.owner,
+      bagId: raw.bag_id,
+      tokenIn: raw.token_in,
+      minAmountIn: raw.min_amount_in,
+      routes: raw.routes.map((r: { venue: string; path: string[]; min_out: bigint }) => ({ venue: r.venue, path: r.path, minOut: r.min_out })),
+      deadline: Number(raw.deadline),
+      nonce: Uint8Array.from(raw.nonce),
+    };
+    // The address depends on every byte, so anything that does not read back identically is refused.
+    if (orderToBytes(order).join() === Uint8Array.from(bytes).join()) return order;
+  } catch {
+    // Falls through to the same error.
+  }
+  throw new BagError("INVALID_INPUT", "These bytes are not an order.");
 }

@@ -1,3 +1,5 @@
+import { ownComposerAddress } from '@/lib/bag-composer/config';
+import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 import { AssetIdentity, ExecutionStep } from '@/types/basket-protocol';
 import { RedeemIntent, RedeemIntentStepRecord } from '@/types/redeem-intent';
 import { buildComposerSweep, composerPortAmounts, sweepNodeId } from '@/lib/blockchain/lifi-composer-adapter';
@@ -66,6 +68,9 @@ export async function buildRedeemComposer(request: RedeemComposerRequest): Promi
       nativeOutput: isNativeAssetIdentity(request.outputAsset),
       signerAddress: request.walletAddress,
       slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
+      // BAG's own composer has no per-asset path to fall back to, and a holder must be able to leave a thin position:
+      // it gets the highest limit a user can accept. The expected and minimum amounts are shown before signing.
+      ...(ownComposerAddress(chain) ? { maxPriceImpactBps: MAX_ACCEPTABLE_PRICE_IMPACT_BPS } : {}),
       apiKey: request.apiKey,
       fetchImpl: request.fetchImpl,
     });

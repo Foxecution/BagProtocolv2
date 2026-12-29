@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr, Address } from "@stellar/stellar-sdk";
 import {
   BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedTransfers, candidatePaths,
-  formatUnits, keypairSigner, parseUnits, quoteBestRoute,
+  formatUnits, keypairSigner, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute,
 } from "../dist/index.js";
 
 const id = (n) => StrKey.encodeContract(new Uint8Array(32).fill(n));
@@ -231,5 +231,9 @@ test("an order's address is fixed by everything in the order", () => {
     { routes: [{ ...order.routes[0], minOut: 59n }, order.routes[1]] },
   ];
   assert.equal(new Set([at({}), ...changes.map(at)]).size, changes.length + 1);
+  assert.deepEqual(orderFromBytes(orderToBytes(order)), order);
+  for (const bad of [new Uint8Array(), new Uint8Array([1, 2, 3]), orderToBytes(order).slice(0, -4)]) {
+    assert.throws(() => orderFromBytes(bad), code("INVALID_INPUT"));
+  }
   assert.throws(() => at({ nonce: new Uint8Array(31) }), code("INVALID_INPUT"));
 });

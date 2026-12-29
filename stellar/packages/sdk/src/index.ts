@@ -10,5 +10,5 @@ export {
   type StellarConfig,
   type TxResult,
 } from "./stellar/client.js";
-export { arrivalAddress, orderToScVal, type ArrivalOrder } from "./stellar/arrival.js";
+export { arrivalAddress, orderFromBytes, orderToBytes, orderToScVal, type ArrivalOrder } from "./stellar/arrival.js";
 export type { ContractSigner } from "./stellar/contract-signer.js";
