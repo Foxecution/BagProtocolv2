@@ -23,6 +23,7 @@ import {
   type SwapRequest,
 } from "../types.js";
 import { assertOnlyExpectedTransfers } from "./auth-guard.js";
+import { arrivalAddress, orderToScVal, type ArrivalOrder } from "./arrival.js";
 import type { InvocationTree } from "./sdk-types.js";
 
 export interface StellarConfig {
@@ -32,6 +33,8 @@ export interface StellarConfig {
   composer: string;
   venues: string[];
   hubs?: string[];
+  /** BAG Arrival, for orders paid from another chain. */
+  arrival?: string;
   /** Replaces the RPC client, for tests. */
   server?: Pick<rpc.Server, "getAccount" | "simulateTransaction" | "sendTransaction" | "pollTransaction">;
 }
@@ -248,6 +251,55 @@ export class BagClient implements ChainQuoter {
     return this.invoke<bigint>(signer, token, "faucet", [arg.address(signer.address)], (roots) =>
       expectSingleCall(roots, token, "faucet"),
     );
+  }
+
+  // ---- Orders paid from another chain ----
+
+  /** Where to send the money for an order. */
+  orderAddress(order: ArrivalOrder): string {
+    return arrivalAddress(this.arrival(), order, this.#passphrase);
+  }
+
+  /** Buys the bag for the order's owner once the money is there. `signer` only pays the fee and may be anyone. */
+  async executeOrder(order: ArrivalOrder, signer: Signer): Promise<TxResult<bigint[]>> {
+    checkDeadline(order.deadline);
+    const pools: string[] = [];
+    for (const { venue, path } of order.routes) {
+      if (path.length) pools.push(await this.firstPool(venue, path));
+    }
+    return this.callOpen<bigint[]>(this.arrival(), "execute", [orderToScVal(order), arg.path(pools)], signer);
+  }
+
+  /** Sends an order's money to its owner. Before the deadline only the owner can sign this. */
+  async refundOrder(order: ArrivalOrder, signer: Signer, token = order.tokenIn): Promise<TxResult<bigint>> {
+    const args = [orderToScVal(order), arg.address(token)];
+    return this.invoke<bigint>(signer, this.arrival(), "refund", args, (roots) => {
+      if (roots.length) expectSingleCall(roots, this.arrival(), "refund");
+    });
+  }
+
+  /** Sends a call anyone may make. Refuses it if it asks for the signer's authority over anything. */
+  async callOpen<T>(contract: string, method: string, args: xdr.ScVal[], signer: Signer): Promise<TxResult<T>> {
+    return this.invoke<T>(signer, contract, method, args, (roots) => {
+      if (roots.length) throw new BagError("UNSAFE_AUTHORIZATION", `Refusing to sign: ${method} should not need your permission.`);
+    });
+  }
+
+  private arrival(): string {
+    if (!this.config.arrival) throw new BagError("INVALID_INPUT", "No Arrival contract is configured.");
+    return this.config.arrival;
+  }
+
+  /** The contract that takes the input of a swap: Soroswap's pair, or the venue itself if it has no pairs. */
+  private async firstPool(venue: string, path: string[]): Promise<string> {
+    let factory: string;
+    try {
+      factory = await this.read<string>(venue, "get_factory");
+    } catch (error) {
+      if (error instanceof BagError && error.code === "SIMULATION_FAILED") return venue;
+      throw error;
+    }
+    return this.read<string>(factory, "get_pair", arg.address(path[0]!), arg.address(path[1]!));
   }
 
   // ---- Plumbing ----
