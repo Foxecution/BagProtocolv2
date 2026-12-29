@@ -17,17 +17,18 @@ function market(pools: { a: Hex; b: Hex; venue: number; fee: number; depth: bigi
   // Like the quoter contract: the first `inOrder` queries leave their mark, and each later one runs on top of them alone.
   const quote: QuoteRoutes = async (queries, inOrder = 0) => {
     calls.push(queries);
-    const moved = new Map<string, { net: bigint; out: bigint }>();
+    const moved = new Map<string, { sent: bigint; out: bigint }>();
     return queries.map((q, i) => {
       let [amount, at] = [q.amountIn, q.tokenIn];
       for (const h of q.hops) {
         const d = depth.get(poolKey(at, h));
         if (!d) return BigInt(0);
         const side = `${poolKey(at, h)}>${h.tokenOut}`;
-        const before = moved.get(side) ?? { net: BigInt(0), out: BigInt(0) };
-        const net = before.net + (amount * BigInt(997)) / BigInt(1000);
+        const before = moved.get(side) ?? { sent: BigInt(0), out: BigInt(0) };
+        const sent = before.sent + amount;
+        const net = (sent * BigInt(997)) / BigInt(1000);
         const out = (d * net) / (d + net);
-        if (i < inOrder) moved.set(side, { net, out });
+        if (i < inOrder) moved.set(side, { sent, out });
         amount = out - before.out;
         at = h.tokenOut;
       }
@@ -67,6 +68,37 @@ describe('findRoutes', () => {
     ]);
     const [plan] = await findRoutes(search, [{ tokenIn: A, tokenOut: B, amountIn: BigInt(200) * E }]);
     expect(plan!.parts).toHaveLength(1);
+  });
+
+  it('prices swaps of one basket that share a pool one after the other, and other swaps alone', async () => {
+    const C = token(0xc3);
+    const pools = [
+      { a: venues.stable, b: venues.weth, venue: 0, fee: 500, depth: BigInt(100) * E },
+      { a: venues.weth, b: A, venue: 0, fee: 3000, depth: BigInt(1000) * E },
+      { a: venues.weth, b: B, venue: 0, fee: 3000, depth: BigInt(1000) * E },
+      { a: venues.stable, b: C, venue: 0, fee: 3000, depth: BigInt(1000) * E },
+    ];
+    const amountIn = BigInt(20) * E;
+    const swaps = [A, B, C].map((tokenOut) => ({ tokenIn: venues.stable, tokenOut, amountIn }));
+    const { search, calls } = market(pools);
+    const together = await findRoutes(search, swaps);
+    const alone = await findRoutes({ ...search, independent: true }, swaps);
+    expect(together[0]!.amountOut).toBe(alone[0]!.amountOut);
+    expect(together[2]!.amountOut).toBe(alone[2]!.amountOut);
+
+    // What the second swap really gets: WETH from a pool that has already sold to the first, then its own pool.
+    const pay = (depth: bigint, x: bigint) => { const net = (x * BigInt(997)) / BigInt(1000); return (depth * net) / (depth + net); };
+    const weth = pay(BigInt(100) * E, amountIn * BigInt(2)) - pay(BigInt(100) * E, amountIn);
+    expect(together[1]!.amountOut).toBe(pay(BigInt(1000) * E, weth));
+    expect(together[1]!.amountOut).toBeLessThan((alone[1]!.amountOut * BigInt(80)) / BigInt(100));
+
+    // Nothing shared: no extra call to the node.
+    calls.length = 0;
+    await findRoutes(search, [swaps[0], swaps[2]]);
+    const used = calls.length;
+    calls.length = 0;
+    await findRoutes({ ...search, independent: true }, [swaps[0], swaps[2]]);
+    expect(used).toBe(calls.length);
   });
 
   it('goes through both hubs only when nothing shorter exists', async () => {

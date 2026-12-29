@@ -56,6 +56,8 @@ export interface RouteSearch {
   extraPools?: readonly ExtraPool[];
   /** 1 disables splitting. */
   maxParts?: number;
+  /** The swaps are alternatives, not one basket: each is priced as if the others did not happen. */
+  independent?: boolean;
   /** Wei per gas. Without it an extra route has to earn a fixed share instead. */
   gasPrice?: () => Promise<bigint>;
 }
@@ -171,7 +173,7 @@ export async function findRoutes(search: RouteSearch, swaps: SwapRequest[]): Pro
   const maxParts = Math.min(search.maxParts ?? MAX_PARTS, MAX_PARTS);
   const found = await findCandidates(search, swaps);
   const alone = await splitOrders(quote, swaps, found, swaps.map((s, i) => disjoint(s.tokenIn, found[i].candidates, maxParts)));
-  const shared = sharesPool(swaps, alone);
+  const shared = !search.independent && sharesPool(swaps, alone);
   const parts = shared ? await planTogether(quote, swaps, found, alone, maxParts) : alone;
 
   // The way back.
