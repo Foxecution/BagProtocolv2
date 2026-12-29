@@ -25,7 +25,7 @@ const never = () => false;
 
 const route = (to: 'arbitrum' | 'stellar' | 'robinhood', costBps = 5): RouteOption => ({
   id: 'x', costBps, gasWei: '0', seconds: 20, signatures: 3, warnings: [], valueRaw: '99', received: { asset: 'stable', amountRaw: '99', minimumRaw: '99' },
-  legs: [{ carrier: 'cctp', bridge: 'CCTP', party: 'Circle', from: 'base', to, seconds: 20, needsClaim: true, calls: [], sent: { asset: 'stable', amountRaw: '100' }, received: { asset: 'stable', amountRaw: '99', minimumRaw: '99' } }],
+  legs: [{ carrier: 'cctp', bridge: 'CCTP', party: 'Circle', from: 'base', to, seconds: 20, needsClaim: true, buysBasket: false, calls: [], sent: { asset: 'stable', amountRaw: '100' }, received: { asset: 'stable', amountRaw: '99', minimumRaw: '99' } }],
 });
 const share = (network: Share['network'], shareBps: number): Share => ({ network, shareBps, strategy: { id: network === 'stellar' ? '0' : 'octopus', name: 'S' } });
 const included = (s: Share): BranchPreview => ({ share: s, plan: { network: s.network, included: true, transfer: null }, pays: BigInt(s.shareBps), bridge: null, arrives: null, highestCostBps: 0, signatures: 1, warnings: [], reason: null });
