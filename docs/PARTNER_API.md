@@ -39,7 +39,10 @@ const basket = baskets[0];
 const payToken = basket.payTokens[0].address;
 
 const quote = await api.quote(basket, { payToken, amountRaw: 50_000_000n });   // show this
-const session = await api.signIn({ account, signMessage });                    // once, lasts 24 hours
+
+const request = await api.requestSignIn(account);                              // once, lasts 24 hours
+const session = await api.signIn(request, /* personal_sign of request.message by the user's wallet */);
+
 const buy = await api.buy(basket, { session, payToken, amountRaw: 50_000_000n });
 
 for (const a of buy.approvals) { /* approve(a.spender, a.amountRaw) on a.token, wait for it */ }

@@ -57,6 +57,7 @@ export interface ApiSell extends ApiSignable {
   minOutRaw: string;
   performanceFee: { rateBps: number; expectedRaw: string | null } | null;
 }
+export interface ApiSignInRequest { account: string; nonce: string; message: string; expiresAt: string }
 /** A signed-in wallet. The token cannot move funds, but it reads and opens this wallet's orders: keep it private. */
 export interface ApiSession { account: string; token: string; expiresAt: string }
 export interface ApiOrder {
@@ -164,17 +165,21 @@ export function createBagApi(options: BagApiOptions) {
     },
 
     /**
-     * Signs a wallet in once, for 24 hours. `signMessage` is the wallet's personal_sign. Supported for wallets that
-     * sign with their own key; contract signatures (ERC-1271) are not.
+     * Sign-in, step 1: the text for the wallet to sign with personal_sign. Only ever a BAG sign-in text for this
+     * account is returned. Wallets that sign with their own key only; contract signatures (ERC-1271) are not supported.
      */
-    async signIn(request: { account: string; signMessage: (message: string) => Promise<string> }): Promise<ApiSession> {
-      const asked = await call<{ nonce: string; message: string }>('/auth/request', { account: request.account });
-      // Only ever a BAG sign-in text for this account reaches the wallet.
+    async requestSignIn(account: string): Promise<ApiSignInRequest> {
+      const asked = await call<ApiSignInRequest>('/auth/request', { account });
       const lines = String(asked.message).split('\n');
-      if (!/^\S+ wants you to sign in with your Ethereum account:$/.test(lines[0]) || !same(lines[1], request.account) || !lines.includes(`Nonce: ${asked.nonce}`)) {
+      if (!/^\S+ wants you to sign in with your Ethereum account:$/.test(lines[0]) || !same(lines[1], account) || !lines.includes(`Nonce: ${asked.nonce}`)) {
         throw new BagSdkError('PROVIDER_RESPONSE_INVALID');
       }
-      const session = await call<ApiSession>('/auth/token', { account: request.account, nonce: asked.nonce, signature: await request.signMessage(asked.message) });
+      return { account, nonce: asked.nonce, message: asked.message, expiresAt: asked.expiresAt };
+    },
+
+    /** Sign-in, step 2: exchanges the wallet's signature for a session of 24 hours. */
+    async signIn(request: Pick<ApiSignInRequest, 'account' | 'nonce'>, signature: string): Promise<ApiSession> {
+      const session = await call<ApiSession>('/auth/token', { account: request.account, nonce: request.nonce, signature });
       if (!same(session.account, request.account) || typeof session.token !== 'string') throw new BagSdkError('PROVIDER_RESPONSE_INVALID');
       return session;
     },

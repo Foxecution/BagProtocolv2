@@ -561,19 +561,18 @@ describe('SDK client against these routes', () => {
   });
 
   it('signs in, buys and reports', async () => {
-    const signed = await api.signIn({ account: WALLET, signMessage: (message) => SIGNER.signMessage({ message }) });
+    const asked = await api.requestSignIn(WALLET);
+    const signed = await api.signIn(asked, await SIGNER.signMessage({ message: asked.message }));
     const bought = await api.buy(await api.getBasket(ID), { ...order, session: signed });
     expect((await api.reportTransaction(signed, bought.orderId, HASH)).status).toBe('CONFIRMING');
     expect((await api.getOrder(signed, bought.orderId)).txHash).toBe(HASH);
   });
 
-  it('never passes another text to the wallet', async () => {
-    const signMessage = vi.fn();
+  it('never hands out another text to sign', async () => {
     for (const change of [(j: any) => (j.message = 'I agree to transfer'), (j: any) => (j.message = j.message.replace(WALLET, ROUTER))]) {
       tamper = change;
-      await expect(api.signIn({ account: WALLET, signMessage })).rejects.toMatchObject({ code: 'PROVIDER_RESPONSE_INVALID' });
+      await expect(api.requestSignIn(WALLET)).rejects.toMatchObject({ code: 'PROVIDER_RESPONSE_INVALID' });
     }
-    expect(signMessage).not.toHaveBeenCalled();
   });
 
   it('does not trust the server: a changed answer is refused', async () => {
