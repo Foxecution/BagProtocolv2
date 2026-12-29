@@ -7,7 +7,8 @@ import type { PortfolioNetwork, PortfolioPart, PortfolioPosition } from '@/lib/p
 // -----------------------------------------------------------------------------
 // Baskets bought on Stellar testnet, read from public chain data for a G…
 // address. Stellar has no ledger in BAG's database, so a position is built from
-// the registry's BagBought events (what was paid, what was received) and valued
+// purchase events (what was paid, what was received), the registry's own and
+// those of automatic buying, plus what automatic rebalancing exchanged, and valued
 // with the same holdings-based rules as the EVM chains (accounting/
 // position-value.ts).
 //
@@ -37,6 +38,12 @@ interface Purchase {
   received: bigint[];
 }
 
+/** One automatic rebalance: how each asset's balance changed. */
+interface Rebalance {
+  bagId: number;
+  changes: bigint[];
+}
+
 interface StellarBag {
   name: string;
   assets: { token: string; weight_bps: number }[];
@@ -55,19 +62,24 @@ async function read<T>(server: Server, contract: string, method: string, ...args
   return scValToNative(sim.result.retval) as T;
 }
 
-async function listPurchases(server: Server, d: StellarDeployment, owner: string): Promise<{ purchases: Purchase[]; truncated: boolean }> {
+async function listTrades(server: Server, d: StellarDeployment, owner: string): Promise<{ purchases: Purchase[]; rebalances: Rebalance[]; truncated: boolean }> {
   const { oldestLedger, latestLedger } = await server.getHealth();
   // The oldest ledger can expire between the two calls, so start slightly after it.
   const oldest = oldestLedger + 20;
-  const filters: rpc.Api.EventFilter[] = [
-    { type: 'contract', contractIds: [d.registry], topics: [[xdr.ScVal.scvSymbol('bag_bought').toXDR('base64'), new Address(owner).toScVal().toXDR('base64'), '*']] },
-  ];
+  const topics = (...names: string[]) => names.map((name) => [xdr.ScVal.scvSymbol(name).toXDR('base64'), new Address(owner).toScVal().toXDR('base64'), '*']);
+  const filters: rpc.Api.EventFilter[] = [{ type: 'contract', contractIds: [d.registry], topics: topics('bag_bought') }];
+  if (d.autopilot) filters.push({ type: 'contract', contractIds: [d.autopilot], topics: topics('bought', 'rebalanced') });
   const purchases: Purchase[] = [];
+  const rebalances: Rebalance[] = [];
   let page = await server.getEvents({ startLedger: Math.min(Math.max(d.sinceLedger, oldest), latestLedger), filters, limit: 100 });
   for (let i = 0; ; i++) {
     for (const e of page.events) {
-      const data = scValToNative(e.value) as { token_in: string; amount_in: bigint; received: bigint[] };
-      purchases.push({ bagId: Number(scValToNative(e.topic[2])), tokenIn: data.token_in, amountIn: data.amount_in, received: data.received });
+      const name = scValToNative(e.topic[0]) as string;
+      const data = scValToNative(e.value) as { bag_id?: number; token_in: string; amount_in: bigint; received: bigint[]; changes: bigint[] };
+      // The registry names the basket in the topic, where automatic buying names the plan.
+      const bagId = Number(name === 'bag_bought' ? scValToNative(e.topic[2]) : data.bag_id);
+      if (name === 'rebalanced') rebalances.push({ bagId, changes: data.changes });
+      else purchases.push({ bagId, tokenIn: data.token_in, amountIn: data.amount_in, received: data.received });
     }
     // A cursor is an event id: the ledger it points at is its first 32 bits.
     const reached = Number(BigInt(page.cursor.split('-')[0]) >> BigInt(32));
@@ -75,7 +87,7 @@ async function listPurchases(server: Server, d: StellarDeployment, owner: string
     if (i >= MAX_EVENT_PAGES) throw new Error('too many event pages');
     page = await server.getEvents({ cursor: page.cursor, filters, limit: 100 });
   }
-  return { purchases, truncated: d.sinceLedger < oldest };
+  return { purchases, rebalances, truncated: d.sinceLedger < oldest };
 }
 
 /** How the registry divided a payment: by weight, with the rounding dust on the last asset. */
@@ -96,14 +108,26 @@ export async function loadStellarPortfolio(
   if (!d || !server) return { networks: [], positions: [], yields: [] };
   const network: PortfolioNetwork = { id: NETWORK_ID, name: 'Stellar testnet', status: 'OK' };
   try {
-    const { purchases, truncated } = await listPurchases(server, d, owner);
+    const { purchases, rebalances, truncated } = await listTrades(server, d, owner);
     const info = new Map(d.tokens.map((t) => [t.address, t]));
     const bagIds = [...new Set(purchases.map((p) => p.bagId))];
     const bags = new Map(await Promise.all(bagIds.map(async (id) => [id, await read<StellarBag>(server, d.registry, 'get_bag', nativeToScVal(id, { type: 'u32' }))] as const)));
 
+    // What each basket should hold: everything bought, with what rebalancing exchanged. A rebalance can also use tokens
+    // that were not bought as this basket; those leave no asset below zero.
+    const holdings = new Map(
+      bagIds.map((id) => {
+        const bought = purchases.filter((p) => p.bagId === id);
+        const moved = rebalances.filter((r) => r.bagId === id);
+        return [id, bags.get(id)!.assets.map((_, i) => {
+          const sum = moved.reduce((s, r) => s + r.changes[i], bought.reduce((s, p) => s + p.received[i], ZERO));
+          return sum > ZERO ? sum : ZERO;
+        })] as const;
+      })
+    );
     const trackedAll = new Map<string, bigint>();
-    for (const p of purchases) {
-      bags.get(p.bagId)!.assets.forEach((a, i) => trackedAll.set(a.token, (trackedAll.get(a.token) ?? ZERO) + p.received[i]));
+    for (const [id, amounts] of holdings) {
+      bags.get(id)!.assets.forEach((a, i) => trackedAll.set(a.token, (trackedAll.get(a.token) ?? ZERO) + amounts[i]));
     }
     const tokens = [...trackedAll.keys()];
     const decimalsOf = new Map(
@@ -120,7 +144,8 @@ export async function loadStellarPortfolio(
       const cashDecimals = info.get(d.cash)?.decimals ?? 7;
       // What each asset cost is known only for purchases paid in the cash token.
       const paid = buys.every((p) => p.tokenIn === d.cash) ? buys.map((p) => splitPayment(p.amountIn, bag)) : null;
-      const bought = bag.assets.map((_, i) => buys.reduce((s, p) => s + p.received[i], ZERO));
+      const rebalanced = rebalances.some((r) => r.bagId === id);
+      const bought = holdings.get(id)!;
       const kept = bag.assets.map((a, i) => {
         const inWallet = observed.get(a.token);
         return inWallet == null ? bought[i] : effectiveQuantityRaw(bought[i], trackedAll.get(a.token)!, inWallet);
@@ -128,7 +153,8 @@ export async function loadStellarPortfolio(
       const someLeft = kept.some((k, i) => k < bought[i]);
       const closed = kept.every((k) => k === ZERO);
       const costs = bag.assets.map((_, i) => {
-        if (!paid) return null;
+        // Rebalancing moves cost between the assets, and the chain does not say how much.
+        if (!paid || rebalanced) return null;
         const cost = paid.reduce((s, parts) => s + parts[i], ZERO);
         return rawToDecimalString(bought[i] === ZERO ? cost : mulDiv(cost, kept[i], bought[i]), cashDecimals);
       });
@@ -165,7 +191,8 @@ export async function loadStellarPortfolio(
         })),
         exposure: v.strategyExposureQuote,
         value: v.effectivePositionQuote,
-        costBasis: paid ? formatDec(costs.reduce((s, c) => s + parseDec(c!), ZERO)) : null,
+        // The whole basket still cost what was paid, unless part of it is gone.
+        costBasis: !paid || (rebalanced && someLeft) ? null : rebalanced ? rawToDecimalString(buys.reduce((s, p) => s + p.amountIn, ZERO), cashDecimals) : formatDec(costs.reduce((s, c) => s + parseDec(c!), ZERO)),
         realizedPnl: someLeft ? null : '0',
         interest: '0',
       };

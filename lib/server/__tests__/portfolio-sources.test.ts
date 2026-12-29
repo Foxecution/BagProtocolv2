@@ -209,6 +209,28 @@ describe('Stellar source', () => {
     expect(r.networks[0].note).toMatch(/last 7 days/);
   });
 
+  it('counts what automatic buying bought and what rebalancing exchanged', async () => {
+    const autopilot = contract(6);
+    const event = (name: string, data: Record<string, xdr.ScVal>) => ({
+      topic: [xdr.ScVal.scvSymbol(name), new Address(owner).toScVal(), nativeToScVal(9, { type: 'u64' })],
+      value: xdr.ScVal.scvMap(Object.keys(data).sort().map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: data[k] }))),
+    });
+    const bag_id = nativeToScVal(0, { type: 'u32' });
+    const auto = event('bought', { bag_id, token_in: new Address(cash).toScVal(), amount_in: i128(BigInt(1_000_000_000)), received: xdr.ScVal.scvVec([i128(BigInt(500_000_000)), i128(BigInt(2_000_000))]) });
+    const moved = event('rebalanced', { bag_id, changes: xdr.ScVal.scvVec([i128(BigInt(-260_000_000)), i128(BigInt(1_000_000))]) });
+    const s = server({ aaplBalance: BigInt(5_000_000) });
+    s.getEvents.mockImplementation(async () => ({ events: [bought, auto], cursor: cursor(20_000) }) as never);
+    const twice = await loadStellarPortfolio(owner, { ...d, autopilot }, s as never);
+    expect(s.getEvents.mock.calls[0][0]).toMatchObject({ filters: [{ contractIds: [registry] }, { contractIds: [autopilot] }] });
+    // 100 tUSD + 0.4 tAAPL at 260 = 204, for 200 paid.
+    expect(twice.positions).toEqual([expect.objectContaining({ costBasis: '200', value: '204' })]);
+
+    s.getEvents.mockImplementation(async () => ({ events: [bought, auto, moved], cursor: cursor(20_000) }) as never);
+    const after = await loadStellarPortfolio(owner, { ...d, autopilot }, s as never);
+    // 74 tUSD + 0.5 tAAPL at 260 = 204, still for 200 paid; how that splits over the assets is not known.
+    expect(after.positions[0]).toMatchObject({ costBasis: '200', value: '204', assets: [{ quantity: '74', costBasis: null }, { quantity: '0.5', costBasis: null }] });
+  });
+
   it('a basket whose tokens are all gone is closed, and what it made is unknown, not zero', async () => {
     const r = await loadStellarPortfolio(owner, d, server({ aaplBalance: BigInt(0), cashBalance: BigInt(0) }) as never);
     expect(r.positions[0]).toMatchObject({ closed: true, realizedPnl: null, href: '/dashboard/bag/stellar-0' });

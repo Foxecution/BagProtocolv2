@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BagError, type Plan, type RebalanceTerms } from '@bagprotocol/stellar';
 import { STELLAR, STELLAR_CASH } from '@/lib/config/stellar';
+import { explainStellarError } from '../client';
 import { DAY, driftOf, every, isRunning, partOfBag, planFacts, planState, withReason } from '../plans';
 
 const T = 1_800_000_000;
@@ -61,5 +62,13 @@ describe('withReason', () => {
     await expect(withReason(Promise.reject(refused))).rejects.toThrow(/cost more than your limit/);
     const other = new BagError('SIMULATION_FAILED', 'x', undefined, { contract: 'C', code: 14 });
     await expect(withReason(Promise.reject(other))).rejects.toBe(other);
+  });
+});
+
+describe('explainStellarError', () => {
+  it('has words for a busy network and for a transaction that was not carried out', () => {
+    expect(explainStellarError({ code: -32004, message: 'preflight queue full; retry later' })).toMatch(/busy/);
+    expect(explainStellarError({ code: 1, message: 'odd' })).toBe('odd');
+    expect(explainStellarError(new BagError('TRANSACTION_FAILED', 'x', 'hash'))).toMatch(/nothing moved/);
   });
 });

@@ -38,7 +38,7 @@ export function AutopilotPanel({ bag, balances, onTraded }: Props) {
   };
   const shared = { bag, balances, onChanged };
   return (
-    <section className="bag-work" aria-label="Put your money to work" style={{ marginTop: 32 }}>
+    <section className="bag-work" aria-label="Put your money to work">
       <div className="bag-section-head">
         <h2>Put your money to work</h2>
         <p>Optional. You can stop everything here at any time.</p>
@@ -79,7 +79,7 @@ function Automation({ kind, rows, bag, balances, onChanged }: { kind: 'dca' | 'r
   const prepare = (make: () => Promise<Draft>) =>
     run('Preparing your terms…', async () => {
       setDraft(await withReason(make()));
-      return { message: 'Check the terms below, then sign.' };
+      return { message: 'Check what you sign, then confirm.' };
     });
 
   const start = ({ terms }: Draft) =>
