@@ -172,7 +172,7 @@ function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanVie
       </h3>
       <p className="text-sm text-white/60 mb-4">
         {kind === 'DCA'
-          ? 'Buys this Bag on a schedule. Your money stays in your wallet until each purchase, and never more than the budget you sign can be spent.'
+          ? 'Buys this Bag on a schedule, or only when it gets cheaper. Your money stays in your wallet until each purchase, and never more than the budget you sign can be spent.'
           : 'Brings your position back to the target weights when it has drifted, only when the correction is worth its cost, and only within the limits you sign.'}
       </p>
       {plan && <PlanCard plan={plan} busy={!!busy} onStop={() => stop(plan.id)} onRun={() => runNow(plan.id)} />}
@@ -201,10 +201,20 @@ function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanVie
   );
 }
 
+/** A plan that waits for a price says how far away it is. */
+function stateText(plan: PlanView): string {
+  if (plan.kind === 'DCA' && plan.terms.dropBps !== null) {
+    if (plan.state === 'WAITING_PRICE') return plan.detail?.startsWith('the basket') ? `Waiting: ${plan.detail}` : 'Waiting: one of the assets costs too much';
+    if (plan.state === 'DONE_THIS_WINDOW') return 'Bought. Watching the price again after the wait you set';
+    if (plan.state === 'DUE' || plan.state === 'SCHEDULED') return 'The price is looked at at the next check';
+  }
+  return STATE[plan.state] ?? plan.state;
+}
+
 function PlanCard({ plan, busy, onStop, onRun }: { plan: PlanView; busy: boolean; onStop: () => void; onRun: () => void }) {
   return (
     <div className="text-sm mb-4">
-      <p className="text-white/90 mb-2" data-testid="automation-state">{STATE[plan.state] ?? plan.state}</p>
+      <p className="text-white/90 mb-2" data-testid="automation-state">{stateText(plan)}</p>
       {plan.kind === 'DCA' ? <DcaProgress plan={plan} /> : <RebalanceProgress plan={plan} />}
       {plan.active && (
         <div className="flex flex-wrap gap-2 mt-3">
@@ -229,7 +239,8 @@ function DcaProgress({ plan }: { plan: DcaView }) {
   return (
     <ul className="space-y-1 text-white/60">
       <li>{money(t.perRun, t.symbol)} per purchase, {plan.runs} of {t.runs} done, {money(plan.spent, t.symbol)} of {money(t.total, t.symbol)} spent</li>
-      {plan.active && plan.nextAt !== null && plan.nextAt * 1000 > Date.now() && <li>Next purchase: {day(plan.nextAt)}</li>}
+      {plan.active && plan.nextAt !== null && plan.nextAt * 1000 > Date.now() && <li>{t.dropBps === null ? 'Next purchase' : 'Next purchase possible from'}: {day(plan.nextAt)}</li>}
+      {t.dropBps !== null && <li>Buys when what cost {money(t.perRun, t.symbol)} at the start costs {money(t.targetCost!, t.symbol)} or less ({pct(t.dropBps)} cheaper)</li>}
       <li>Ends {day(t.expiresAt)}</li>
       {plan.missed.length > 0 && (
         <li>
@@ -271,27 +282,55 @@ function Field({ label, value, onChange, suffix, min, max, step }: { label: stri
   );
 }
 
+/** Buy on a calendar, or wait for a price. */
+function Modes({ value, onChange }: { value: 'TIME' | 'PRICE'; onChange: (v: 'TIME' | 'PRICE') => void }) {
+  const options = [
+    { id: 'TIME', title: 'By time', text: 'Buys on fixed dates, whatever the price, up to a limit' },
+    { id: 'PRICE', title: 'By price', text: 'Buys only when the Bag has become cheaper' },
+  ] as const;
+  return (
+    <fieldset className="grid sm:grid-cols-2 gap-3">
+      <legend className="sr-only">When to buy</legend>
+      {options.map((o) => (
+        <label key={o.id} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer ${value === o.id ? 'border-white/40 bg-white/5' : 'border-white/10'}`}>
+          <input type="radio" name="buy-mode" className="mt-1" checked={value === o.id} onChange={() => onChange(o.id)} />
+          <span><span className="block text-white">{o.title}</span><span className="text-white/60">{o.text}</span></span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function DcaForm({ symbol, busy, onSubmit }: { symbol: string; busy: boolean; onSubmit: (limits: unknown) => void }) {
   const [amountPerRun, setAmount] = useState('50');
   const [runs, setRuns] = useState('12');
   const [period, setPeriod] = useState('WEEKLY');
   const [limit, setLimit] = useState('20');
+  const [mode, setMode] = useState<'TIME' | 'PRICE'>('TIME');
+  const [drop, setDrop] = useState('10');
+  const [days, setDays] = useState('90');
+  const byPrice = mode === 'PRICE';
+  const every = byPrice ? 'Per' : 'Every';
   const total = Number(amountPerRun) * Number(runs);
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit({ amountPerRun, runs: Number(runs), period, priceLimitPercent: Number(limit) }); }}>
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit({ amountPerRun, runs: Number(runs), period, ...(byPrice ? { priceDropPercent: Number(drop), days: Number(days) } : { priceLimitPercent: Number(limit) }) }); }}>
+      <Modes value={mode} onChange={setMode} />
       <div className="grid sm:grid-cols-2 gap-3">
-        <Field label="Each purchase" value={amountPerRun} onChange={setAmount} suffix={symbol} min={5} />
+        <Field label="Each purchase" value={amountPerRun} onChange={setAmount} suffix={symbol} min={1} />
+        {byPrice && <Field label="Buy when the Bag is cheaper than now by" value={drop} onChange={setDrop} suffix="%" min={1} max={90} />}
         <label className="block text-sm text-white/60">
-          How often
+          {byPrice ? 'At most one purchase' : 'How often'}
           <select className="w-full bg-transparent text-white rounded-lg border border-white/10 px-3 py-2 mt-1" value={period} onChange={(e) => setPeriod(e.target.value)}>
-            <option value="DAILY">Every day</option>
-            <option value="WEEKLY">Every week</option>
-            <option value="BIWEEKLY">Every two weeks</option>
-            <option value="MONTHLY">Every 30 days</option>
+            <option value="DAILY">{every} day</option>
+            <option value="WEEKLY">{every} week</option>
+            <option value="BIWEEKLY">{every} two weeks</option>
+            <option value="MONTHLY">{every} 30 days</option>
           </select>
         </label>
         <Field label="Number of purchases" value={runs} onChange={setRuns} min={1} step={1} />
-        <Field label="Skip when an asset costs more than today by" value={limit} onChange={setLimit} suffix="%" min={1} max={100} />
+        {byPrice
+          ? <Field label="Wait for the price for" value={days} onChange={setDays} suffix="days" min={1} max={366} step={1} />
+          : <Field label="Skip when an asset costs more than today by" value={limit} onChange={setLimit} suffix="%" min={1} max={100} />}
       </div>
       <p className="text-sm text-white/60">In total at most {Number.isFinite(total) ? money(String(total), symbol) : '—'}.</p>
       <button type="submit" className="btn btn-primary" disabled={busy}>Review</button>
@@ -309,8 +348,8 @@ function RebalanceForm({ busy, onSubmit }: { busy: boolean; onSubmit: (limits: u
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit({ maxPerRunUsd: perRun, maxTotalUsd: total, days: Number(days), minDriftPercent: Number(drift), maxCostPercent: Number(cost), cooldownHours: Number(cooldown) }); }}>
       <div className="grid sm:grid-cols-2 gap-3">
-        <Field label="Move at most, each time" value={perRun} onChange={setPerRun} suffix="USD" min={5} />
-        <Field label="Move at most, in total" value={total} onChange={setTotal} suffix="USD" min={5} />
+        <Field label="Move at most, each time" value={perRun} onChange={setPerRun} suffix="USD" min={1} />
+        <Field label="Move at most, in total" value={total} onChange={setTotal} suffix="USD" min={1} />
         <Field label="For" value={days} onChange={setDays} suffix="days" min={1} max={366} step={1} />
         <Field label="Start when an asset is off target by" value={drift} onChange={setDrift} suffix="%" min={1} max={50} />
         <Field label="Cost at most, of the value put back in place" value={cost} onChange={setCost} suffix="%" min={0.1} max={10} />
@@ -321,7 +360,7 @@ function RebalanceForm({ busy, onSubmit }: { busy: boolean; onSubmit: (limits: u
   );
 }
 
-interface DcaSummaryView { perRun: string; total: string; symbol: string; runs: number; startsAt: number; expiresAt: number; assets: { symbol: string; weightBps: number; amount: string; maxPrice: string; oracle: boolean }[] }
+interface DcaSummaryView { perRun: string; total: string; symbol: string; runs: number; startsAt: number; expiresAt: number; periodSeconds: number; dropBps: number | null; targetCost: string | null; assets: { symbol: string; weightBps: number; amount: string; maxPrice: string; oracle: boolean }[] }
 type RebalanceSummaryView = RebalanceView['terms'] & { positionUsd: string | null; driftBps: number | null };
 
 function Review({ prepared, symbol, busy, onBack, onSign }: { prepared: PreparedPlan; symbol: string; busy: boolean; onBack: () => void; onSign: () => void }) {
@@ -345,11 +384,22 @@ function Review({ prepared, symbol, busy, onBack, onSign }: { prepared: Prepared
 }
 
 function DcaReview({ v }: { v: DcaSummaryView }) {
+  const ceilings = v.assets.map((a) => `${a.symbol} ${money(a.maxPrice, v.symbol)}`).join(', ');
+  if (v.dropBps !== null) {
+    return (
+      <ul className="list-disc pl-5 space-y-1">
+        <li>Buys {money(v.perRun, v.symbol)} of this Bag when what {money(v.perRun, v.symbol)} buys now costs {money(v.targetCost!, v.symbol)} or less ({pct(v.dropBps)} cheaper, pool fees included).</li>
+        <li>At most {v.runs} purchases, at least {v.periodSeconds / 86_400} day(s) apart, {money(v.total, v.symbol)} in total, until {day(v.expiresAt)}. If the price is not reached, nothing is bought.</li>
+        <li>The price is looked at about every 15 minutes, so a shorter dip can be missed. The contract checks the price again on what was really bought.</li>
+        <li>Whatever the Bag costs, no asset is bought above {ceilings}.</li>
+      </ul>
+    );
+  }
   return (
     <ul className="list-disc pl-5 space-y-1">
       <li>{money(v.perRun, v.symbol)} per purchase, {v.runs} purchases, {money(v.total, v.symbol)} in total, until {day(v.expiresAt)}. The first one runs within about 15 minutes.</li>
       <li>
-        A purchase is skipped when any asset costs more than your limit: {v.assets.map((a) => `${a.symbol} ${money(a.maxPrice, v.symbol)}`).join(', ')}.
+        A purchase is skipped when any asset costs more than your limit: {ceilings}.
         {v.assets.every((a) => a.oracle) && ' Each purchase is also checked against Chainlink prices.'}
       </li>
       <li>A skipped purchase is not made up later.</li>

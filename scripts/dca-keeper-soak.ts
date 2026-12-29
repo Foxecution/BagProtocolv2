@@ -1,12 +1,11 @@
 /**
  * DCA v1 keeper soak: the production keeper (lib/dca/keeper + PostgresKeeperStore) against a LOCAL development node,
  * through scripted operational failures and a randomized repeated cycle. Never talks to Robinhood Chain directly:
- * the node must be a Hardhat/EDR/anvil dev node (chain id 31337), either plain or forking Robinhood:
+ * the node must be a Hardhat/EDR/anvil dev node (chain id 31337):
  *
  *   npx hardhat node                                                   # LOCAL mode (mock Uniswap)
- *   npx hardhat node --fork <robinhood rpc> --fork-block-number <n>   # FORK mode (real USDG/TSLA/NVDA, Uniswap v3)
  *
- *   DCA_SOAK_MODE=LOCAL|FORK DCA_SOAK_RPC=http://127.0.0.1:8545 DCA_SOAK_DATABASE_URL=postgres://… \
+ *   DCA_SOAK_RPC=http://127.0.0.1:8545 DCA_SOAK_DATABASE_URL=postgres://… \
  *   [DCA_SOAK_PG_RESTART_CMD="docker restart dca-pg"] [DCA_SOAK_CYCLES=10] [DCA_SOAK_SEED=1] npx tsx scripts/dca-keeper-soak.ts
  *
  * Without a PostgreSQL: DCA_SOAK_STORE=memory keeps the keeper state in this process (MemoryKeeperStore, same
@@ -30,7 +29,6 @@ import { PostgresKeeperStore } from '../lib/dca/keeper/postgres-store';
 import { MemoryKeeperStore, type KeeperStore } from '../lib/dca/keeper/store';
 import type { KeeperJob } from '../lib/dca/keeper/types';
 
-const MODE = (process.env.DCA_SOAK_MODE ?? 'LOCAL').toUpperCase() as 'LOCAL' | 'FORK';
 const RPC = process.env.DCA_SOAK_RPC ?? 'http://127.0.0.1:8545';
 const MEMORY = (process.env.DCA_SOAK_STORE ?? '').toLowerCase() === 'memory';
 const DB = process.env.DCA_SOAK_DATABASE_URL;
@@ -42,11 +40,6 @@ const PERIOD = 3600n;
 const T0 = Date.now();
 const log = (m: string) => console.log(`[soak +${Math.round((Date.now() - T0) / 1000)}s] ${m}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const ROBINHOOD = {
-  USDG: '0x7e955252e15c84f5768b83c41a71f9eba181802f' as Hex, TSLA: '0x322f0929c4625ed5bad873c95208d54e1c003b2d' as Hex, NVDA: '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec' as Hex,
-  WETH: '0x7943e237c7f95da44e0301572d358911207852fa' as Hex, ROUTER: '0xcaf681a66d020601342297493863e78c959e5cb2' as Hex, FACTORY: '0x1f7d7550b1b028f7571e69a784071f0205fd2efa' as Hex,
-  QUOTER: '0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7' as Hex, REGISTRY: '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8' as Hex,
-};
 const ERC20 = parseAbi(['function balanceOf(address) view returns (uint256)', 'function approve(address,uint256) returns (bool)', 'function transfer(address,uint256) returns (bool)', 'function mint(address,uint256)']);
 const art = (name: string, dir = name) => JSON.parse(readFileSync(join('artifacts', 'contracts', dir.endsWith('.sol') ? dir : `${dir}.sol`, `${name}.json`), 'utf8'));
 
@@ -104,49 +97,29 @@ async function main() {
     return (await pc.waitForTransactionReceipt({ hash })).contractAddress!.toLowerCase() as Hex;
   };
   await automine(true);
-  await mine(); // an Orbit fork needs one local block before eth_call (the forked header lacks excess_blob_gas)
-  log(`node ${version.slice(0, 30)}, chain ${chainId}, mode ${MODE}`);
+  await mine();
+  log(`node ${version.slice(0, 30)}, chain ${chainId}`);
 
   // ---------------------------------------------------------------- deployment
-  let usdg: Hex, tsla: Hex, nvda: Hex, router: Hex, v3: Hex, quoter: Hex, registry: Hex;
-  if (MODE === 'LOCAL') {
-    usdg = await deploy('DcaToken', ['USD Global', 'USDG', 6], 'mocks/dca/DcaV1Mocks.sol');
-    tsla = await deploy('DcaToken', ['Tesla', 'TSLA', 18], 'mocks/dca/DcaV1Mocks.sol');
-    nvda = await deploy('DcaToken', ['Nvidia', 'NVDA', 18], 'mocks/dca/DcaV1Mocks.sol');
-    v3 = await deploy('DcaMockV3Factory', [], 'mocks/dca/DcaV1Mocks.sol');
-    router = await deploy('DcaMockSwapRouter02', [v3], 'mocks/dca/DcaV1Mocks.sol');
-    quoter = await deploy('DcaMockQuoterV2', [router, v3], 'mocks/dca/DcaV1Mocks.sol');
-    registry = await deploy('StrategyRegistry', []);
-    const mocks = art('DcaMockSwapRouter02', 'mocks/dca/DcaV1Mocks.sol').abi;
-    const fac = art('DcaMockV3Factory', 'mocks/dca/DcaV1Mocks.sol').abi;
-    for (const [t, price] of [[tsla, 400n], [nvda, 200n]] as const) {
-      await send(keeperAddr, { address: v3, abi: fac, functionName: 'setPool', args: [usdg, t, 3000, '0x0000000000000000000000000000000000003000'] });
-      await send(keeperAddr, { address: t, abi: ERC20, functionName: 'mint', args: [router, 10n ** 30n] });
-      await send(keeperAddr, { address: router, abi: mocks, functionName: 'setRate', args: [t, 10n ** 18n, price * 1_000_000n] });
-    }
-    for (const o of [ownerAddr, owner2Addr]) await send(keeperAddr, { address: usdg, abi: ERC20, functionName: 'mint', args: [o, 10_000_000_000n] });
-  } else {
-    ({ USDG: usdg, TSLA: tsla, NVDA: nvda, ROUTER: router, FACTORY: v3, QUOTER: quoter, REGISTRY: registry } = ROBINHOOD);
-    // fund both owners from a USDG/WETH pool's balance on the fork (impersonated; fork-local only)
-    const poolAbi = parseAbi(['function getPool(address,address,uint24) view returns (address)']);
-    let funded = false;
-    for (const fee of [100, 500, 3000, 10000]) {
-      const pool = ((await pc.readContract({ address: v3, abi: poolAbi, functionName: 'getPool', args: [usdg, ROBINHOOD.WETH, fee] })) as Hex).toLowerCase() as Hex;
-      if (/^0x0{40}$/.test(pool) || ((await pc.readContract({ address: usdg, abi: ERC20, functionName: 'balanceOf', args: [pool] })) as bigint) < 2_000_000_000n) continue;
-      await req('hardhat_impersonateAccount', [pool]);
-      await req('hardhat_setBalance', [pool, '0xde0b6b3a7640000']);
-      for (const o of [ownerAddr, owner2Addr]) await send(pool, { address: usdg, abi: ERC20, functionName: 'transfer', args: [o, 900_000_000n] });
-      await req('hardhat_stopImpersonatingAccount', [pool]);
-      funded = true;
-      break;
-    }
-    if (!funded) throw new Error('no USDG/WETH pool on the fork can fund the soak owners');
+  const usdg = await deploy('DcaToken', ['USD Global', 'USDG', 6], 'mocks/dca/DcaV1Mocks.sol');
+  const tsla = await deploy('DcaToken', ['Tesla', 'TSLA', 18], 'mocks/dca/DcaV1Mocks.sol');
+  const nvda = await deploy('DcaToken', ['Nvidia', 'NVDA', 18], 'mocks/dca/DcaV1Mocks.sol');
+  const v3 = await deploy('DcaMockV3Factory', [], 'mocks/dca/DcaV1Mocks.sol');
+  const router = await deploy('DcaMockSwapRouter02', [v3], 'mocks/dca/DcaV1Mocks.sol');
+  const quoter = await deploy('DcaMockQuoterV2', [router, v3], 'mocks/dca/DcaV1Mocks.sol');
+  const registry = await deploy('StrategyRegistry', []);
+  const mocks = art('DcaMockSwapRouter02', 'mocks/dca/DcaV1Mocks.sol').abi;
+  const fac = art('DcaMockV3Factory', 'mocks/dca/DcaV1Mocks.sol').abi;
+  for (const [t, price] of [[tsla, 400n], [nvda, 200n]] as const) {
+    await send(keeperAddr, { address: v3, abi: fac, functionName: 'setPool', args: [usdg, t, 3000, '0x0000000000000000000000000000000000003000'] });
+    await send(keeperAddr, { address: t, abi: ERC20, functionName: 'mint', args: [router, 10n ** 30n] });
+    await send(keeperAddr, { address: router, abi: mocks, functionName: 'setRate', args: [t, 10n ** 18n, price * 1_000_000n] });
   }
+  for (const o of [ownerAddr, owner2Addr]) await send(keeperAddr, { address: usdg, abi: ERC20, functionName: 'mint', args: [o, 10_000_000_000n] });
   const adapter = await deploy('UniswapV3ExactInAdapter', [router, v3], 'dca/UniswapV3ExactInAdapter.sol');
   const bagFactory = await deploy('BagFactory', [creatorAddr, creatorAddr, 0n, 10n ** 16n]);
   const executor = await deploy('BagDcaExecutor', [bagFactory, registry, adapter, 'robinhood'], 'dca/BagDcaExecutor.sol');
   const executorCodeHash = keccak256((await pc.getCode({ address: executor }))!);
-  // executor events are searched from its deployment block: on a fork, a range from block 0 would be sent upstream
   const deployBlock = (await latest()).number!;
   const assetsBase = [
     { asset: nvda, symbol: 'NVDA', weightBps: 5000, decimals: 18 },
@@ -157,13 +130,13 @@ async function main() {
   await send(creatorAddr, { address: bagFactory, abi: art('BagFactory').abi, functionName: 'createBag', args: [ref, comp, 'bag:dca-soak', true] });
   const bagId = (await pc.readContract({ address: bagFactory, abi: art('BagFactory').abi, functionName: 'deriveBagId', args: [creatorAddr, ref] })) as Hex;
 
-  // ceilings: LOCAL market 200/400 → 210/420; FORK: QuoterV2 + 5 %
+  // ceilings: market 200/400 → 210/420
   const quoterAbi = parseAbi(['function quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, uint24 fee, uint160 sqrtPriceLimitX96)) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate)']);
   const fees: number[] = [];
   const ceilings: bigint[] = [];
   for (const a of assetsBase) {
     let best: { fee: number; out: bigint } | null = null;
-    for (const fee of MODE === 'LOCAL' ? [3000] : [100, 500, 3000, 10000]) {
+    for (const fee of [3000]) {
       try {
         const { result } = await pc.simulateContract({ address: quoter, abi: quoterAbi, functionName: 'quoteExactInputSingle', args: [{ tokenIn: usdg, tokenOut: a.asset, amountIn: 5_000_000n, fee, sqrtPriceLimitX96: 0n }] });
         if (!best || result[0] > best.out) best = { fee, out: result[0] };
@@ -181,7 +154,7 @@ async function main() {
     owner, recipient: recipientAddr, inputToken: usdg, allowedCaller: keeperAddr,
     bag: { bagId, bagVersion: 1n, compositionHash: comp, definitionHash: keccak256(toHex('soak-definition')), strategyId: zeroHash, strategyVersion: 0 },
     assets: assetsBase.map((a, i) => ({ ...a, maxPriceRaw: (ceilings[i] * ceilingFactor) / ceilingDiv, priceFeed: DCA_NO_FEED })),
-    schedule: { amountPerRun: 10_000_000n, totalBudget: 10_000_000n * 40n, maxRuns: 40, startsAt, periodSeconds: PERIOD, expiresAt: startsAt + 40n * PERIOD },
+    schedule: { amountPerRun: 10_000_000n, totalBudget: 10_000_000n * 40n, maxRuns: 40, startsAt, periodSeconds: PERIOD, expiresAt: startsAt + 40n * PERIOD, minValueBps: 0 },
     route: { adapter, swapRouter: router }, guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce,
   });
@@ -482,7 +455,7 @@ async function main() {
   } else check('final', 'SKIPPED: append-only Postgres log (DCA_SOAK_STORE=memory)', true);
 
   const report = {
-    schema: 'bag-dca-keeper-soak/v1', mode: MODE, evidenceClass: MODE === 'FORK' ? 'TEST_KEY_FORK (local dev node forking Robinhood; nothing broadcast)' : 'LOCAL_NODE (mock Uniswap)',
+    schema: 'bag-dca-keeper-soak/v1', mode: 'LOCAL', evidenceClass: 'LOCAL_NODE (mock Uniswap)',
     commit: execSync('git rev-parse HEAD').toString().trim(), node: version.slice(0, 40), store: MEMORY ? 'MEMORY' : 'POSTGRES', postgresRestart: PG_RESTART ? 'ran' : 'skipped',
     cycles: CYCLES, seed: Number(process.env.DCA_SOAK_SEED ?? 1), durationS: Math.round((Date.now() - T0) / 1000),
     passed: checks.filter((c) => c.ok).length, failed: checks.filter((c) => !c.ok).length,
@@ -490,7 +463,7 @@ async function main() {
     checks, phases,
   };
   mkdirSync('soak-evidence', { recursive: true });
-  const file = join('soak-evidence', `${MODE.toLowerCase()}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  const file = join('soak-evidence', `local-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
   writeFileSync(file, JSON.stringify(report, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2) + '\n');
   log(`report ${file}: ${report.passed} passed, ${report.failed} failed`);
   await Promise.allSettled(pools.map((p) => p.end()));

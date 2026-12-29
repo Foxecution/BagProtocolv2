@@ -1,14 +1,17 @@
 # Automatic buying (DCA) and rebalancing
 
-Status: **code and tests only. Deployed on no network, not audited, off by default.** With none of the settings below,
-the app shows nothing new and the scheduled job returns at once.
+Status: **on test networks only, not audited, off by default.** The contracts are on Base Sepolia, Arbitrum Sepolia and
+Robinhood Chain Testnet (`lib/automation/deployments.ts`). Without a bot address and a database (below) the app shows
+nothing and the scheduled job returns at once.
 
 ## What the investor gets
 
 On a Bag's page (`components/bags/AutomationPanel.tsx`):
 
-- **Automatic buying**: an amount, how often, how many times, and how much dearer than today an asset may get before a
-  purchase is skipped.
+- **Automatic buying by time**: an amount, how often, how many times, and how much dearer than today an asset may get
+  before a purchase is skipped.
+- **Automatic buying by price**: an amount, how many times, how much cheaper than today the Bag must be, for how many
+  days to wait for that, and at most one purchase per day, week, two weeks or 30 days.
 - **Automatic rebalancing**: at most this much each time and in total, until when, from which drift, at most this cost,
   and how long to wait in between.
 
@@ -24,10 +27,21 @@ Nobody can go past these, BAG and its bot included. None of the contracts has an
 |---|---|---|
 | Amount | exactly the signed amount per run, never more than the signed budget | at most the signed USD per run and in total |
 | Time | one run per period, inside the signed dates; a missed run is not made up | inside the signed dates, with the signed wait in between |
-| Price | every asset at or under its signed ceiling, and within 3% of its Chainlink feed where it has one | judged on the result at Chainlink prices; no feed, no run |
+| Price | every asset at or under its signed ceiling, and within 3% of its Chainlink feed where it has one; for a plan by price, the Bag as a whole as cheap as signed | judged on the result at Chainlink prices; no feed, no run |
 | What | the exact registered composition; a new Bag version stops the plan | the same, and only trades that bring an asset closer to its target |
 | Who | the signed bot address, or the owner | the same |
 | Where to | the owner's own wallet | the owner's own wallet |
+
+**How does a plan by price decide?** The owner signs `minValueBps`: what a run delivers, counted at the signed ceilings,
+must be worth at least that share of what it spent. The app computes it from the quotes at signing, so it reads "what 50
+USDC bought then must cost 45 USDC or less". It looks at the Bag as a whole: one asset may have become dearer if the
+others make up for it, but no asset is bought more than 20% above its price at signing. The contract checks what was
+really delivered, pool fees included, so neither the bot nor the owner can buy above the target. The bot looks at the
+price once per scheduled pass, so a shorter dip can be missed. The target is relative to the price on the day of signing
+and does not move with the market.
+
+**Which way does a rebalance trade?** Through the stablecoin or wrapped ETH, whichever loses less for this Bag's assets
+when it is signed; it is part of the signed terms.
 
 **When is a rebalance worth it?** The contract compares the value a run lost (pool fees and price impact) with the value
 it put back in place, and reverts the whole run when the loss is above the signed share (`maxCostBps`). The bot adds the
@@ -58,7 +72,8 @@ and `execute` can be called without BAG's website.
 
 - the network itself, and an RPC that answers `eth_getLogs` over 10,000 blocks;
 - pools: BAG's own composer (`docs/BAG_COMPOSER.md`) or a Uniswap v3 router;
-- Chainlink feeds: required for rebalancing, an extra check for buying;
+- Price feeds: required for rebalancing, an extra check for buying. For BAG's test stocks and WETH, rebalancing uses
+  `contracts/testnet/TestnetPoolPriceFeed.sol` (addresses in `lib/automation/deployments.ts`);
 - the scheduler, and a PostgreSQL database.
 
 LI.FI is not involved.
@@ -69,7 +84,7 @@ LI.FI is not involved.
 |---|---|
 | `AUTOMATION_KEEPER_ADDRESS` | the bot's address, which investors sign for. Changing it ends every running plan for the bot |
 | `AUTOMATION_DATABASE_URL` | PostgreSQL for the signed plans and the bot's records. Schemas are created on first use |
-| `DCA_EXECUTOR_ADDRESS_<CHAIN>`, `DCA_EXECUTOR_CODE_HASH_<CHAIN>` | the executor and the keccak256 of its runtime code; another build is refused |
+| `DCA_EXECUTOR_ADDRESS_<CHAIN>`, `DCA_EXECUTOR_CODE_HASH_<CHAIN>` | replaces the deployed executor of `lib/automation/deployments.ts`: address and keccak256 of its runtime code; another build is refused |
 | `REBALANCE_EXECUTOR_ADDRESS_<CHAIN>`, `REBALANCE_EXECUTOR_CODE_HASH_<CHAIN>` | the same for rebalancing |
 | `ROBINHOOD_CHAINLINK_FEEDS`, `CHAINLINK_FEEDS_<CHAIN>` | JSON, token address to feed address |
 | `AUTOMATION_SEND` | `true` lets the bot send. Otherwise it only looks and simulates |
@@ -82,17 +97,56 @@ could choose the worst moment and route those limits allow, and spend the bot's 
 ## Deploying to a test network
 
 `scripts/deploy-automation.ts` deploys the adapter and both executors, checks them and prints the settings. It refuses
-main networks. Without `--deploy` it only prints the gas; the two executors, the adapter and one feed used 9.9 million gas
+main networks. Without `--deploy` it only prints the gas; the two executors and the adapter used about 9.5 million gas
 on a local node.
 
 ```bash
 npx hardhat compile
 npx tsx scripts/deploy-automation.ts --chain <name in the app> --rpc <url> --factory 0x… --composer 0x… \
-  --registry 0x… --via 0xWETH,0xUSDC --test-feed 0xToken=123.45 --deploy
+  --registry 0x… --via 0xWETH,0xUSDC --deploy
 ```
 
-`--test-feed` deploys `contracts/mocks/TestnetPriceFeed.sol`, a price typed in by hand, for tokens without a Chainlink
-feed on that network. It always answers as fresh and must never be used with real money.
+Chainlink does not know the test stocks. `scripts/deploy-testnet-price-feeds.ts <chain> --deploy` deploys a
+`TestnetPoolPriceFeed` for each: the token's live price in its own Uniswap v3 pools, in the shape of a Chainlink feed. Its
+constructor refuses main networks, because anyone can move a small pool's price inside one transaction.
+
+## Trying it on a test network
+
+`scripts/verify-automation-testnet.ts` creates a Bag on the live BagFactory and runs one plan by time and one by price
+through the app's service and scheduled pass, with real transactions and a scratch PostgreSQL. It moves the price of the
+test tokens' own small pools to show a plan by price wait and then buy.
+
+Base Sepolia, 2026-12-29, all checks passed:
+
+| | Transaction |
+|---|---|
+| Bag created | [0x8c81…cf9a](https://sepolia.basescan.org/tx/0x8c816093085533646c414779ec06bb7b977685ed30e477d884b2c1a06e28cf9a) |
+| By time: bought at once, nothing more that day | [0x2b95…9885](https://sepolia.basescan.org/tx/0x2b95eacd03f8800640fc810e807b849e9cc7d7f947813d81a9ed594c933c9885) |
+| By time: revoked | [0x54e8…8ba7](https://sepolia.basescan.org/tx/0x54e839d0199335f76c64a403a822b46ef9b478157ed5870cb4febac1140f8ba7) |
+| By price (5% cheaper): bought after waiting at 5.3% above the target | [0x0b27…8664](https://sepolia.basescan.org/tx/0x0b270c4a6457110aba1578d02d20e433e9bfca021aee2eaad92e1d6ef3528664) |
+| By price: revoked | [0xa79a…a294](https://sepolia.basescan.org/tx/0xa79afe9666ed13e4059a9fc0156a3e10ac6f59d5aff9af9605ca66c67cd0a294) |
+
+The same run passed on the other two networks:
+
+| | Arbitrum Sepolia | Robinhood Chain testnet |
+|---|---|---|
+| By time | [0x48f5…0485](https://sepolia.arbiscan.io/tx/0x48f54e5077783575a0d9cff2eb86e65fb3402d7f8622929c1465304c593e0485) | [0x55a4…d841](https://explorer.testnet.chain.robinhood.com/tx/0x55a48e0f4b7c3c7eb3f783b9368049b57a6ba4e30bf92580ec6a13941694d841) |
+| By price | [0x06de…9a72](https://sepolia.arbiscan.io/tx/0x06de4f9dd63c3f25a945abb2e8d15a9fdf0d8f2a84b7c8e8e706900a233d9a72) | [0x3f6b…41e3](https://explorer.testnet.chain.robinhood.com/tx/0x3f6b414288fcacc8212a32c7e72d2c8dc91815b2f6dc66eae3841ba8361641e3) |
+
+`--rebalance` tries rebalancing instead: buy the Bag, sign, check that nothing happens on target, move the test pools'
+prices, let the bot rebalance once, check the wait, revoke. The bot's one transaction on each network:
+
+| | Transaction |
+|---|---|
+| Base Sepolia | [0xd641…aeb4](https://sepolia.basescan.org/tx/0xd6412b5d4b3e0bd02e82c1c4b299f280d9d1f1c05f0cc19975b341a628aebeb4) |
+| Arbitrum Sepolia | [0xf91c…6660](https://sepolia.arbiscan.io/tx/0xf91c7f5a7b281a0d56722dca125ac5f708413b8233c2fb8ac27d2448b3076660) |
+| Robinhood Chain testnet | [0x70ce…8da4](https://explorer.testnet.chain.robinhood.com/tx/0x70ce8710e542d6faed8c4e0e30c7038aa8aca5bd440f7cbca8169f23cee08da4) |
+
+With a smaller position the bot refused on Base Sepolia, as it should: correcting $1.55 would have cost $0.16, above the
+signed 10%.
+
+Not tried on a real network: the second purchase of a plan a period later (tested on a local chain only), the hosted
+schedule, and a browser wallet.
 
 ## Known limits
 

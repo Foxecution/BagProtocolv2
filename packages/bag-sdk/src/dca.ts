@@ -32,6 +32,9 @@ export const DCA_V3_FEE_TIERS = Object.freeze([100, 500, 3000, 10000] as const);
 export const DCA_MAX_ASSETS = 10;
 export const DCA_MAX_DECIMALS = 36;
 export const DCA_MAX_DEVIATION_BPS = 2_000;
+/** The highest price condition the executor accepts. */
+export const DCA_MAX_VALUE_BPS = 1_000_000;
+const BPS = BigInt(10_000);
 export const DCA_NO_FEED = '0x0000000000000000000000000000000000000000' as Hex;
 
 export const DCA_AUTHORIZATION_TYPES = {
@@ -78,6 +81,7 @@ export const DCA_AUTHORIZATION_TYPES = {
     { name: 'startsAt', type: 'uint64' },
     { name: 'periodSeconds', type: 'uint64' },
     { name: 'expiresAt', type: 'uint64' },
+    { name: 'minValueBps', type: 'uint32' },
   ],
 } as const;
 
@@ -92,7 +96,7 @@ export const DCA_REVOCATION_TYPES = {
 export const DCA_EXECUTOR_ABI = parseAbi([
   'struct BagRef { bytes32 bagId; uint256 bagVersion; bytes32 compositionHash; bytes32 definitionHash; bytes32 strategyId; uint32 strategyVersion; }',
   'struct AssetLimit { address asset; string symbol; uint16 weightBps; uint8 decimals; uint256 maxPriceRaw; address priceFeed; }',
-  'struct Schedule { uint256 amountPerRun; uint256 totalBudget; uint32 maxRuns; uint64 startsAt; uint64 periodSeconds; uint64 expiresAt; }',
+  'struct Schedule { uint256 amountPerRun; uint256 totalBudget; uint32 maxRuns; uint64 startsAt; uint64 periodSeconds; uint64 expiresAt; uint32 minValueBps; }',
   'struct Route { address adapter; address swapRouter; }',
   'struct Guard { uint16 maxDeviationBps; uint32 maxAgeSeconds; }',
   'struct DcaAuthorization { address owner; address recipient; address inputToken; address allowedCaller; BagRef bag; AssetLimit[] assets; Schedule schedule; Route route; Guard guard; uint256 nonce; }',
@@ -142,6 +146,7 @@ export const DCA_EXECUTOR_ABI = parseAbi([
   'error AdapterAllowanceLeft(uint256 leg, uint256 left)',
   'error DeliveryBelowMinimum(address asset, uint256 received, uint256 minimum)',
   'error InputLeftover(uint256 left)',
+  'error PriceNotReached(uint256 value, uint256 required)',
   'error ReentrancyGuardReentrantCall()',
   'error SafeERC20FailedOperation(address token)',
 ]);
@@ -181,7 +186,12 @@ export interface DcaAuthorization {
   allowedCaller: Hex;
   bag: { bagId: Hex; bagVersion: bigint; compositionHash: Hex; definitionHash: Hex; strategyId: Hex; strategyVersion: number };
   assets: DcaAssetLimit[];
-  schedule: { amountPerRun: bigint; totalBudget: bigint; maxRuns: number; startsAt: bigint; periodSeconds: bigint; expiresAt: bigint };
+  /**
+   * `minValueBps`: 0 to buy on the calendar whatever the price (within the ceilings). Above 10000 a run happens only
+   * when the basket as a whole is that much cheaper: what it delivers, counted at the ceilings, must be worth at least
+   * this share of the amount spent. `dcaValueCondition` computes it from today's quotes and a wanted drop.
+   */
+  schedule: { amountPerRun: bigint; totalBudget: bigint; maxRuns: number; startsAt: bigint; periodSeconds: bigint; expiresAt: bigint; minValueBps: number };
   route: { adapter: Hex; swapRouter: Hex };
   /** Against each asset's feed: the most a run may deliver below the feed's value, and the oldest answer accepted. Zeros without feeds. */
   guard: { maxDeviationBps: number; maxAgeSeconds: number };
@@ -262,6 +272,23 @@ export function dcaCeilingMinimums(auth: Pick<DcaAuthorization, 'assets' | 'sche
   });
 }
 
+/** What `amountsOut` are worth at the signed ceilings, in input-token raw units, and what a price condition asks for. */
+export function dcaRunValue(auth: Pick<DcaAuthorization, 'assets' | 'schedule'>, amountsOut: readonly bigint[]): { value: bigint; required: bigint } {
+  const value = auth.assets.reduce((sum, a, i) => sum + (amountsOut[i] * a.maxPriceRaw) / BigInt(10) ** BigInt(a.decimals), ZERO);
+  return { value, required: (auth.schedule.amountPerRun * BigInt(auth.schedule.minValueBps) + BPS - ONE) / BPS };
+}
+
+/**
+ * `minValueBps` for "buy only when the basket costs `dropBps` less than now": `quotesNow` is what one run would buy
+ * now, per asset in the order of `assets`.
+ */
+export function dcaValueCondition(assets: readonly Pick<DcaAssetLimit, 'decimals' | 'maxPriceRaw'>[], amountPerRun: bigint, quotesNow: readonly bigint[], dropBps: number): number {
+  if (!Number.isInteger(dropBps) || dropBps < 1 || dropBps >= 10_000) fail('dropBps must be 1–9999.');
+  const now = assets.reduce((sum, a, i) => sum + (quotesNow[i] * a.maxPriceRaw) / BigInt(10) ** BigInt(a.decimals), ZERO);
+  const den = amountPerRun * (BPS - BigInt(dropBps));
+  return Number((now * BPS * BPS + den - ONE) / den);
+}
+
 /** keccak256 of the composition string of `assets` IN THE GIVEN ORDER (lowercase addresses), as `compositionHashOf`. */
 export function dcaCompositionHash(chain: string, assets: readonly { asset: string; symbol: string; decimals: number; weightBps: number }[]): Hex {
   return keccak256(stringToHex(assets.map((a) => `${chain}:${a.asset.toLowerCase()}:${a.symbol}:${a.decimals}:${a.weightBps}`).join('|')));
@@ -312,6 +339,7 @@ export function checkDcaTerms(auth: DcaAuthorization, deployment?: { adapter?: s
   if (/^0x0{40}$/i.test(auth.inputToken) || special.includes(auth.inputToken.toLowerCase())) p.push('input token is zero or a contract of the route');
   const s = auth.schedule;
   if (s.amountPerRun <= ZERO || s.periodSeconds <= ZERO || s.maxRuns < 1 || s.startsAt <= ZERO || s.expiresAt <= s.startsAt || s.expiresAt > MAX_UINT64) p.push('schedule is invalid');
+  if (!Number.isInteger(s.minValueBps) || (s.minValueBps !== 0 && (s.minValueBps <= 10_000 || s.minValueBps > DCA_MAX_VALUE_BPS))) p.push(`minValueBps must be 0 or 10001–${DCA_MAX_VALUE_BPS}`);
   if (s.totalBudget !== s.amountPerRun * BigInt(s.maxRuns)) p.push('totalBudget must equal amountPerRun × maxRuns');
   if (auth.assets.length === 0 || auth.assets.length > DCA_MAX_ASSETS) p.push(`1–${DCA_MAX_ASSETS} assets`);
   const seen = new Set<string>();
@@ -381,6 +409,8 @@ export interface DcaTermsInput {
   periodSeconds: bigint;
   /** Defaults to startsAt + runs × periodSeconds. */
   expiresAt?: bigint;
+  /** The price condition (see DcaAuthorization.schedule). Default 0: none. */
+  minValueBps?: number;
   /** Per asset (any address case): the ceiling for one whole token, input-token raw units. */
   maxPriceRaw: Record<string, bigint>;
   route: { adapter: string; swapRouter: string };
@@ -447,7 +477,7 @@ export function buildDcaAuthorization(input: DcaTermsInput): DcaAuthorization {
       strategyVersion: strategyId === ZERO32 ? 0 : Number(input.registry.strategyVersion ?? 0),
     },
     assets,
-    schedule: { amountPerRun: input.amountPerRunRaw, totalBudget: input.totalBudgetRaw, maxRuns: input.runs, startsAt: input.startsAt, periodSeconds: input.periodSeconds, expiresAt },
+    schedule: { amountPerRun: input.amountPerRunRaw, totalBudget: input.totalBudgetRaw, maxRuns: input.runs, startsAt: input.startsAt, periodSeconds: input.periodSeconds, expiresAt, minValueBps: input.minValueBps ?? 0 },
     route: { adapter: addr(input.route.adapter, 'route.adapter'), swapRouter: addr(input.route.swapRouter, 'route.swapRouter') },
     guard: assets.some((a) => a.priceFeed !== DCA_NO_FEED) ? { maxDeviationBps: input.priceFeeds!.maxDeviationBps, maxAgeSeconds: input.priceFeeds!.maxAgeSeconds } : { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce: input.nonce,
@@ -471,6 +501,7 @@ export interface DcaSummary {
   startsAt: bigint;
   periodSeconds: bigint;
   expiresAt: bigint;
+  minValueBps: number;
   assets: { asset: Hex; symbol: string; weightBps: number; legInputRaw: bigint; maxPriceRaw: bigint; minimumOutRaw: bigint; priceFeed: Hex | null }[];
   guard: DcaAuthorization['guard'];
   route: DcaAuthorization['route'];
@@ -494,6 +525,7 @@ export function summarizeDcaAuthorization(auth: DcaAuthorization): DcaSummary {
     startsAt: s.startsAt,
     periodSeconds: s.periodSeconds,
     expiresAt: s.expiresAt,
+    minValueBps: s.minValueBps,
     assets: auth.assets.map((a, i) => ({ asset: a.asset, symbol: a.symbol, weightBps: a.weightBps, legInputRaw: legs[i], maxPriceRaw: a.maxPriceRaw, minimumOutRaw: mins[i], priceFeed: a.priceFeed === DCA_NO_FEED ? null : a.priceFeed })),
     guard: auth.guard,
     route: auth.route,
@@ -531,7 +563,7 @@ export type DcaReceiptIssueCode =
   | 'EXECUTOR_CODE_MISMATCH' | 'EXECUTOR_CODE_UNAVAILABLE' | 'EXECUTOR_CODE_UNCHECKED'
   | 'TRANSACTION_REVERTED' | 'UNDECODABLE_EXECUTOR_LOG' | 'NO_PURCHASE_EVENT' | 'DUPLICATE_PURCHASE_EVENT' | 'EXECUTION_INDEX_MISMATCH'
   | 'PURCHASE_EVENT_MISMATCH' | 'WINDOW_MISMATCH' | 'MISSING_DELIVERY' | 'DUPLICATE_DELIVERY' | 'UNEXPECTED_DELIVERY'
-  | 'DELIVERY_ORDER' | 'RECIPIENT_MISMATCH' | 'DELIVERY_BELOW_MINIMUM' | 'MINIMUM_BELOW_CEILING';
+  | 'DELIVERY_ORDER' | 'RECIPIENT_MISMATCH' | 'DELIVERY_BELOW_MINIMUM' | 'MINIMUM_BELOW_CEILING' | 'PRICE_CONDITION_NOT_MET';
 
 const INDETERMINATE_CODES: readonly DcaReceiptIssueCode[] = ['RPC_ERROR', 'NOT_MINED', 'NON_CANONICAL_RECEIPT', 'INSUFFICIENT_CONFIRMATIONS', 'REMOVED_LOG', 'EXECUTOR_CODE_UNAVAILABLE', 'EXECUTOR_CODE_UNCHECKED'];
 
@@ -705,6 +737,10 @@ export async function verifyDcaReceipt(o: VerifyDcaReceiptOptions): Promise<DcaR
     if (d.args.minReceived < mins[i]) issue('MINIMUM_BELOW_CEILING', `${a.asset}: minReceived ${d.args.minReceived} < ceiling minimum ${mins[i]}`);
     out.deliveries.push({ token: a.asset, balanceBefore: d.args.balanceBefore, balanceAfter: d.args.balanceAfter, deltaRaw: delta, minReceived: d.args.minReceived, ceilingMinimum: mins[i], satisfied });
   });
+  if (auth.schedule.minValueBps > 0 && out.deliveries.length === auth.assets.length) {
+    const { value, required } = dcaRunValue(auth, out.deliveries.map((d) => d.deltaRaw));
+    if (value < required) issue('PRICE_CONDITION_NOT_MET', `delivered value ${value} < ${required} at the signed ceilings`);
+  }
   return finish();
 }
 

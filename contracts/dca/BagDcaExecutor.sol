@@ -61,6 +61,9 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
 
     /// @notice Window k = [startsAt + k·period, startsAt + (k+1)·period). At most one run
     /// per window and at least `periodSeconds` between runs. Missed windows are lost.
+    /// `minValueBps`: zero to buy whatever the price (within the ceilings), or the value a run must deliver, counting
+    /// every asset at its own `maxPriceRaw`, in bps of the amount spent. Above 10000 it asks the basket AS A WHOLE to be
+    /// cheaper than the ceilings, so an owner can sign "buy only when it is this cheap". Judged on what was delivered.
     struct Schedule {
         uint256 amountPerRun;
         uint256 totalBudget;
@@ -68,6 +71,7 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
         uint64 startsAt;
         uint64 periodSeconds;
         uint64 expiresAt;
+        uint32 minValueBps;
     }
 
     /// @notice The adapter and the venue it calls, both signed so the wallet shows them.
@@ -124,7 +128,7 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
 
     bytes32 public constant ASSET_LIMIT_TYPEHASH = keccak256('AssetLimit(address asset,string symbol,uint16 weightBps,uint8 decimals,uint256 maxPriceRaw,address priceFeed)');
     bytes32 public constant SCHEDULE_TYPEHASH =
-        keccak256('Schedule(uint256 amountPerRun,uint256 totalBudget,uint32 maxRuns,uint64 startsAt,uint64 periodSeconds,uint64 expiresAt)');
+        keccak256('Schedule(uint256 amountPerRun,uint256 totalBudget,uint32 maxRuns,uint64 startsAt,uint64 periodSeconds,uint64 expiresAt,uint32 minValueBps)');
     bytes32 public constant ROUTE_TYPEHASH = keccak256('Route(address adapter,address swapRouter)');
     bytes32 public constant GUARD_TYPEHASH = keccak256('Guard(uint16 maxDeviationBps,uint32 maxAgeSeconds)');
     bytes32 public constant AUTHORIZATION_TYPEHASH =
@@ -134,7 +138,7 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
             'BagRef(bytes32 bagId,uint256 bagVersion,bytes32 compositionHash,bytes32 definitionHash,bytes32 strategyId,uint32 strategyVersion)'
             'Guard(uint16 maxDeviationBps,uint32 maxAgeSeconds)'
             'Route(address adapter,address swapRouter)'
-            'Schedule(uint256 amountPerRun,uint256 totalBudget,uint32 maxRuns,uint64 startsAt,uint64 periodSeconds,uint64 expiresAt)'
+            'Schedule(uint256 amountPerRun,uint256 totalBudget,uint32 maxRuns,uint64 startsAt,uint64 periodSeconds,uint64 expiresAt,uint32 minValueBps)'
         );
     bytes32 public constant REVOCATION_TYPEHASH = keccak256('Revocation(address owner,bytes32 authorizationId)');
 
@@ -142,6 +146,8 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
     uint256 public constant MAX_DECIMALS = 36;
     /// @notice The widest price-feed band an owner can sign.
     uint256 public constant MAX_DEVIATION_BPS = 2_000;
+    /// @notice The highest price condition an owner can sign: 100 times the ceilings' value.
+    uint256 public constant MAX_VALUE_BPS = 1_000_000;
     uint256 private constant TOTAL_BPS = 10_000;
 
     // ------------------------------------------------------------- immutables
@@ -184,7 +190,8 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
     error RevokedAuthorization(bytes32 authorizationId);
     /// @dev 1 owner, 2 recipient, 3 input token, 4 schedule, 5 budget, 6 asset count,
     /// 7 asset address, 8 weights, 9 price limit, 10 duplicate asset, 11 route,
-    /// 12 price guard, 13 BAG hashes, 14 symbol, 15 decimals bound, 16 allowedCaller missing.
+    /// 12 price guard, 13 BAG hashes, 14 symbol, 15 decimals bound, 16 allowedCaller missing,
+    /// 17 price condition.
     error AssetDecimalsMismatch(address asset, uint8 signed, uint256 actual);
     error NotDue();
     error Expired();
@@ -198,6 +205,8 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
     error AdapterAllowanceLeft(uint256 leg, uint256 left);
     error DeliveryBelowMinimum(address asset, uint256 received, uint256 minimum);
     error InputLeftover(uint256 left);
+    /// @dev The basket is not as cheap as the owner asked. Both in input-token raw units.
+    error PriceNotReached(uint256 value, uint256 required);
 
     constructor(address bagFactory_, address strategyRegistry_, address adapter_, string memory chainLabel_)
         EIP712('BagDcaExecutor', '1')
@@ -240,9 +249,13 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
         uint256[] memory minOut = _runMinimums(a, r, legIn);
         uint256 inputBase = IERC20(a.inputToken).balanceOf(address(this));
         _fund(a);
+        uint256 value;
         for (uint256 i = 0; i < legIn.length; i++) {
-            _buyLeg(a, Leg(i, executionIndex, a.assets[i].asset, legIn[i], minOut[i], 0), r.routes[i], id);
+            uint256 received = _buyLeg(a, Leg(i, executionIndex, a.assets[i].asset, legIn[i], minOut[i], 0), r.routes[i], id);
+            value += Math.mulDiv(received, a.assets[i].maxPriceRaw, 10 ** uint256(a.assets[i].decimals));
         }
+        uint256 required = Math.mulDiv(a.schedule.amountPerRun, a.schedule.minValueBps, TOTAL_BPS, Math.Rounding.Ceil);
+        if (value < required) revert PriceNotReached(value, required);
         uint256 inputAfter = IERC20(a.inputToken).balanceOf(address(this));
         if (inputAfter != inputBase) revert InputLeftover(inputAfter > inputBase ? inputAfter - inputBase : 0);
     }
@@ -338,6 +351,7 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
         if (a.inputToken == address(0) || a.inputToken == address(adapter) || a.inputToken == swapRouter) revert InvalidTerms(3);
         Schedule calldata s = a.schedule;
         if (s.amountPerRun == 0 || s.periodSeconds == 0 || s.maxRuns == 0 || s.startsAt == 0 || s.expiresAt <= s.startsAt) revert InvalidTerms(4);
+        if (s.minValueBps != 0 && (s.minValueBps <= TOTAL_BPS || s.minValueBps > MAX_VALUE_BPS)) revert InvalidTerms(17);
         if (s.totalBudget != s.amountPerRun * s.maxRuns) revert InvalidTerms(5);
 
         uint256 n = a.assets.length;
@@ -508,11 +522,11 @@ contract BagDcaExecutor is EIP712, ReentrancyGuard, BagBinding {
 
     /// @dev One leg: exact approval to the adapter, typed swap, approval must be fully used,
     /// recipient balance delta measured HERE (the adapter's own figure is not trusted).
-    function _buyLeg(DcaAuthorization calldata a, Leg memory leg, bytes calldata route, bytes32 id) private {
+    function _buyLeg(DcaAuthorization calldata a, Leg memory leg, bytes calldata route, bytes32 id) private returns (uint256 received) {
         leg.balanceBefore = IERC20(leg.asset).balanceOf(a.recipient);
         _swap(a, leg, route);
         uint256 afterBal = IERC20(leg.asset).balanceOf(a.recipient);
-        uint256 received = afterBal > leg.balanceBefore ? afterBal - leg.balanceBefore : 0;
+        received = afterBal > leg.balanceBefore ? afterBal - leg.balanceBefore : 0;
         if (received < leg.minOut) revert DeliveryBelowMinimum(leg.asset, received, leg.minOut);
         emit AssetDelivered(a.owner, id, leg.run, a.recipient, leg.asset, leg.balanceBefore, afterBal, leg.minOut);
     }
