@@ -29,7 +29,7 @@ describe('GET /api/activity', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).activity).toHaveLength(1);
     expect(settle.mock.calls[0][1]).toEqual({ userId: 'u1', walletAddress: '0xw' });
-    expect(loadUserActivity.mock.calls[0][1]).toBe('u1');
+    expect(loadUserActivity.mock.calls[0].slice(1)).toEqual(['u1', '0xw']);
     expect(settle.mock.invocationCallOrder[0]).toBeLessThan(loadUserActivity.mock.invocationCallOrder[0]);
   });
 });
