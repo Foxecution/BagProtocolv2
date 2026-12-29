@@ -5,6 +5,7 @@ import { STELLAR_TESTNET } from '@/lib/config/stellar';
 import { usePortfolioOverview } from '@/hooks/usePortfolioOverview';
 import { PortfolioOverviewView } from '@/components/portfolio/PortfolioOverviewView';
 import { WalletAssetsPanel } from '@/components/portfolio/WalletAssetsPanel';
+import { IdleYieldPanel } from '@/components/yield/IdleYieldPanel';
 
 // -----------------------------------------------------------------------------
 // Portfolio: the signed-in user's baskets on every network, with interest and
@@ -70,6 +71,7 @@ export default function PortfolioPage() {
       )}
 
       <WalletAssetsPanel walletAddress={authUser.walletAddress} />
+      <IdleYieldPanel walletAddress={authUser.walletAddress} />
     </main>
   );
 }
