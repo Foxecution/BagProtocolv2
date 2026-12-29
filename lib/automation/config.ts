@@ -1,12 +1,12 @@
 import type { Hex } from 'viem';
 import { BAG_CHAINS, isBagChain, type BagChain } from '@/lib/config/chains';
+import { AUTOMATION_DEPLOYMENTS } from './deployments';
 import { parseChainlinkFeeds } from '@/lib/domain/basket-protocol/pricing/chainlink-feed-provider';
 
 // -----------------------------------------------------------------------------
 // Automatic buying (BagDcaExecutor) and rebalancing (BagRebalanceExecutor):
-// what is switched on, per chain. Everything is OFF until its executor address
-// AND the keeper address are set, and the bot sends nothing until
-// AUTOMATION_SEND=true. docs/AUTOMATION.md.
+// what is switched on, per chain. Everything is OFF until the keeper address
+// and the database are set, and the bot sends nothing until AUTOMATION_SEND=true. docs/AUTOMATION.md.
 // -----------------------------------------------------------------------------
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -33,9 +33,10 @@ export interface AutomationConfig {
 
 type Env = Record<string, string | undefined>;
 
-function executor(env: Env, name: string, chain: BagChain): ExecutorConfig | null {
+function executor(env: Env, name: 'DCA' | 'REBALANCE', chain: BagChain): ExecutorConfig | null {
   const address = env[`${name}_EXECUTOR_ADDRESS_${chain.toUpperCase()}`]?.trim();
   const codeHash = env[`${name}_EXECUTOR_CODE_HASH_${chain.toUpperCase()}`]?.trim();
+  if (!address && !codeHash) return AUTOMATION_DEPLOYMENTS[chain][name];
   return address && codeHash && ADDRESS_RE.test(address) && HASH_RE.test(codeHash) ? { address: address.toLowerCase() as Hex, codeHash: codeHash.toLowerCase() as Hex } : null;
 }
 
@@ -45,10 +46,11 @@ export function automationConfig(chain: string, env: Env = process.env): Automat
   const keeper = env.AUTOMATION_KEEPER_ADDRESS?.trim();
   if (!keeper || !ADDRESS_RE.test(keeper) || !env.AUTOMATION_DATABASE_URL) return null;
   const dca = executor(env, 'DCA', chain);
-  const rebalance = executor(env, 'REBALANCE', chain);
-  if (!dca && !rebalance) return null;
   const { chainId, sweepOutputToken } = BAG_CHAINS[chain];
   const feeds = parseChainlinkFeeds(chain === 'robinhood' ? env.ROBINHOOD_CHAINLINK_FEEDS : env[`CHAINLINK_FEEDS_${chain.toUpperCase()}`]);
+  // Rebalancing judges every run at feed prices: without feeds there is nothing to offer.
+  const rebalance = Object.keys(feeds).length > 0 ? executor(env, 'REBALANCE', chain) : null;
+  if (!dca && !rebalance) return null;
   return { chain, chainId, keeper: keeper.toLowerCase() as Hex, stable: { ...sweepOutputToken, address: sweepOutputToken.address as Hex }, dca, rebalance, feeds };
 }
 
