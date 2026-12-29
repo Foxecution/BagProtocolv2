@@ -7,9 +7,10 @@ import { BagComposerPriceImpactError } from '@/lib/bag-composer/errors';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 import { BAG_CHAINS, type BagChain } from '@/lib/config/chains';
 import { formatRawAmount, parseDecimalToRaw } from '@/lib/format';
+import { closePosition, openPosition } from '@/lib/strategy/actions';
 import { AAVE_ARM, bagArm, builtInArms, presetsFor, type Arm, type WeightedArm } from '@/lib/strategy/catalog';
-import { loadPositions, savePositions, sendCalls, strategyDeps } from '@/lib/strategy/client';
-import { applyKept, applyReceipt, dropEmptied, isEmpty, payToken, type PayWith, type Position } from '@/lib/strategy/ledger';
+import { loadPositions, savePositions, strategyDeps } from '@/lib/strategy/client';
+import { isEmpty, payToken, type PayWith, type Position } from '@/lib/strategy/ledger';
 import { planClose, planOpen, type ClosePlan, type OpenPlan } from '@/lib/strategy/plan';
 import { aaveStatus, readHoldings, unrecordedLending, type Holdings } from '@/lib/strategy/reads';
 import { useWallet } from '@/lib/wallet-context';
@@ -214,45 +215,24 @@ export function EvmStrategyPanel({ chain }: { chain: BagChain }) {
   };
   const stepText = (label: string, i: number, n: number) => (n === 1 ? `${label} in your wallet…` : `${label}: confirm step ${i} of ${n} in your wallet…`);
 
+  const book = { get: () => live.current, set: store };
+
   const invest = () =>
     act('Getting a fresh price…', async (say) => {
-      const fresh = await planOpen(deps, { chain, owner: owner!, pay, amount: raw, arms: chosen, maxImpactBps });
-      const name = presets.find((p) => p.id === presetId)?.name ?? 'My mix';
-      const id = `${Date.now()}`;
-      const put = (p: Position) => store([p, ...live.current.filter((x) => x.id !== id)]);
-      const position = (): Position =>
-        live.current.find((x) => x.id === id) ?? { id, chain, name, pay, createdAt: Date.now(), putIn: ZERO, takenOut: ZERO, txs: [], arms: chosen.map(({ arm }) => ({ arm, units: ZERO, tokens: {} })) };
-      const hash = await sendCalls(chain, owner!, fresh.calls, {
+      const { hash, saved } = await openPosition({
+        chain, owner: owner!, pay, amount: raw, arms: chosen, maxImpactBps, book,
+        name: presets.find((p) => p.id === presetId)?.name ?? 'My mix',
         onStep: (label, i, n) => say(stepText(label, i, n)),
-        onReceipt: (r) => {
-          const next = applyReceipt(position(), deps.composer, fresh.flow, r);
-          if (!isEmpty(next)) put(next);
-        },
       });
-      const saved = put(applyKept(position(), fresh.flow, 'OPEN'));
       return { text: `${show(raw, money, 8)} is now in ${chosen.length} ${chosen.length === 1 ? 'place' : 'places'}, all in your own wallet.${saved ? '' : ' This browser blocks storage, so the position disappears from this page when you close it.'}`, hash };
     });
 
   const takeBack = (p: Position, armIds: string[], options: { shareBps?: number; sell?: boolean } = {}) =>
     act('Finding the best routes back…', async (say) => {
-      const holdings = await readHoldings(deps.client, owner!, p, live.current);
-      const { sell = true, shareBps = 10_000 } = options;
-      const close = await planClose(deps, { position: p, owner: owner!, holdings, armIds, shareBps, sell, maxImpactBps: ANY_IMPACT });
-      // A sale is never refused for its cost, so it must not be worse than the value on screen.
       const shown = priced[p.id]?.close?.byArm;
-      const seen = shown ? armIds.reduce((s, id) => s + (shown[id] ?? ZERO), ZERO) : ZERO;
-      if (sell && shareBps === 10_000 && close.expected * BigInt(100) < seen * BigInt(95)) {
-        throw new Error('The price dropped by more than 5% since the value on screen. Nothing was sold. Check the new value and try again.');
-      }
-      const change = (f: (x: Position) => Position) => store(live.current.map((x) => (x.id === p.id ? f(x) : x)));
-      const hash = await sendCalls(chain, owner!, close.calls, {
-        onStep: (label, i, n) => say(stepText(label, i, n)),
-        onReceipt: (r) => change((x) => applyReceipt(x, deps.composer, close.flow, r)),
-      });
-      const before = p.takenOut;
-      change((x) => dropEmptied(applyKept(x, close.flow, 'CLOSE'), close.emptied));
-      const back = (live.current.find((x) => x.id === p.id)?.takenOut ?? before) - before;
-      return { text: sell ? `${show(back, payToken(chain, p.pay), 8)} is back in your wallet.` : 'The lent tokens are back in your wallet, unsold.', hash };
+      const seen = shown ? armIds.reduce((s, id) => s + (shown[id] ?? ZERO), ZERO) : null;
+      const { hash, back } = await closePosition({ position: p, owner: owner!, armIds, ...options, seen, book, onStep: (label, i, n) => say(stepText(label, i, n)) });
+      return { text: options.sell === false ? 'The lent tokens are back in your wallet, unsold.' : `${show(back, payToken(chain, p.pay), 8)} is back in your wallet.`, hash };
     });
 
   const track = (f: (typeof found)[number]) =>
