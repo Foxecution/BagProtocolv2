@@ -1025,8 +1025,8 @@ button.swap-arrow { cursor: pointer; margin: -10px auto; }
 .purchase-details-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 4px 2px; margin-bottom: 14px; font-size: 13px; color: var(--ink-soft); }
 
 /* Automatic plans on Stellar (components/stellar/AutopilotPanel.tsx, StellarPlans.tsx) */
-.stellar-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; margin-top: 12px; }
-.stellar-plans h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--ink); }
+.stellar-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 16px; align-items: start; margin-top: 12px; }
+.stellar-plans > .pf-note { grid-column: 1 / -1; }
 
 .stellar-plans .create3-card > .btn { align-self: flex-start; }
 .stellar-plan { margin: 12px 0; font-size: 14px; color: var(--ink); }
