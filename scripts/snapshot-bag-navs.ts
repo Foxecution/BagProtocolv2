@@ -10,7 +10,7 @@ import { recordNavSnapshot } from '../lib/server/bag-nav-snapshots';
 //   npx tsx scripts/snapshot-bag-navs.ts --force    (always records)
 
 async function main() {
-  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).');
+  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (SUPABASE_URL_TESTNET / SUPABASE_SERVICE_ROLE_KEY_TESTNET).');
   const admin = supabaseAdmin();
   const force = process.argv.includes('--force');
   const { data, error } = await admin.from('bags').select('id,name').eq('status', 'ACTIVE');

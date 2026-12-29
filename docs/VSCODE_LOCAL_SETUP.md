@@ -31,8 +31,8 @@ cp .env.example .env.local
    migration'ları, 0033–0036 dahil, zaten içerir).
    **Var olan proje:** `supabase/migrations/` altındaki eksik migration'ları
    sırayla uygula.
-3. `.env.local`'e doldur: `NEXT_PUBLIC_SUPABASE_URL`,
-   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+3. `.env.local`'e doldur: `SUPABASE_URL_TESTNET`,
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY_TESTNET`.
 
 Supabase olmadan da sayfa açılır: anasayfa "bu deploy veritabanına bağlı
 değil" der, Hero kartında **EXAMPLE** rozeti görünür. Sahte veri gösterilmez.

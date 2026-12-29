@@ -56,7 +56,7 @@ describe('BasketTypes (shared vectors)', async () => {
     for (const v of vectors.sellIntents) {
       const intent = sellArg(v.intent);
       assert.equal(await harness.read.hashSellIntent([intent]), v.structHash);
-      assert.equal(await harness.read.sellDigest([intent, 4663n, router]), v.digest);
+      assert.equal(await harness.read.sellDigest([intent, 46630n, router]), v.digest);
       assert.equal(await harness.read.isValidSignature([vectors.signer, v.digest, v.signature]), true);
     }
   });

@@ -27,7 +27,7 @@ const h = (seed: string): Hex => keccak256(toHex(seed));
 const T1 = '0x1111111111111111111111111111111111111111' as const;
 const T2 = '0x2222222222222222222222222222222222222222' as const;
 const T3 = '0x3333333333333333333333333333333333333333' as const;
-const RH = 4663n;
+const RH = 46630n;
 
 const ERRORS: Record<string, string> = {
   UnknownStrategy: 'UnknownStrategy(bytes32)',

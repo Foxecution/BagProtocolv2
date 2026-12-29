@@ -17,8 +17,8 @@
 // lib/domain/basket-protocol/pricing/coingecko-provider.ts) is optional but
 // strongly recommended here — without one, this makes 40+ throttled
 // requests against CoinGecko's public rate limit and takes a while.
-// Requires Supabase env vars (NEXT_PUBLIC_SUPABASE_URL,
-// SUPABASE_SERVICE_ROLE_KEY) only for --apply, same as the Robinhood
+// Requires Supabase env vars (SUPABASE_URL_TESTNET,
+// SUPABASE_SERVICE_ROLE_KEY_TESTNET) only for --apply, same as the Robinhood
 // importer.
 // -----------------------------------------------------------------------------
 

@@ -76,7 +76,7 @@ async function resolveIntent(admin: ReturnType<typeof supabaseAdmin>): Promise<P
 }
 
 async function main() {
-  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).');
+  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (SUPABASE_URL_TESTNET / SUPABASE_SERVICE_ROLE_KEY_TESTNET).');
   const admin = supabaseAdmin();
   const intent = await resolveIntent(admin);
   const swaps = intent.steps.filter((s) => s.action === 'SWAP');

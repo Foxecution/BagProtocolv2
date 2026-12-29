@@ -95,7 +95,7 @@ async function main() {
 
   if (!isSupabaseConfigured()) {
     throw new Error(
-      'Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) — the canonical ' +
+      'Supabase is not configured (SUPABASE_URL_TESTNET / SUPABASE_SERVICE_ROLE_KEY_TESTNET) — the canonical ' +
         'token list is sourced from the Asset Registry, so this script needs a real connection to read it.'
     );
   }

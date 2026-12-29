@@ -41,7 +41,7 @@ describe('TestnetYieldVault', () => {
   });
 
   it('cannot be deployed on a main network', async () => {
-    for (const chainId of [1, 84532, 46630, 421614]) {
+    for (const chainId of [1, 8453, 4663, 42161]) {
       const { viem } = await network.connect({ override: { chainId } });
       const usd = await viem.deployContract('HookERC20', []);
       await assert.rejects(viem.deployContract('TestnetYieldVault', [usd.address]), /TestnetOnly/);
