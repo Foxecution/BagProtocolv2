@@ -273,6 +273,13 @@ impl Autopilot {
         env.storage().instance().get(&DataKey::Count).unwrap()
     }
 
+    /// The `until` to create a plan with. Counts a ledger every four seconds, which
+    /// leaves room for faster ledgers and for the time a wallet takes to sign.
+    pub fn allowance_end(env: Env, expires_at: u64) -> u32 {
+        let ledgers = (seconds_left(&env, expires_at) / 4 + 1) as u32;
+        (env.ledger().sequence() + ledgers).min(env.ledger().max_live_until_ledger())
+    }
+
     pub fn get_plan(env: Env, id: u64) -> Plan {
         load(&env, id)
     }
@@ -289,8 +296,10 @@ impl Autopilot {
     }
 
     /// Starts automatic buying. The owner's one signature also covers the
-    /// allowance for the whole budget, and nothing more.
-    pub fn create_dca(env: Env, owner: Address, terms: DcaTerms) -> u64 {
+    /// allowance for the whole budget, and nothing more. `until` is the
+    /// allowance's last ledger, from `allowance_end`. It is an argument because the
+    /// owner signs it: worked out here, it would change while the wallet is open.
+    pub fn create_dca(env: Env, owner: Address, terms: DcaTerms, until: u32) -> u64 {
         owner.require_auth();
         let bag = registry(&env).get_bag(&terms.bag_id);
         let positive = terms.amount > 0 && terms.amount <= i128::MAX / 100_000 / terms.runs.max(1) as i128;
@@ -304,7 +313,7 @@ impl Autopilot {
         {
             panic_with_error!(&env, Error::BadTerms);
         }
-        let until = allowance_end(&env, terms.expires_at);
+        check_end(&env, terms.expires_at, until);
         // What the bag holds of the payment token itself never leaves the wallet.
         let budget = to_spend(&env, &terms, &bag) * terms.runs as i128;
         if budget == 0 {
@@ -317,7 +326,7 @@ impl Autopilot {
 
     /// Starts automatic rebalancing. The signature also covers one allowance per
     /// asset, for at most its budget.
-    pub fn create_rebalance(env: Env, owner: Address, terms: RebalanceTerms) -> u64 {
+    pub fn create_rebalance(env: Env, owner: Address, terms: RebalanceTerms, until: u32) -> u64 {
         owner.require_auth();
         let bag = registry(&env).get_bag(&terms.bag_id);
         let assets = bag.assets.len();
@@ -334,7 +343,7 @@ impl Autopilot {
         {
             panic_with_error!(&env, Error::BadTerms);
         }
-        let until = allowance_end(&env, terms.expires_at);
+        check_end(&env, terms.expires_at, until);
         // Fails here, not at the first run, if the oracle lacks one of the prices.
         prices(&env, &terms, &bag);
         for (asset, budget) in bag.assets.iter().zip(terms.budgets.iter()) {
@@ -765,15 +774,21 @@ fn ended(env: &Env, plan: &Plan) -> bool {
     plan.cancelled || plan.runs >= runs || env.ledger().timestamp() >= expires_at
 }
 
-/// The ledger an allowance has to last until. Ledgers close about every five
-/// seconds; counting four leaves room for faster ones.
-fn allowance_end(env: &Env, expires_at: u64) -> u32 {
+fn seconds_left(env: &Env, expires_at: u64) -> u64 {
     let now = env.ledger().timestamp();
     if expires_at <= now || expires_at - now > MAX_DURATION {
         panic_with_error!(env, Error::BadDuration);
     }
-    let ledgers = ((expires_at - now) / 4 + 1) as u32;
-    (env.ledger().sequence() + ledgers).min(env.ledger().max_live_until_ledger())
+    expires_at - now
+}
+
+/// The allowance must outlast the plan at a ledger every five seconds. The token
+/// itself refuses one that is longer than the network allows.
+fn check_end(env: &Env, expires_at: u64, until: u32) {
+    let ledgers = (seconds_left(env, expires_at) / 5) as u32;
+    if until < env.ledger().sequence() + ledgers {
+        panic_with_error!(env, Error::BadDuration);
+    }
 }
 
 /// One allowance serves all plans of an owner that spend the same token.

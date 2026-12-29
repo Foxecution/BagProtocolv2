@@ -72,6 +72,12 @@ fn world<'a>() -> World<'a> {
 }
 
 impl World<'_> {
+    fn create_dca(&self, owner: &Address, terms: &DcaTerms) -> u64 {
+        self.pilot.create_dca(owner, terms, &self.pilot.allowance_end(&terms.expires_at))
+    }
+    fn create_rebalance(&self, owner: &Address, terms: &RebalanceTerms) -> u64 {
+        self.pilot.create_rebalance(owner, terms, &self.pilot.allowance_end(&terms.expires_at))
+    }
     fn pass(&self, seconds: u64) {
         self.env.ledger().with_mut(|l| {
             l.timestamp += seconds;
@@ -209,7 +215,7 @@ fn code(e: Error) -> soroban_sdk::Error {
 #[test]
 fn buys_once_a_day_and_never_more_than_was_signed() {
     let w = world();
-    let id = w.pilot.create_dca(&w.user, &w.terms(0, 0));
+    let id = w.create_dca(&w.user, &w.terms(0, 0));
     assert_eq!(w.cash.allowance(&w.user, &w.pilot.address), 100 * ONE);
     assert_eq!(w.cash.balance(&w.user), 1_000 * ONE); // the money stays in the wallet
 
@@ -239,7 +245,7 @@ fn stops_after_the_last_run() {
     let w = world();
     let mut terms = w.terms(0, 0);
     terms.runs = 1;
-    let id = w.pilot.create_dca(&w.user, &terms);
+    let id = w.create_dca(&w.user, &terms);
     w.buy(id).unwrap();
     w.pass(DAY);
     assert_eq!(w.buy(id), Err(Error::Finished));
@@ -249,7 +255,7 @@ fn stops_after_the_last_run() {
 #[test]
 fn only_the_keeper_or_the_owner_starts_a_run() {
     let w = world();
-    let id = w.pilot.create_dca(&w.user, &w.terms(0, 0));
+    let id = w.create_dca(&w.user, &w.terms(0, 0));
     assert_eq!(w.buy_as(id, &w.admin, w.routes(), w.pools(2)), Err(Error::NotAllowed));
     // Naming the keeper without its signature does not help.
     w.env.set_auths(&[]);
@@ -261,7 +267,7 @@ fn only_the_keeper_or_the_owner_starts_a_run() {
 #[test]
 fn the_keeper_cannot_buy_above_the_limit_or_something_else() {
     let w = world();
-    let id = w.pilot.create_dca(&w.user, &w.terms(0, 0));
+    let id = w.create_dca(&w.user, &w.terms(0, 0));
     // The path ends in another token, or starts from one.
     let mut routes = w.routes();
     routes.set(0, w.route(&w.cash.address, &w.b.address, 1));
@@ -282,7 +288,7 @@ fn the_keeper_cannot_buy_above_the_limit_or_something_else() {
 #[test]
 fn a_price_plan_waits_until_the_bag_is_cheap_enough() {
     let w = world();
-    let id = w.pilot.create_dca(&w.user, &w.terms(0, 500));
+    let id = w.create_dca(&w.user, &w.terms(0, 500));
     assert_eq!(w.buy(id), Err(Error::PriceNotReached));
     // A falls about 6%, so the bag, 60% of which is A, is not yet 5% cheaper.
     w.swap(&w.a, &w.cash, 300 * ONE);
@@ -297,7 +303,7 @@ fn a_price_plan_waits_until_the_bag_is_cheap_enough() {
 #[test]
 fn the_part_kept_in_the_payment_token_never_leaves_the_wallet() {
     let w = world();
-    let id = w.pilot.create_dca(&w.user, &w.terms(1, 0));
+    let id = w.create_dca(&w.user, &w.terms(1, 0));
     assert_eq!(w.cash.allowance(&w.user, &w.pilot.address), 50 * ONE);
     let received = w.buy_as(id, &w.keeper, w.routes(), w.pools(1)).unwrap();
     assert_eq!(received.get(1).unwrap(), 5 * ONE);
@@ -307,8 +313,8 @@ fn the_part_kept_in_the_payment_token_never_leaves_the_wallet() {
 #[test]
 fn cancelling_ends_a_plan_and_leaves_the_others_their_allowance() {
     let w = world();
-    let first = w.pilot.create_dca(&w.user, &w.terms(0, 0));
-    let second = w.pilot.create_dca(&w.user, &w.terms(0, 0));
+    let first = w.create_dca(&w.user, &w.terms(0, 0));
+    let second = w.create_dca(&w.user, &w.terms(0, 0));
     assert_eq!(w.cash.allowance(&w.user, &w.pilot.address), 200 * ONE);
     w.buy(first).unwrap();
     w.pilot.cancel(&first);
@@ -320,7 +326,7 @@ fn cancelling_ends_a_plan_and_leaves_the_others_their_allowance() {
     w.pilot.cancel(&second);
     assert_eq!(w.cash.allowance(&w.user, &w.pilot.address), 0);
 
-    let third = w.pilot.create_dca(&w.user, &w.terms(0, 0));
+    let third = w.create_dca(&w.user, &w.terms(0, 0));
     w.env.set_auths(&[]);
     assert!(w.pilot.try_cancel(&third).is_err()); // only the owner
 }
@@ -334,7 +340,7 @@ fn the_allowance_outlives_the_plan() {
     for i in 0..2 {
         terms.reference.set(i, terms.reference.get(i).unwrap() / 10);
     }
-    let id = w.pilot.create_dca(&w.user, &terms);
+    let id = w.create_dca(&w.user, &terms);
     w.pass(170 * DAY - 1);
     w.buy(id).unwrap_or_else(|e| panic!("{e:?}"));
 }
@@ -345,7 +351,7 @@ fn refuses_terms_that_make_no_sense() {
     let bad = |change: fn(&mut DcaTerms)| {
         let mut t = w.terms(0, 0);
         change(&mut t);
-        w.pilot.try_create_dca(&w.user, &t).unwrap_err().unwrap()
+        w.pilot.try_create_dca(&w.user, &t, &(w.env.ledger().sequence() + 200_000)).unwrap_err().unwrap()
     };
     for change in [
         (|t| t.amount = 0) as fn(&mut DcaTerms),
@@ -362,13 +368,13 @@ fn refuses_terms_that_make_no_sense() {
     assert_eq!(bad(|t| t.expires_at = NOW), code(Error::BadDuration));
     assert_eq!(bad(|t| t.expires_at = NOW + 171 * DAY), code(Error::BadDuration));
     for _ in 0..16 {
-        w.pilot.create_dca(&w.user, &w.terms(0, 0));
+        w.create_dca(&w.user, &w.terms(0, 0));
     }
     assert_eq!(bad(|_| ()), code(Error::TooManyPlans));
     w.pass(10 * DAY); // all of them expired
     let mut t = w.terms(0, 0);
     t.expires_at += 20 * DAY;
-    w.pilot.create_dca(&w.user, &t);
+    w.create_dca(&w.user, &t);
     assert_eq!(w.pilot.plans_of(&w.user).len(), 1);
 }
 
@@ -376,7 +382,7 @@ fn refuses_terms_that_make_no_sense() {
 fn rebalances_when_it_is_worth_it() {
     let w = world();
     w.holds(8 * ONE / 10, 2 * ONE); // $80 and $20 where 60/40 is wanted
-    let id = w.pilot.create_rebalance(&w.user, &w.balance_terms());
+    let id = w.create_rebalance(&w.user, &w.balance_terms());
     let before = w.pilot.check(&id);
     assert!((1_990..=2_010).contains(&before.drift_bps));
     let changes = w.sell_a_for_b(id, 2 * ONE / 10).unwrap();
@@ -399,18 +405,18 @@ fn a_rebalance_stays_within_its_limits() {
     w.holds(8 * ONE / 10, 2 * ONE);
     let mut terms = w.balance_terms();
     terms.max_cost_bps = 50; // two swaps at 0.3% each cost more
-    let id = w.pilot.create_rebalance(&w.user, &terms);
+    let id = w.create_rebalance(&w.user, &terms);
     assert_eq!(w.sell_a_for_b(id, 2 * ONE / 10), Err(Error::NotWorthIt));
 
     terms.max_cost_bps = 200;
     terms.max_per_run = 10 * ONE;
-    let id = w.pilot.create_rebalance(&w.user, &terms);
+    let id = w.create_rebalance(&w.user, &terms);
     assert_eq!(w.sell_a_for_b(id, 2 * ONE / 10), Err(Error::OverLimit));
     w.sell_a_for_b(id, 9 * ONE / 100).unwrap();
 
     terms.max_per_run = 100 * ONE;
     terms.budgets.set(0, ONE / 10);
-    let id = w.pilot.create_rebalance(&w.user, &terms);
+    let id = w.create_rebalance(&w.user, &terms);
     assert_eq!(w.sell_a_for_b(id, 2 * ONE / 10), Err(Error::OverLimit));
 
     // The wrong way round, twice the same asset, an asset the bag does not have, half of the proceeds missing.
@@ -437,7 +443,7 @@ fn a_rebalance_never_touches_what_is_not_part_of_the_position() {
     w.holds(58 * ONE / 10, 2 * ONE);
     let mut terms = w.balance_terms();
     terms.reserves.set(0, 5 * ONE);
-    let id = w.pilot.create_rebalance(&w.user, &terms);
+    let id = w.create_rebalance(&w.user, &terms);
     assert_eq!(w.pilot.check(&id).held.get(0).unwrap(), 8 * ONE / 10);
     assert_eq!(w.sell_a_for_b(id, 9 * ONE / 10), Err(Error::OverLimit));
     w.sell_a_for_b(id, 2 * ONE / 10).unwrap();
@@ -451,7 +457,7 @@ fn the_hub_may_be_part_of_the_bag() {
     let mut terms = w.balance_terms();
     terms.bag_id = 1;
     terms.reserves.set(1, 970 * ONE);
-    let id = w.pilot.create_rebalance(&w.user, &terms);
+    let id = w.create_rebalance(&w.user, &terms);
     let none = || w.route(&w.cash.address, &w.cash.address, 1);
     let sells = vec![&w.env, Trade { asset: 1, amount: 10 * ONE, route: none() }];
     let buys = vec![&w.env, Trade { asset: 0, amount: 10_000, route: w.route(&w.cash.address, &w.a.address, 1) }];
@@ -472,8 +478,8 @@ fn the_hub_may_be_part_of_the_bag() {
 fn a_plan_is_only_used_for_what_it_is() {
     let w = world();
     w.holds(8 * ONE / 10, 2 * ONE);
-    let dca = w.pilot.create_dca(&w.user, &w.terms(0, 0));
-    let balance = w.pilot.create_rebalance(&w.user, &w.balance_terms());
+    let dca = w.create_dca(&w.user, &w.terms(0, 0));
+    let balance = w.create_rebalance(&w.user, &w.balance_terms());
     assert_eq!(w.sell_a_for_b(dca, ONE / 10), Err(Error::BadTrade));
     assert_eq!(w.buy(balance), Err(Error::BadTrade));
     assert_eq!(w.buy(99), Err(Error::PlanNotFound));
@@ -485,5 +491,57 @@ fn a_rebalance_needs_every_price() {
     let w = world();
     let mut terms = w.balance_terms();
     terms.oracle = w.env.register(DemoOracle, (&w.amm.address, &w.admin)); // knows no pool against this
-    assert!(w.pilot.try_create_rebalance(&w.user, &terms).is_err());
+    assert!(w.pilot.try_create_rebalance(&w.user, &terms, &w.pilot.allowance_end(&terms.expires_at)).is_err());
+}
+
+/// The owner signs what the simulation showed; the network runs it some ledgers later.
+#[test]
+fn a_plan_may_be_signed_slowly() {
+    let w = world();
+    let me = w.pilot.address.clone();
+    // The longest plan ends at the network's own limit for an allowance.
+    for days in [10, 170] {
+        let mut dca = w.terms(0, 0);
+        dca.expires_at = w.env.ledger().timestamp() + days * DAY;
+        let until = w.pilot.allowance_end(&dca.expires_at);
+        let approval = |token: &DemoTokenClient, amount: i128, until: u32| {
+            (w.user.clone(), me.clone(), token.allowance(&w.user, &me) + amount, until).into_val(&w.env)
+        };
+        let approve = [MockAuthInvoke {
+            contract: &w.cash.address, fn_name: "approve", args: approval(&w.cash, 100 * ONE, until), sub_invokes: &[],
+        }];
+        let invoke = MockAuthInvoke {
+            contract: &me, fn_name: "create_dca", args: (&w.user, dca.clone(), until).into_val(&w.env), sub_invokes: &approve,
+        };
+        w.pass(120);
+        w.pilot.mock_auths(&[MockAuth { address: &w.user, invoke: &invoke }]).create_dca(&w.user, &dca, &until);
+
+        let mut balance = w.balance_terms();
+        balance.expires_at = w.env.ledger().timestamp() + days * DAY;
+        let until = w.pilot.allowance_end(&balance.expires_at);
+        let approve = [(&w.a, 0), (&w.b, 1)].map(|(token, i)| MockAuthInvoke {
+            contract: &token.address,
+            fn_name: "approve",
+            args: approval(token, balance.budgets.get(i).unwrap(), until),
+            sub_invokes: &[],
+        });
+        let invoke = MockAuthInvoke {
+            contract: &me,
+            fn_name: "create_rebalance",
+            args: (&w.user, balance.clone(), until).into_val(&w.env),
+            sub_invokes: &approve,
+        };
+        w.pass(120);
+        w.pilot.mock_auths(&[MockAuth { address: &w.user, invoke: &invoke }]).create_rebalance(&w.user, &balance, &until);
+        w.env.mock_all_auths();
+    }
+}
+
+#[test]
+fn an_allowance_that_ends_before_the_plan_is_refused() {
+    let w = world();
+    let terms = w.terms(0, 0);
+    let short = w.env.ledger().sequence() + (10 * DAY / 5) as u32 - 1;
+    assert_eq!(w.pilot.try_create_dca(&w.user, &terms, &short), Err(Ok(code(Error::BadDuration))));
+    w.pilot.create_dca(&w.user, &terms, &(short + 1));
 }
