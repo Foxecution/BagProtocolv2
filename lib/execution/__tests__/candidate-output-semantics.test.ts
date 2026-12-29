@@ -39,7 +39,7 @@ const simulation = (legId: string, asset: AssetIdentity, simulated: string): Exp
 });
 
 function candidate(providerId: string, expectedOutputs: ExpectedOutput[], providerMetadata?: Record<string, unknown>): ExecutionCandidate {
-  const compiled: CompiledExecution = { mode: 'MULTI_TX', chainId: 8453, transactions: [], expectedOutputs, providerId, executionPlanHash: 'h', providerMetadata };
+  const compiled: CompiledExecution = { mode: 'MULTI_TX', chainId: 84532, transactions: [], expectedOutputs, providerId, executionPlanHash: 'h', providerMetadata };
   return { id: providerId, providerId, compile: { status: 'COMPILED' }, executionMode: 'MULTI_TX', compiled, metrics: null, executionPlanHash: 'h', compiledAt: 0 };
 }
 const failed = (providerId: string): ExecutionCandidate => ({

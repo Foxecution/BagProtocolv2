@@ -96,7 +96,7 @@ import type { DefaultProvidersConfig } from '@/lib/execution/registry';
 // Same "no key, never attempted" rule as `LIFI_API_KEY`: this builder
 // returns `undefined` — meaning `bagRouter` is omitted from
 // `DefaultProvidersConfig` entirely, so `BagRouterProvider` is never even
-// registered — unless BOTH `BAG_EXECUTION_ROUTER_ADDRESS` and
+// registered — unless BOTH `BAG_EXECUTION_ROUTER_ADDRESS_TESTNET` and
 // `BAG_ROUTER_PLAN_SIGNER_KEY` are set. A deployment missing either one is
 // byte-for-byte the same as before this wiring existed: LI.FI Composer /
 // sequential only, exactly as `registry.ts`'s own doc requires.
@@ -119,7 +119,7 @@ function buildBagRouterProviderConfig(
 
   return {
     routerAddress,
-    chainId: ROBINHOOD_CHAIN_ID, // Robinhood Chain mainnet — the router is deployed there; BagRouterProvider.supports() refuses graphs for any other chain.
+    chainId: ROBINHOOD_CHAIN_ID, // Robinhood Chain (testnet): the router is deployed there; BagRouterProvider.supports() refuses graphs for any other chain.
     toOnChainBagId: (bagId: string) => {
       // Only this purchase's own Bag has a resolved on-chain id; any other id is a caller bug, not something to guess at.
       if (bagId !== onChainBag.bagId) throw new Error(`No persisted on-chain id for bag ${bagId}.`);

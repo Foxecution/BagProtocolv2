@@ -37,7 +37,7 @@ const RATE_LIMIT = { windowSeconds: 60, maxRequests: 10 };
 // which no longer compiled — fixed here).
 //
 // Deliberately fails closed (503/422), never with a fabricated attestation:
-// RouterNotConfiguredError (REDEEM_FEE_ROUTER_ADDRESS/CREATOR_REWARDS_VAULT_ADDRESS
+// RouterNotConfiguredError (REDEEM_FEE_ROUTER_ADDRESS_TESTNET/CREATOR_REWARDS_VAULT_ADDRESS_TESTNET
 // unset — nothing has been deployed yet) and NoLiquidityError (no Uniswap
 // v3 pool could quote one of the redemption's legs — see V12 note in
 // signFeeAttestation()'s own module doc) are the two known ways this can

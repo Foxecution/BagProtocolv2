@@ -4,7 +4,7 @@ import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
 // -----------------------------------------------------------------------------
 // The on-chain record of a settlement: RedeemSettlement's `Settled` event. It is the source of truth for what a
 // fee-paying redemption actually did — what arrived (`received`), the fee the contract computed and paid to the
-// creator, what the user got — not the backend's intent status (docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §9).
+// creator, what the user got — not the backend's intent status.
 // Must stay in sync with contracts/RedeemSettlement.sol's `event Settled` and `event RoyaltyPaid` (a fork's root
 // creator's share of the fee, emitted in the same transaction).
 // -----------------------------------------------------------------------------

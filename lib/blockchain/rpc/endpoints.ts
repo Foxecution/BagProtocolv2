@@ -19,7 +19,7 @@ const nonEmpty = (v: string | undefined) => (v && v.trim() ? v.trim() : undefine
 
 export function resolveRpcEndpoints(chain: BagChain, env: Env = process.env): RpcEndpoint[] {
   const cfg = BAG_CHAINS[chain];
-  const key = chain.toUpperCase();
+  const key = `${chain.toUpperCase()}_TESTNET`;
   const out: RpcEndpoint[] = [];
 
   const explicit = nonEmpty(env[`${key}_RPC_URL`]) ?? nonEmpty(env[`RPC_URL_${key}`]);

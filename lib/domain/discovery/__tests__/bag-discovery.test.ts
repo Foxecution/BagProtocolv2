@@ -32,8 +32,8 @@ function bag(id: string, composition: BagPosition[], o: Partial<Bag> = {}): Bag 
 
 describe('isSettlementStablecoin', () => {
   it('only the pinned Robinhood USDG, by address, any case', () => {
-    expect(isSettlementStablecoin('robinhood', '0x5FC5360D0400A0FD4F2AF552ADD042D716F1D168')).toBe(true);
-    expect(isSettlementStablecoin('base', '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168')).toBe(false);
+    expect(isSettlementStablecoin('robinhood', '0x7E955252E15C84F5768B83C41A71F9EBA181802F')).toBe(true);
+    expect(isSettlementStablecoin('base', '0x7E955252E15c84f5768B83c41a71F9eba181802F')).toBe(false);
     expect(isSettlementStablecoin('robinhood', '0x' + '1'.repeat(40))).toBe(false);
   });
 });

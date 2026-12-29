@@ -11,7 +11,7 @@ const WALLET = '0x49da000000000000000000000000000000fe46';
 const holdings = {
   walletAddress: WALLET,
   chain: 'robinhood',
-  chainId: 4663,
+  chainId: 46630,
   nativeBalance: '0.02',
   outputToken: { address: '0xUSDG', symbol: 'USDG', decimals: 6 },
   tokens: [
@@ -23,7 +23,7 @@ const holdings = {
 const baseHoldings = {
   walletAddress: WALLET,
   chain: 'base',
-  chainId: 8453,
+  chainId: 84532,
   nativeBalance: '0.001',
   outputToken: { address: '0xUSDC', symbol: 'USDC', decimals: 6 },
   tokens: [
@@ -32,14 +32,13 @@ const baseHoldings = {
 };
 const allChains = {
   chains: [
-    { chain: 'ethereum', chainId: 1, error: 'rpc down' },
-    { ...baseHoldings, chain: 'arbitrum', chainId: 42161, tokens: [] },
-    baseHoldings,
     holdings,
+    baseHoldings,
+    { chain: 'arbitrum', chainId: 421614, error: 'rpc down' },
   ],
 };
 const quote = {
-  transaction: { to: '0xVM', data: '0xabc', value: '0', chainId: 4663 },
+  transaction: { to: '0xVM', data: '0xabc', value: '0', chainId: 46630 },
   approvals: [],
   legs: [
     { address: '0xAAPL', symbol: 'AAPL', amountRaw: '500000000000000000', decimals: 18, expectedOutRaw: '115000000', minOutRaw: '113850000' },
@@ -138,12 +137,11 @@ describe('WalletAssetsPanel', () => {
     render(<WalletAssetsPanel walletAddress={WALLET} />);
     await screen.findByText('Apple');
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Ethereum—', 'Arbitrum One$0.00', 'Base$3.00', 'Robinhood Chain$117.75']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Robinhood Chain Testnet$117.75', 'Base Sepolia$3.00', 'Arbitrum Sepolia—']);
     expect(screen.getByRole('tab', { name: /Robinhood Chain/ }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText(/All networks \$120.75/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: /Ethereum/ }));
-    expect(screen.getByText(/Could not read your wallet on Ethereum: rpc down/)).toBeTruthy();
-    expect(screen.getByText(/Network fees on Ethereum can be higher/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Arbitrum/ }));
+    expect(screen.getByText(/Could not read your wallet on Arbitrum Sepolia: rpc down/)).toBeTruthy();
   });
 
   it('on Base it sells for USDC and sends the chain with the quote request', async () => {

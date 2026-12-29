@@ -7,7 +7,7 @@ import { composeResponse, wireOut } from './composer-fixtures';
 
 const A = '0x00000000000000000000000000000000000000a1';
 const B = '0x00000000000000000000000000000000000000b2';
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const SIGNER = '0x49da000000000000000000000000000000fe46';
 const SPENDER = '0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae';
 
@@ -18,7 +18,7 @@ function composeFetch(data: Record<string, unknown> = {}) {
         'sweep_0.amountOut': wireOut('1500000', '1485000', USDG),
         'sweep_1.amountOut': wireOut('500000', '495000', USDG),
       },
-      transactionRequest: { to: SPENDER, chainId: 4663, data: '0xdeadbeef', value: '0' },
+      transactionRequest: { to: SPENDER, chainId: 46630, data: '0xdeadbeef', value: '0' },
       userProxy: '0xUserProxy',
       ...data,
     },
@@ -49,7 +49,7 @@ describe('buildComposerSweep', () => {
     expect(sent).toContain('sweep_1');
     expect(sent.toLowerCase()).toContain(A);
     expect(sent.toLowerCase()).toContain(B);
-    expect(result.transactionRequest).toMatchObject({ to: SPENDER, data: '0xdeadbeef', value: '0', chainId: 4663 });
+    expect(result.transactionRequest).toMatchObject({ to: SPENDER, data: '0xdeadbeef', value: '0', chainId: 46630 });
     expect(composerPortAmounts(result.outputs, 'sweep_1.amountOut').min).toBe('495000');
   });
 
@@ -67,7 +67,7 @@ describe('buildComposerSweep', () => {
 
   it('refuses a transaction that would also spend native ETH', async () => {
     await expect(
-      buildComposerSweep({ ...base, inputs: twoInputs, fetchImpl: composeFetch({ transactionRequest: { to: SPENDER, chainId: 4663, data: '0x', value: '1' } }) })
+      buildComposerSweep({ ...base, inputs: twoInputs, fetchImpl: composeFetch({ transactionRequest: { to: SPENDER, chainId: 46630, data: '0x', value: '1' } }) })
     ).rejects.toThrow(/native ETH/);
   });
 
@@ -93,7 +93,7 @@ describe('buildComposerSweep', () => {
     const swaps = (sent.flow?.nodes ?? sent.nodes ?? []).filter((n: { id: string }) => n.id.startsWith('sweep_'));
     expect(swaps).toHaveLength(3);
     for (const n of swaps) expect(JSON.stringify(n.config.resourceOut)).toMatch(/native/);
-    expect(JSON.stringify(sent).toLowerCase()).not.toContain(`"token":"${USDG.toLowerCase()}","chainid":4663},"slippage"`);
+    expect(JSON.stringify(sent).toLowerCase()).not.toContain(`"token":"${USDG.toLowerCase()}","chainid":46630},"slippage"`);
     expect(result.transactionRequest.value).toBe('0');
   });
 });
@@ -105,7 +105,7 @@ describe('buildComposerSweep — unroutable tokens (preparation_error)', () => {
   const okBody = {
     data: {
       outputs: { 'sweep_0.amountOut': wireOut('1500000', '1485000', USDG) },
-      transactionRequest: { to: SPENDER, chainId: 4663, data: '0xbeef', value: '0' },
+      transactionRequest: { to: SPENDER, chainId: 46630, data: '0xbeef', value: '0' },
       userProxy: '0xUserProxy',
     },
   };

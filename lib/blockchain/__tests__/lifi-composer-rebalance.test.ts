@@ -9,12 +9,12 @@ const A = '0x00000000000000000000000000000000000000a1';
 const B = '0x00000000000000000000000000000000000000b2';
 const C = '0x00000000000000000000000000000000000000c3';
 const D = '0x00000000000000000000000000000000000000d4';
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const SIGNER = '0x49da000000000000000000000000000000fe46';
 const SPENDER = '0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae';
 
 function composeFetch(data: Record<string, unknown> = {}) {
-  const body = { data: { outputs: {}, transactionRequest: { to: SPENDER, chainId: 4663, data: '0xdeadbeef', value: '0' }, userProxy: '0xUserProxy', ...data } };
+  const body = { data: { outputs: {}, transactionRequest: { to: SPENDER, chainId: 46630, data: '0xdeadbeef', value: '0' }, userProxy: '0xUserProxy', ...data } };
   return vi.fn(async () => composeResponse(body)) as unknown as typeof fetch;
 }
 const sentBody = (f: typeof fetch) => String((f as unknown as { mock: { calls: [unknown, RequestInit][] } }).mock.calls[0][1].body);
@@ -40,7 +40,7 @@ describe('buildComposerRebalance', () => {
     expect(body).toContain('rb_buy_0');
     expect(body).not.toContain('rb_sell_');
     expect(body.toLowerCase()).not.toContain(USDG.toLowerCase());
-    expect(r.transactionRequest).toMatchObject({ to: SPENDER, value: '0', chainId: 4663 });
+    expect(r.transactionRequest).toMatchObject({ to: SPENDER, value: '0', chainId: 46630 });
   });
 
   it('A, B, C sold for D: each sells into USDG, merged, then ONE USDG→D swap', async () => {
@@ -87,7 +87,7 @@ describe('buildComposerRebalance', () => {
     await expect(buildComposerRebalance({ ...base, sells: [sell(A)], buys: [buy(B, 10000)], fetchImpl: composeFetch({ approvals: [{ token: B, spender: SPENDER, amount: '1' }] }) })).rejects.toThrow(/not being sold/);
     await expect(buildComposerRebalance({ ...base, sells: [sell(A)], buys: [buy(B, 10000)], fetchImpl: composeFetch({ approvals: [{ token: A, spender: SPENDER, amount: '1001' }] }) })).rejects.toThrow(/above what is being sold/);
     await expect(
-      buildComposerRebalance({ ...base, sells: [sell(A)], buys: [buy(B, 10000)], fetchImpl: composeFetch({ transactionRequest: { to: SPENDER, chainId: 4663, data: '0x', value: '1' } }) })
+      buildComposerRebalance({ ...base, sells: [sell(A)], buys: [buy(B, 10000)], fetchImpl: composeFetch({ transactionRequest: { to: SPENDER, chainId: 46630, data: '0x', value: '1' } }) })
     ).rejects.toThrow(/native ETH/);
   });
 

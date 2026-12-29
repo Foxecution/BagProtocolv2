@@ -19,7 +19,7 @@ const PLAN = {
   targetVersion: 3,
   planSells: [{ chain: 'robinhood', address: '0xa', decimals: 18, symbol: 'A', amountRaw: '5' }],
   planBuys: [{ chain: 'robinhood', address: '0xb', decimals: 18, symbol: 'B', weightBps: 10000, expectedOutRaw: '9', minOutRaw: '8' }],
-  transaction: { to: '0xc', data: '0xdead', value: '0', chainId: 4663 },
+  transaction: { to: '0xc', data: '0xdead', value: '0', chainId: 46630 },
   approvals: [{ token: '0xa', spender: '0xs', amountRaw: '5' }],
 };
 

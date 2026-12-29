@@ -73,7 +73,7 @@ describe('bag.json for a stored version', () => {
     const doc = buildBagJson(bag(), rows[1]);
     expect(doc.bagJson).toBe(BAG_JSON_FORMAT_VERSION);
     expect(doc.ref).toEqual({ strategyId: ID, version: 2, parentVersion: 1, createdAt: '2026-09-08T00:00:00Z' });
-    expect(doc.network.chainId).toBe(4663);
+    expect(doc.network.chainId).toBe(46630);
     // Version-time display values, not the Bag's current (renamed) ones.
     expect(doc.metadata).toEqual({
       name: 'AI Infra', symbol: 'AINF', description: 'text at v2',
@@ -119,7 +119,7 @@ describe('bag.json for a stored version', () => {
     };
     const doc = buildBagJson(bag({ parentBagId: PARENT, parentBagVersion: 3 }), { ...rows[0], registration });
     expect(doc.commitments.registry).toEqual({
-      status: 'REGISTERED', chainId: 4663, registryAddress: registration.registry_address, registryStrategyId: registration.registry_strategy_id,
+      status: 'REGISTERED', chainId: 46630, registryAddress: registration.registry_address, registryStrategyId: registration.registry_strategy_id,
       creator: registration.creator_wallet, txHash: registration.tx_hash, blockNumber: 42,
       forkOf: { registryStrategyId: registration.fork_of_registry_strategy_id, version: 3 },
       recordedFrom: 'VERIFIED_TX_RECEIPT', verifiedBy: 'BAG', readFromChainThisRequest: false,

@@ -4,7 +4,7 @@ import { network } from 'hardhat';
 import { getAddress, parseAbi, type Hex } from 'viem';
 
 // -----------------------------------------------------------------------------
-// Shared harness for the Robinhood FORK tests (local EDR fork of chain 4663;
+// Shared harness for the Robinhood FORK tests (local EDR fork of chain 46630;
 // nothing is ever broadcast to Robinhood Chain; every signer is a Hardhat test
 // account or an impersonated address on the fork).
 //
@@ -19,10 +19,10 @@ export const PINNED = process.env.ROBINHOOD_FORK_BLOCK ? BigInt(process.env.ROBI
 export const SKIP = RPC ? false : 'ROBINHOOD_MAINNET_RPC_URL not set';
 
 export const A = {
-  USDG: getAddress('0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168'),
+  USDG: getAddress('0x7E955252E15c84f5768B83c41a71F9eba181802F'),
   TSLA: getAddress('0x322f0929c4625ed5bad873c95208d54e1c003b2d'),
   NVDA: getAddress('0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec'),
-  WETH: getAddress('0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73'),
+  WETH: getAddress('0x7943e237c7F95DA44E0301572D358911207852Fa'),
   SWAP_ROUTER02: getAddress('0xCaf681a66D020601342297493863E78C959E5cb2'),
   V3_FACTORY: getAddress('0x1f7d7550B1b028f7571E69A784071F0205FD2EfA'),
   QUOTER_V2: getAddress('0x33e885eD0Ec9bF04EcfB19341582aADCb4c8A9E7'),

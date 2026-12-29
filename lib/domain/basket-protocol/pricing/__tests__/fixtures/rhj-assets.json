@@ -7,7 +7,7 @@
    "deployments": [
     {
      "contractAddress": "0xd95B44124e475743a7589e68F3D74008A5536D44",
-     "chainId": 4663,
+     "chainId": 46630,
      "networkName": "Robinhood Chain"
     }
    ],
@@ -39,7 +39,7 @@
    "deployments": [
     {
      "contractAddress": "0xea72Ecca2d0f6bFA1394DBBCff85b52CD4233931",
-     "chainId": 4663,
+     "chainId": 46630,
      "networkName": "Robinhood Chain"
     }
    ],
@@ -71,7 +71,7 @@
    "deployments": [
     {
      "contractAddress": "0x92FD66527192E3e61d4DDd13322Aa222DE86F9B5",
-     "chainId": 4663,
+     "chainId": 46630,
      "networkName": "Robinhood Chain"
     }
    ],
@@ -103,7 +103,7 @@
    "deployments": [
     {
      "contractAddress": "0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC",
-     "chainId": 4663,
+     "chainId": 46630,
      "networkName": "Robinhood Chain"
     }
    ],
@@ -135,7 +135,7 @@
    "deployments": [
     {
      "contractAddress": "0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9",
-     "chainId": 4663,
+     "chainId": 46630,
      "networkName": "Robinhood Chain"
     }
    ],

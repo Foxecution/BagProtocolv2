@@ -7,7 +7,7 @@ import { buildComposerSettlementRedeem, SETTLE_FLAT_SIGNATURE } from '../lifi-co
 // USDG, a USDG holding going in as is, the outputs merged, the merged USDG transferred to the settlement contract,
 // then settleFlat called with the attested values as flow inputs. Built against a stubbed Composer endpoint.
 
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const AMKR = '0xdd356aa38f40a7b7076755ac854b6fbb1f0d305b';
 const SPY = '0x117cc2133c37b721f49de2a7a74833232b3b4c0c';
 const SETTLEMENT = '0x00000000000000000000000000000000000005e1';

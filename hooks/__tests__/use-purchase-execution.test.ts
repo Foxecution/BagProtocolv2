@@ -404,7 +404,7 @@ describe('usePurchaseExecution', () => {
 
   it('composerTransaction with a required approval: approves the input token to the Composer spender BEFORE sending the transaction', async () => {
     const approvals = [{ token: '0xUSDG', spender: '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE', amountRaw: '100000000' }];
-    const composerTransaction = { to: '0xComposerVM', data: '0xdeadbeef', value: '0', chainId: 4663, userProxy: '0xProxy', approvals };
+    const composerTransaction = { to: '0xComposerVM', data: '0xdeadbeef', value: '0', chainId: 46630, userProxy: '0xProxy', approvals };
     const created = baseIntent({ status: 'DRAFT' });
     const prepared = baseIntent({ status: 'READY', composerTransaction, steps: [baseStep({ stepIndex: 0 })] });
     const completed = baseIntent({ status: 'COMPLETED', composerTransaction, steps: [baseStep({ stepIndex: 0, status: 'COMPLETED', txHash: '0xonehash' })] });
@@ -425,13 +425,13 @@ describe('usePurchaseExecution', () => {
       await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
     });
 
-    expect(ensureErc20AllowanceOnChainMock).toHaveBeenCalledWith(WALLET_ADDRESS, 4663, '0xUSDG', approvals[0].spender, '100000000');
+    expect(ensureErc20AllowanceOnChainMock).toHaveBeenCalledWith(WALLET_ADDRESS, 46630, '0xUSDG', approvals[0].spender, '100000000');
     expect(order).toEqual(['approve', 'send']);
     expect(result.current.state.phase).toBe('completed');
   });
 
   it('composerTransaction with NO approval list: still makes sure the Composer target may pull the total input, then dry-runs, then sends', async () => {
-    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '0', chainId: 4663, userProxy: '0xProxy' };
+    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '0', chainId: 46630, userProxy: '0xProxy' };
     const created = baseIntent({ status: 'DRAFT' });
     const steps = [baseStep({ stepIndex: 0, inputAmountRaw: '60000000' }), baseStep({ stepIndex: 1, inputAmountRaw: '40000000' })];
     const prepared = baseIntent({ status: 'READY', composerTransaction, steps });
@@ -456,13 +456,13 @@ describe('usePurchaseExecution', () => {
       await result.current.start(BAG_ID, 'asset_usdc', '100', WALLET_ADDRESS);
     });
 
-    expect(ensureErc20AllowanceOnChainMock).toHaveBeenCalledWith(WALLET_ADDRESS, 4663, steps[0].inputAsset.address, '0xLiFiDiamond', '100000000');
+    expect(ensureErc20AllowanceOnChainMock).toHaveBeenCalledWith(WALLET_ADDRESS, 46630, steps[0].inputAsset.address, '0xLiFiDiamond', '100000000');
     expect(order).toEqual(['approve', 'simulate', 'send']);
   });
 
   it('native-ETH Composer purchase: no allowance step at all, one transaction carrying the ETH as its value', async () => {
     const NATIVE = { chain: 'robinhood' as const, address: '0x0000000000000000000000000000000000000000' };
-    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '1000000000000000', chainId: 4663, userProxy: '0xProxy', approvals: [] };
+    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '1000000000000000', chainId: 46630, userProxy: '0xProxy', approvals: [] };
     const created = baseIntent({ status: 'DRAFT' });
     const steps = [
       baseStep({ stepIndex: 0, inputAsset: NATIVE, inputAmountRaw: '600000000000000' }),
@@ -485,7 +485,7 @@ describe('usePurchaseExecution', () => {
   });
 
   it('a Composer transaction that would revert is never sent', async () => {
-    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '0', chainId: 4663, userProxy: '0xProxy', approvals: [] };
+    const composerTransaction = { to: '0xLiFiDiamond', data: '0xdeadbeef', value: '0', chainId: 46630, userProxy: '0xProxy', approvals: [] };
     const created = baseIntent({ status: 'DRAFT' });
     const prepared = baseIntent({ status: 'READY', composerTransaction, steps: [baseStep({ stepIndex: 0 })] });
     const failed = baseIntent({ status: 'FAILED', composerTransaction, steps: prepared.steps });
@@ -545,7 +545,7 @@ describe('usePurchaseExecution', () => {
     to: '0xBagRouterAddress',
     data: '0xexecutecalldata',
     value: '0',
-    chainId: 4663,
+    chainId: 46630,
     inputToken: '0xusdc',
     inputAmountRaw: '100000000',
     bagOnChainId: '0xOnChainBagId1',

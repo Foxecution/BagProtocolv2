@@ -1,8 +1,9 @@
 'use client';
 
+import { deployedAddress } from '@/lib/config/deployments';
 import { getEthereumProvider } from '@/lib/wallet/eth-provider';
 import { createPublicClient, createWalletClient, custom, http, type Chain } from 'viem';
-import { ROBINHOOD_CHAIN_ID, ROBINHOOD_RPC_URL } from '@/lib/config/robinhood-chain';
+import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_RPC_URL } from '@/lib/config/robinhood-chain';
 
 // -----------------------------------------------------------------------------
 // Browser-only counterpart to lib/blockchain/lifi-wallet-client.ts, scoped to
@@ -42,7 +43,7 @@ const ROBINHOOD_VIEM_CHAIN: Chain = {
   id: ROBINHOOD_CHAIN_ID,
   name: 'Robinhood Chain',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [ROBINHOOD_RPC_URL] } },
+  rpcUrls: { default: { http: [ROBINHOOD_TESTNET_RPC_URL] } },
 };
 
 /** Read-only — no wallet connection required. Returns 0n if the vault has never credited this address (a real zero balance, not "not deployed"; check vaultAddress separately for that). */
@@ -50,7 +51,7 @@ export async function fetchClaimableRewardBalance(
   vaultAddress: `0x${string}`,
   creatorWalletAddress: `0x${string}`
 ): Promise<bigint> {
-  const publicClient = createPublicClient({ chain: ROBINHOOD_VIEM_CHAIN, transport: http(ROBINHOOD_RPC_URL) });
+  const publicClient = createPublicClient({ chain: ROBINHOOD_VIEM_CHAIN, transport: http(ROBINHOOD_TESTNET_RPC_URL) });
   return publicClient.readContract({
     address: vaultAddress,
     abi: VAULT_ABI,
@@ -91,7 +92,5 @@ export async function claimAllCreatorRewards(
 
 /** Returns null if no vault address is configured yet (pre-deployment) — callers should treat that as "on-chain claiming not available yet", not as an error. */
 export function getConfiguredVaultAddress(): `0x${string}` | null {
-  const raw = process.env.NEXT_PUBLIC_CREATOR_REWARDS_VAULT_ADDRESS;
-  if (!raw) return null;
-  return raw as `0x${string}`;
+  return deployedAddress('creatorRewardsVault', 'robinhood', process.env.NEXT_PUBLIC_CREATOR_REWARDS_VAULT_ADDRESS_TESTNET);
 }

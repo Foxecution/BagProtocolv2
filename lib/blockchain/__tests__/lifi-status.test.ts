@@ -200,7 +200,7 @@ describe('trackStepStatus — a native-ETH payment step', () => {
 
 describe('trackStepStatus — a chain on BAG’s own engine', () => {
   it('asks the chain and never LI.FI; a transaction not mined yet stays pending', async () => {
-    vi.stubEnv('BAG_COMPOSER_ADDRESS_BASE', '0x00000000000000000000000000000000000c0de0');
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_BASE_TESTNET', '0x00000000000000000000000000000000000c0de0');
     rpcConfigured = true;
     const onBase = { ...input, sourceChain: 'base' as const, destinationChain: 'base' as const };
     try {

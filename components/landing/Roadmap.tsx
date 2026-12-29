@@ -9,7 +9,7 @@
 //   COMING NEXT   not built
 // -----------------------------------------------------------------------------
 
-const REPO = 'https://github.com/0xdefimaster/BagProtocolv2';
+const REPO = 'https://github.com/Foxecution/BagProtocolv2';
 
 interface Shipped {
   t: string;
@@ -402,8 +402,8 @@ const NEXT = [
   },
   {
     tag: 'IN PROGRESS',
-    t: 'Bags on Ethereum, Arbitrum and Base',
-    b: 'BagFactory is being deployed on the three networks so strategies can be created there too; performance fees stay on Robinhood Chain until settlement works elsewhere.',
+    t: 'Every network on testnet',
+    b: 'BAG now runs only on the test networks of Robinhood Chain, Base, Arbitrum and Stellar, with its own composer. Tokens there are free and worth nothing.',
   },
   {
     tag: 'COMING NEXT',
@@ -457,8 +457,8 @@ export default function Roadmap() {
         <h2>Shipped, day by day. What comes next.</h2>
         <p>
           Every update links to a merged pull request or a commit on main, dated in UTC. Published SDK releases and
-          live-chain checks are identified separately. BagFactory, StrategyRegistry and RedeemSettlement are live on
-          Robinhood Chain; no Bag Protocol contract is deployed on Ethereum, Base or Arbitrum yet.
+          live-chain checks are identified separately. Entries before 29 December 2026 may describe main networks; BAG now
+          runs on test networks only.
         </p>
       </div>
       <div className="status-grid roadmap-grid" data-reveal>

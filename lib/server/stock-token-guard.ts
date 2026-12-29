@@ -8,7 +8,7 @@ import { getRobinhoodStockApi } from '@/lib/server/price-provider';
 // Robinhood registry (/rhj/assets), on top of the database registry check.
 // For every recipe asset the database records as a Robinhood `stock` asset:
 //   - the live registry must still list that exact contract ACTIVE on chain
-//     4663 (a delisted / redeployed token is never silently treated as crypto)
+//     46630 (a delisted / redeployed token is never silently treated as crypto)
 //   - its tradingCapabilities must allow fractional trading in some session
 // A registry that cannot be reached blocks the purchase (fail closed).
 // -----------------------------------------------------------------------------

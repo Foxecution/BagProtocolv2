@@ -19,7 +19,7 @@ const run = (outBps: number, acceptedPriceImpactBps?: number) => {
   const response = {
     data: {
       outputs: { 'rb_buy_0.amountOut': wireOut(out, out), 'rb_sell_0.amountOut': wireOut(out, out) },
-      transactionRequest: { to: '0x0a6baefc776477c494ab8b0a288881a7b72196f7', chainId: 4663, data: '0xdeadbeef', value: '0' },
+      transactionRequest: { to: '0x0a6baefc776477c494ab8b0a288881a7b72196f7', chainId: 46630, data: '0xdeadbeef', value: '0' },
       userProxy: '0x0a6baefc776477c494ab8b0a288881a7b72196f7',
       priceImpact: { inputValueUsd: 10, outputValueUsd: 9.99, impactBps: 10, unpricedInputs: [], unpricedOutputs: [] },
       approvals: [], fees: [],

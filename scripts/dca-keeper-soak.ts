@@ -43,8 +43,8 @@ const T0 = Date.now();
 const log = (m: string) => console.log(`[soak +${Math.round((Date.now() - T0) / 1000)}s] ${m}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const ROBINHOOD = {
-  USDG: '0x5fc5360d0400a0fd4f2af552add042d716f1d168' as Hex, TSLA: '0x322f0929c4625ed5bad873c95208d54e1c003b2d' as Hex, NVDA: '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec' as Hex,
-  WETH: '0x0bd7d308f8e1639fab988df18a8011f41eacad73' as Hex, ROUTER: '0xcaf681a66d020601342297493863e78c959e5cb2' as Hex, FACTORY: '0x1f7d7550b1b028f7571e69a784071f0205fd2efa' as Hex,
+  USDG: '0x7e955252e15c84f5768b83c41a71f9eba181802f' as Hex, TSLA: '0x322f0929c4625ed5bad873c95208d54e1c003b2d' as Hex, NVDA: '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec' as Hex,
+  WETH: '0x7943e237c7f95da44e0301572d358911207852fa' as Hex, ROUTER: '0xcaf681a66d020601342297493863e78c959e5cb2' as Hex, FACTORY: '0x1f7d7550b1b028f7571e69a784071f0205fd2efa' as Hex,
   QUOTER: '0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7' as Hex, REGISTRY: '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8' as Hex,
 };
 const ERC20 = parseAbi(['function balanceOf(address) view returns (uint256)', 'function approve(address,uint256) returns (bool)', 'function transfer(address,uint256) returns (bool)', 'function mint(address,uint256)']);

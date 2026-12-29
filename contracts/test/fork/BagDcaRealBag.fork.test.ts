@@ -14,7 +14,7 @@ import { A, bestQuote, compareRuntime, connectPinnedFork, ERC20, errorName, evid
 // real-bags.robinhood.json; nothing there is trusted: the factory and every Bag
 // must match this repository's compiled code, the Bags must point back at the
 // factory, the documents must reproduce the on-chain composition hash, and the
-// configured app addresses (FACTORY_ADDRESS_ROBINHOOD, BAG_EXECUTION_ROUTER_ADDRESS)
+// configured app addresses (FACTORY_ADDRESS_ROBINHOOD_TESTNET, BAG_EXECUTION_ROUTER_ADDRESS_TESTNET)
 // are compared when present. The executor is deployed on the fork against these
 // real contracts. Not a mainnet test: nothing is broadcast.
 // -----------------------------------------------------------------------------
@@ -60,10 +60,10 @@ describe('BagDcaExecutor on a Robinhood Chain fork (REAL BagFactory, BAGs and St
     ev.set('fork', fork);
     const read = (address: Hex, abi: any, functionName: string, args: unknown[] = []) => pc.readContract({ address, abi, functionName, args } as any) as Promise<any>;
     const [keeper, owner, recipient] = await viem.getWalletClients();
-    // The factory address comes from the app configuration (FACTORY_ADDRESS_ROBINHOOD, a deployment secret); the
+    // The factory address comes from the app configuration (FACTORY_ADDRESS_ROBINHOOD_TESTNET, a deployment secret); the
     // repository only holds the hash of the research candidate, so the two must agree.
-    const configured = process.env.FACTORY_ADDRESS_ROBINHOOD;
-    assert.ok(configured && /^0x[0-9a-fA-F]{40}$/.test(configured), 'FACTORY_ADDRESS_ROBINHOOD (the app\'s BagFactory) is required for the real-BAG fork test');
+    const configured = process.env.FACTORY_ADDRESS_ROBINHOOD_TESTNET;
+    assert.ok(configured && /^0x[0-9a-fA-F]{40}$/.test(configured), 'FACTORY_ADDRESS_ROBINHOOD_TESTNET (the app\'s BagFactory) is required for the real-BAG fork test');
     const factoryAddr = getAddress(configured);
     const candidateMatches = keccak256(factoryAddr.toLowerCase() as Hex) === CANDIDATES.bagFactoryKeccak256;
 
@@ -73,8 +73,8 @@ describe('BagDcaExecutor on a Robinhood Chain fork (REAL BagFactory, BAGs and St
     assert.ok(factoryCode.bytes > 0, 'BagFactory candidate has code at the fork block');
     assert.ok(factoryCode.masked, `BagFactory runtime differs from the compiled artifact beyond immutables and metadata (${factoryCode.bytes} vs ${factoryCode.artifactBytes} bytes; differing [offset,length]: ${JSON.stringify(factoryCode.diffRanges)}; metadata blobs at ${factoryCode.metadataBlobs.join(',')} differ: ${factoryCode.metadataBlobsDiffer})`);
     const crossChecks: Record<string, unknown> = { researchCandidateHash: candidateMatches ? 'MATCH' : 'MISMATCH' };
-    assert.ok(candidateMatches, 'FACTORY_ADDRESS_ROBINHOOD is not the research candidate (bagFactoryKeccak256)');
-    const routerAddr = process.env.BAG_EXECUTION_ROUTER_ADDRESS as Hex | undefined;
+    assert.ok(candidateMatches, 'FACTORY_ADDRESS_ROBINHOOD_TESTNET is not the research candidate (bagFactoryKeccak256)');
+    const routerAddr = process.env.BAG_EXECUTION_ROUTER_ADDRESS_TESTNET as Hex | undefined;
     if (routerAddr) {
       const bound = await read(routerAddr, ROUTER_FACTORY_ABI, 'bagFactory');
       crossChecks.BagExecutionRouter_bagFactory = lc(bound) === lc(factoryAddr) ? 'MATCH' : `MISMATCH (${bound})`;

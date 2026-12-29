@@ -15,7 +15,7 @@ function makeRemoteAsset(overrides: Partial<RobinhoodAsset> = {}): RobinhoodAsse
     id: '0xasset1',
     tokenSymbol: 'NVDA',
     tokenName: 'NVIDIA • Robinhood Token',
-    deployments: [{ contractAddress: '0xD0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', chainId: 4663 }],
+    deployments: [{ contractAddress: '0xD0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', chainId: 46630 }],
     currentMultiplier: '1.000000000000000000',
     status: 'ASSET_STATUS_ACTIVE',
     tokenDecimals: 18,
@@ -103,7 +103,7 @@ describe('mapRobinhoodAssets', () => {
     expect(skipped).toEqual([{ tokenSymbol: 'NVDA', reason: 'NOT_ACTIVE' }]);
   });
 
-  it('skips assets with no deployment on chainId 4663 (Robinhood Chain)', () => {
+  it('skips assets with no deployment on chainId 46630 (Robinhood Chain)', () => {
     const { candidates, skipped } = mapRobinhoodAssets([
       makeRemoteAsset({ deployments: [{ contractAddress: '0xabc', chainId: 1 }] }),
     ]);
@@ -111,12 +111,12 @@ describe('mapRobinhoodAssets', () => {
     expect(skipped).toEqual([{ tokenSymbol: 'NVDA', reason: 'NO_ROBINHOOD_DEPLOYMENT' }]);
   });
 
-  it('picks the 4663 deployment when an asset lists deployments on multiple chains', () => {
+  it('picks the 46630 deployment when an asset lists deployments on multiple chains', () => {
     const { candidates } = mapRobinhoodAssets([
       makeRemoteAsset({
         deployments: [
           { contractAddress: '0xOTHERCHAIN', chainId: 1 },
-          { contractAddress: '0xD0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', chainId: 4663 },
+          { contractAddress: '0xD0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', chainId: 46630 },
         ],
       }),
     ]);
@@ -221,7 +221,7 @@ describe('applyRobinhoodImportPlan', () => {
       .mockResolvedValueOnce({ ok: false, error: 'DUPLICATE_ASSET', message: 'already registered' });
 
     const plan = planRobinhoodImport(
-      [makeRemoteAsset(), makeRemoteAsset({ tokenSymbol: 'AAPL', deployments: [{ contractAddress: '0xAAPL', chainId: 4663 }] })],
+      [makeRemoteAsset(), makeRemoteAsset({ tokenSymbol: 'AAPL', deployments: [{ contractAddress: '0xAAPL', chainId: 46630 }] })],
       []
     );
 

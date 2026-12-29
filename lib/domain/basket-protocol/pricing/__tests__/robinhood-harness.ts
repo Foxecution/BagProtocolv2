@@ -14,7 +14,7 @@ export const AAPL = '0xaf3d76f1834a1d425780943c99ea8a608f8a93f9';
 export const CRWD = '0xea72ecca2d0f6bfa1394dbbcff85b52cd4233931';
 export const IMPOSTOR = '0x1111111111111111111111111111111111111111';
 export const UNTRADABLE = '0x6666666666666666666666666666666666666666';
-export const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+export const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 export const NOW = Date.parse('2026-09-28T14:00:00Z');
 
 const tradable = { market: { whole: 'TRADING_STATUS_TRADABLE', fractional: 'TRADING_STATUS_TRADABLE' } };
@@ -23,9 +23,9 @@ export function registryBody() {
   return {
     assets: [
       ...live,
-      { id: 's1', tokenSymbol: 'OLD', tokenName: 'Synthetic inactive', deployments: [{ contractAddress: '0x3333333333333333333333333333333333333333', chainId: 4663 }], currentMultiplier: '1', pendingMultiplier: '', status: 'ASSET_STATUS_INACTIVE', tradingCapabilities: tradable, tokenDecimals: 18 },
-      { id: 's2', tokenSymbol: 'ARBO', tokenName: 'Synthetic Arbitrum-only', deployments: [{ contractAddress: '0x4444444444444444444444444444444444444444', chainId: 42161 }], currentMultiplier: '1', pendingMultiplier: '', status: 'ASSET_STATUS_ACTIVE', tradingCapabilities: tradable, tokenDecimals: 18 },
-      { id: 's3', tokenSymbol: 'HALTD', tokenName: 'Synthetic untradable', deployments: [{ contractAddress: UNTRADABLE, chainId: 4663 }], currentMultiplier: '1', pendingMultiplier: '2.0', pendingMultiplierEffectiveTime: { year: 2026, month: 11, day: 2 }, status: 'ASSET_STATUS_ACTIVE', tradingCapabilities: { market: { whole: 'TRADING_STATUS_UNTRADABLE', fractional: 'TRADING_STATUS_UNTRADABLE' } }, tokenDecimals: 18 },
+      { id: 's1', tokenSymbol: 'OLD', tokenName: 'Synthetic inactive', deployments: [{ contractAddress: '0x3333333333333333333333333333333333333333', chainId: 46630 }], currentMultiplier: '1', pendingMultiplier: '', status: 'ASSET_STATUS_INACTIVE', tradingCapabilities: tradable, tokenDecimals: 18 },
+      { id: 's2', tokenSymbol: 'ARBO', tokenName: 'Synthetic Arbitrum-only', deployments: [{ contractAddress: '0x4444444444444444444444444444444444444444', chainId: 421614 }], currentMultiplier: '1', pendingMultiplier: '', status: 'ASSET_STATUS_ACTIVE', tradingCapabilities: tradable, tokenDecimals: 18 },
+      { id: 's3', tokenSymbol: 'HALTD', tokenName: 'Synthetic untradable', deployments: [{ contractAddress: UNTRADABLE, chainId: 46630 }], currentMultiplier: '1', pendingMultiplier: '2.0', pendingMultiplierEffectiveTime: { year: 2026, month: 11, day: 2 }, status: 'ASSET_STATUS_ACTIVE', tradingCapabilities: { market: { whole: 'TRADING_STATUS_UNTRADABLE', fractional: 'TRADING_STATUS_UNTRADABLE' } }, tokenDecimals: 18 },
     ],
   };
 }

@@ -2,7 +2,7 @@
  * READ-ONLY: reconciles every `Settled` event of the configured settlement contract with BAG's redeem intents
  * (lib/domain/basket-protocol/redeem/settlement-event-audit.ts).
  *
- *   npx tsx scripts/audit-settlement-events.ts                         # REDEEM_SETTLEMENT_ADDRESS, from its deploy block
+ *   npx tsx scripts/audit-settlement-events.ts                         # REDEEM_SETTLEMENT_ADDRESS_TESTNET, from its deploy block
  *   npx tsx scripts/audit-settlement-events.ts --from-block=87108715   # explicit start
  *   npx tsx scripts/audit-settlement-events.ts --address=0x… --chunk=5000 --grace-sec=3600
  *   npx tsx scripts/audit-settlement-events.ts --public-rpc                          # ignore the configured RPC URL
@@ -11,25 +11,22 @@
  * Each event is BOOKED, PENDING (recent, verification may still run), UNBOOKED (ran on chain, never booked from that
  * transaction), USER_MISMATCH or UNKNOWN_REDEMPTION. No key, no transaction, no database write.
  *
- * Env: REDEEM_SETTLEMENT_ADDRESS (or --address), ROBINHOOD_RPC_URL / RPC_URL_ROBINHOOD or the public RPC, and
+ * Env: REDEEM_SETTLEMENT_ADDRESS_TESTNET (or --address), ROBINHOOD_TESTNET_RPC_URL / RPC_URL_ROBINHOOD_TESTNET or the public RPC, and
  * NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (read only). Neither the RPC URL nor a key is printed.
  *
  * Exit code: 0 when nothing needs review, 1 when a row does, 2 on setup or RPC errors.
  */
 import './load-env';
 import { createPublicClient, http, parseEventLogs, type Hex } from 'viem';
-import { DEPLOYED_CONTRACTS, ROBINHOOD_CHAIN_ID, ROBINHOOD_PUBLIC_RPC_URL, ROBINHOOD_RPC_URL } from '../lib/config/robinhood-chain';
+import { DEPLOYED_CONTRACTS, ROBINHOOD_CHAIN_ID, ROBINHOOD_PUBLIC_RPC_URL, ROBINHOOD_TESTNET_RPC_URL } from '../lib/config/robinhood-chain';
 import { SETTLED_EVENT_ABI } from '../lib/blockchain/redeem-settlement-event';
 import { computeOnChainBagId } from '../lib/domain/basket-protocol/onchain';
 import { auditSettlementEvents, needsReview, type SettledEventRecord } from '../lib/domain/basket-protocol/redeem/settlement-event-audit';
 import { listSettlementIntentsSince } from '../lib/server/redeem-intent-repo';
 import { isSupabaseConfigured, supabaseAdmin } from '../lib/supabase/server';
 
-/** Recorded deploy blocks (docs/REDEEM_SETTLEMENT_DEPLOYMENT.md): the default start for a known address. */
-const DEPLOY_BLOCKS: Record<string, bigint> = {
-  '0x3ecd734eb53370c2795db6ca3cb2b1de0bedf8a3': BigInt(87108715),
-  '0x934a3f266e68dfbff8ed4f02aa393a36048170a0': BigInt(81169553),
-};
+/** Recorded deploy blocks: the default start for a known address. */
+const DEPLOY_BLOCKS: Record<string, bigint> = {};
 
 /** `Settled` is the same in version 1 and 2 (RoyaltyPaid is a separate event), so one filter serves both. */
 const SETTLED_EVENT = SETTLED_EVENT_ABI.find((e) => e.name === 'Settled')!;
@@ -42,7 +39,7 @@ const fail = (message: string): never => {
 };
 
 async function main() {
-  const address = (arg('address') ?? DEPLOYED_CONTRACTS.redeemSettlement ?? fail('No settlement address: set REDEEM_SETTLEMENT_ADDRESS (it lives in Netlify, not always in .env.local) or pass --address=0x….')).toLowerCase() as Hex;
+  const address = (arg('address') ?? DEPLOYED_CONTRACTS.redeemSettlement ?? fail('No settlement address: set REDEEM_SETTLEMENT_ADDRESS_TESTNET (it lives in Netlify, not always in .env.local) or pass --address=0x….')).toLowerCase() as Hex;
   if (!/^0x[0-9a-f]{40}$/.test(address)) fail('--address is not an address.');
   const fromArg = arg('from-block');
   const fromBlock = fromArg ? BigInt(fromArg) : DEPLOY_BLOCKS[address] ?? fail('Unknown deploy block for this address: pass --from-block.');
@@ -59,11 +56,11 @@ async function main() {
     }
   }
 
-  // --public-rpc ignores ROBINHOOD_RPC_URL / RPC_URL_ROBINHOOD: a quick check of whether the configured provider is
+  // --public-rpc ignores ROBINHOOD_TESTNET_RPC_URL / RPC_URL_ROBINHOOD_TESTNET: a quick check of whether the configured provider is
   // the one rejecting a request.
   const usePublic = process.argv.includes('--public-rpc');
-  const client = createPublicClient({ transport: http(usePublic ? ROBINHOOD_PUBLIC_RPC_URL : ROBINHOOD_RPC_URL, { timeout: 20_000, retryCount: 1 }) });
-  console.log(`RPC: ${usePublic || ROBINHOOD_RPC_URL === ROBINHOOD_PUBLIC_RPC_URL ? 'public Robinhood RPC' : 'configured provider (URL not printed)'}`);
+  const client = createPublicClient({ transport: http(usePublic ? ROBINHOOD_PUBLIC_RPC_URL : ROBINHOOD_TESTNET_RPC_URL, { timeout: 20_000, retryCount: 1 }) });
+  console.log(`RPC: ${usePublic || ROBINHOOD_TESTNET_RPC_URL === ROBINHOOD_PUBLIC_RPC_URL ? 'public Robinhood RPC' : 'configured provider (URL not printed)'}`);
   let latest: bigint;
   try {
     if ((await client.getChainId()) !== ROBINHOOD_CHAIN_ID) fail('RPC is not Robinhood Chain.');

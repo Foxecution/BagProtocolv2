@@ -4,13 +4,13 @@ import { PriceDataGapError, PriceUnavailableError } from '@/lib/domain/basket-pr
 
 // LI.FI token lookups are scripted (no network). Shapes follow @lifi/types Token.
 
-const WETH = '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1';
-const token = (o: Record<string, unknown> = {}) => ({ chainId: 42161, address: WETH, symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, logoURI: 'https://static.li.fi/weth.png', priceUSD: '2500.12', ...o });
+const WETH = '0x980B62Da83eFf3D4576C647993b0c1D7faf17c73';
+const token = (o: Record<string, unknown> = {}) => ({ chainId: 421614, address: WETH, symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, logoURI: 'https://static.li.fi/weth.png', priceUSD: '2500.12', ...o });
 
 describe('normalizeLiFiToken', () => {
   it('normalizes to BagCryptoAsset', () => {
-    expect(normalizeLiFiToken(token(), { chainId: 42161, address: WETH.toLowerCase() })).toEqual({
-      chainId: 42161, address: WETH, symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, logoURI: 'https://static.li.fi/weth.png', priceUSD: '2500.12', priceSource: 'LIFI',
+    expect(normalizeLiFiToken(token(), { chainId: 421614, address: WETH.toLowerCase() })).toEqual({
+      chainId: 421614, address: WETH, symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, logoURI: 'https://static.li.fi/weth.png', priceUSD: '2500.12', priceSource: 'LIFI',
     });
   });
   it.each([
@@ -21,7 +21,7 @@ describe('normalizeLiFiToken', () => {
     ['priceUSD negative', '-1', undefined],
     ['priceUSD missing', undefined, undefined],
   ])('%s', (_l, priceUSD, expected) => {
-    expect(normalizeLiFiToken(token({ priceUSD }), { chainId: 42161, address: WETH }).priceUSD).toBe(expected);
+    expect(normalizeLiFiToken(token({ priceUSD }), { chainId: 421614, address: WETH }).priceUSD).toBe(expected);
   });
   it.each([
     ['other chain', { chainId: 1 }],
@@ -29,10 +29,10 @@ describe('normalizeLiFiToken', () => {
     ['missing symbol', { symbol: '' }],
     ['bad decimals', { decimals: 18.5 }],
   ])('rejects %s', (_l, o) => {
-    expect(() => normalizeLiFiToken(token(o), { chainId: 42161, address: WETH })).toThrow(LiFiTokenUnavailableError);
+    expect(() => normalizeLiFiToken(token(o), { chainId: 421614, address: WETH })).toThrow(LiFiTokenUnavailableError);
   });
   it('drops a non-https logo', () => {
-    expect(normalizeLiFiToken(token({ logoURI: 'javascript:alert(1)' }), { chainId: 42161, address: WETH }).logoURI).toBeUndefined();
+    expect(normalizeLiFiToken(token({ logoURI: 'javascript:alert(1)' }), { chainId: 421614, address: WETH }).logoURI).toBeUndefined();
   });
 });
 
@@ -51,7 +51,7 @@ describe('LiFiTokenData + LiFiPriceProvider', () => {
     s.advance(59_000);
     await s.provider.getPrice(asset);
     expect(s.fetchToken).toHaveBeenCalledTimes(1);
-    expect(s.fetchToken).toHaveBeenCalledWith(42161, WETH);
+    expect(s.fetchToken).toHaveBeenCalledWith(421614, WETH);
     s.advance(2_000);
     await s.data.getToken('arbitrum', WETH);
     expect(s.fetchToken).toHaveBeenCalledTimes(2);
@@ -60,7 +60,7 @@ describe('LiFiTokenData + LiFiPriceProvider', () => {
   it('price: USD, stamped with fetch time, source lifi', async () => {
     const s = setup(async () => token());
     const p = await s.provider.getPrice(asset);
-    expect(p).toMatchObject({ price: '2500.12', quoteCurrency: 'USD', source: 'lifi:token:42161', timestamp: new Date(1_000_000).toISOString() });
+    expect(p).toMatchObject({ price: '2500.12', quoteCurrency: 'USD', source: 'lifi:token:421614', timestamp: new Date(1_000_000).toISOString() });
   });
 
   it('missing price → PriceDataGapError', async () => {
@@ -98,6 +98,6 @@ describe('LiFiTokenData + LiFiPriceProvider', () => {
 
   it('a token answered for a different chain than requested is rejected', async () => {
     const s = setup(async () => token());
-    await expect(s.data.getToken('robinhood', WETH)).rejects.toMatchObject({ kind: 'INVALID' }); // asked 4663, got 42161
+    await expect(s.data.getToken('robinhood', WETH)).rejects.toMatchObject({ kind: 'INVALID' }); // asked 46630, got 421614
   });
 });

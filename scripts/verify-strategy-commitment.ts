@@ -20,7 +20,7 @@ import { readRegistryRecord, registryStrategyId, verifyBagJsonCommitment } from 
 // Exit code 0 when verified, 1 otherwise. Prints every check.
 // -----------------------------------------------------------------------------
 
-const SUPPORTED = ['ethereum', 'base', 'arbitrum', 'robinhood'] as const;
+const SUPPORTED = ['base', 'arbitrum', 'robinhood'] as const;
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 
 async function main() {

@@ -25,7 +25,7 @@ const COMPOSITION: Hex = keccak256(toHex('BTC:6000|ETH:4000'));
 const TX_HASH: Hex = `0x${'ee'.repeat(32)}`;
 
 const CONFIG: EvmChainConfig = {
-  chain: 'ethereum',
+  chain: 'base',
   viemChain: { id: 1 } as EvmChainConfig['viemChain'],
   rpcUrl: 'http://unused.invalid',
   factoryAddress: FACTORY,

@@ -4,7 +4,7 @@ import { PurchaseIntent, PurchaseIntentStepRecord } from '@/types/purchase-inten
 import { RedeemIntent } from '@/types/redeem-intent';
 import { CanonicalAsset } from '@/types/basket-protocol';
 
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const NVDA = '0x00000000000000000000000000000000000000a1';
 const AMD = '0x00000000000000000000000000000000000000a2';
 const TX = '0x' + 'ab'.repeat(32);
@@ -26,7 +26,7 @@ function purchase(over: Partial<PurchaseIntent> = {}): PurchaseIntent {
     sharesRaw: '980000000000000000', shareDecimals: 18, routeFingerprint: 'fp', recipeVersion: 5, compositionHash: 'h5',
     navSnapshot: { grossNav: '1', quoteCurrency: 'USD', asOf: '' }, sharePriceAtQuote: null, depositAmount: '1',
     steps: [step(0, NVDA), step(1, AMD, { outputAmountRaw: '2000', minOutputRaw: '1980' })],
-    composerTransaction: { to: '0xvm', data: '0x', value: '0', chainId: 4663, userProxy: '0xp' }, bagRouterTransaction: null,
+    composerTransaction: { to: '0xvm', data: '0x', value: '0', chainId: 46630, userProxy: '0xp' }, bagRouterTransaction: null,
     providerId: null, executionPlanHash: null, executionMode: null, fallback: null, status: 'COMPLETED', failureCode: null,
     createdAt: '2026-10-01T10:00:00Z', expiresAt: '', executedAt: '2026-10-01T10:01:00Z', accountingAppliedAt: '2026-10-01T10:01:00Z', reconciliationAppliedAt: null,
     ...over,
@@ -51,13 +51,13 @@ describe('buildPurchaseReceipt', () => {
   it('a completed Composer purchase: provider, version, input, verified tx, on-chain-derived actual outputs and their minimums', () => {
     const r = buildPurchaseReceipt(purchase(), ctx());
     expect(r).toMatchObject({ executionId: 'intent-1', kind: 'PURCHASE', bagId: 'bag-1', strategyVersion: 5, versionBinding: 'MATCHES_VERSION_RECORD', provider: 'LIFI_COMPOSER' });
-    expect(r.input).toEqual({ unit: 'TOKEN', asset: { chain: 'robinhood', chainId: 4663, address: USDG, symbol: 'USDG', decimals: 6 }, amountRaw: '1000000', decimals: 6, source: 'EXECUTION_PLAN' });
+    expect(r.input).toEqual({ unit: 'TOKEN', asset: { chain: 'robinhood', chainId: 46630, address: USDG, symbol: 'USDG', decimals: 6 }, amountRaw: '1000000', decimals: 6, source: 'EXECUTION_PLAN' });
     expect(r).toMatchObject({ outcome: 'SUCCEEDED', isFinal: true });
     expect(r.evidence).toEqual({ level: 'ONCHAIN', swapSteps: 2, filledSwaps: 2, onchainDerived: 2, providerReported: 0, coveredByTotal: 0, unrecorded: 0 });
     expect(r.outputs[0]).toMatchObject({ asset: { symbol: 'NVDA' }, bagMinimumRaw: '990', providerEnforcedMinimumRaw: '985', actualRaw: '1000', actualSource: 'ONCHAIN_DERIVED', quotedRaw: null, minimumRespected: true });
     expect(r.transactions).toEqual([
-      { txHash: APPROVE, chain: 'robinhood', chainId: 4663, role: 'APPROVAL', verification: 'REPORTED_UNVERIFIED', claim: 'UNCLAIMED' },
-      { txHash: TX, chain: 'robinhood', chainId: 4663, role: 'EXECUTION', verification: 'VERIFIED', claim: 'THIS_EXECUTION' },
+      { txHash: APPROVE, chain: 'robinhood', chainId: 46630, role: 'APPROVAL', verification: 'REPORTED_UNVERIFIED', claim: 'UNCLAIMED' },
+      { txHash: TX, chain: 'robinhood', chainId: 46630, role: 'EXECUTION', verification: 'VERIFIED', claim: 'THIS_EXECUTION' },
     ]);
     expect(r.blockNumber).toBeNull();
     expect(r.blockTimestamp).toBeNull();
@@ -128,7 +128,7 @@ describe('buildPurchaseReceipt', () => {
     );
     expect(r.policyEvaluation.noRouteFallback).toEqual({
       policy: 'HOLD_INPUT',
-      skippedAssets: [{ chain: 'robinhood', chainId: 4663, address: AMD, symbol: 'AMD', decimals: 18 }],
+      skippedAssets: [{ chain: 'robinhood', chainId: 46630, address: AMD, symbol: 'AMD', decimals: 18 }],
       unroutableWeightBps: 2000,
     });
     expect(r.outputs[1]).toMatchObject({ action: 'KEEP', outcome: 'HELD', actualRaw: '200000', actualSource: 'BAG_RECORDED', bagMinimumRaw: null });
@@ -167,7 +167,7 @@ describe('buildRedeemReceipt', () => {
   // The live V2 round trip: a 50% sale of four holdings into USDG in ONE LI.FI Composer transaction.
   const composerRedeem = (over: Partial<RedeemIntent> = {}) =>
     redeem({
-      composerTransaction: { to: '0xvm', data: '0x', value: '0', chainId: 4663, approvals: [] },
+      composerTransaction: { to: '0xvm', data: '0x', value: '0', chainId: 46630, approvals: [] },
       steps: [
         step(0, USDG, { inputAsset: { chain: 'robinhood', address: NVDA }, inputAmountRaw: '500', outputAmountRaw: '831000', outputDecimals: 6, minOutputRaw: null, providerEnforcedMinOutputRaw: '831000' }),
         step(1, USDG, { inputAsset: { chain: 'robinhood', address: AMD }, inputAmountRaw: '700', outputAmountRaw: '1599000', outputDecimals: 6, minOutputRaw: null, providerEnforcedMinOutputRaw: '1590000' }),
@@ -314,10 +314,10 @@ describe('forward-open and identity fields', () => {
     expect(snap).toBe(true);
   });
 
-  it('chainId comes from BAG chain config by slug; non-EVM chains get null', () => {
-    expect(chainIdFor('robinhood')).toBe(4663);
-    expect(chainIdFor('ethereum')).toBe(1);
-    expect(chainIdFor('base')).toBe(8453);
+  it('chainId comes from BAG chain config by slug; chains BAG does not serve get null', () => {
+    expect(chainIdFor('robinhood')).toBe(46630);
+    expect(chainIdFor('ethereum')).toBeNull();
+    expect(chainIdFor('base')).toBe(84532);
     expect(chainIdFor('solana')).toBeNull();
   });
 

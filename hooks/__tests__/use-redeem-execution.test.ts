@@ -12,7 +12,7 @@ import type { RedeemIntent } from '@/types/redeem-intent';
 //
 // Covers the V11 addition specifically: `start()` must call the
 // RedeemFeeRouter path (attest-fee -> approvals -> redeem() -> confirm-router-tx)
-// whenever NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS is configured, and must NOT
+// whenever NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET is configured, and must NOT
 // fall through to the legacy `/execute` + LI.FI per-step path in that case —
 // per the V11 brief's explicit requirement that a router-configured
 // deployment can never silently bypass fee enforcement.
@@ -71,7 +71,7 @@ describe('useRedeemExecution', () => {
     ensureRouterAllowanceMock.mockReset();
     sendRedeemTransactionMock.mockReset();
     collectRequiredApprovalsMock.mockReset();
-    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS;
+    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET;
   });
 
   afterEach(() => {
@@ -85,8 +85,8 @@ describe('useRedeemExecution', () => {
     expect(typeof result.current.start).toBe('function');
   });
 
-  it('when NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS is configured, start() uses the router path: attest-fee -> approvals -> redeem() -> confirm-router-tx, and NEVER calls /execute or LI.FI', async () => {
-    process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS = ROUTER_ADDRESS;
+  it('when NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET is configured, start() uses the router path: attest-fee -> approvals -> redeem() -> confirm-router-tx, and NEVER calls /execute or LI.FI', async () => {
+    process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET = ROUTER_ADDRESS;
     const { useRedeemExecution } = await import('../use-redeem-execution');
 
     const attestation = {
@@ -124,7 +124,7 @@ describe('useRedeemExecution', () => {
   });
 
   it('a reverted router transaction fails the whole redemption immediately, without falling through to the legacy verify-poll loop', async () => {
-    process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS = ROUTER_ADDRESS;
+    process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET = ROUTER_ADDRESS;
     const { useRedeemExecution } = await import('../use-redeem-execution');
 
     collectRequiredApprovalsMock.mockReturnValue([]);

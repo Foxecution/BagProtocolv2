@@ -19,7 +19,7 @@ import { ownComposerAddress } from '@/lib/bag-composer/config';
 // `getQuote()` per target asset, and hooks/use-purchase-execution.ts
 // deliberately executes them ONE AT A TIME — N target assets means N wallet
 // signatures. That is a real, previously-documented limitation (see
-// docs/archive/PHASE_19X_REPORT.md, V13_DURUM_RAPORU.md section K). Composer bundles
+//, V13_DURUM_RAPORU.md section K). Composer bundles
 // multiple on-chain actions into ONE transaction, so a same-chain multi-asset
 // Bag purchase can become ONE signature instead of N. This module is that
 // alternate path — NOT a replacement for lifi-purchase-quote.ts, which
@@ -752,7 +752,7 @@ export async function buildComposerRebalance(request: ComposerRebalanceRequest):
 }
 
 // -----------------------------------------------------------------------------
-// Fee-paying redemption through RedeemSettlement (docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §8–§9): every
+// Fee-paying redemption through RedeemSettlement: every
 // held token sold into USDG (a USDG holding goes in as is), the outputs merged, the merged USDG transferred to the
 // settlement contract, then `settleFlat` called — the push shape proven live (P1 SP/SP2). The settle arguments are
 // flow inputs (static types only: bytes32 / address / uint256), the attestor's signature in EIP-2098 compact form.

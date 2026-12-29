@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // and no performance fee owed (or the creator's own Bag). Otherwise, and on a database without migration 0047,
 // the per-asset LI.FI quotes are used exactly as before.
 
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const MSFT = '0x00000000000000000000000000000000000000a1';
 const WALLET = '0x1111111111111111111111111111111111111111';
 
@@ -63,7 +63,7 @@ vi.mock('@/lib/bag-composer/compose', async (orig) => ({ ...(await orig<object>(
 
 const { createRedeemIntentForUser } = await import('../redeem-execution');
 
-const COMPOSER_TX = { to: '0xabc', data: '0x01', value: '0', chainId: 4663, approvals: [] };
+const COMPOSER_TX = { to: '0xabc', data: '0x01', value: '0', chainId: 46630, approvals: [] };
 const COMPOSER_STEPS = [{ stepIndex: 0, action: 'SWAP', status: 'PENDING' }];
 const SEQ_STEPS = [{ stepIndex: 0, action: 'SWAP', status: 'PENDING', lifiStep: {} }];
 
@@ -73,7 +73,7 @@ const create = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('LIFI_API_KEY', 'k');
-  vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS', '');
+  vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS_TESTNET', '');
   bagMock.mockResolvedValue({ id: 'bag_1', chain: 'robinhood', creatorId: 'creator', performanceFeeBpsLocked: null });
   versionMock.mockResolvedValue({ recipe: { performanceFeeBps: 0 } });
   composerMock.mockResolvedValue({ steps: COMPOSER_STEPS, composerTransaction: COMPOSER_TX });
@@ -105,7 +105,7 @@ describe('createRedeemIntentForUser — one-transaction sale', () => {
   });
 
   it('a configured RedeemFeeRouter does not stop a free sale from being one transaction (it only settles fees)', async () => {
-    vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS', '0x00000000000000000000000000000000000000ff');
+    vi.stubEnv('REDEEM_FEE_ROUTER_ADDRESS_TESTNET', '0x00000000000000000000000000000000000000ff');
     await create();
     expect(composerMock).toHaveBeenCalledTimes(1);
     expect(sequentialMock).not.toHaveBeenCalled();
@@ -138,7 +138,7 @@ describe('createRedeemIntentForUser — one-transaction sale', () => {
 describe('createRedeemIntentForUser — on BAG’s own engine', () => {
   beforeEach(() => {
     vi.stubEnv('LIFI_API_KEY', '');
-    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD', '0x00000000000000000000000000000000000c0de0');
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', '0x00000000000000000000000000000000000c0de0');
     holdings = [holding(MSFT), holding(THIN)];
     unsellableMock.mockResolvedValue([]);
   });

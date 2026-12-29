@@ -2,7 +2,7 @@
 
 import { getEthereumProvider } from '@/lib/wallet/eth-provider';
 import { createPublicClient, createWalletClient, custom, http, type Chain } from 'viem';
-import { ROBINHOOD_CHAIN_ID, ROBINHOOD_RPC_URL } from '@/lib/config/robinhood-chain';
+import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_RPC_URL } from '@/lib/config/robinhood-chain';
 
 // -----------------------------------------------------------------------------
 // bag-router-client.ts — the ONLY module that actually sends a
@@ -66,7 +66,7 @@ const ROBINHOOD_VIEM_CHAIN: Chain = {
   id: ROBINHOOD_CHAIN_ID,
   name: 'Robinhood Chain',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [ROBINHOOD_RPC_URL] } },
+  rpcUrls: { default: { http: [ROBINHOOD_TESTNET_RPC_URL] } },
 };
 
 function requireWallet() {
@@ -92,7 +92,7 @@ export async function ensureBagRouterAllowance(
   requiredAmount: bigint
 ): Promise<`0x${string}` | null> {
   const ethereum = requireWallet();
-  const publicClient = createPublicClient({ chain: ROBINHOOD_VIEM_CHAIN, transport: http(ROBINHOOD_RPC_URL) });
+  const publicClient = createPublicClient({ chain: ROBINHOOD_VIEM_CHAIN, transport: http(ROBINHOOD_TESTNET_RPC_URL) });
 
   const current = await publicClient.readContract({
     address: tokenAddress,

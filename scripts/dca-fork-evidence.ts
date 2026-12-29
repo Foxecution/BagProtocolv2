@@ -8,8 +8,8 @@
  *    JSON to fork-evidence/<block>/run<n>/.
  * 3. Compares the two runs (everything except timings) and writes fork-evidence/<block>/summary.json.
  *
- * Environment: ROBINHOOD_MAINNET_RPC_URL (required, never printed or written). FACTORY_ADDRESS_ROBINHOOD and
- * BAG_EXECUTION_ROUTER_ADDRESS are read from the environment or, failing that, from .env.local (only these two keys)
+ * Environment: ROBINHOOD_MAINNET_RPC_URL (required, never printed or written). FACTORY_ADDRESS_ROBINHOOD_TESTNET and
+ * BAG_EXECUTION_ROUTER_ADDRESS_TESTNET are read from the environment or, failing that, from .env.local (only these two keys)
  * so the real-BAG test can cross-check the app's configured factory.
  */
 import { spawnSync, execSync } from 'node:child_process';
@@ -53,7 +53,7 @@ function diff(a: any, b: any, path = ''): string[] {
 async function main() {
   if (!RPC) throw new Error('ROBINHOOD_MAINNET_RPC_URL is not set');
   const chainId = parseInt(await rpc('eth_chainId', []), 16);
-  if (chainId !== 4663) throw new Error(`the RPC is on chain ${chainId}, not Robinhood Chain (4663)`);
+  if (chainId !== 46630) throw new Error(`the RPC is on chain ${chainId}, not Robinhood Chain (46630)`);
   let block = process.env.ROBINHOOD_FORK_BLOCK?.trim();
   let blockSource = 'ROBINHOOD_FORK_BLOCK';
   if (!block) {
@@ -69,7 +69,7 @@ async function main() {
   console.log(`fork block ${block} (${blockSource}), hash ${blockInfo.hash}, timestamp ${BigInt(blockInfo.timestamp)}`);
   const commit = execSync('git rev-parse HEAD').toString().trim();
   const dirty = execSync('git status --porcelain -- contracts packages lib scripts hardhat.config.ts').toString().trim();
-  const cross = envLocal(['FACTORY_ADDRESS_ROBINHOOD', 'BAG_EXECUTION_ROUTER_ADDRESS']);
+  const cross = envLocal(['FACTORY_ADDRESS_ROBINHOOD_TESTNET', 'BAG_EXECUTION_ROUTER_ADDRESS_TESTNET']);
   const root = join('fork-evidence', block);
   const runs: { run: number; exitCode: number | null; wallMs: number; dir: string }[] = [];
   for (const run of [1, 2]) {
@@ -95,7 +95,7 @@ async function main() {
     evidenceClass: 'TEST_KEY_FORK (local EDR fork; Hardhat test accounts and impersonated addresses; nothing broadcast)',
     fork: { chainId, block, blockSource, hash: blockInfo.hash, timestamp: BigInt(blockInfo.timestamp).toString() },
     commit, sourceDirty: dirty.length > 0,
-    appConfigCrossChecks: Object.fromEntries(['FACTORY_ADDRESS_ROBINHOOD', 'BAG_EXECUTION_ROUTER_ADDRESS'].map((k) => [k, cross[k] ? 'provided' : 'not provided'])),
+    appConfigCrossChecks: Object.fromEntries(['FACTORY_ADDRESS_ROBINHOOD_TESTNET', 'BAG_EXECUTION_ROUTER_ADDRESS_TESTNET'].map((k) => [k, cross[k] ? 'provided' : 'not provided'])),
     runs: runs.map(({ run, exitCode, wallMs }) => ({ run, exitCode, wallMs })),
     allPassed: runs.every((r) => r.exitCode === 0),
     reproducible: Object.values(tests).length > 0 && Object.values(tests).every((t: any) => t.identicalAcrossRuns),

@@ -20,10 +20,4 @@ describe('lib/config addresses', () => {
     expect(bad).toEqual([]);
   });
 
-  it('the Robinhood Chain Uniswap v3 addresses are accepted by viem', async () => {
-    const c = await import('@/lib/config/robinhood-chain');
-    for (const a of [c.UNISWAP_ROUTER_ADDRESS!, c.UNISWAP_UNIVERSAL_ROUTER_ADDRESS, c.UNISWAP_V3_FACTORY_ADDRESS, c.UNISWAP_QUOTER_V2_ADDRESS]) {
-      expect(isAddress(a, { strict: true })).toBe(true);
-    }
-  });
 });

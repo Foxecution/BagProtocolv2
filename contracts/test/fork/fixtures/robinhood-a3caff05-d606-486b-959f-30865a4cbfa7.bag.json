@@ -63,7 +63,7 @@
     "createdAt": "2026-10-19T01:01:50.817552+00:00"
   },
   "network": {
-    "chainId": 4663
+    "chainId": 46630
   },
   "metadata": {
     "name": "v2 ui",
@@ -108,7 +108,7 @@
     },
     "registry": {
       "status": "REGISTERED",
-      "chainId": 4663,
+      "chainId": 46630,
       "registryAddress": "0x907cc27d644c8ea1c24b8320ad09ecf2819209a8",
       "registryStrategyId": "0x72ec1d37c03f9bfb3dc369cf77f19841e7d0a7ca00ca3757605d97fb2f398cae",
       "creator": "0xb193de199eeb9bd1143607a11ad00999ceb956b8",

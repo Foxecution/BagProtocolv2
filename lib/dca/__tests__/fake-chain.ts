@@ -21,10 +21,10 @@ import { KeeperRpcError, v3RouteData, type ExecuteCall, type KeeperChain, type P
 export const owner = privateKeyToAccount(keccak256(toHex('dca-keeper-test-owner')));
 export const KEEPER = '0x00000000000000000000000000000000000000ee' as Hex;
 export const EXECUTOR = '0x00000000000000000000000000000000000000e1' as Hex;
-export const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168' as Hex;
+export const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f' as Hex;
 export const TSLA = '0x322f0929c4625ed5bad873c95208d54e1c003b2d' as Hex;
 export const NVDA = '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec' as Hex;
-export const DEP = { chainId: 4663, executor: EXECUTOR };
+export const DEP = { chainId: 46630, executor: EXECUTOR };
 export const DAY = BigInt(86_400);
 export const START = BigInt(1_800_000_000);
 export const B = BigInt;
@@ -83,7 +83,7 @@ export class FakeChain implements KeeperChain {
     if (this.failOp === op) throw new KeeperRpcError(op);
   }
   receiptClient: DcaReceiptClient = {
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getTransactionReceipt: async ({ hash }) => {
       const m = this.mined.get(hash.toLowerCase());
       if (!m) throw Object.assign(new Error('not found'), { name: 'TransactionReceiptNotFoundError' });

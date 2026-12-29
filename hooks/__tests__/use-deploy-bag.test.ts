@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
 const sendTransactionMock = vi.fn<(args: unknown) => Promise<string>>();
-const getBrowserWalletClientForChainMock = vi.fn(async () => ({ chain: { id: 4663 }, sendTransaction: sendTransactionMock }));
+const getBrowserWalletClientForChainMock = vi.fn(async () => ({ chain: { id: 46630 }, sendTransaction: sendTransactionMock }));
 
 vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({
   getBrowserWalletClientForChain: (...args: unknown[]) => (getBrowserWalletClientForChainMock as unknown as (...a: unknown[]) => unknown)(...args),
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 const prepareOk = () =>
-  jsonResponse(200, { transaction: { to: '0xfactory', data: '0xdead', chainId: 4663 }, wallet: SESSION_WALLET, chain: 'robinhood', factoryAddress: '0xfactory' });
+  jsonResponse(200, { transaction: { to: '0xfactory', data: '0xdead', chainId: 46630 }, wallet: SESSION_WALLET, chain: 'robinhood', factoryAddress: '0xfactory' });
 const confirmOk = () => jsonResponse(200, { deployment: { txHash: TX, contractAddress: '0xbag', onChainBagId: '0xid' }, bag: { status: 'ACTIVE' }, alreadyConfirmed: false });
 
 describe('useDeployBag — happy path', () => {

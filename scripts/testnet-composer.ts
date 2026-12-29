@@ -30,8 +30,8 @@ const FEE = 3000;
 const SPACING = 60;
 /** Liquidity sits within about 22% of the start price, so a little ETH makes a usable pool. */
 const HALF_RANGE = 33 * SPACING;
-const POOL_WETH = parseEther('0.003');
-const SPEND = parseEther('0.0009');
+const POOL_WETH = parseEther('0.0001');
+const SPEND = parseEther('0.00003');
 const ZERO = BigInt(0);
 
 const WETH_ABI = parseAbi(['function deposit() payable', 'function transfer(address,uint256) returns (bool)']);

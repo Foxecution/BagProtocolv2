@@ -25,7 +25,7 @@ vi.mock('@lifi/sdk', async () => {
 const { liFiExecutionAdapter } = await import('../lifi-execution-adapter');
 const { resetLiFiClientForTests } = await import('../lifi-config');
 
-const USDC = { chain: 'ethereum' as const, address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' };
+const USDC = { chain: 'ethereum' as const, address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238' };
 const NVDA = { chain: 'ethereum' as const, address: '0x1111111111111111111111111111111111111111' };
 const AAPL_BASE = { chain: 'base' as const, address: '0x2222222222222222222222222222222222222222' };
 const AAPL_ARB = { chain: 'arbitrum' as const, address: '0x2222222222222222222222222222222222222222' }; // same address, different chain — must resolve as a DISTINCT quote request
@@ -239,8 +239,8 @@ describe('LiFiExecutionAdapter', () => {
 
     expect(getQuoteMock).toHaveBeenCalledTimes(2);
     const [firstCall, secondCall] = getQuoteMock.mock.calls.map((c) => c[1]);
-    expect(firstCall.toChain).toBe(8453); // base
-    expect(secondCall.toChain).toBe(42161); // arbitrum
+    expect(firstCall.toChain).toBe(84532); // base
+    expect(secondCall.toChain).toBe(421614); // arbitrum
     expect(firstCall.toToken).toBe(secondCall.toToken); // same address...
     expect(firstCall.toChain).not.toBe(secondCall.toChain); // ...but distinct requests
   });
@@ -288,10 +288,10 @@ describe('LiFiExecutionAdapter', () => {
   });
 
   // Phase 16 — Robinhood Stock Token routes now that lifi-config.ts maps
-  // 'robinhood' -> 4663 (verified: Robinhood Chain's own EVM chain id,
+  // 'robinhood' -> 46630 (verified: Robinhood Chain's own EVM chain id,
   // and LI.FI's own announcement that it routes into Stock Tokens on
   // Robinhood Chain from launch).
-  it('xStock output: quotes USDC -> canonical Robinhood Stock Token contract on chain 4663', async () => {
+  it('xStock output: quotes USDC -> canonical Robinhood Stock Token contract on chain 46630', async () => {
     const xNVDA = { chain: 'robinhood' as const, address: '0xD0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC' };
     getQuoteMock.mockResolvedValueOnce(mockStepResponse());
 
@@ -301,7 +301,7 @@ describe('LiFiExecutionAdapter', () => {
 
     expect(getQuoteMock).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ fromChain: 1, toChain: 4663, toToken: xNVDA.address })
+      expect.objectContaining({ fromChain: 1, toChain: 46630, toToken: xNVDA.address })
     );
     expect(result.steps[0].quote).not.toBeNull();
     expect(result.steps[0].error).toBeNull();

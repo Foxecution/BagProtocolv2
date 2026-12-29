@@ -10,11 +10,9 @@ const LAST_CONNECTED_KEY = 'bag-protocol:wallet-last-connected';
 const LAST_WALLET_KEY = 'bag-protocol:wallet-id';
 
 const CHAIN_NAMES: Record<string, string> = {
-  '0x1': 'Ethereum',
-  '0x2105': 'Base',
-  '0xa4b1': 'Arbitrum',
-  '0x89': 'Polygon',
-  '0x1237': 'Robinhood Chain',
+  '0x14a34': 'Base Sepolia',
+  '0x66eee': 'Arbitrum Sepolia',
+  '0xb626': 'Robinhood Testnet',
 };
 
 /** How long a wallet connection error stays on screen before clearing itself (ms). */

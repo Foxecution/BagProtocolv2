@@ -35,7 +35,7 @@ function makeGraph(legOverrides: Partial<BagExecutionGraph['legs'][number]>[] = 
 function makeCompiled(overrides: Partial<CompiledExecution> = {}): CompiledExecution {
   return {
     mode: 'MULTI_TX',
-    chainId: 8453,
+    chainId: 84532,
     transactions: [],
     expectedOutputs: [],
     providerId: 'test-provider',

@@ -16,7 +16,7 @@
  * verified price — refused) · FAIL (no quote or no verified price) · INDETERMINATE (RPC error: no result either way,
  * re-run). The RPC URL is never printed.
  *
- * Env: RPC_URL_ROBINHOOD (optional; defaults to the public Robinhood Chain RPC). The asset list comes from Supabase
+ * Env: RPC_URL_ROBINHOOD_TESTNET (optional; defaults to the public Robinhood Chain RPC). The asset list comes from Supabase
  * (NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env.local, read only).
  *
  * First it verifies on-chain that the configured QuoterV2 and SwapRouter02 exist and point at the configured
@@ -30,7 +30,7 @@ import { createPublicClient, http, type PublicClient } from 'viem';
 import {
   ROBINHOOD_CHAIN_ID,
   ROBINHOOD_REWARD_TOKEN,
-  ROBINHOOD_RPC_URL,
+  ROBINHOOD_TESTNET_RPC_URL,
   UNISWAP_QUOTER_V2_ADDRESS,
   UNISWAP_ROUTER_ADDRESS,
   UNISWAP_V3_FACTORY_ADDRESS,
@@ -102,7 +102,7 @@ async function main() {
   const onlySymbols = arg('symbols')?.split(',').map((s) => s.trim().toUpperCase());
   const maxDeviationBps = arg('max-deviation-bps') ? Number(arg('max-deviation-bps')) : FEE_REDEEM_MAX_PRICE_DEVIATION_BPS;
 
-  const rpcUrl = process.env.RPC_URL_ROBINHOOD || ROBINHOOD_RPC_URL;
+  const rpcUrl = process.env.RPC_URL_ROBINHOOD_TESTNET || ROBINHOOD_TESTNET_RPC_URL;
   // Never print the RPC URL itself: API keys live in its path or query.
   const rpcLabel = redactRpcUrl(rpcUrl);
   const client = createPublicClient({ transport: http(rpcUrl) }) as unknown as PublicClient;

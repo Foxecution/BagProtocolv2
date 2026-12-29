@@ -2,7 +2,7 @@ import { getAddress, keccak256, type Hex } from 'viem';
 import { BAG_CHAINS, type BagChain } from '@/lib/config/chains';
 
 // -----------------------------------------------------------------------------
-// Read-only chain qualification checks (docs/chains/BASE_READINESS.md, gates A–D).
+// Read-only chain qualification checks (, gates A–D).
 //
 // Everything here READS: chain id, token metadata, contract code, view calls.
 // Nothing signs, sends, or reads a key. No address is ever defaulted: BAG
@@ -99,7 +99,7 @@ export interface ReadinessInput {
 
 export async function checkChainReadiness({ chain, client, env, artifacts }: ReadinessInput): Promise<ReadinessCheck[]> {
   const cfg = BAG_CHAINS[chain];
-  const K = chain.toUpperCase();
+  const K = `${chain.toUpperCase()}_TESTNET`;
   const out: ReadinessCheck[] = [];
   const push = (gate: ReadinessCheck['gate'], name: string, status: CheckStatus, detail: string) => out.push({ gate, name, status, detail });
   const safe = async <T>(f: () => Promise<T>): Promise<T | Error> => {

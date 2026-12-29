@@ -109,24 +109,24 @@ describe('compose', () => {
 });
 
 describe('the switch', () => {
-  beforeEach(() => vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD', ''));
+  beforeEach(() => vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', ''));
   afterEach(() => vi.unstubAllEnvs());
 
   it('is off without an address, on per chain with one, and refuses a malformed one', () => {
     expect(ownComposerAddress('robinhood')).toBeNull();
-    expect(composerApiKey('robinhood', 'key')).toBe('key');
-    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD', COMPOSER);
+    expect(composerApiKey('robinhood')).toBeUndefined();
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', COMPOSER);
     expect(ownComposerAddress('robinhood')).toBe(COMPOSER);
     expect(ownComposerAddress('base')).toBeNull();
     expect(ownComposerAddress('arbitrum')).toBeNull();
-    expect(composerApiKey('robinhood', undefined)).toBe('bag-composer');
-    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD', 'nope');
-    expect(() => ownComposerAddress('robinhood')).toThrow(/BAG_COMPOSER_ADDRESS_ROBINHOOD/);
+    expect(composerApiKey('robinhood')).toBe('bag-composer');
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', 'nope');
+    expect(() => ownComposerAddress('robinhood')).toThrow(/BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET/);
   });
 
   it('keeps LI.FI out of a chain it is on for: a purchase and a quote reach the node, never LI.FI', async () => {
-    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD', COMPOSER);
-    vi.stubEnv('ROBINHOOD_RPC_URL', 'http://node.test');
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', COMPOSER);
+    vi.stubEnv('ROBINHOOD_TESTNET_RPC_URL', 'http://node.test');
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (url: string | URL | Request) => {
       urls.push(String(url instanceof Request ? url.url : url));

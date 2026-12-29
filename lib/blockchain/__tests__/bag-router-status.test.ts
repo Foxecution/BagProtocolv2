@@ -80,12 +80,13 @@ function transferLog(token: string, to: string, value: bigint, from = addr('dddd
 
 beforeEach(() => {
   vi.clearAllMocks();
-  process.env.RPC_URL_ETHEREUM = 'https://rpc.example';
+  vi.unstubAllEnvs();
+  process.env.RPC_URL_ARBITRUM_TESTNET = 'https://rpc.example';
 });
 
 const baseInput = () => ({
   txHash: '0xabc',
-  chain: 'ethereum' as const,
+  chain: 'arbitrum' as const,
   routerAddress: ROUTER_ADDRESS,
   recipient: WALLET,
   expectedBagId: BAG_ID,
@@ -201,7 +202,8 @@ describe('trackBagRouterTransaction', () => {
   });
 
   it('FAILED/PROVIDER_ERROR when no RPC URL is configured for the chain', async () => {
-    delete process.env.RPC_URL_ETHEREUM;
+    delete process.env.RPC_URL_ARBITRUM_TESTNET;
+    vi.stubEnv('RPC_PUBLIC_FALLBACK', 'false');
     const outcome = await trackBagRouterTransaction(baseInput());
     expect(outcome).toEqual({ kind: 'FAILED', failureCode: 'PROVIDER_ERROR', message: expect.any(String) });
     expect(getTransactionReceiptMock).not.toHaveBeenCalled();

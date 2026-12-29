@@ -134,7 +134,6 @@ Live `prepare` / `sign` / `verify` need:
   - A missing or empty key fails with `COMPOSER_CONFIGURATION_INVALID` before any request.
 - **`COMPOSER_FACTORY` + `COMPOSER_FACTORY_CODE_HASH`**: a deployment pin you reviewed yourself. There is
   deliberately no default.
-  - Robinhood Chain: `docs/SDK_DEPLOYMENT_PIN_ROBINHOOD.md` in the BAG repository.
   - A wrong or changed factory fails with `ACCOUNT_DEPLOYMENT_MISMATCH`, before anything is compiled.
 
 ## Wallet signing boundary
@@ -172,7 +171,7 @@ text. Detailed issues (`parsed.issues`, `validation.errors`, plan issues) are se
 
 ## Chain support
 
-| Capability | Ethereum | Base | Arbitrum | Robinhood Chain (4663) |
+| Capability | Ethereum | Base | Arbitrum | Robinhood Chain (46630) |
 |---|---|---|---|---|
 | Parse, validate, normalize, hash | ✅ | ✅ | ✅ | ✅ |
 | StrategyRegistry provenance | — no registry | Registry deployed (SDK 0.4.0 candidate lists it); no strategy registered yet | — no registry | ✅ |

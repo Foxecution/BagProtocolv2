@@ -11,7 +11,7 @@ function fakeWallet(address: string, opts: { reject?: boolean } = {}) {
         if (opts.reject) throw Object.assign(new Error('rejected'), { code: 4001 });
         return [address];
       }
-      if (method === 'eth_chainId') return '0x1237';
+      if (method === 'eth_chainId') return '0xb626';
       if (method === 'eth_accounts') return [];
       return null;
     }),

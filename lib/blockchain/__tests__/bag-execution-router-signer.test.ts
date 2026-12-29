@@ -18,7 +18,7 @@ import type { RouterExecutionPlan } from '@/lib/execution/providers/bag-router-p
 // Fresh throwaway key per run — no key literal lives in the repo.
 const PRIVATE_KEY: Hex = generatePrivateKey();
 const ROUTER: Hex = '0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0';
-const CHAIN_ID = 4663;
+const CHAIN_ID = 46630;
 
 function samplePlan(): RouterExecutionPlan {
   return {
@@ -88,7 +88,7 @@ describe('createBagRouterPlanSigner', () => {
   it('produces a DIFFERENT signature for a different chainId — the domain must actually bind chainId', async () => {
     const signPlan = createBagRouterPlanSigner(PRIVATE_KEY);
     const plan = samplePlan();
-    const sigMainnet = await signPlan(plan, 4663, ROUTER);
+    const sigMainnet = await signPlan(plan, 46630, ROUTER);
     const sigOther = await signPlan(plan, 1, ROUTER);
     expect(sigMainnet).not.toBe(sigOther);
   });

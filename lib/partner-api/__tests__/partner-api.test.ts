@@ -73,7 +73,7 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({ ...(await o
 vi.mock('@/lib/blockchain/lifi-execution-adapter', async (orig) => ({ ...(await orig<object>()), liFiExecutionAdapter: { quoteExecutionPlan: engine.quote } }));
 
 const ID = '11111111-1111-4111-8111-111111111111';
-const USDC_ADDRESS = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const USDC_ADDRESS = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
 const NATIVE = '0x0000000000000000000000000000000000000000';
 const A = '0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa';
 const B = '0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB';
@@ -99,7 +99,7 @@ type BuyRequest = { inputTokenAddress: string; inputAmountRaw: string; legs: { a
 function builtBuy(r: BuyRequest, over: Record<string, unknown> = {}) {
   const native = r.inputTokenAddress === NATIVE;
   return {
-    transactionRequest: { to: ROUTER, data: '0x12345678', value: native ? r.inputAmountRaw : '0', chainId: 8453 },
+    transactionRequest: { to: ROUTER, data: '0x12345678', value: native ? r.inputAmountRaw : '0', chainId: 84532 },
     approvals: native ? [] : [{ token: r.inputTokenAddress, spender: ROUTER, amountRaw: r.inputAmountRaw }],
     outputs: Object.fromEntries(r.legs.map((l, i) => [`swap_${i}.amountOut`, port(BigInt(l.weightBps), BigInt(l.weightBps - 100), l.address)])),
     priceImpact: { impactBps: 12, inputValueUsd: null, outputValueUsd: null, unpricedInputs: [], unpricedOutputs: [] },
@@ -275,7 +275,7 @@ describe('baskets', () => {
   it('serves one basket; drafts and malformed ids are 404', async () => {
     const { json } = await read(await getRoute(req('/x'), ctx()));
     expectShape('Basket', json);
-    expect(json).toMatchObject({ chainId: 8453, version: 3, performanceFeeBps: 0, payTokens: [{ address: USDC_ADDRESS, native: false }, { address: NATIVE, native: true }] });
+    expect(json).toMatchObject({ chainId: 84532, version: 3, performanceFeeBps: 0, payTokens: [{ address: USDC_ADDRESS, native: false }, { address: NATIVE, native: true }] });
     db.bag.mockResolvedValue(bag({ status: 'DRAFT' }));
     expect((await getRoute(req('/x'), ctx())).status).toBe(404);
     expect((await getRoute(req('/x'), ctx('nope'))).status).toBe(404);
@@ -303,7 +303,7 @@ describe('buy', () => {
       { address: B, spendRaw: '70000000', expectedOutRaw: '7000', minOutRaw: '6900' },
       { address: A, spendRaw: '30000000', expectedOutRaw: '3000', minOutRaw: '2900' },
     ]);
-    expect(json.transaction).toEqual({ chainId: 8453, from: WALLET, to: ROUTER, data: '0x12345678', value: '0' });
+    expect(json.transaction).toEqual({ chainId: 84532, from: WALLET, to: ROUTER, data: '0x12345678', value: '0' });
     expect(json.approvals).toEqual([{ token: USDC_ADDRESS, spender: ROUTER, amountRaw: '100000000' }]);
     expect(engine.buy.mock.calls[0][0]).toMatchObject({ signerAddress: WALLET.toLowerCase(), inputAmountRaw: '100000000' });
   });
@@ -346,7 +346,7 @@ describe('buy', () => {
     const cases: [string, (r: BuyRequest) => unknown, string][] = [
       ['approval above the payment', (r) => builtBuy(r, { approvals: [{ token: USDC_ADDRESS, spender: ROUTER, amountRaw: '100000001' }] }), 'INTERNAL'],
       ['approval for another token', (r) => builtBuy(r, { approvals: [{ token: A, spender: ROUTER, amountRaw: '1' }] }), 'INTERNAL'],
-      ['carries ETH', (r) => builtBuy(r, { transactionRequest: { to: ROUTER, data: '0x12345678', value: '1', chainId: 8453 } }), 'INTERNAL'],
+      ['carries ETH', (r) => builtBuy(r, { transactionRequest: { to: ROUTER, data: '0x12345678', value: '1', chainId: 84532 } }), 'INTERNAL'],
       ['another chain', (r) => builtBuy(r, { transactionRequest: { to: ROUTER, data: '0x12345678', value: '0', chainId: 1 } }), 'INTERNAL'],
       ['no minimum', (r) => builtBuy(r, { outputs: { 'swap_0.amountOut': port(BigInt('1'), null, A), 'swap_1.amountOut': port(BigInt('1'), BigInt('1'), B) } }), 'NO_ROUTE'],
     ];
@@ -440,7 +440,7 @@ describe('orders', () => {
 describe('sell', () => {
   const SALE = '33333333-3333-4333-8333-333333333333';
   const step = (over = {}) => ({ stepIndex: 0, action: 'SWAP', targetSymbol: 'AAA', inputAsset: { chain: 'base', address: A }, outputAsset: { chain: 'base', address: USDC_ADDRESS }, sourceChain: 'base', inputAmountRaw: '500', outputAmountRaw: '90', providerEnforcedMinOutputRaw: '80', minOutputRaw: null, status: 'PENDING', txHash: null, ...over });
-  const tx = { to: ROUTER, data: '0x12345678', value: '0', chainId: 8453, approvals: [{ token: A, spender: ROUTER, amountRaw: '500' }] };
+  const tx = { to: ROUTER, data: '0x12345678', value: '0', chainId: 84532, approvals: [{ token: A, spender: ROUTER, amountRaw: '500' }] };
   const intent = (over = {}) => ({ id: SALE, bagId: ID, walletAddress: WALLET.toLowerCase(), status: 'READY', steps: [step()], composerTransaction: tx, expiresAt: '2026-12-29T00:02:00.000Z', createdAt: 'c', failureCode: null, ...over });
   const deadline = 1798502400;
   beforeEach(() => {

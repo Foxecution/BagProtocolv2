@@ -14,7 +14,7 @@ const sweep = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/blockchain/wallet-sweep-client', () => ({ executeWalletSweep: sweep }));
 
 const WALLET = '0x00000000000000000000000000000000000000aa';
-const TX = { to: '0x' + '7'.repeat(40), data: '0xdead', value: '0', chainId: 4663, approvals: [] };
+const TX = { to: '0x' + '7'.repeat(40), data: '0xdead', value: '0', chainId: 46630, approvals: [] };
 const HASH = '0x' + 'f'.repeat(64);
 const swapStep = { stepIndex: 0, action: 'SWAP', status: 'PENDING', txHash: null, inputAsset: { address: '0x1' } };
 
@@ -57,10 +57,10 @@ function feeSaleRoutes(deadline: number, extra: Route[] = []): Route[] {
 describe('useRedeemExecution: declined fee-paying sale', () => {
   beforeEach(() => {
     sweep.mockReset();
-    process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS = '0x' + '5'.repeat(40);
+    process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET = '0x' + '5'.repeat(40);
   });
   afterEach(() => {
-    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS;
+    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET;
     vi.restoreAllMocks();
   });
 

@@ -248,12 +248,6 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
         </div>
       )}
 
-      {active === 'ethereum' && (
-        <p style={{ color: 'var(--ink-soft)', fontSize: 12.5, margin: '0 0 12px' }}>
-          Network fees on Ethereum can be higher than small balances are worth. Check the fee in your wallet before you confirm.
-        </p>
-      )}
-
       {chainError && <p style={{ color: '#E0847A', fontSize: 13 }}>Could not read your wallet on {chainName}: {chainError}</p>}
 
       {loadError && (

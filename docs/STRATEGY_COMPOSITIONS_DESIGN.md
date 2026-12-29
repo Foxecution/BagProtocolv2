@@ -49,12 +49,12 @@ npx hardhat compile
 npx tsx scripts/deploy-strategy-compositions.ts robinhood
 ```
 
-Needs `STRATEGY_REGISTRY_ADDRESS_ROBINHOOD` (the live registry; the script checks it is a StrategyRegistry) and a
+Needs `STRATEGY_REGISTRY_ADDRESS_ROBINHOOD_TESTNET` (the live registry; the script checks it is a StrategyRegistry) and a
 one-time `DEPLOYER_PRIVATE_KEY` with a little ETH. It reads the contract back (chain, registry, constants, no
 balance) and prints `VERIFIED`. Then:
 
 1. Run migration `0060_strategy_compositions.sql` in the Supabase SQL Editor.
-2. Set `STRATEGY_COMPOSITIONS_ADDRESS_ROBINHOOD` in Netlify (not secret).
+2. Set `STRATEGY_COMPOSITIONS_ADDRESS_ROBINHOOD_TESTNET` in Netlify (not secret).
 3. Remove `DEPLOYER_PRIVATE_KEY` from `.env.local`.
 4. Live test: register a Bag, publish its weights from the panel, and check them with `readOnchainComposition`.
    Until then: **not verified live**.

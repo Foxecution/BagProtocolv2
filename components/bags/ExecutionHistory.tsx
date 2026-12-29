@@ -30,7 +30,7 @@ const CHECK_LABEL: Record<ReceiptCheck['check'], string> = {
   TX_CLAIMED_BY_THIS_EXECUTION: 'Transaction bound to this execution',
   VERSION_BINDING: 'Matches the recorded Bag version',
 };
-const EXPLORER = 'https://robinhoodchain.blockscout.com/tx/';
+const EXPLORER = 'https://explorer.testnet.chain.robinhood.com/tx/';
 
 const amount = (raw: string | null, decimals: number | null) => (raw === null ? null : decimals === null ? `${raw} (raw)` : formatRawAmount(raw, decimals, { maxFractionDigits: 6 }));
 const shortHash = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;

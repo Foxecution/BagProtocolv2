@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 const hash = (n: number) => `0x${n.toString(16).padStart(64, '0')}`;
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const step = (txHash: string | null, status = 'COMPLETED') => ({ action: 'SWAP', status, sourceChain: 'robinhood', approvalTxHash: null, txHash });
 
 describe('Protocol proof (real PostgreSQL)', () => {
@@ -46,7 +46,7 @@ describe('Protocol proof (real PostgreSQL)', () => {
     const legacy = await insertRedeemIntent(db, { ...u, bagId, sharesRaw: '1', redeemValueQuote: '1' });
     const legacy2 = await insertRedeemIntent(db, { ...u, bagId, sharesRaw: '1', redeemValueQuote: '1' });
     const ins = `insert into creator_reward_settlements (creator_id, creator_wallet, bag_id, reward_type, source_redeem_intent_id, gross_amount_quote, reward_amount_token_raw, reward_token_address, reward_token_decimals, reward_chain_id, status, onchain_tx_hash, settled_at)
-       values ($1, $2, $3, 'PERFORMANCE_FEE', $4, '0.5', $5, $6, 6, 4663, $7, $8, now())`;
+       values ($1, $2, $3, 'PERFORMANCE_FEE', $4, '0.5', $5, $6, 6, 46630, $7, $8, now())`;
     await db.admin.query(ins, [creator.userId, creator.wallet, bagId, legacy, '500000', USDG, 'CONFIRMED', hash(4)]);
     await db.admin.query(ins, [creator.userId, creator.wallet, bagId, legacy2, '700000', USDG, 'SUBMITTED', hash(5)]);
 

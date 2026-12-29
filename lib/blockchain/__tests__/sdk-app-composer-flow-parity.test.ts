@@ -36,7 +36,7 @@ function recordingFetch(tokens: string[], bodies: unknown[]) {
     // The SDK validates terminal ownership. This response must name the same
     // signer as the request, rather than the shared fixture's placeholder.
     const outputs = Object.fromEntries(tokens.map((t, i) => [`swap_${i}.amountOut`, { ...wireOut(1000, 990, t), owner: SIGNER }]));
-    return composeResponse({ data: { outputs, transactionRequest: { to: ROUTER, chainId: 4663, data: '0xdeadbeef', value: '0' }, userProxy: '0x' + '8'.repeat(40), approvals: [], priceImpact: { inputValueUsd: 100, outputValueUsd: 99, impactBps: 100, unpricedInputs: [], unpricedOutputs: [] }, fees: [] } });
+    return composeResponse({ data: { outputs, transactionRequest: { to: ROUTER, chainId: 46630, data: '0xdeadbeef', value: '0' }, userProxy: '0x' + '8'.repeat(40), approvals: [], priceImpact: { inputValueUsd: 100, outputValueUsd: 99, impactBps: 100, unpricedInputs: [], unpricedOutputs: [] }, fees: [] } });
   }) as unknown as typeof fetch;
 }
 
@@ -62,7 +62,7 @@ describe('BAG buildComposerPurchase ↔ SDK lifiComposer: the same Composer prog
       const sdkBodies: unknown[] = [];
       await compileBag(doc, { inputToken: USDG, amountRaw: deposit, signer: SIGNER }, {
         provider: lifiComposer({ apiKey: 'k', baseUrl: 'https://composer.test', fetch: recordingFetch(tokens, sdkBodies) }),
-        trust: { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [] },
+        trust: { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [] },
       });
 
       const appBodies: unknown[] = [];

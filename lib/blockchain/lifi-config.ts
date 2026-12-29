@@ -13,7 +13,7 @@ import { ChainId } from '@/types/basket-protocol';
 //
 // Numeric values below are LI.FI's own `ChainId` enum (`@lifi/types`,
 // installed transitively via `@lifi/sdk`): `ChainId.ETH = 1`,
-// `ChainId.ARB = 42161`, `ChainId.BAS = 8453`, `ChainId.SOL =
+// `ChainId.ARB = 421614`, `ChainId.BAS = 84532`, `ChainId.SOL =
 // 1151111081099710`. Copied as plain numbers (verified directly against the
 // installed `@lifi/types` package, not from memory) rather than importing
 // that enum, so this map reads as "this protocol's chain -> this number",
@@ -26,27 +26,9 @@ import { ChainId } from '@/types/basket-protocol';
 // nothing beyond `createClient()`.
 // -----------------------------------------------------------------------------
 
-// Phase 16 — 'robinhood' (Robinhood Chain, the Stock Token registry's
-// chain — `lib/domain/basket-protocol/registry/robinhood-import.ts`) is
-// now mapped. Verified (not guessed) two ways as of this phase: (1)
-// Robinhood Chain is a standard Arbitrum Orbit L2 settling on Ethereum,
-// and its own docs/RPC config give its EVM chain id as plain decimal
-// 4663 — the same number this file already used for `ROBINHOOD_CHAIN_ID`
-// in robinhood-import.ts, so no separate "LI.FI's own numbering" exists
-// here the way Solana's non-EVM id required; (2) LI.FI's own
-// announcement confirms it supports swaps/routing into Robinhood Chain
-// "from day one", including routing into Stock Tokens specifically — so
-// this is a live, routable chain for `getQuote()`, not just a chain id
-// that happens to exist. `UnsupportedChainError` below still exists and
-// still applies to any FUTURE chain added to `ChainId` before its LI.FI
-// support is verified the same way — this map stays partial by design.
-const LIFI_CHAIN_IDS: Partial<Record<ChainId, number>> = {
-  ethereum: 1,
-  arbitrum: 42161,
-  base: 8453,
-  solana: 1151111081099710,
-  robinhood: 4663,
-};
+// Empty on purpose: LI.FI serves main networks only and BAG runs on test networks, so every LI.FI call fails here,
+// before anything is sent. The LI.FI code itself is being deleted.
+const LIFI_CHAIN_IDS: Partial<Record<ChainId, number>> = {};
 
 /** Thrown by `toLiFiChainId()` for a `ChainId` this file hasn't been taught LI.FI's numeric id for yet — never silently falls back to a guess. */
 export class UnsupportedChainError extends Error {

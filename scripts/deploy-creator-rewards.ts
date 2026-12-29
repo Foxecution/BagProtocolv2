@@ -3,11 +3,11 @@ import { createWalletClient, createPublicClient, http, defineChain } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts';
 import {
   ROBINHOOD_CHAIN_ID,
-  ROBINHOOD_RPC_URL,
+  ROBINHOOD_TESTNET_RPC_URL,
   ROBINHOOD_EXPLORER_URL,
   ROBINHOOD_REWARD_TOKEN,
   UNISWAP_ROUTER_ADDRESS,
-  assertRobinhoodChainMainnetLike,
+  assertRobinhoodChainTestnet,
 } from '../lib/config/robinhood-chain';
 import vaultArtifact from '../artifacts/contracts/CreatorRewardsVault.sol/CreatorRewardsVault.json' with { type: 'json' };
 import routerArtifact from '../artifacts/contracts/RedeemFeeRouter.sol/RedeemFeeRouter.json' with { type: 'json' };
@@ -15,30 +15,20 @@ import { getCanonicalInputTokensForChain } from '../lib/server/canonical-input-t
 import { isSupabaseConfigured, supabaseAdmin } from '../lib/supabase/server';
 
 // -----------------------------------------------------------------------------
-// Deploys CreatorRewardsVault + RedeemFeeRouter to Robinhood Chain mainnet
-// ONLY (section 21/29/49 of the production settlement brief). Wires the
+// Deploys CreatorRewardsVault + RedeemFeeRouter to Robinhood Chain testnet
+// ONLY. Wires the
 // router in as a vault settler. Prints every address/tx hash so they can be
 // pasted into .env / lib/config/robinhood-chain.ts's DEPLOYED_CONTRACTS —
 // this script does NOT write files or persist state itself, on purpose:
 // a deploy script that silently overwrites its own config on every run is
 // how a wrong/duplicate deployment quietly becomes "the" address.
-//
-// CANNOT BE RUN FROM THIS SANDBOX: the container's network egress allowlist
-// does not include rpc.mainnet.chain.robinhood.com (see the top-level
-// system network_configuration — only npm/pypi/github domains are open).
-// This script compiles and its preflight assertions are unit-tested
-// (see lib/config/__tests__/robinhood-chain.test.ts's chain-id-guard
-// coverage), but an actual broadcast to Robinhood Chain has NOT been
-// performed or verified from here — run it yourself with real RPC access,
-// per section 42's "never claim mainnet integration was verified when it
-// was not".
 // -----------------------------------------------------------------------------
 
 const robinhoodChain = defineChain({
   id: ROBINHOOD_CHAIN_ID,
   name: 'Robinhood Chain',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [ROBINHOOD_RPC_URL] } },
+  rpcUrls: { default: { http: [ROBINHOOD_TESTNET_RPC_URL] } },
   blockExplorers: { default: { name: 'Blockscout', url: ROBINHOOD_EXPLORER_URL } },
 });
 
@@ -51,7 +41,7 @@ function requireEnv(name: string): string {
 async function main() {
   // Fails closed immediately if anyone points this at the wrong network by
   // accident (e.g. a stray testnet RPC left in the shell environment).
-  assertRobinhoodChainMainnetLike(ROBINHOOD_CHAIN_ID);
+  assertRobinhoodChainTestnet(ROBINHOOD_CHAIN_ID);
 
   const deployerKey = requireEnv('CREATOR_REWARDS_DEPLOYER_PRIVATE_KEY') as `0x${string}`;
   const ownerAddress = requireEnv('CREATOR_REWARDS_OWNER_ADDRESS') as `0x${string}`;
@@ -59,13 +49,13 @@ async function main() {
   const feeAttestorAddress = requireEnv('REDEEM_FEE_ATTESTOR_ADDRESS') as `0x${string}`;
 
   const account = privateKeyToAccount(deployerKey);
-  const publicClient = createPublicClient({ chain: robinhoodChain, transport: http(ROBINHOOD_RPC_URL) });
-  const walletClient = createWalletClient({ account, chain: robinhoodChain, transport: http(ROBINHOOD_RPC_URL) });
+  const publicClient = createPublicClient({ chain: robinhoodChain, transport: http(ROBINHOOD_TESTNET_RPC_URL) });
+  const walletClient = createWalletClient({ account, chain: robinhoodChain, transport: http(ROBINHOOD_TESTNET_RPC_URL) });
 
   const liveChainId = await publicClient.getChainId();
-  assertRobinhoodChainMainnetLike(liveChainId); // re-check against what the RPC ACTUALLY reports, not just our config constant
+  assertRobinhoodChainTestnet(liveChainId); // re-check against what the RPC ACTUALLY reports, not just our config constant
 
-  console.log(`Deploying to Robinhood Chain mainnet (${ROBINHOOD_CHAIN_ID}) as ${account.address}`);
+  console.log(`Deploying to Robinhood Chain testnet (${ROBINHOOD_CHAIN_ID}) as ${account.address}`);
   console.log(`Reward token: ${ROBINHOOD_REWARD_TOKEN.symbol} @ ${ROBINHOOD_REWARD_TOKEN.address}`);
 
   // 1. CreatorRewardsVault — initial settler is the settlement worker wallet.
@@ -167,8 +157,8 @@ async function main() {
   }
 
   console.log('\n--- Paste into your production env / lib/config/robinhood-chain.ts DEPLOYED_CONTRACTS ---');
-  console.log(`CREATOR_REWARDS_VAULT_ADDRESS=${vaultAddress}`);
-  console.log(`REDEEM_FEE_ROUTER_ADDRESS=${routerAddress}`);
+  console.log(`CREATOR_REWARDS_VAULT_ADDRESS_TESTNET=${vaultAddress}`);
+  console.log(`REDEEM_FEE_ROUTER_ADDRESS_TESTNET=${routerAddress}`);
   console.log(`chainId=${ROBINHOOD_CHAIN_ID} owner=${ownerAddress} settlementWallet=${settlementWalletAddress} feeAttestor=${feeAttestorAddress}`);
 }
 

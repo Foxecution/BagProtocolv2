@@ -21,7 +21,7 @@ function fakeChain(o: { chainId?: number; code?: Record<string, Hex>; tokens?: R
   const code: Record<string, Hex> = { [WETH.toLowerCase()]: '0x01', [USDC.toLowerCase()]: '0x01', ...o.code };
   const tokens: Record<string, [string, number]> = { [WETH.toLowerCase()]: ['WETH', 18], [USDC.toLowerCase()]: ['USDC', 6], ...o.tokens };
   return {
-    getChainId: async () => o.chainId ?? 8453,
+    getChainId: async () => o.chainId ?? 84532,
     getCode: async ({ address }) => code[address.toLowerCase()],
     readContract: async ({ address, functionName }) => {
       const a = address.toLowerCase();
@@ -60,14 +60,14 @@ describe('checkChainReadiness (base)', () => {
   });
 
   it("`.env.example`'s 0xdeployed-… placeholder is NOT_CONFIGURED; any other non-address is a FAIL", async () => {
-    const placeholder = await checkChainReadiness({ chain: 'base', client: fakeChain(), env: { FACTORY_ADDRESS_BASE: '0xdeployed-bagfactory-address-on-base' }, artifacts: {} });
+    const placeholder = await checkChainReadiness({ chain: 'base', client: fakeChain(), env: { FACTORY_ADDRESS_BASE_TESTNET: '0xdeployed-bagfactory-address-on-base' }, artifacts: {} });
     expect(byName(placeholder).BAGFACTORY_DEPLOYED).toBe('NOT_CONFIGURED');
-    const typo = await checkChainReadiness({ chain: 'base', client: fakeChain(), env: { FACTORY_ADDRESS_BASE: '0x1234' }, artifacts: {} });
+    const typo = await checkChainReadiness({ chain: 'base', client: fakeChain(), env: { FACTORY_ADDRESS_BASE_TESTNET: '0x1234' }, artifacts: {} });
     expect(byName(typo).BAGFACTORY_DEPLOYED).toBe('FAIL');
   });
 
   it('a wrong-chain RPC stops everything after the chain id', async () => {
-    const checks = await checkChainReadiness({ chain: 'base', client: fakeChain({ chainId: 42161 }), env: {}, artifacts: {} });
+    const checks = await checkChainReadiness({ chain: 'base', client: fakeChain({ chainId: 421614 }), env: {}, artifacts: {} });
     expect(checks).toHaveLength(1);
     expect(checks[0]).toMatchObject({ name: 'RPC_CHAIN_ID', status: 'FAIL' });
   });
@@ -78,7 +78,7 @@ describe('checkChainReadiness (base)', () => {
   });
 
   it('B: a configured contract must have code and match the artifact (metadata masked); a different one fails', async () => {
-    const env = { STRATEGY_REGISTRY_ADDRESS_BASE: REGISTRY, FACTORY_ADDRESS_BASE: FACTORY };
+    const env = { STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY, FACTORY_ADDRESS_BASE_TESTNET: FACTORY };
     const otherMeta = REGISTRY_CODE.replace('11'.repeat(34), '22'.repeat(34)) as Hex;
     const checks = await checkChainReadiness({
       chain: 'base',
@@ -90,14 +90,14 @@ describe('checkChainReadiness (base)', () => {
     const wrong = await checkChainReadiness({
       chain: 'base',
       client: fakeChain({ code: { [REGISTRY.toLowerCase()]: '0x6080604053' } }),
-      env: { STRATEGY_REGISTRY_ADDRESS_BASE: REGISTRY },
+      env: { STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY },
       artifacts: { StrategyRegistry: { deployedBytecode: REGISTRY_CODE } },
     });
     expect(byName(wrong).STRATEGYREGISTRY_BYTECODE).toBe('FAIL');
   });
 
   it('C: the per-chain pin must match the live code hash, and the signer’s proxy must be owned by the signer', async () => {
-    const env = { COMPOSER_FACTORY_BASE: COMPOSER, COMPOSER_FACTORY_CODE_HASH_BASE: keccak256(COMPOSER_CODE), COMPOSER_TEST_SIGNER: SIGNER };
+    const env = { COMPOSER_FACTORY_BASE_TESTNET: COMPOSER, COMPOSER_FACTORY_CODE_HASH_BASE_TESTNET: keccak256(COMPOSER_CODE), COMPOSER_TEST_SIGNER: SIGNER };
     const ok = await checkChainReadiness({ chain: 'base', client: fakeChain({ code: { [COMPOSER.toLowerCase()]: COMPOSER_CODE, [PROXY.toLowerCase()]: '0x01' } }), env, artifacts: {} });
     expect(byName(ok)).toMatchObject({ COMPOSER_FACTORY_CODE_HASH: 'PASS', COMPOSER_PROXY_PREDICTION: 'PASS' });
     expect(summarizeGates(ok).gates.C).toBe('PASS');
@@ -116,9 +116,9 @@ describe('checkChainReadiness (base)', () => {
 
   it('B_CORE vs B_APP: an SDK-only chain (registry + pin, no app contracts) is not blocked by the missing app contracts', async () => {
     const env = {
-      STRATEGY_REGISTRY_ADDRESS_BASE: REGISTRY,
-      COMPOSER_FACTORY_BASE: COMPOSER,
-      COMPOSER_FACTORY_CODE_HASH_BASE: keccak256(COMPOSER_CODE),
+      STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY,
+      COMPOSER_FACTORY_BASE_TESTNET: COMPOSER,
+      COMPOSER_FACTORY_CODE_HASH_BASE_TESTNET: keccak256(COMPOSER_CODE),
       COMPOSER_TEST_SIGNER: SIGNER,
     };
     const client = fakeChain({ code: { [REGISTRY.toLowerCase()]: REGISTRY_CODE, [COMPOSER.toLowerCase()]: COMPOSER_CODE } });
@@ -134,11 +134,11 @@ describe('checkChainReadiness (base)', () => {
   it('B_APP: a deployed app contract that is wrong blocks the app path, not the SDK path; compositions must point at this registry', async () => {
     const COMPOSITIONS = '0x000000000000000000000000000000000000b006' as Hex;
     const env = {
-      STRATEGY_REGISTRY_ADDRESS_BASE: REGISTRY,
-      FACTORY_ADDRESS_BASE: FACTORY, // no code there
-      STRATEGY_COMPOSITIONS_ADDRESS_BASE: COMPOSITIONS,
-      COMPOSER_FACTORY_BASE: COMPOSER,
-      COMPOSER_FACTORY_CODE_HASH_BASE: keccak256(COMPOSER_CODE),
+      STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: REGISTRY,
+      FACTORY_ADDRESS_BASE_TESTNET: FACTORY, // no code there
+      STRATEGY_COMPOSITIONS_ADDRESS_BASE_TESTNET: COMPOSITIONS,
+      COMPOSER_FACTORY_BASE_TESTNET: COMPOSER,
+      COMPOSER_FACTORY_CODE_HASH_BASE_TESTNET: keccak256(COMPOSER_CODE),
       COMPOSER_TEST_SIGNER: SIGNER,
     };
     const client = fakeChain({ code: { [REGISTRY.toLowerCase()]: REGISTRY_CODE, [COMPOSER.toLowerCase()]: COMPOSER_CODE, [COMPOSITIONS.toLowerCase()]: '0x01' } });
@@ -152,8 +152,8 @@ describe('checkChainReadiness (base)', () => {
     expect(s.appPath).toBe('BLOCKED');
   });
 
-  it('the Robinhood pin is not read for Base: only *_BASE variables count', async () => {
-    const env = { COMPOSER_FACTORY_ROBINHOOD: COMPOSER, COMPOSER_FACTORY_CODE_HASH_ROBINHOOD: keccak256(COMPOSER_CODE), COMPOSER_FACTORY: COMPOSER };
+  it('the Robinhood pin is not read for Base: only *_BASE_TESTNET variables count', async () => {
+    const env = { COMPOSER_FACTORY_ROBINHOOD_TESTNET: COMPOSER, COMPOSER_FACTORY_CODE_HASH_ROBINHOOD_TESTNET: keccak256(COMPOSER_CODE), COMPOSER_FACTORY: COMPOSER };
     const checks = await checkChainReadiness({ chain: 'base', client: fakeChain({ code: { [COMPOSER.toLowerCase()]: COMPOSER_CODE } }), env, artifacts: {} });
     expect(byName(checks).COMPOSER_PIN).toBe('NOT_CONFIGURED');
   });
