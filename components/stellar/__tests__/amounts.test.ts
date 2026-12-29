@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { profitText } from '@/components/octopus/StellarStrategyPanel';
-import { DENSITY_BOOT_SCRIPT, THEME_BOOT_SCRIPT } from '@/components/ui/boot-scripts';
+import { DENSITY_BOOT_SCRIPT, THEME_BOOT_SCRIPT } from '@/lib/boot-scripts';
 import { splitAmount } from '../StellarSwap';
 
 describe('splitAmount', () => {
@@ -24,6 +24,6 @@ describe('profitText', () => {
 describe('boot scripts', () => {
   it('come from a file the server can read as text', () => {
     expect(typeof (THEME_BOOT_SCRIPT + DENSITY_BOOT_SCRIPT)).toBe('string');
-    expect(readFileSync('components/ui/boot-scripts.ts', 'utf8')).not.toMatch(/^['"]use client['"]/m);
+    expect(readFileSync('lib/boot-scripts.ts', 'utf8')).not.toMatch(/^['"]use client['"]/m);
   });
 });
