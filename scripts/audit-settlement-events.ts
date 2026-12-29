@@ -12,7 +12,7 @@
  * transaction), USER_MISMATCH or UNKNOWN_REDEMPTION. No key, no transaction, no database write.
  *
  * Env: REDEEM_SETTLEMENT_ADDRESS_TESTNET (or --address), ROBINHOOD_TESTNET_RPC_URL / RPC_URL_ROBINHOOD_TESTNET or the public RPC, and
- * NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (read only). Neither the RPC URL nor a key is printed.
+ * SUPABASE_URL_TESTNET + SUPABASE_SERVICE_ROLE_KEY_TESTNET (read only). Neither the RPC URL nor a key is printed.
  *
  * Exit code: 0 when nothing needs review, 1 when a row does, 2 on setup or RPC errors.
  */
@@ -48,11 +48,11 @@ async function main() {
   // --chain-only lists the events without reading the database (no reconciliation).
   const chainOnly = process.argv.includes('--chain-only');
   if (!chainOnly) {
-    if (!isSupabaseConfigured()) fail('Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY), or pass --chain-only.');
+    if (!isSupabaseConfigured()) fail('Supabase is not configured (SUPABASE_URL_TESTNET + SUPABASE_SERVICE_ROLE_KEY_TESTNET), or pass --chain-only.');
     // Fail before a long chain scan when the database cannot answer: settlement_plan comes from migration 0053.
     const probe = await supabaseAdmin().from('redeem_intents').select('id').not('settlement_plan', 'is', null).limit(1);
     if (probe.error) {
-      fail(`Database check failed: ${probe.error.message}. Is NEXT_PUBLIC_SUPABASE_URL the production project, with migration 0053 applied? (--chain-only skips the database.)`);
+      fail(`Database check failed: ${probe.error.message}. Is SUPABASE_URL_TESTNET the production project, with migration 0053 applied? (--chain-only skips the database.)`);
     }
   }
 

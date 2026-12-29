@@ -11,24 +11,25 @@
 // and the preview has nothing to offer as an input asset.
 //
 // The rows come from lib/config/chains.ts: each test network's own stablecoin
-// (Circle's test USDC, Paxos's test USDG) and its wrapped ETH. Native ETH needs
+// (Circle's test USDC, Paxos's test USDG) and its wrapped ETH, plus BAG's own test stocks (lib/config/test-tokens.ts). Native ETH needs
 // no row (lib/server/payment-assets.ts).
 //
 // Run with: npx tsx scripts/seed-input-assets.ts
 // Requires the same env vars as any other server-side Supabase call
-// (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — see .env.example).
+// (SUPABASE_URL_TESTNET, SUPABASE_SERVICE_ROLE_KEY_TESTNET — see .env.example).
 // -----------------------------------------------------------------------------
 
 import './load-env';
 import { supabaseAdmin } from '@/lib/supabase/server';
 import { registerAsset } from '@/lib/server/asset-repo';
 import { BAG_CHAINS } from '@/lib/config/chains';
+import { TEST_STOCKS } from '@/lib/config/test-tokens';
 import type { RegisterAssetInput } from '@/lib/server/asset-repo';
 
-const INPUT_ASSETS: RegisterAssetInput[] = Object.values(BAG_CHAINS).flatMap(({ chain, sweepOutputToken: s, wrappedNativeAddress }) => [
+const INPUT_ASSETS: RegisterAssetInput[] = [...TEST_STOCKS.map((t) => ({ ...t, assetType: 'crypto' as const })), ...Object.values(BAG_CHAINS).flatMap(({ chain, sweepOutputToken: s, wrappedNativeAddress }) => [
   { chain, address: s.address, symbol: s.symbol, decimals: s.decimals, name: s.symbol, assetType: 'crypto' as const },
   ...(wrappedNativeAddress ? [{ chain, address: wrappedNativeAddress, symbol: 'WETH', decimals: 18, name: 'Wrapped Ether', assetType: 'crypto' as const }] : []),
-]);
+])];
 
 async function main() {
   const admin = supabaseAdmin();

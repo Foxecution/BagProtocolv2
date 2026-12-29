@@ -119,8 +119,8 @@ async function main() {
       console.log('\nSKIPPED allowlisting: UNISWAP_ROUTER_ADDRESS is not configured for this chain.');
     } else if (!isSupabaseConfigured()) {
       console.log(
-        '\nSKIPPED allowlisting: Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / ' +
-          'SUPABASE_SERVICE_ROLE_KEY) — the canonical input-token list is sourced from the Asset Registry. ' +
+        '\nSKIPPED allowlisting: Supabase is not configured (SUPABASE_URL_TESTNET / ' +
+          'SUPABASE_SERVICE_ROLE_KEY_TESTNET) — the canonical input-token list is sourced from the Asset Registry. ' +
           `Configure it and re-run, or call setSwapTarget(${UNISWAP_ROUTER_ADDRESS}, true) and ` +
           'setAllowedInputToken(...) manually for every token this Bag holds.'
       );

@@ -16,7 +16,7 @@ import { ChainId, SUPPORTED_CHAINS } from '../types/basket-protocol';
 // -----------------------------------------------------------------------------
 
 async function main() {
-  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).');
+  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (SUPABASE_URL_TESTNET / SUPABASE_SERVICE_ROLE_KEY_TESTNET).');
   const arg = process.argv[2];
   if (arg && !(SUPPORTED_CHAINS as readonly string[]).includes(arg)) {
     throw new Error(`Unknown chain "${arg}". Use one of: ${SUPPORTED_CHAINS.join(', ')}`);
