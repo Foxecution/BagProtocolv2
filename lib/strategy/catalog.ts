@@ -57,12 +57,13 @@ export function builtInArms(chain: BagChain): Arm[] {
   return arms;
 }
 
-export function presetsFor(chain: BagChain): StrategyPreset[] {
-  const aave = builtInArms(chain).some((a) => a.id === AAVE_ARM);
+/** `full`: arms that take no deposits right now. Their share goes to the vault instead. */
+export function presetsFor(chain: BagChain, full: readonly string[] = []): StrategyPreset[] {
+  const aave = builtInArms(chain).some((a) => a.id === AAVE_ARM) && !full.includes(AAVE_ARM);
   const lend = (total: number): Record<string, number> => (aave ? { [AAVE_ARM]: total / 2, [VAULT_ARM]: total / 2 } : { [VAULT_ARM]: total });
   return [
     { id: 'steady', name: 'Steady', blurb: 'Mostly lending, a small part in stocks.', mix: { [STOCKS_ARM]: 20, ...lend(80) } },
-    { id: 'octopus', name: 'Octopus', blurb: 'Spread over every arm on this network.', mix: { [STOCKS_ARM]: 40, ...lend(60) } },
+    { id: 'octopus', name: 'Octopus', blurb: 'Spread over every arm that is open on this network.', mix: { [STOCKS_ARM]: 40, ...lend(60) } },
     { id: 'growth', name: 'Growth', blurb: 'Mostly stocks, a small part earning interest.', mix: { [STOCKS_ARM]: 80, ...lend(20) } },
   ];
 }

@@ -1,5 +1,6 @@
 import { encodeFunctionData, erc20Abi, parseAbi, type Hex } from 'viem';
 import { composePurchase, composeSweep, splitByBps, type ComposeDeps } from '@/lib/bag-composer/compose';
+import type { ComposerPurchaseResult } from '@/lib/blockchain/composer';
 import type { BagChain } from '@/lib/config/chains';
 import { YIELD_VAULTS } from '@/lib/config/yield-vaults';
 import { aaveMarket } from '@/lib/lending/aave-markets';
@@ -41,6 +42,8 @@ export interface OpenPlan {
   /** What each arm is expected to get. */
   arms: { armId: string; pay: bigint; expected: { token: TokenInfo; amount: bigint }[] }[];
   impactBps: number;
+  /** How far under its quote a swap may land before everything is refused. */
+  slippageBps: number;
 }
 
 export interface ClosePlan {
@@ -91,6 +94,22 @@ interface Need {
 
 const total = (xs: readonly { amount: bigint }[]) => xs.reduce((s, x) => s + x.amount, ZERO);
 
+const SLIPPAGE_BPS = 100;
+const MAX_SLIPPAGE_BPS = 1000;
+
+/**
+ * Every route is quoted against the pools as they are now, but one transaction runs them one after another. On thin
+ * pools an earlier swap moves the price for a later one through the same pool, so the minimum leaves room for that:
+ * twice the highest swap cost, and only when it matters.
+ */
+async function withSharedPools(swaps: number, build: (slippageBps: number) => Promise<ComposerPurchaseResult>): Promise<{ built: ComposerPurchaseResult; slippageBps: number }> {
+  const built = await build(SLIPPAGE_BPS);
+  const extra = 2 * (built.priceImpact?.impactBps ?? 0);
+  if (swaps < 2 || extra <= SLIPPAGE_BPS / 2) return { built, slippageBps: SLIPPAGE_BPS };
+  const slippageBps = Math.min(MAX_SLIPPAGE_BPS, SLIPPAGE_BPS + extra);
+  return { built: await build(slippageBps), slippageBps };
+}
+
 async function depositCall(deps: ComposeDeps, chain: BagChain, owner: Hex, arm: Exclude<Arm, { kind: 'BASKET' }>, amount: bigint): Promise<StrategyCall[]> {
   if (arm.kind === 'AAVE') {
     const market = aaveMarket(chain)!;
@@ -108,7 +127,7 @@ async function depositCall(deps: ComposeDeps, chain: BagChain, owner: Hex, arm: 
 
 export async function planOpen(
   deps: ComposeDeps,
-  input: { chain: BagChain; owner: Hex; pay: PayWith; amount: bigint; arms: WeightedArm[]; slippageBps?: number; maxImpactBps?: number }
+  input: { chain: BagChain; owner: Hex; pay: PayWith; amount: bigint; arms: WeightedArm[]; maxImpactBps?: number }
 ): Promise<OpenPlan> {
   const { chain, owner, pay, amount } = input;
   const arms = input.arms.filter((a) => a.weightBps > 0);
@@ -136,6 +155,7 @@ export async function planOpen(
   const minimum = new Map<string, bigint>();
   const expected = new Map<string, bigint>();
   let impactBps = 0;
+  let slippageBps = 0;
 
   if (wraps.length > 0) {
     const n = total(wraps);
@@ -149,14 +169,15 @@ export async function planOpen(
     const spend = wanted.map(total);
     const swapTotal = spend.reduce((a, b) => a + b, ZERO);
     const weights = toBps(spend);
-    const built = await composePurchase(
+    const { built, slippageBps: allowed } = await withSharedPools(wanted.length, (bps) => composePurchase(
       {
         chain, signerAddress: owner, inputTokenAddress: payIn.address, inputAmountRaw: swapTotal.toString(),
         legs: wanted.map((w, i) => ({ address: w[0].token.address, symbol: w[0].token.symbol, weightBps: weights[i] })),
-        slippageBps: input.slippageBps ?? 100, maxPriceImpactBps: input.maxImpactBps,
+        slippageBps: bps, maxPriceImpactBps: input.maxImpactBps,
       },
       deps
-    );
+    ));
+    slippageBps = allowed;
     impactBps = built.priceImpact?.impactBps ?? 0;
     for (const a of built.approvals) calls.push(approve(payIn, a.spender as Hex, BigInt(a.amountRaw)));
     const tx = built.transactionRequest;
@@ -192,6 +213,7 @@ export async function planOpen(
     flow: { owner, split, kept: direct.filter((d) => d.arm.kind === 'BASKET').map((d) => ({ armId: d.arm.id, amount: d.amount })) },
     arms: arms.map(({ arm }, i) => ({ armId: arm.id, pay: armPay[i], expected: needs.filter((n) => n.arm === arm).map((n) => ({ token: n.token, amount: partOf(expected, n) })) })),
     impactBps,
+    slippageBps,
   };
 }
 
@@ -201,7 +223,7 @@ export async function planOpen(
  */
 export async function planClose(
   deps: ComposeDeps,
-  input: { position: Position; owner: Hex; holdings: Holdings; armIds: string[]; shareBps: number; sell?: boolean; slippageBps?: number; maxImpactBps?: number }
+  input: { position: Position; owner: Hex; holdings: Holdings; armIds: string[]; shareBps: number; sell?: boolean; maxImpactBps?: number }
 ): Promise<ClosePlan> {
   const { position, owner, holdings, shareBps, sell = true } = input;
   const { chain, pay } = position;
@@ -272,14 +294,14 @@ export async function planClose(
     } else sales.push(items);
   }
   if (sales.length > 0) {
-    const built = await composeSweep(
+    const { built } = await withSharedPools(sales.length, (bps) => composeSweep(
       {
         chain, signerAddress: owner, outputTokenAddress: pay === 'NATIVE' ? weth : payOut.address, nativeOutput: pay === 'NATIVE',
         inputs: sales.map((s) => ({ address: s[0].token.address, symbol: s[0].token.symbol, amountRaw: total(s).toString() })),
-        slippageBps: input.slippageBps ?? 100, maxPriceImpactBps: input.maxImpactBps,
+        slippageBps: bps, maxPriceImpactBps: input.maxImpactBps,
       },
       deps
-    );
+    ));
     for (const a of built.approvals) {
       const token = sales.find((s) => same(s[0].token.address, a.token))![0].token;
       calls.push(approve(token, a.spender as Hex, BigInt(a.amountRaw)));

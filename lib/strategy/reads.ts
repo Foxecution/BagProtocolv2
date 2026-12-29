@@ -42,7 +42,8 @@ export async function aaveStatus(client: Reader, chain: BagChain, asset: TokenIn
   const config = decodeReserveConfig(data.configuration);
   return {
     open: config.active && !config.frozen && !config.paused && data.aTokenAddress.toLowerCase() === reserve.aToken.toLowerCase(),
-    room: supplyRoomRaw(config, reserve.decimals, supplied),
+    // Aave counts the interest it owes its own treasury against the cap too.
+    room: supplyRoomRaw(config, reserve.decimals, supplied + valueOfScaled(data.accruedToTreasury, data.liquidityIndex)),
     apyPercent: supplyApyPercent(data.currentLiquidityRate),
   };
 }
