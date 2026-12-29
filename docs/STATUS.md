@@ -140,6 +140,7 @@ prove behavior against a local chain, never against Robinhood Chain.
 | `docs/STRATEGY_API_SEMANTICS.md` | CURRENT | Strategy API, passport, execution receipts |
 | `docs/STRATEGY_REGISTRY_DESIGN.md` | CURRENT | Contract + verifier + registration flow; not deployed |
 | `docs/MCP.md` | CURRENT | Read-only MCP server |
+| `docs/PARTNER_API.md` | CURRENT | Partner API v1 for other wallets: buys and sells recorded in BAG, off by default, no live trade through it yet |
 | `docs/USER_SIGNED_DEPLOYMENT.md` | CURRENT | The only production deployment path |
 | `docs/PRICE_AND_DATA_LAYER.md` | CURRENT | Chains, RPC, assets, prices |
 | `docs/ROBINHOOD_PRICE_AUTHORITY.md` | CURRENT | Live verification still open |

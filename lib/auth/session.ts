@@ -20,6 +20,9 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days — a stolen cookie stay
 // secret for any other purpose is never accepted as a session.
 const JWT_ISSUER = 'bagprotocol';
 const JWT_AUDIENCE = 'bag-web';
+/** Bearer tokens of the partner API: never valid as a web session, and a web session is never valid there. */
+const API_AUDIENCE = 'bag-partner-api';
+export const API_TOKEN_TTL_SECONDS = 60 * 60 * 24;
 
 export interface SessionPayload {
   userId: string;
@@ -36,22 +39,25 @@ function secretKey(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
-export async function createSessionToken(payload: SessionPayload): Promise<string> {
+async function issue(payload: SessionPayload, audience: string, ttlSeconds: number): Promise<string> {
   return new SignJWT({ userId: payload.userId, walletAddress: payload.walletAddress })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setIssuer(JWT_ISSUER)
-    .setAudience(JWT_AUDIENCE)
-    .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
+    .setAudience(audience)
+    .setExpirationTime(`${ttlSeconds}s`)
     .sign(secretKey());
 }
 
-export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
+export const createSessionToken = (payload: SessionPayload): Promise<string> => issue(payload, JWT_AUDIENCE, SESSION_TTL_SECONDS);
+export const createApiToken = (payload: SessionPayload): Promise<string> => issue(payload, API_AUDIENCE, API_TOKEN_TTL_SECONDS);
+
+async function read(token: string, audience: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, secretKey(), {
       algorithms: ['HS256'],
       issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
+      audience,
     });
     if (typeof payload.userId !== 'string' || typeof payload.walletAddress !== 'string') {
       return null;
@@ -61,6 +67,9 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
     return null; // expired, tampered, or wrong secret — treat all the same: not signed in
   }
 }
+
+export const verifySessionToken = (token: string): Promise<SessionPayload | null> => read(token, JWT_AUDIENCE);
+export const verifyApiToken = (token: string): Promise<SessionPayload | null> => read(token, API_AUDIENCE);
 
 /** Call only from a Route Handler or Server Action — `cookies().set()` throws in a Server Component render. */
 export async function setSessionCookie(token: string): Promise<void> {
