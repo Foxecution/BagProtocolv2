@@ -202,6 +202,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
 
   // Money moving here from another network: the amount must not change under it.
   const [bringing, setBringing] = useState(false);
+  /** Paid for on another network and bought on arrival, without the purchase below. */
+  const [boughtFromAfar, setBoughtFromAfar] = useState(false);
   const bringAsset =
     selectedAsset && isBagChain(selectedAsset.chain)
       ? payingNative
@@ -643,7 +645,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
             type="text"
             inputMode="decimal"
             value={amount}
-            disabled={isExecuting || bringing}
+            disabled={isExecuting || bringing || boughtFromAfar}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
             placeholder="0"
             aria-label="Amount to pay"
@@ -667,7 +669,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           ) : inputAssets && inputAssets.length > 0 ? (
             <select
               value={selectedAssetId ?? ''}
-              disabled={isExecuting || bringing}
+              disabled={isExecuting || bringing || boughtFromAfar}
               onChange={(e) => {
                 assetTouched.current = true;
                 setSelectedAssetId(e.target.value);
@@ -721,7 +723,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
                 </span>
                 <button
                   type="button"
-                  disabled={isExecuting || bringing || usableRaw === null}
+                  disabled={isExecuting || bringing || boughtFromAfar || usableRaw === null}
                   onClick={() => {
                     if (usableRaw !== null) setAmount(rawToPlainDecimal(usableRaw, selectedAsset.decimals));
                   }}
@@ -744,12 +746,19 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           </div>
         )}
 
-        {balanceOwner && selectedAsset && isBagChain(selectedAsset.chain) && bringAsset && (insufficientBalance || bringing) && !isExecuting && amountRaw !== null && usableRaw !== null && (
+        {balanceOwner && selectedAsset && isBagChain(selectedAsset.chain) && bringAsset && (insufficientBalance || bringing || boughtFromAfar) && !isExecuting && amountRaw !== null && (usableRaw !== null || bringing || boughtFromAfar) && (
           <BringMoney
             key={`${selectedAsset.chain}:${bringAsset}`}
+            bagId={bagId}
+            amountRaw={BigInt(amountRaw)}
+            signedIn={!!wallet.authUser}
+            onBought={() => {
+              setBoughtFromAfar(true);
+              onCompleted?.();
+            }}
             chain={selectedAsset.chain}
             asset={bringAsset}
-            missingRaw={BigInt(amountRaw) > usableRaw ? BigInt(amountRaw) - usableRaw : BigInt(0)}
+            missingRaw={usableRaw !== null && BigInt(amountRaw) > usableRaw ? BigInt(amountRaw) - usableRaw : BigInt(0)}
             evmAddress={balanceOwner}
             onBusy={setBringing}
             onArrived={() => {
@@ -1056,7 +1065,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
             }}
             onCancel={() => execution.reset()}
           />
-        ) : execution.state.phase === 'completed' ? (
+        ) : execution.state.phase === 'completed' || boughtFromAfar ? (
           <button
             onClick={(e) => {
               e.preventDefault();
