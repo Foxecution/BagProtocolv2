@@ -1,3 +1,4 @@
+import { formatUnits, parseAbi } from 'viem';
 import { PriceProvider } from '@/lib/domain/basket-protocol/pricing/provider';
 import { CoinGeckoPriceProvider } from '@/lib/domain/basket-protocol/pricing/coingecko-provider';
 import { MockPriceProvider } from '@/lib/domain/basket-protocol/pricing/mock-provider';
@@ -39,7 +40,9 @@ let cachedStockApi: RobinhoodStockApi | null = null;
 
 /** Process-wide Robinhood Stock Token API client, so the registry cache, the 15 s price cache and the 60 req/s limiter are shared by pricing and the quotes route. */
 export function getRobinhoodStockApi(): RobinhoodStockApi {
-  if (!cachedStockApi) cachedStockApi = new RobinhoodStockApi();
+  // Robinhood's list covers the main network. The test network's stocks are BAG's own (lib/config/test-tokens.ts) and
+  // are priced from their pools, so they must not stop when that service cannot be reached.
+  if (!cachedStockApi) cachedStockApi = new RobinhoodStockApi({ registryOptional: true });
   return cachedStockApi;
 }
 
@@ -110,6 +113,26 @@ function buildProvider(options: { maxSpreadBps?: number } = {}): PriceProvider {
   });
 }
 
+/** Chainlink's ETH / USD on Base Sepolia. All three networks use it: ETH is the same everywhere, Robinhood has no feed. */
+const ETH_USD_FEED = '0x4aDC67696bA383F43DD60A9e78F2C97Fbbfc7cb1';
+const ETH_USD_MAX_AGE_MS = 24 * 60 * 60_000;
+const ETH_USD_TTL_MS = 60_000;
+let ethUsdCache: { at: number; value: Promise<{ price: string; source: string }> } | null = null;
+
+function ethUsd(): Promise<{ price: string; source: string }> {
+  if (ethUsdCache && Date.now() - ethUsdCache.at < ETH_USD_TTL_MS) return ethUsdCache.value;
+  const abi = parseAbi(['function latestRoundData() view returns (uint80, int256 answer, uint256, uint256 updatedAt, uint80)']);
+  const value = getChainPublicClient('base')
+    .readContract({ address: ETH_USD_FEED, abi, functionName: 'latestRoundData' })
+    .then(([, answer, , updatedAt]) => {
+      if (answer <= BigInt(0) || Date.now() - Number(updatedAt) * 1000 > ETH_USD_MAX_AGE_MS) throw new Error('the ETH / USD feed is stale');
+      return { price: formatUnits(answer, 8), source: `chainlink:${ETH_USD_FEED.toLowerCase()}` };
+    });
+  ethUsdCache = { at: Date.now(), value };
+  value.catch(() => (ethUsdCache = null));
+  return value;
+}
+
 function onchainPrices(): PriceProvider {
   const configs = OWN_COMPOSER_CHAINS.map((chain) => {
     const { chainId, sweepOutputToken } = BAG_CHAINS[chain];
@@ -118,7 +141,7 @@ function onchainPrices(): PriceProvider {
   });
   return new OnchainFirstPriceProvider(
     Object.fromEntries(configs.map((c) => [c.chain, new OnchainTwapPriceProvider(c)])),
-    Object.fromEntries(configs.map((c) => [c.chain, new PoolSpotPriceProvider(c)]))
+    Object.fromEntries(configs.map((c) => [c.chain, new PoolSpotPriceProvider({ ...c, ethUsd })]))
   );
 }
 

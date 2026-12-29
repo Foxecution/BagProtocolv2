@@ -137,7 +137,7 @@ export const LOCAL_COIN_CANDIDATES: { symbol: string; name: string }[] = [
   // specific CoinGecko id is confirmed, rather than guessing here.
 ];
 
-export type CoinTargetChain = Extract<ChainId, 'ethereum' | 'base' | 'arbitrum'>;
+export type CoinTargetChain = Extract<ChainId, 'base' | 'arbitrum'>;
 
 export type SkippedCoinReason =
   | 'NOT_FOUND_ON_COINGECKO'

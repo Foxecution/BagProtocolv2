@@ -131,14 +131,14 @@ describe('POST /api/bags — asset registry lookup (Phase 17)', () => {
     const res = await POST(
       postRequest({
         name: 'Majors Basket',
-        chain: 'ethereum',
+        chain: 'arbitrum',
         composition: [{ symbol: 'BTC', weight: 100 }],
       })
     );
 
     expect(res.status).toBe(201);
     const input = createBagMock.mock.calls[0][1];
-    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'BTC', chain: 'ethereum', address: '__PENDING__' });
+    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'BTC', chain: 'arbitrum', address: '__PENDING__' });
   });
 
   it('symbol lookup is case-insensitive against the registry', async () => {
@@ -171,17 +171,17 @@ describe('POST /api/bags — asset registry lookup (Phase 17)', () => {
     const res = await POST(
       postRequest({
         name: 'Cross chain test',
-        chain: 'ethereum',
+        chain: 'arbitrum',
         composition: [{ symbol: 'NVDA', weight: 100 }],
       })
     );
 
     expect(res.status).toBe(201);
-    expect(listAssetsMock).toHaveBeenCalledWith(expect.anything(), { status: 'VERIFIED', chain: 'ethereum' });
+    expect(listAssetsMock).toHaveBeenCalledWith(expect.anything(), { status: 'VERIFIED', chain: 'arbitrum' });
     const input = createBagMock.mock.calls[0][1];
     // Falls to the SAME unresolved/__PENDING__ path as any other unknown
     // symbol — never silently adopts the robinhood asset's address/chain.
-    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'NVDA', chain: 'ethereum', address: '__PENDING__' });
+    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'NVDA', chain: 'arbitrum', address: '__PENDING__' });
   });
 
   // Regression test 8: BTC specifically — the asset with no ERC-20

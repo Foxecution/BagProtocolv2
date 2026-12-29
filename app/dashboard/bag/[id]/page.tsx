@@ -543,13 +543,13 @@ export default function BagDetailPage({ params }: BagDetailPageProps) {
               </div>
 
               <div className="grid lg:grid-cols-2 gap-8">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-6">
+                <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-6">
                   <h3 className="text-lg font-bold text-white mb-3">Strategy logic</h3>
                   <p className="text-white/70 leading-relaxed">{bag.thesis || 'The creator has not written a thesis yet.'}</p>
                 </div>
 
                 {/* Creator */}
-                <div className="rounded-xl border border-white/10 bg-white/5 p-6">
+                <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-6">
                   <h3 className="text-lg font-bold text-white mb-4">Creator</h3>
                   <div className="flex items-center gap-4">
                     <Link href={`/dashboard/creator/${encodeURIComponent(bag.creator.address)}`} className="flex items-center gap-4 flex-1 min-w-0 group">
@@ -613,7 +613,7 @@ export default function BagDetailPage({ params }: BagDetailPageProps) {
                 </p>
                 <p className="text-2xl font-bold text-white mt-2">{rebalanceLabel(bag.rules.rebalanceFrequency)}</p>
                 {bag.rules.rebalanceFrequency !== 'MANUAL' && (
-                  <p className="text-xs text-white/50 mt-2">Target schedule — automatic rebalancing isn&apos;t live yet.</p>
+                  <p className="text-xs text-white/50 mt-2">Target schedule. To follow it without signing each time, turn on automatic rebalancing.</p>
                 )}
               </div>
               <div className="rounded-xl border border-white/10 bg-white/5 p-6">

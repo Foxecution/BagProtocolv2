@@ -121,8 +121,8 @@ beforeEach(() => {
 });
 
 const BAG_ID = 'bag_1';
-const BTC = { chain: 'ethereum' as const, address: '0x11111111111111111111111111111111111111' };
-const ETH = { chain: 'ethereum' as const, address: '0x22222222222222222222222222222222222222' };
+const BTC = { chain: 'arbitrum' as const, address: '0x11111111111111111111111111111111111111' };
+const ETH = { chain: 'arbitrum' as const, address: '0x22222222222222222222222222222222222222' };
 
 describe('create', () => {
   it('creates a new holding for a bag', async () => {
@@ -147,13 +147,13 @@ describe('duplicate protection — same bag + same asset never produces a second
   it('is address-case-insensitive for EVM chains (0xAbC... and 0xabc... collide)', async () => {
     await upsertBagHolding(db as never, {
       bagId: BAG_ID,
-      asset: { chain: 'ethereum', address: '0xAbCdEf000000000000000000000000000000dEaD' },
+      asset: { chain: 'arbitrum', address: '0xAbCdEf000000000000000000000000000000dEaD' },
       quantityRaw: '1',
       decimals: 0,
     });
     await upsertBagHolding(db as never, {
       bagId: BAG_ID,
-      asset: { chain: 'ethereum', address: '0xabcdef000000000000000000000000000000dead' },
+      asset: { chain: 'arbitrum', address: '0xabcdef000000000000000000000000000000dead' },
       quantityRaw: '2',
       decimals: 0,
     });

@@ -63,6 +63,38 @@ describe('findRoutes', () => {
     expect(plan!.parts).toHaveLength(1);
   });
 
+  describe('swaps that meet in one pool', () => {
+    const [C, U, W] = [token(0xc3), venues.stable, venues.weth];
+    const sellBoth = [{ tokenIn: A, tokenOut: U, amountIn: BigInt(50) * E }, { tokenIn: C, tokenOut: U, amountIn: BigInt(50) * E }];
+    const deep = [{ a: A, b: W, venue: 0, fee: 3000, depth: BigInt(1_000_000) * E }, { a: C, b: W, venue: 0, fee: 3000, depth: BigInt(1_000_000) * E }];
+    const shared = { a: W, b: U, venue: 0, fee: 500, depth: BigInt(100) * E };
+
+    it('prices the second on what the first left behind', async () => {
+      const { search } = market([...deep, shared]);
+      const [first, second] = await findRoutes(search, sellBoth);
+      const [alone] = await findRoutes(search, [sellBoth[1]]);
+      expect(first!.amountOut).toBe(alone!.amountOut);
+      // 100 in all into a pool 100 deep pays about 50, and the first 50 of it took a third of the depth.
+      expect(Number(second!.amountOut / BigInt(1e14)) / 1e4).toBeCloseTo(16.6, 0);
+      expect(second!.costBps).toBeGreaterThan(alone!.costBps);
+    });
+
+    it('sends the second elsewhere when that pays more', async () => {
+      const { search } = market([...deep, shared, { a: C, b: U, venue: 0, fee: 10000, depth: BigInt(60) * E }]);
+      const [, second] = await findRoutes({ ...search, maxParts: 1 }, sellBoth);
+      expect(second!.parts[0].hops).toHaveLength(1);
+    });
+
+    it('asks nothing extra when no pool is shared', async () => {
+      const apart = market([{ a: A, b: U, venue: 0, fee: 500, depth: BigInt(1000) * E }, { a: C, b: U, venue: 0, fee: 500, depth: BigInt(1000) * E }]);
+      await findRoutes(apart.search, sellBoth);
+      const calls = apart.calls.length;
+      const one = market([{ a: A, b: U, venue: 0, fee: 500, depth: BigInt(1000) * E }]);
+      await findRoutes(one.search, [sellBoth[0]]);
+      expect(calls).toBe(one.calls.length);
+    });
+  });
+
   it('goes through both hubs only when nothing shorter exists', async () => {
     const chain = [
       { a: A, b: venues.weth, venue: 0, fee: 500, depth: BigInt(1000) * E },

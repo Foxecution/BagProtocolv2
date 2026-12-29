@@ -10,7 +10,8 @@ import { priceFromSqrtRatio } from './uniswap-v3-twap';
 // against the chain's stablecoin or WETH, with no minimum size and no averaging,
 // so that test tokens and WETH have a price at all. One trade can move such a
 // price; it must never value real money, and the constructor refuses any chain
-// that is not a known test network.
+// that is not a known test network. ETH itself is priced by a Chainlink feed when one answers; the pools only say
+// how many test tokens an ETH buys.
 //
 // It answers only when onchain-twap-provider.ts, the rule for real money, has no
 // pool deep enough.
@@ -42,7 +43,8 @@ export class PoolSpotPriceProvider implements PriceProvider {
   private readonly prices = new Map<string, { at: number; value: Promise<AssetPrice> }>();
   private readonly now: () => number;
 
-  constructor(private readonly config: OnchainTwapConfig & { chainId: number }) {
+  /** `ethUsd`: what ETH is worth outside these pools. Test network dollar pools misprice it many times over. */
+  constructor(private readonly config: OnchainTwapConfig & { chainId: number; ethUsd?: () => Promise<{ price: string; source: string }> }) {
     if (!TESTNET_CHAIN_IDS.has(config.chainId)) throw new Error(`Pool spot prices are for test networks only, not chain ${config.chainId}.`);
     this.now = config.now ?? Date.now;
   }
@@ -72,6 +74,10 @@ export class PoolSpotPriceProvider implements PriceProvider {
 
     const decimals = Number(await client.readContract({ address: token, abi: erc20Abi, functionName: 'decimals' }));
     const isWeth = token === getAddress(weth);
+    if (isWeth && this.config.ethUsd) {
+      const eth = await this.config.ethUsd().catch(() => null);
+      if (eth) return { asset, price: eth.price, quoteCurrency: 'USD', timestamp, source: eth.source };
+    }
     const [dollar, ether, wethPrice] = await Promise.all([
       this.deepest(token, decimals, getAddress(stable.address), stable.decimals),
       isWeth ? null : this.deepest(token, decimals, getAddress(weth), 18),

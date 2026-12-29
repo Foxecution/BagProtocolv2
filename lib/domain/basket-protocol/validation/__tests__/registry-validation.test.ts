@@ -5,7 +5,7 @@ import { validateRecipeAssetsAgainstRegistry } from '../registry-validation';
 
 function asset(overrides: Partial<RecipeAsset>): RecipeAsset {
   return {
-    chain: 'ethereum',
+    chain: 'arbitrum',
     address: '0x000000000000000000000000000000000000dEaD',
     symbol: 'BTC',
     decimals: 18,
@@ -21,7 +21,7 @@ function baseRecipe(overrides: Partial<BasketRecipe> = {}): BasketRecipe {
     name: 'Majors Basket',
     symbol: 'MAJORS',
     description: 'BTC + ETH.',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets: [
       asset({ symbol: 'BTC', address: '0x111111111111111111111111111111111111111a', weightBps: 6000 }),
@@ -81,7 +81,7 @@ describe('validateRecipeAssetsAgainstRegistry', () => {
       assets: [asset({ symbol: 'BTC', address: '0xAbCdEf1111111111111111111111111111111111', weightBps: 10000 })],
     });
     const verifiedIdentityKeys = new Set([
-      assetIdentityKey({ chain: 'ethereum', address: '0xabcdef1111111111111111111111111111111111' }),
+      assetIdentityKey({ chain: 'arbitrum', address: '0xabcdef1111111111111111111111111111111111' }),
     ]);
     const issues = validateRecipeAssetsAgainstRegistry(recipe, { verifiedIdentityKeys });
     expect(issues).toEqual([]);

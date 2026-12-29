@@ -45,10 +45,10 @@ describe('validateBag', () => {
 
   it('foreign-chain asset → reject (D2: a v1 strategy is single-chain)', () => {
     const bag = doc((d) => {
-      d.definition.assets[0].chain = 'ethereum';
+      d.definition.assets[0].chain = 'arbitrum';
       delete d.metadata;
     });
-    expect(errorCodes(bag, [{ ...tokens[0] }, { ...tokens[1], chain: 'ethereum' }])).toEqual(['ASSET_CHAIN_MISMATCH@definition.assets[0].chain']);
+    expect(errorCodes(bag, [{ ...tokens[0] }, { ...tokens[1], chain: 'arbitrum' }])).toEqual(['ASSET_CHAIN_MISMATCH@definition.assets[0].chain']);
   });
 
   it('weights must sum to exactly 10000: no unallocated or over-allocated remainder', () => {

@@ -32,7 +32,7 @@ import {
   planCoinImportForChain,
 } from '@/lib/domain/basket-protocol/registry/coingecko-import';
 
-const SUPPORTED_CHAINS: CoinTargetChain[] = ['ethereum', 'base', 'arbitrum'];
+const SUPPORTED_CHAINS: CoinTargetChain[] = ['base', 'arbitrum'];
 
 function parseChainArg(): CoinTargetChain {
   const arg = process.argv.find((a) => a.startsWith('--chain='));

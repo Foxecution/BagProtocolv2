@@ -82,7 +82,7 @@ describe('reads: failover, deterministic errors, bounded retry', () => {
   });
 
   it('no endpoint configured → RpcUnavailableError without a request', async () => {
-    const rpc = new ResilientRpc({ chain: 'ethereum', endpoints: [] });
+    const rpc = new ResilientRpc({ chain: 'arbitrum', endpoints: [] });
     await expect(rpc.request('eth_chainId')).rejects.toBeInstanceOf(RpcUnavailableError);
   });
 });

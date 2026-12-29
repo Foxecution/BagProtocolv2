@@ -9,7 +9,9 @@ import type { QuoteRoutes, RouteQuery } from './quoter';
 //      chain's stablecoin, is quoted live on chain at the real size;
 //   2. the best few routes that share no pool are quoted at 20/40/60/80% of the
 //      size, and the order is split where that pays more than one route alone;
-//   3. the result is sold back on paper: what is lost on the way there and back
+//   3. swaps that go through the same pool are priced one after the other, as the
+//      transaction runs them, and one that loses by it looks for another route;
+//   4. the result is sold back on paper: what is lost on the way there and back
 //      is the cost of the trade, measured without any outside price.
 // All swaps of a basket are searched together, so a basket costs the same few
 // round trips to the node as a single swap.
@@ -57,6 +59,8 @@ const SPLIT_STEPS = 5;
 const MAX_PARTS = 3;
 /** An extra route costs gas; it has to beat the single best route by this much. */
 const MIN_SPLIT_GAIN_BPS = BigInt(5);
+/** A swap that gets this much less because of the ones before it looks for another route. */
+const MIN_REROUTE_LOSS_BPS = BigInt(10);
 const ZERO = BigInt(0);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -126,8 +130,116 @@ async function quoteLists(quote: QuoteRoutes, lists: { tokenIn: Hex; amountIn: b
   );
 }
 
+/** What earlier swaps of the same transaction put into each pool, per direction. */
+type Usage = Map<string, bigint>;
+const usageKey = (tokenIn: string, h: Hop) => `${poolKey(tokenIn, h)}>${h.tokenOut.toLowerCase()}`;
+
+/**
+ * Quotes against pools the transaction has already traded through. Selling a then b into one of these pools pays the
+ * same as selling a + b at once, so the second one gets quote(a + b) - quote(a). An earlier swap in the opposite
+ * direction only improves the price and is left out.
+ */
+function quoteAfter(quote: QuoteRoutes, used: Usage): QuoteRoutes {
+  return async (queries) => {
+    const amounts = queries.map((q) => q.amountIn);
+    const token = queries.map((q) => q.tokenIn);
+    const longest = Math.max(0, ...queries.map((q) => q.hops.length));
+    for (let h = 0; h < longest; h++) {
+      const live = queries.flatMap((q, i) => (q.hops[h] && amounts[i] > ZERO ? [{ i, hop: q.hops[h], before: used.get(usageKey(token[i], q.hops[h])) ?? ZERO }] : []));
+      const asks = live.flatMap(({ i, hop, before }) => [
+        { tokenIn: token[i], amountIn: before + amounts[i], hops: [hop] },
+        ...(before > ZERO ? [{ tokenIn: token[i], amountIn: before, hops: [hop] }] : []),
+      ]);
+      const outs = asks.length > 0 ? await quote(asks) : [];
+      let at = 0;
+      for (const { i, hop, before } of live) {
+        const all = outs[at++];
+        const earlier = before > ZERO ? outs[at++] : ZERO;
+        amounts[i] = all > earlier ? all - earlier : ZERO;
+        token[i] = hop.tokenOut;
+      }
+    }
+    return amounts;
+  };
+}
+
+/** Prices the parts in the order the transaction runs them, and records in `used` what they put into each pool. */
+async function priceInOrder(quote: QuoteRoutes, tokenIn: Hex, parts: RoutePart[], used: Usage): Promise<RoutePart[]> {
+  // Parts of one swap share no pool, so they are priced together.
+  const amounts = parts.map((p) => p.amountIn);
+  const token = parts.map(() => tokenIn);
+  for (let h = 0; h < Math.max(0, ...parts.map((p) => p.hops.length)); h++) {
+    const live = parts.flatMap((p, i) => (p.hops[h] && amounts[i] > ZERO ? [i] : []));
+    const outs = await quoteAfter(quote, used)(live.map((i) => ({ tokenIn: token[i], amountIn: amounts[i], hops: [parts[i].hops[h]] })));
+    live.forEach((i, k) => {
+      const key = usageKey(token[i], parts[i].hops[h]);
+      used.set(key, (used.get(key) ?? ZERO) + amounts[i]);
+      amounts[i] = outs[k];
+      token[i] = parts[i].hops[h].tokenOut;
+    });
+  }
+  return parts.map((p, i) => ({ ...p, amountOut: amounts[i] }));
+}
+
+const totalOut = (parts: RoutePart[]) => parts.reduce((sum, p) => sum + p.amountOut, ZERO);
+
+/** Swaps that share a pool, priced as they will run. Baskets whose swaps share none cost no extra round trip. */
+async function settleSharedPools(search: RouteSearch, swaps: SwapRequest[], planned: RoutePart[][]): Promise<RoutePart[][]> {
+  const keysOf = (i: number) =>
+    planned[i].flatMap((p) => {
+      let token: string = swaps[i].tokenIn;
+      return p.hops.map((h) => {
+        const key = usageKey(token, h);
+        token = h.tokenOut;
+        return key;
+      });
+    });
+  const uses = new Map<string, number>();
+  swaps.forEach((_, i) => new Set(keysOf(i)).forEach((k) => uses.set(k, (uses.get(k) ?? 0) + 1)));
+  if (![...uses.values()].some((n) => n > 1)) return planned;
+
+  const used: Usage = new Map();
+  const settled: RoutePart[][] = [];
+  for (let i = 0; i < swaps.length; i++) {
+    if (planned[i].length === 0) {
+      settled.push([]);
+      continue;
+    }
+    const trial: Usage = new Map(used);
+    let parts = await priceInOrder(search.quote, swaps[i].tokenIn, planned[i], trial);
+    let after = trial;
+    if (totalOut(parts) * BigInt(10000) < totalOut(planned[i]) * (BigInt(10000) - MIN_REROUTE_LOSS_BPS)) {
+      const [other] = await searchParts({ ...search, quote: quoteAfter(search.quote, used) }, [swaps[i]]);
+      if (other.length > 0) {
+        const otherUsed: Usage = new Map(used);
+        const repriced = await priceInOrder(search.quote, swaps[i].tokenIn, other, otherUsed);
+        if (repriced.every((p) => p.amountOut > ZERO) && totalOut(repriced) > totalOut(parts)) [parts, after] = [repriced, otherUsed];
+      }
+    }
+    // A pool emptied by the swaps before it leaves this one without a route.
+    settled.push(parts.every((p) => p.amountOut > ZERO) ? parts : []);
+    if (settled[i].length > 0) after.forEach((v, k) => used.set(k, v));
+  }
+  return settled;
+}
+
 /** A plan per swap, in order; null where no pool can take the trade. Throws only when the node cannot be read. */
 export async function findRoutes(search: RouteSearch, swaps: SwapRequest[]): Promise<(RoutePlan | null)[]> {
+  const parts = await settleSharedPools(search, swaps, await searchParts(search, swaps));
+  // The way back.
+  const back = await search.quote(
+    swaps.flatMap((s, i) => parts[i].map((p) => ({ tokenIn: s.tokenOut, amountIn: p.amountOut, hops: reverseHops(s.tokenIn, p.hops) })))
+  );
+  let b = 0;
+  return swaps.map((s, i) => {
+    if (parts[i].length === 0) return null;
+    const returned = parts[i].reduce((sum) => sum + back[b++], ZERO);
+    return { parts: parts[i], amountOut: totalOut(parts[i]), costBps: oneWayCostBps(s.amountIn, returned) };
+  });
+}
+
+/** The best parts of each swap on its own. */
+async function searchParts(search: RouteSearch, swaps: SwapRequest[]): Promise<RoutePart[][]> {
   const { venues, quote } = search;
   const hubsFor = (s: SwapRequest) => [venues.stable, venues.weth].filter((h) => !same(h, s.tokenIn) && !same(h, s.tokenOut));
 
@@ -170,18 +282,7 @@ export async function findRoutes(search: RouteSearch, swaps: SwapRequest[]): Pro
   stranded.forEach((a, k) => third[k].forEach((c) => candidates[a.i].push({ hops: [...a.via.hops, ...c.hops], out: c.out })));
 
   for (const c of candidates) c.sort((a, b) => (a.out === b.out ? a.hops.length - b.hops.length : a.out > b.out ? -1 : 1));
-  const parts = await splitOrders(quote, swaps, candidates, Math.min(search.maxParts ?? MAX_PARTS, MAX_PARTS));
-
-  // The way back.
-  const back = await quote(
-    swaps.flatMap((s, i) => parts[i].map((p) => ({ tokenIn: s.tokenOut, amountIn: p.amountOut, hops: reverseHops(s.tokenIn, p.hops) })))
-  );
-  let b = 0;
-  return swaps.map((s, i) => {
-    if (parts[i].length === 0) return null;
-    const returned = parts[i].reduce((sum) => sum + back[b++], ZERO);
-    return { parts: parts[i], amountOut: parts[i].reduce((sum, p) => sum + p.amountOut, ZERO), costBps: oneWayCostBps(s.amountIn, returned) };
-  });
+  return splitOrders(quote, swaps, candidates, Math.min(search.maxParts ?? MAX_PARTS, MAX_PARTS));
 }
 
 /** Half the round trip, geometrically: 1 − √(returned / spent). */
