@@ -34,7 +34,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function submit(key, label, ...operations) {
   const builder = new TransactionBuilder(await server.getAccount(key.publicKey()), { fee: BASE_FEE, networkPassphrase }).setTimeout(120);
-  operations.forEach((op) => builder.addOperation(op));
+  // The bridge package may load its own copy of the SDK, whose objects this copy refuses.
+  operations.forEach((op) => builder.addOperation(xdr.Operation.fromXDR(op.toXDR("base64"), "base64")));
   let tx = builder.build();
   if (operations[0].body.type === "invokeHostFunction") tx = await server.prepareTransaction(tx);
   tx.sign(key);
