@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Buy a basket of assets in one Stellar transaction, from your own wallet." />
+  <title>BAG on Stellar</title>
+  <link rel="icon" href="./logo.png" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="./logo.png" alt="" width="28" height="28" />BAG</a>
+    <span class="tag">Stellar testnet</span>
+    <button id="connect" class="quiet" type="button">Connect wallet</button>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>One basket, one signature.</h1>
+      <p>Pick a bag and buy every asset in it with a single transaction. The assets go straight to your wallet. If any swap misses its minimum, nothing happens.</p>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+    <div class="layout">
+      <section aria-labelledby="bags-title">
+        <div class="row"><h2 id="bags-title">Bags</h2><button id="new-bag" class="quiet" type="button">Create a bag</button></div>
+        <div id="bags" class="bags"><p class="muted">Loading bags…</p></div>
+      </section>
+      <section id="panel" class="panel" aria-live="polite"><p class="muted">Select a bag to get a quote.</p></section>
+    </div>
+    <section id="wallet" hidden>
+      <div class="row"><h2>Your wallet</h2><button id="faucet" class="quiet" type="button">Get 1,000 tUSD</button></div>
+      <dl id="balances" class="balances"></dl>
+    </section>
+  </main>
+  <footer>
+    <p>Test tokens have no value and do not track real prices. Contracts are unaudited.</p>
+    <p id="contracts"></p>
+  </footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -30,8 +30,8 @@ transactions and verifies receipts on-chain; it never signs for a user.
   been run live (see docs/STATUS.md).
 - **Smart-account wallets** (MetaMask EIP-7702): transactions routed through the
   wallet's DelegationManager are verified like direct ones.
-- **Partner API** (`/api/v1`, off by default): other wallets list Bags and get unsigned
-  buy and sell transactions ([docs/PARTNER_API.md](docs/PARTNER_API.md)).
+- **Partner API** (`/api/v1`, off by default): other wallets list Bags, get unsigned
+  buy and sell transactions and have the trades recorded in BAG ([docs/PARTNER_API.md](docs/PARTNER_API.md)).
 - **Read-only MCP server** and a standalone SDK (`packages/bag-sdk`) for
   `bag.json` parsing, validation, hashing and registry verification.
 
@@ -55,6 +55,8 @@ lib/
 contracts/          Solidity: BagFactory, Bag, StrategyRegistry, RedeemSettlement,
                     RedeemFeeRouter, BagExecutionRouter, CreatorRewardsVault (+ tests)
 packages/bag-sdk/   Standalone SDK for bag.json and registry verification
+stellar/            BAG on Stellar: Soroban contracts, SDK and app (separate workspace,
+                    see stellar/README.md)
 supabase/           Schema and numbered migrations
 scripts/            Deploy, import and diagnostic scripts (read-only unless noted)
 docs/               Design docs; docs/STATUS.md says what is current and live

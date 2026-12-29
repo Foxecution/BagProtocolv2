@@ -75,7 +75,7 @@ export async function reportTransaction(admin: SupabaseClient, session: SessionP
   order = await settle(admin, session, order);
   if (hashOf(order)?.toLowerCase() === txHash.toLowerCase()) return toApiOrder(order);
   const { intent } = order;
-  if (intent.status !== 'AWAITING_SIGNATURE' && intent.status !== 'SUBMITTED') {
+  if (intent.status !== 'AWAITING_SIGNATURE' && intent.status !== 'SUBMITTED' && intent.status !== 'CONFIRMING') {
     throw new ApiError('ORDER_CLOSED', 'This order takes no transaction any more.', { status: STATUS[intent.status] });
   }
 
@@ -86,7 +86,7 @@ export async function reportTransaction(admin: SupabaseClient, session: SessionP
   if (seen.kind === 'FAILED' && seen.failureCode === 'VERIFICATION_FAILED') throw new ApiError('TRANSACTION_MISMATCH', 'This is not the transaction of this order.');
 
   const steps = intent.steps.map((s) => (s.action === 'SWAP' && s.status !== 'COMPLETED' && s.status !== 'FAILED' ? { ...s, status: 'SUBMITTED' as const, txHash } : s));
-  const update = { id: intent.id, from: intent.status, to: 'SUBMITTED' as const, steps };
+  const update = { id: intent.id, from: intent.status, to: intent.status === 'CONFIRMING' ? ('CONFIRMING' as const) : ('SUBMITTED' as const), steps };
   const saved: Order | null =
     order.side === 'BUY'
       ? await updatePurchaseIntentStatus(admin, update).then((i) => i && { side: 'BUY', intent: i })

@@ -91,7 +91,7 @@ export async function quoteBasket(admin: SupabaseClient, basketId: string, body:
   const decimals = new Map(used.recipe.assets.map((a) => [a.address.toLowerCase(), a.decimals]));
   const quoted = (await liFiExecutionAdapter.quoteExecutionPlan(outcome.executionPlan)).steps.filter(({ step }) => step.action === 'SWAP');
   const legs = quoted.map(({ step, quote }) => ({
-    address: step.route.outputAsset.address,
+    address: getAddress(step.route.outputAsset.address),
     symbol: step.targetSymbol,
     decimals: decimals.get(step.route.outputAsset.address.toLowerCase())!,
     spendRaw: step.route.inputAmountRaw,
@@ -178,7 +178,7 @@ export async function buyBasket(admin: SupabaseClient, session: SessionPayload, 
   if (!built || intent.status !== 'AWAITING_SIGNATURE') throw NO_ROUTE();
 
   const legs = swapsOf(intent).map((s) => ({
-    address: s.outputAsset.address,
+    address: getAddress(s.outputAsset.address),
     symbol: s.targetSymbol,
     decimals: s.outputDecimals!,
     spendRaw: s.inputAmountRaw,
@@ -187,7 +187,7 @@ export async function buyBasket(admin: SupabaseClient, session: SessionPayload, 
   }));
   const spend = sum(legs.map((l) => l.spendRaw));
   if (spend > BigInt(body.amountRaw)) throw new Error('A built purchase spends more than was asked.');
-  const approvals = built.approvals.map(({ token, spender, amountRaw: a }) => ({ token, spender, amountRaw: a }));
+  const approvals = built.approvals.map(({ token, spender, amountRaw: a }) => ({ token: getAddress(token), spender: getAddress(spender), amountRaw: a }));
   return {
     basketId: bag.id,
     version: intent.recipeVersion,
@@ -245,7 +245,7 @@ export async function sellBasket(admin: SupabaseClient, session: SessionPayload,
       if (!asset) throw new Error(`${s.inputAsset.address} is sold but not in the registry.`);
       const kept = s.action === 'KEEP';
       return {
-        address: asset.address,
+        address: getAddress(asset.address),
         symbol: asset.symbol,
         decimals: asset.decimals,
         amountRaw: s.inputAmountRaw,
@@ -264,7 +264,7 @@ export async function sellBasket(admin: SupabaseClient, session: SessionPayload,
         }).feeRaw
       : ZERO;
     const account = getAddress(session.walletAddress);
-    const approvals = sale.tx.approvals.map(({ token, spender, amountRaw: a }) => ({ token, spender, amountRaw: a }));
+    const approvals = sale.tx.approvals.map(({ token, spender, amountRaw: a }) => ({ token: getAddress(token), spender: getAddress(spender), amountRaw: a }));
     return {
       basketId: bag.id,
       chain,
