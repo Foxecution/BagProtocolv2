@@ -1,16 +1,16 @@
-// Pays USDC on Base Sepolia and receives a bag on Stellar testnet, end to end:
+// Pays USDC on Base Sepolia, or Arbitrum Sepolia with SOURCE=arbitrum, and receives a bag on Stellar testnet, end to end:
 //   1. Opens a small USDC/tUSD pool, because the demo bags trade against tUSD.
-//   2. Burns USDC on Base, addressed to the order, with the order inside the burn.
+//   2. Burns USDC there, addressed to the order, with the order inside the burn.
 //   3. Once Circle has signed, a new account that knows nothing but the burn's hash
 //      reads the order from it, delivers the USDC and executes the order.
-// Needs EVM_KEY_FILE: JSON with `key`, a testnet-only private key that holds some Base Sepolia ETH.
+// Needs EVM_KEY_FILE: JSON with `key`, a testnet-only private key that holds some ETH there.
 // Missing test USDC is brought over from Stellar first. To resume, set BURN_HASH.
 // Run from the repository root: npx tsx stellar/scripts/cross-chain.mjs
 import { readFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { createPublicClient, createWalletClient, erc20Abi, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { baseSepolia } from "viem/chains";
+import { arbitrumSepolia, baseSepolia } from "viem/chains";
 import { Address, Asset, BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { CHAINS, decodeMessage, evmBurnCalls, evmMintCall, fetchAttestation, IRIS, planBurn, readPayload, stellarBurnOps, stellarMintOp } from "../../packages/stellar-bridge/src/index.ts";
 import { BagClient, arrivalAddress, keypairSigner, orderFromBytes, orderToBytes, orderToScVal } from "../packages/sdk/src/index.ts";
@@ -19,15 +19,18 @@ const ONE = 10_000_000n; // Stellar units
 // 0.1 USDC, in CCTP units. Small next to the pool below: quoteBag prices each asset on its own,
 // so it does not see that all of them go through the same USDC/tUSD pool.
 const PAY = 100_000n;
-const { stellar, base } = CHAINS.testnet;
+const { stellar } = CHAINS.testnet;
+const [source, chain, evmRpc] = process.env.SOURCE === "arbitrum"
+  ? [CHAINS.testnet.arbitrum, arbitrumSepolia, "https://sepolia-rollup.arbitrum.io/rpc"]
+  : [CHAINS.testnet.base, baseSepolia, "https://sepolia.base.org"];
 const d = JSON.parse(await readFile("stellar/app/public/deployment.json", "utf8"));
 const { networkPassphrase, rpcUrl, registry, composer, venue, arrival } = d;
 const usd = d.tokens[0].address;
 const usdc = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
 const server = new rpc.Server(rpcUrl);
 const account = privateKeyToAccount(JSON.parse(await readFile(process.env.EVM_KEY_FILE, "utf8")).key);
-const evm = createPublicClient({ chain: baseSepolia, transport: http("https://sepolia.base.org") });
-const wallet = createWalletClient({ account, chain: baseSepolia, transport: http("https://sepolia.base.org") });
+const evm = createPublicClient({ chain, transport: http(evmRpc) });
+const wallet = createWalletClient({ account, chain, transport: http(evmRpc) });
 const addr = (a) => new Address(a).toScVal();
 const i128 = (v) => nativeToScVal(v, { type: "i128" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,7 +51,7 @@ async function submit(key, label, ...operations) {
 async function send(label, call) {
   const hash = await wallet.sendTransaction({ to: call.to, data: call.data });
   if ((await evm.waitForTransactionReceipt({ hash })).status !== "success") throw new Error(`${label}: reverted ${hash}`);
-  console.log(`ok  Base: ${label}  ${hash}`);
+  console.log(`ok  ${source.name}: ${label}  ${hash}`);
   return hash;
 }
 async function attest(burn, hash) {
@@ -74,12 +77,12 @@ async function pay() {
   await submit(maker, "add USDC/tUSD liquidity", new Contract(venue.address).call("add_liquidity",
     addr(stellar.usdc), addr(usd), i128(5n * ONE), i128(5n * ONE), i128(0n), i128(0n), addr(maker.publicKey()), nativeToScVal(BigInt(now + 600), { type: "u64" })));
 
-  const held = await evm.readContract({ address: base.usdc, abi: erc20Abi, functionName: "balanceOf", args: [account.address] });
+  const held = await evm.readContract({ address: source.usdc, abi: erc20Abi, functionName: "balanceOf", args: [account.address] });
   if (held < PAY) {
-    const top = planBurn({ from: stellar, to: base, recipient: account.address, amount: PAY, maxFee: 0n });
+    const top = planBurn({ from: stellar, to: source, recipient: account.address, amount: PAY, maxFee: 0n });
     const [approve, burn] = stellarBurnOps(top, maker.publicKey(), (await server.getLatestLedger()).sequence + 100);
     await submit(maker, "approve", approve);
-    const { hash } = await submit(maker, "burn USDC for Base", burn);
+    const { hash } = await submit(maker, `burn USDC for ${source.name}`, burn);
     const { message, attestation } = await attest(top, hash);
     await send("mint USDC", evmMintCall(top, message, attestation));
   }
@@ -93,7 +96,7 @@ async function pay() {
     deadline: Math.floor(Date.now() / 1000) + 7_200, nonce: new Uint8Array(randomBytes(32)),
   };
   const burn = planBurn({
-    from: base, to: stellar, recipient: arrivalAddress(arrival, order, networkPassphrase),
+    from: source, to: stellar, recipient: arrivalAddress(arrival, order, networkPassphrase),
     amount: PAY, maxFee, speed: "fast", payload: orderToBytes(order),
   });
   const [approve, deposit] = evmBurnCalls(burn);
@@ -107,14 +110,14 @@ console.log(`From here on only the burn's hash is used: ${burnHash}`);
 
 let signed;
 while (!signed) {
-  const res = await fetch(`${IRIS.testnet}/v2/messages/${base.domain}?transactionHash=${burnHash}`);
+  const res = await fetch(`${IRIS.testnet}/v2/messages/${source.domain}?transactionHash=${burnHash}`);
   if (res.ok) signed = (await res.json()).messages.find((m) => m.status === "complete");
   if (!signed) await sleep(5_000);
 }
 const message = decodeMessage(signed.message);
 const order = orderFromBytes(readPayload(message, stellar));
 const target = arrivalAddress(arrival, order, networkPassphrase);
-const expected = planBurn({ from: base, to: stellar, recipient: target, amount: message.amount, maxFee: message.maxFee, payload: orderToBytes(order) });
+const expected = planBurn({ from: source, to: stellar, recipient: target, amount: message.amount, maxFee: message.maxFee, payload: orderToBytes(order) });
 if (Buffer.compare(Buffer.from(expected.hookData), Buffer.from(message.hookData)) !== 0) throw new Error("The burn pays a different address than its order");
 console.log(`Circle signed. Amount ${message.amount}, fee ${message.feeExecuted}`);
 
@@ -131,4 +134,4 @@ const { value } = await submit(executor, "execute the order", new Contract(arriv
 for (const [i, r] of order.routes.entries()) {
   if ((await client.balance(r.path.at(-1), order.owner)) !== value[i] || value[i] < r.minOut) throw new Error("Wrong balance");
 }
-console.log(`The owner ${order.owner} holds the bag. They paid on Base and signed nothing on Stellar.`);
+console.log(`The owner ${order.owner} holds the bag. They paid on ${source.name} and signed nothing on Stellar.`);
