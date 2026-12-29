@@ -3,7 +3,7 @@ import type { PublicClient } from 'viem';
 import { PriceProvider } from '@/lib/domain/basket-protocol/pricing';
 import { PositionAssetInput, PositionValue, effectiveQuantityRaw, valuePosition } from '@/lib/domain/basket-protocol/accounting/position-value';
 import { RedeemHoldingInput } from '@/lib/domain/basket-protocol/redeem/allocation';
-import { readBalancesAtBlock } from '@/lib/server/wallet-balances';
+import { heldRaw, readHeldBalancesAtBlock } from '@/lib/server/aave-balances';
 import { ChainId } from '@/types/basket-protocol';
 import { BAG_CHAINS, isBagChain, type BagChain } from '@/lib/config/chains';
 
@@ -37,8 +37,10 @@ export interface ObservedHoldings {
   rows: HoldingRow[];
   /** asset key → tracked across all strategies. */
   trackedAll: Map<string, bigint>;
-  /** asset key → wallet balance at `blockNumber`, null when unreadable. */
+  /** asset key → what the user holds at `blockNumber`, wallet plus Aave deposits, null when unreadable. */
   observed: Map<string, bigint | null>;
+  /** asset key → the part of `observed` deposited in Aave: still theirs, but it cannot be sold until withdrawn. */
+  deposited: Map<string, bigint>;
 }
 
 export const assetKey = (chain: string, address: string) => `${chain}:${address.toLowerCase()}`;
@@ -62,6 +64,7 @@ export async function observeUserHoldings(admin: SupabaseClient, clients: Holdin
   }
 
   const observed = new Map<string, bigint | null>([...assets.keys()].map((k) => [k, null]));
+  const deposited = new Map<string, bigint>();
   const chains = [...new Set(rows.map(r => r.chain))].filter(isBagChain);
   const blockNumbers: Partial<Record<BagChain, string>> = {};
   await Promise.all(chains.map(async chain => {
@@ -72,15 +75,19 @@ export async function observeUserHoldings(admin: SupabaseClient, clients: Holdin
       // Never read a same-address token on the wrong network, even if the resolver/RPC was misconfigured.
       if (await client.getChainId() !== BAG_CHAINS[chain].chainId) return;
       const block = await client.getBlockNumber();
-      const balances = await readBalancesAtBlock(client, user.walletAddress, readable.map(([, a]) => a), block);
-      readable.forEach(([k], i) => observed.set(k, balances[i]));
+      const balances = await readHeldBalancesAtBlock(client, chain, user.walletAddress, readable.map(([, a]) => a), block);
+      readable.forEach(([k], i) => {
+        const held = balances[i];
+        observed.set(k, held && heldRaw(held));
+        if (held && held.depositedRaw > BigInt(0)) deposited.set(k, heldRaw(held) - held.walletRaw);
+      });
       blockNumbers[chain] = block.toString();
     } catch {
       // An outage on one chain leaves only that chain unreadable.
     }
   }));
   const blockNumber = chains.length === 1 ? blockNumbers[chains[0]] ?? null : null;
-  return { blockNumber, blockNumbers, rows, trackedAll, observed };
+  return { blockNumber, blockNumbers, rows, trackedAll, observed, deposited };
 }
 
 /** What a redemption of `bagId` may sell, per asset; null when any held asset's balance could not be read. */
@@ -88,8 +95,9 @@ export function sellableHoldingsForBag(observed: ObservedHoldings, bagId: string
   const out: RedeemHoldingInput[] = [];
   for (const r of observed.rows.filter((x) => x.bagId === bagId)) {
     const k = assetKey(r.chain, r.address);
-    const balance = observed.observed.get(k) ?? null;
-    if (balance === null) return null;
+    const held = observed.observed.get(k) ?? null;
+    if (held === null) return null;
+    const balance = held - (observed.deposited.get(k) ?? BigInt(0));
     const tracked = BigInt(r.quantityRaw);
     out.push({
       chain: r.chain as ChainId,
@@ -101,6 +109,16 @@ export function sellableHoldingsForBag(observed: ObservedHoldings, bagId: string
     });
   }
   return out;
+}
+
+/** Some of what this Bag tracks is in Aave rather than in the wallet, so a sale or rebalance would not see all of it. */
+export function hasDepositsNeededBy(observed: ObservedHoldings, bagId: string): boolean {
+  return observed.rows.some((r) => {
+    if (r.bagId !== bagId) return false;
+    const k = assetKey(r.chain, r.address);
+    const inAave = observed.deposited.get(k) ?? BigInt(0);
+    return inAave > BigInt(0) && (observed.observed.get(k) ?? BigInt(0)) - inAave < BigInt(r.quantityRaw);
+  });
 }
 
 /** Display prices, one lookup per asset; a refused price is null, never a fallback. */

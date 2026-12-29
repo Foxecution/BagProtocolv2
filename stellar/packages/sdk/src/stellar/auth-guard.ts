@@ -23,6 +23,11 @@ export function assertOnlyExpectedTransfers(roots: readonly InvocationTree[], ex
     expectCall(node, expected.registry, "buy_bag", expected.user);
     node = onlyChild(node);
   }
+  checkCompose(node, expected);
+}
+
+/** compose > one swap per leg > one transfer of that leg's input. */
+function checkCompose(node: InvocationTree, expected: Pick<ExpectedPurchase, "user" | "composer" | "legs">): void {
   expectCall(node, expected.composer, "compose", expected.user);
   if (node.invocations.length !== expected.legs.length) {
     refuse(`expected ${expected.legs.length} swaps, got ${node.invocations.length}`);
@@ -44,6 +49,70 @@ export function assertOnlyExpectedTransfers(roots: readonly InvocationTree[], ex
       transferNode.invocations.length !== 0
     ) {
       refuse(`swap ${i + 1} asks for ${transfer.function} of ${String(amount)} from ${transfer.source}`);
+    }
+  });
+}
+
+/** What one arm of a strategy may do when it is opened or closed. */
+export type ExpectedArm =
+  | { kind: "buy"; legs: readonly Leg[] }
+  | { kind: "sell"; legs: readonly Leg[] }
+  | { kind: "lend"; pool: string; amount: bigint }
+  | { kind: "withdraw"; pool: string; amount: bigint };
+
+export interface ExpectedStrategyCall {
+  user: string;
+  strategies: string;
+  registry: string;
+  composer: string;
+  /** Token paid in when opening and paid out when closing. */
+  base: string;
+  method: "open" | "close";
+  arms: readonly ExpectedArm[];
+}
+
+/**
+ * The same check for a strategy: every arm does exactly what was quoted, in order,
+ * and lending only moves the user's own money to and from the user's own position.
+ */
+export function assertOnlyExpectedArms(roots: readonly InvocationTree[], expected: ExpectedStrategyCall): void {
+  if (roots.length !== 1) refuse(`expected one authorization, got ${roots.length}`);
+  const root = roots[0]!;
+  const { user, registry, composer, base } = expected;
+  expectCall(root, expected.strategies, expected.method, user);
+  if (root.invocations.length !== expected.arms.length) {
+    refuse(`expected ${expected.arms.length} arms, got ${root.invocations.length}`);
+  }
+  expected.arms.forEach((arm, i) => {
+    const node = root.invocations[i]!;
+    if (arm.kind === "buy") {
+      expectCall(node, registry, "buy_bag", user);
+      return checkCompose(onlyChild(node), { user, composer, legs: arm.legs });
+    }
+    if (arm.kind === "sell") return checkCompose(node, { user, composer, legs: arm.legs });
+
+    expectCall(node, arm.pool, "submit", user);
+    const [, spender, to, requests] = asCall(node).args as [string, string, string, unknown];
+    const [request, ...more] = (Array.isArray(requests) ? requests : []) as Record<string, unknown>[];
+    const type = arm.kind === "lend" ? 0 : 1;
+    if (
+      spender !== user || to !== user || !request || more.length !== 0 ||
+      request.address !== base || request.amount !== arm.amount || request.request_type !== type
+    ) {
+      refuse(`the lending pool is asked for something other than to ${arm.kind} the quoted amount`);
+    }
+    if (arm.kind === "withdraw") {
+      if (node.invocations.length !== 0) refuse("a withdrawal asks for a payment");
+      return;
+    }
+    const transferNode = onlyChild(node);
+    const transfer = asCall(transferNode);
+    const [from, receiver, amount] = transfer.args;
+    if (
+      transfer.source !== base || transfer.function !== "transfer" || from !== user ||
+      receiver !== arm.pool || amount !== arm.amount || transferNode.invocations.length !== 0
+    ) {
+      refuse(`lending asks for ${transfer.function} of ${String(amount)} from ${transfer.source}`);
     }
   });
 }
