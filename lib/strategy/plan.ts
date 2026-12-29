@@ -1,6 +1,5 @@
 import { encodeFunctionData, erc20Abi, parseAbi, type Hex } from 'viem';
 import { composePurchase, composeSweep, splitByBps, type ComposeDeps } from '@/lib/bag-composer/compose';
-import type { ComposerPurchaseResult } from '@/lib/blockchain/composer';
 import type { BagChain } from '@/lib/config/chains';
 import { YIELD_VAULTS } from '@/lib/config/yield-vaults';
 import { aaveMarket } from '@/lib/lending/aave-markets';
@@ -94,28 +93,20 @@ interface Need {
 
 const total = (xs: readonly { amount: bigint }[]) => xs.reduce((s, x) => s + x.amount, ZERO);
 
-const SLIPPAGE_BPS = 100;
-const MAX_SLIPPAGE_BPS = 1000;
+/** Swaps that share a pool are quoted in the order they run, so this only covers the market moving. */
+export const SLIPPAGE_BPS = 100;
 
-/**
- * Every route is quoted against the pools as they are now, but one transaction runs them one after another. On thin
- * pools an earlier swap moves the price for a later one through the same pool, so the minimum leaves room for that:
- * twice the highest swap cost, and only when it matters.
- */
-async function withSharedPools(swaps: number, build: (slippageBps: number) => Promise<ComposerPurchaseResult>): Promise<{ built: ComposerPurchaseResult; slippageBps: number }> {
-  const built = await build(SLIPPAGE_BPS);
-  const extra = 2 * (built.priceImpact?.impactBps ?? 0);
-  if (swaps < 2 || extra <= SLIPPAGE_BPS / 2) return { built, slippageBps: SLIPPAGE_BPS };
-  const slippageBps = Math.min(MAX_SLIPPAGE_BPS, SLIPPAGE_BPS + extra);
-  return { built: await build(slippageBps), slippageBps };
+/** Throws when Aave would refuse this deposit. */
+export async function requireRoom(client: ComposeDeps['client'], chain: BagChain, arm: Extract<Arm, { kind: 'AAVE' }>, amount: bigint): Promise<void> {
+  const { room, open } = await aaveStatus(client, chain, arm.asset);
+  if (!open) throw new StrategyError(`${arm.name} is not taking deposits right now.`);
+  if (room !== null && room < amount) throw new StrategyError(`${arm.name} has reached its limit and cannot take this amount now.`);
 }
 
 async function depositCall(deps: ComposeDeps, chain: BagChain, owner: Hex, arm: Exclude<Arm, { kind: 'BASKET' }>, amount: bigint): Promise<StrategyCall[]> {
   if (arm.kind === 'AAVE') {
     const market = aaveMarket(chain)!;
-    const { room, open } = await aaveStatus(deps.client, chain, arm.asset);
-    if (!open) throw new StrategyError(`${arm.name} is not taking deposits right now.`);
-    if (room !== null && room < amount) throw new StrategyError(`${arm.name} has reached its limit and cannot take this amount now.`);
+    await requireRoom(deps.client, chain, arm, amount);
     const { transaction } = buildDeposit(market, 0, owner, [{ asset: arm.asset.address, amountRaw: amount }]);
     return [approve(arm.asset, market.pool, amount), { to: market.pool, data: transaction.data as Hex, value: ZERO, label: `Lend ${arm.asset.symbol} on Aave` }];
   }
@@ -169,15 +160,15 @@ export async function planOpen(
     const spend = wanted.map(total);
     const swapTotal = spend.reduce((a, b) => a + b, ZERO);
     const weights = toBps(spend);
-    const { built, slippageBps: allowed } = await withSharedPools(wanted.length, (bps) => composePurchase(
+    const built = await composePurchase(
       {
         chain, signerAddress: owner, inputTokenAddress: payIn.address, inputAmountRaw: swapTotal.toString(),
         legs: wanted.map((w, i) => ({ address: w[0].token.address, symbol: w[0].token.symbol, weightBps: weights[i] })),
-        slippageBps: bps, maxPriceImpactBps: input.maxImpactBps,
+        slippageBps: SLIPPAGE_BPS, maxPriceImpactBps: input.maxImpactBps,
       },
       deps
-    ));
-    slippageBps = allowed;
+    );
+    slippageBps = SLIPPAGE_BPS;
     impactBps = built.priceImpact?.impactBps ?? 0;
     for (const a of built.approvals) calls.push(approve(payIn, a.spender as Hex, BigInt(a.amountRaw)));
     const tx = built.transactionRequest;
@@ -294,14 +285,14 @@ export async function planClose(
     } else sales.push(items);
   }
   if (sales.length > 0) {
-    const { built } = await withSharedPools(sales.length, (bps) => composeSweep(
+    const built = await composeSweep(
       {
         chain, signerAddress: owner, outputTokenAddress: pay === 'NATIVE' ? weth : payOut.address, nativeOutput: pay === 'NATIVE',
         inputs: sales.map((s) => ({ address: s[0].token.address, symbol: s[0].token.symbol, amountRaw: total(s).toString() })),
-        slippageBps: bps, maxPriceImpactBps: input.maxImpactBps,
+        slippageBps: SLIPPAGE_BPS, maxPriceImpactBps: input.maxImpactBps,
       },
       deps
-    ));
+    );
     for (const a of built.approvals) {
       const token = sales.find((s) => same(s[0].token.address, a.token))![0].token;
       calls.push(approve(token, a.spender as Hex, BigInt(a.amountRaw)));
