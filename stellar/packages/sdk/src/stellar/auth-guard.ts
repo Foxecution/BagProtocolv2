@@ -117,6 +117,38 @@ export function assertOnlyExpectedArms(roots: readonly InvocationTree[], expecte
   });
 }
 
+export interface ExpectedPlanCall {
+  user: string;
+  contract: string;
+  method: string;
+  /** The call's first argument: the owner when creating, the plan's id when cancelling. */
+  first: unknown;
+  /** Per token, the most this contract may be allowed to spend afterwards. */
+  approvals: ReadonlyMap<string, bigint>;
+}
+
+/** An automatic plan may only set allowances for its own contract, one per token and none above its limit. */
+export function assertOnlyExpectedApprovals(roots: readonly InvocationTree[], expected: ExpectedPlanCall): void {
+  if (roots.length !== 1) refuse(`expected one authorization, got ${roots.length}`);
+  const root = asCall(roots[0]!);
+  if (root.source !== expected.contract || root.function !== expected.method || root.args[0] !== expected.first) {
+    refuse(`unexpected call to ${root.function} on ${root.source}`);
+  }
+  const seen = new Set<string>();
+  for (const node of roots[0]!.invocations) {
+    const approve = asCall(node);
+    const [owner, spender, amount] = approve.args;
+    const limit = expected.approvals.get(approve.source);
+    if (
+      approve.function !== "approve" || owner !== expected.user || spender !== expected.contract || limit === undefined ||
+      typeof amount !== "bigint" || amount > limit || seen.has(approve.source) || node.invocations.length !== 0
+    ) {
+      refuse(`${expected.method} asks for ${approve.function} of ${String(amount)} on ${approve.source}`);
+    }
+    seen.add(approve.source);
+  }
+}
+
 function expectCall(node: InvocationTree, contract: string, fn: string, user: string): void {
   const call = asCall(node);
   if (call.source !== contract || call.function !== fn || call.args[0] !== user) {

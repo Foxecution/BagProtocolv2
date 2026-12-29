@@ -55,6 +55,8 @@ export const STELLAR = {
   arrival: deployment.arrival,
   venue: deployment.venue,
   strategies: deployment.strategies,
+  /** Automatic buying and rebalancing; `keeper` is BAG's bot, which plans name when they are signed. */
+  autopilot: deployment.autopilot,
   tokens,
 } as const;
 
