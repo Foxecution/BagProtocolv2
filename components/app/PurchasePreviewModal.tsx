@@ -111,6 +111,8 @@ interface PurchasePreviewResponse {
   /** Phase 14 — present (possibly `null`) only because this file always requests `?quotes=true`; a caller of the raw API without that flag never gets this field populated. */
   quotes: ExecutionResultView | null;
   quotesError: string | null;
+  /** What the quoted assets are worth in USD; null when a part has no quote or no price. */
+  quotedOutputUsd?: number | null;
   /** The creator's rule for legs with no swap route: 'BLOCK' | 'HOLD_INPUT' | 'REFUND'. */
   unroutablePolicy?: string;
   /** The payment in USD (a stablecoin 1:1; native ETH at its oracle price) — what shares and the minimum investment use. */
@@ -799,6 +801,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
               network={selectedAsset && isBagChain(selectedAsset.chain) ? BAG_CHAINS[selectedAsset.chain].name : null}
               paidUsd={preview.quoteAmount ?? null}
               candidate={chosenCandidate}
+              quotedUsd={preview.quotedOutputUsd ?? null}
               loading={optionsLoading || (quotesLoading && !options)}
             />
             {unvaluedAssets.length > 0 && (
@@ -1156,8 +1159,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
 }
 
 /** What the purchase costs, before anything is signed. A number nobody gave is said to be missing, never shown as zero. */
-function PurchaseSummary({ network, paidUsd, candidate, loading }: { network: string | null; paidUsd: string | null; candidate: ExecutionCandidateView | null; loading: boolean }) {
-  const received = candidate?.metrics?.quotedOutputUsd ?? null;
+function PurchaseSummary({ network, paidUsd, candidate, quotedUsd, loading }: { network: string | null; paidUsd: string | null; candidate: ExecutionCandidateView | null; quotedUsd: number | null; loading: boolean }) {
+  const received = candidate?.metrics?.quotedOutputUsd ?? quotedUsd;
   const gas = candidate?.metrics?.estimatedGasUsd ?? null;
   const paid = paidUsd === null ? null : Number(paidUsd);
   const lost = paid && received !== null ? Math.max(0, paid - received) : null;
