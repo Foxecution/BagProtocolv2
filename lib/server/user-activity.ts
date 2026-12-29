@@ -1,10 +1,12 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { formatDecimalStringUsd } from '@/lib/format';
+import { getCreatorPayouts } from '@/lib/server/creator-payouts';
 
 // -----------------------------------------------------------------------------
 // The signed-in user's real activity, from the `activities` rows the
 // accounting RPCs write (apply_purchase_execution, apply_redeem_execution,
-// fee/royalty settlement). Turned into readable lines with the Bag's name and,
+// fee/royalty settlement), plus the fees and royalties RedeemSettlement paid
+// this wallet on-chain, which write no such row. Turned into readable lines with the Bag's name and,
 // for a purchase, the payment amount actually recorded on the intent. Nothing
 // is estimated: an amount is shown only when it is stored.
 // -----------------------------------------------------------------------------
@@ -93,10 +95,18 @@ export function describeActivity(row: { action: string }, p: Parsed, bagName: st
   }
 }
 
-export async function loadUserActivity(admin: SupabaseClient, userId: string, limit = 30): Promise<UserActivityItem[]> {
-  const { data, error } = await admin.from('activities').select('id,action,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(limit);
+export async function loadUserActivity(admin: SupabaseClient, userId: string, wallet: string, limit = 30): Promise<UserActivityItem[]> {
+  const [{ data, error }, payouts] = await Promise.all([
+    admin.from('activities').select('id,action,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(limit),
+    getCreatorPayouts(admin, wallet, limit),
+  ]);
   if (error) throw new Error(error.message);
-  const rows = (data ?? []) as ActivityRow[];
+  const rows = [
+    ...((data ?? []) as ActivityRow[]),
+    ...payouts.map((p): ActivityRow => ({ id: p.id, action: `${p.type}_EARNED:${p.amountQuote}:${p.bagId}`, created_at: p.createdAt })),
+  ]
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, limit);
   const parsed = rows.map((r) => parseActivityAction(r.action));
 
   const bagIds = Array.from(new Set(parsed.map((p) => p.bagId).filter((v): v is string => !!v)));
