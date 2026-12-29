@@ -56,6 +56,7 @@ interface BagRow {
   name: string;
   symbol: string;
   description: string;
+  thesis?: string;
   creator_id: string;
   chain: string;
   strategy_type: string;
@@ -92,6 +93,7 @@ function bagFromRow(row: BagRow): BagRecord {
     name: row.name,
     symbol: row.symbol,
     description: row.description,
+    thesis: row.thesis ?? '',
     creatorId: row.creator_id,
     chain: row.chain as BagRecord['chain'],
     // Row-level fallback mirrors the same default used everywhere else
@@ -365,6 +367,8 @@ export interface UpdateBagMetadataPatch {
   name?: string;
   symbol?: string;
   description?: string;
+  /** Why the Bag is built this way. Shown on its page; not part of the recipe, so not in any hash. */
+  thesis?: string;
 }
 
 /** Creator-editable display fields only. Never touches `status`, `registryId`, `contractAddress`, or composition/version — use `updateBagStatus()`, `setProtocolDeployment()`, or `createBagVersion()` for those. */
@@ -377,6 +381,7 @@ export async function updateBagMetadata(
   if (patch.name !== undefined) row.name = patch.name;
   if (patch.symbol !== undefined) row.symbol = patch.symbol;
   if (patch.description !== undefined) row.description = patch.description;
+  if (patch.thesis !== undefined) row.thesis = patch.thesis;
   return patchBagRow(admin, id, row);
 }
 

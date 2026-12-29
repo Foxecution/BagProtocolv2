@@ -26,7 +26,7 @@ import {
 // nav.test.ts and rebalance.test.ts.
 // -----------------------------------------------------------------------------
 
-const BTC: AssetIdentity = { chain: 'ethereum', address: '0x11111111111111111111111111111111111111' };
+const BTC: AssetIdentity = { chain: 'arbitrum', address: '0x11111111111111111111111111111111111111' };
 const NOW = new Date('2026-01-01T12:00:00.000Z').toISOString();
 const SCALE = BigInt(10) ** BigInt(NAV_VALUE_DECIMALS);
 
@@ -251,7 +251,7 @@ describe('getRedeemQuote', () => {
 
 describe('Share accounting integration — recipe weights never leak into share math', () => {
   function recipeAsset(overrides: Partial<RecipeAsset> & { symbol: string; address: string; weightBps: number }): RecipeAsset {
-    return { chain: 'ethereum', decimals: 8, ...overrides };
+    return { chain: 'arbitrum', decimals: 8, ...overrides };
   }
 
   function basketRecipe(assets: RecipeAsset[]): BasketRecipe {
@@ -261,7 +261,7 @@ describe('Share accounting integration — recipe weights never leak into share 
       name: 'Skewed Majors',
       symbol: 'SKEW',
       description: 'Deliberately lopsided target weights to prove they never leak into share math.',
-      chain: 'ethereum',
+      chain: 'arbitrum',
       strategyType: 'STATIC_BASKET',
       assets,
       rebalanceRule: DEFAULT_REBALANCE_RULE,

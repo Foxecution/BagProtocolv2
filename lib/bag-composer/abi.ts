@@ -11,7 +11,7 @@ export interface Hop {
   hooks: Hex;
 }
 
-const HOPS = {
+export const HOPS = {
   name: 'hops',
   type: 'tuple[]',
   components: [

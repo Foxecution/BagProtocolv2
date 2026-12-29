@@ -315,7 +315,7 @@ describe('forward-open and identity fields', () => {
 
   it('chainId comes from BAG chain config by slug; chains BAG does not serve get null', () => {
     expect(chainIdFor('robinhood')).toBe(46630);
-    expect(chainIdFor('ethereum')).toBeNull();
+    expect(chainIdFor('arbitrum')).toBe(421614);
     expect(chainIdFor('base')).toBe(84532);
     expect(chainIdFor('solana')).toBeNull();
   });

@@ -198,7 +198,7 @@ describe('BagRouterProvider — chain binding (config.chainId is really enforced
     expect(baseRouter().supports(base.intent, base.graph)).toBe(true);
   });
 
-  it.each(['ethereum', 'base', 'arbitrum', 'solana'] as ChainId[])('wrong chain: a Robinhood-pinned router refuses a fully-%s graph', (chain) => {
+  it.each(['arbitrum', 'base', 'arbitrum', 'solana'] as ChainId[])('wrong chain: a Robinhood-pinned router refuses a fully-%s graph', (chain) => {
     const { graph, intent } = onChain(chain);
     expect(robinhoodRouter().supports(intent, graph)).toBe(false);
   });

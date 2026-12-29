@@ -74,7 +74,7 @@ describe('OnchainFirstPriceProvider', () => {
     expect((await answers({ dollars: 1 }, at(WETH))).source).toBe('spot|fallback:onchain-data-gap');
     other.getPrice.mockClear();
     await expect(answers({ getPoolFails: true }, at(WETH))).rejects.toBeInstanceOf(PriceUnavailableError);
-    await expect(answers({}, at(WETH, 'ethereum'))).rejects.toBeInstanceOf(PriceDataGapError);
+    await expect(answers({}, at(WETH, 'arbitrum'))).rejects.toBeInstanceOf(PriceDataGapError);
     expect(other.getPrice).not.toHaveBeenCalled();
   });
 });
