@@ -7,7 +7,8 @@ import { API_ERROR_STATUS, ApiError } from './types';
 
 // -----------------------------------------------------------------------------
 // Shared HTTP rules of /api/v1: off unless enabled, callable from any origin,
-// never reads a cookie or session, one error shape, rate limits per caller.
+// never reads a cookie (a wallet's own sign-in travels as a bearer token,
+// auth.ts), one error shape, rate limits per caller.
 //
 // Anyone may call without a key at a low rate. A partner key only raises the
 // limits: it identifies an app, authorizes nothing about a user's funds, and is
@@ -19,6 +20,7 @@ const WINDOW_SECONDS = 60;
 export const LIMITS = {
   read: { anonymous: 60, partner: 600 },
   trade: { anonymous: 10, partner: 60 },
+  auth: { anonymous: 20, partner: 120 },
 } as const;
 /** All API callers together. Quotes share the app's routing quota, so partners cannot use it up for BAG's own users. */
 export const TOTAL_TRADE_LIMIT = 120;
@@ -26,7 +28,7 @@ export const TOTAL_TRADE_LIMIT = 120;
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
   'Access-Control-Expose-Headers': 'Retry-After',
   'Access-Control-Max-Age': '86400',
 };

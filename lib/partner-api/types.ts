@@ -32,7 +32,7 @@ export interface ApiBasket {
   assets: ApiBasketAsset[];
   /** Smallest payment, in USD. */
   minInvestmentUsd: number;
-  /** The creator's share of realized profit. Sales of such a basket are made in the BAG app (see /sell). */
+  /** The creator's share of realized profit. Taken on chain when a holder sells with a gain. */
   performanceFeeBps: number;
   /** Tokens accepted by /quote and /buy, and paid out by /sell. */
   payTokens: ApiToken[];
@@ -102,7 +102,8 @@ export interface ApiBuy extends ApiBuyBase {
   approvals: ApiApproval[];
   /** Unsigned. The bought assets go to `from`. */
   transaction: ApiTransaction;
-  priceImpactBps: number | null;
+  /** Report the sent transaction to /orders/:id with this, or BAG does not record the purchase. */
+  orderId: string;
   /** Ask for a new transaction after this. */
   expiresAt: string;
 }
@@ -112,8 +113,9 @@ export interface ApiSellLeg {
   symbol: string;
   decimals: number;
   amountRaw: string;
+  /** Of the receive token, before the performance fee. An asset that already is the receive token counts 1:1. */
   expectedOutRaw: string | null;
-  minOutRaw: string | null;
+  minOutRaw: string;
 }
 
 export interface ApiSell {
@@ -121,25 +123,59 @@ export interface ApiSell {
   chain: string;
   chainId: number;
   account: string;
+  fractionBps: number;
   receiveToken: ApiToken;
   legs: ApiSellLeg[];
-  /** Tokens left out because they have no route right now. They stay in the wallet. */
-  skipped: { address: string; symbol: string }[];
+  /** What the user ends up with, after the performance fee. */
   expectedOutRaw: string | null;
-  minOutRaw: string | null;
+  minOutRaw: string;
+  /** The creator's share of the profit, taken by the transaction itself. Null when none applies. */
+  performanceFee: { rateBps: number; expectedRaw: string | null } | null;
   approvals: ApiApproval[];
   transaction: ApiTransaction;
-  priceImpactBps: number | null;
+  orderId: string;
   expiresAt: string;
+}
+
+export interface ApiSignInRequest {
+  account: string;
+  nonce: string;
+  /** Sign exactly this text with personal_sign. */
+  message: string;
+  expiresAt: string;
+}
+
+export interface ApiSignIn {
+  account: string;
+  /** Send as `Authorization: Bearer <token>` on /buy, /sell and /orders. */
+  token: string;
+  expiresAt: string;
+}
+
+export const API_ORDER_STATUSES = ['AWAITING_TRANSACTION', 'CONFIRMING', 'COMPLETED', 'PARTIAL', 'FAILED', 'CANCELLED', 'EXPIRED'] as const;
+
+export interface ApiOrder {
+  id: string;
+  side: 'BUY' | 'SELL';
+  basketId: string;
+  /** COMPLETED: verified on chain and recorded in BAG. */
+  status: (typeof API_ORDER_STATUSES)[number];
+  txHash: string | null;
+  failureCode: string | null;
+  createdAt: string;
 }
 
 export const API_ERROR_STATUS = {
   INVALID_REQUEST: 400,
   INVALID_API_KEY: 401,
+  SIGN_IN_REQUIRED: 401,
+  SIGN_IN_FAILED: 401,
   NOT_FOUND: 404,
   VERSION_CHANGED: 409,
   BASKET_UNAVAILABLE: 409,
-  FEE_BEARING_SALE: 409,
+  NO_POSITION: 409,
+  ORDER_IN_PROGRESS: 409,
+  ORDER_CLOSED: 409,
   BODY_TOO_LARGE: 413,
   UNSUPPORTED_TOKEN: 422,
   AMOUNT_NOT_ACCEPTED: 422,
@@ -147,6 +183,7 @@ export const API_ERROR_STATUS = {
   PRICE_IMPACT_TOO_HIGH: 422,
   NOTHING_TO_TRADE: 422,
   NO_ROUTE: 422,
+  TRANSACTION_MISMATCH: 422,
   RATE_LIMITED: 429,
   INTERNAL: 500,
   TEMPORARILY_UNAVAILABLE: 503,
