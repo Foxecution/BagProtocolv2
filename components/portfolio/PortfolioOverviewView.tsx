@@ -19,6 +19,8 @@ const isZero = (v: string) => /^-?0*(\.0*)?$/.test(v);
 const signed = (v: string | null) => (v === null ? '—' : v.startsWith('-') || isZero(v) ? usd(v) : `+${usd(v)}`);
 const percent = (bps: number) => `${bps > 0 ? '+' : ''}${(bps / 100).toFixed(2)}%`;
 const tone = (v: string | null) => (v === null || isZero(v) ? '' : v.startsWith('-') ? 'pf-down' : 'pf-up');
+/** Unknown interest counts as some: it is shown as "—". */
+const hasInterest = (p: PortfolioPosition) => p.interest === null || !isZero(p.interest);
 const star = (s: PartialSum) => (s.complete ? '' : '*');
 
 function Stat({ label, children, detail }: { label: string; children: ReactNode; detail?: ReactNode }) {
@@ -88,6 +90,7 @@ function PositionRow({ p, networkName }: { p: PortfolioPosition; networkName: (i
         <td className={`mono ${tone(pnl)}`} data-label="Open P&L">
           {p.closed ? '' : signed(pnl)}
           {bps !== null && <div className="pf-sub">{percent(bps)}</div>}
+          {hasInterest(p) && <div className="pf-sub">Aave interest {signed(p.interest)}</div>}
         </td>
         <td className={`mono ${tone(p.realizedPnl)}`} data-label="Sold P&L">{signed(p.realizedPnl)}</td>
         <td className="pf-toggle">
@@ -237,7 +240,7 @@ export function PortfolioOverviewView({ data, loading, onReload, stellar }: Port
 
   return (
     <>
-      <Totals t={totals} showYield={yields.length > 0} />
+      <Totals t={totals} showYield={yields.length > 0 || positions.some(hasInterest)} />
       {incomplete && <p className="pf-note">* Leaves out amounts that could not be read or are not on record.</p>}
 
       <div className="pf-networks" role="group" aria-label="Network">
