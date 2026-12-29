@@ -10,8 +10,8 @@ import { priceFromSqrtRatio } from './uniswap-v3-twap';
 // against the chain's stablecoin or WETH, with no minimum size and no averaging,
 // so that test tokens and WETH have a price at all. One trade can move such a
 // price; it must never value real money, and the constructor refuses any chain
-// that is not a known test network. ETH itself is priced by a Chainlink feed when one answers; the pools only say
-// how many test tokens an ETH buys.
+// that is not a known test network. ETH itself is priced by `ethUsd` when it answers; the pools only say how many
+// test tokens an ETH buys.
 //
 // It answers only when onchain-twap-provider.ts, the rule for real money, has no
 // pool deep enough.

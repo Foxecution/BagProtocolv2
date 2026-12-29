@@ -1,4 +1,4 @@
-import { formatUnits, parseAbi } from 'viem';
+import { formatUnits, parseAbi, parseUnits } from 'viem';
 import { PriceProvider } from '@/lib/domain/basket-protocol/pricing/provider';
 import { CoinGeckoPriceProvider } from '@/lib/domain/basket-protocol/pricing/coingecko-provider';
 import { MockPriceProvider } from '@/lib/domain/basket-protocol/pricing/mock-provider';
@@ -10,7 +10,9 @@ import { ChainlinkFeedPriceProvider, parseChainlinkFeeds } from '@/lib/domain/ba
 import { RobinhoodApiPriceProvider, RobinhoodStockApi } from '@/lib/domain/basket-protocol/pricing/robinhood-stock-api';
 import { BagPriceRouter } from '@/lib/domain/basket-protocol/pricing/bag-price-router';
 import { OnchainFirstPriceProvider, OnchainTwapPriceProvider } from '@/lib/domain/basket-protocol/pricing/onchain-twap-provider';
-import { COMPOSER_VENUES, OWN_COMPOSER_CHAINS } from '@/lib/bag-composer/config';
+import { COMPOSER_VENUES, OWN_COMPOSER_CHAINS, type OwnComposerChain } from '@/lib/bag-composer/config';
+import { createRouteQuoter } from '@/lib/bag-composer/quoter';
+import { findRoutes } from '@/lib/bag-composer/router';
 import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
 import { BAG_CHAINS } from '@/lib/config/chains';
 import { PoolSpotPriceProvider } from '@/lib/domain/basket-protocol/pricing/pool-spot-provider';
@@ -113,24 +115,43 @@ function buildProvider(options: { maxSpreadBps?: number } = {}): PriceProvider {
   });
 }
 
-/** Chainlink's ETH / USD on Base Sepolia. All three networks use it: ETH is the same everywhere, Robinhood has no feed. */
+const ETH_USD_TTL_MS = 60_000;
+const ethUsdCache = new Map<OwnComposerChain, { at: number; value: Promise<EthUsd> }>();
+type EthUsd = { price: string; source: string };
+
+/**
+ * What a dollar of ETH costs on this test network. Its dollar pools disagree with the market and with each other
+ * (from 1,500 to 14,000 dollars), so ETH is worth what BAG's own route pays for it there: a position is then worth what it
+ * cost, and the price impact guard compares like with like. Chainlink's real price stands in when there is no route.
+ */
+function ethUsd(chain: OwnComposerChain): Promise<EthUsd> {
+  const hit = ethUsdCache.get(chain);
+  if (hit && Date.now() - hit.at < ETH_USD_TTL_MS) return hit.value;
+  const entry = { at: Date.now(), value: routeEthUsd(chain).catch(() => chainlinkEthUsd()) };
+  ethUsdCache.set(chain, entry);
+  entry.value.catch(() => ethUsdCache.delete(chain));
+  return entry.value;
+}
+
+async function routeEthUsd(chain: OwnComposerChain): Promise<EthUsd> {
+  const venues = COMPOSER_VENUES[chain];
+  const dollar = parseUnits('1', BAG_CHAINS[chain].sweepOutputToken.decimals);
+  const quote = createRouteQuoter(getChainPublicClient(chain), venues);
+  const [plan] = await findRoutes({ chain, venues, quote, maxParts: 1 }, [{ tokenIn: venues.stable, tokenOut: venues.weth, amountIn: dollar }]);
+  if (!plan) throw new Error(`no route from the stablecoin to ETH on ${chain}`);
+  // 18 decimals of ETH and 8 of price: 1 / (out / 1e18).
+  return { price: formatUnits(parseUnits('1', 26) / plan.amountOut, 8), source: 'bag-route:one-dollar-of-eth' };
+}
+
+/** Chainlink's ETH / USD on Base Sepolia. It serves all three networks: Robinhood's has no feed. */
 const ETH_USD_FEED = '0x4aDC67696bA383F43DD60A9e78F2C97Fbbfc7cb1';
 const ETH_USD_MAX_AGE_MS = 24 * 60 * 60_000;
-const ETH_USD_TTL_MS = 60_000;
-let ethUsdCache: { at: number; value: Promise<{ price: string; source: string }> } | null = null;
 
-function ethUsd(): Promise<{ price: string; source: string }> {
-  if (ethUsdCache && Date.now() - ethUsdCache.at < ETH_USD_TTL_MS) return ethUsdCache.value;
+async function chainlinkEthUsd(): Promise<EthUsd> {
   const abi = parseAbi(['function latestRoundData() view returns (uint80, int256 answer, uint256, uint256 updatedAt, uint80)']);
-  const value = getChainPublicClient('base')
-    .readContract({ address: ETH_USD_FEED, abi, functionName: 'latestRoundData' })
-    .then(([, answer, , updatedAt]) => {
-      if (answer <= BigInt(0) || Date.now() - Number(updatedAt) * 1000 > ETH_USD_MAX_AGE_MS) throw new Error('the ETH / USD feed is stale');
-      return { price: formatUnits(answer, 8), source: `chainlink:${ETH_USD_FEED.toLowerCase()}` };
-    });
-  ethUsdCache = { at: Date.now(), value };
-  value.catch(() => (ethUsdCache = null));
-  return value;
+  const [, answer, , updatedAt] = await getChainPublicClient('base').readContract({ address: ETH_USD_FEED, abi, functionName: 'latestRoundData' });
+  if (answer <= BigInt(0) || Date.now() - Number(updatedAt) * 1000 > ETH_USD_MAX_AGE_MS) throw new Error('the ETH / USD feed is stale');
+  return { price: formatUnits(answer, 8), source: `chainlink:${ETH_USD_FEED.toLowerCase()}` };
 }
 
 function onchainPrices(): PriceProvider {
@@ -141,7 +162,7 @@ function onchainPrices(): PriceProvider {
   });
   return new OnchainFirstPriceProvider(
     Object.fromEntries(configs.map((c) => [c.chain, new OnchainTwapPriceProvider(c)])),
-    Object.fromEntries(configs.map((c) => [c.chain, new PoolSpotPriceProvider({ ...c, ethUsd })]))
+    Object.fromEntries(configs.map((c) => [c.chain, new PoolSpotPriceProvider({ ...c, ethUsd: () => ethUsd(c.chain) })]))
   );
 }
 
