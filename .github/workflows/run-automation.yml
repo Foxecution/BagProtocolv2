@@ -1,0 +1,27 @@
+name: Automatic buying and rebalancing
+
+# One automation pass every 15 minutes, from any host: the free stand-in for netlify/functions/run-automation.mts. It does
+# nothing until the repository has the variable BAG_APP_URL (the site's address) and the secret CRON_SECRET (the same value
+# as on the site). GitHub may start a scheduled run some minutes late, and pauses schedules after 60 days without a commit.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: run-automation
+
+jobs:
+  pass:
+    if: vars.BAG_APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          BAG_APP_URL: ${{ vars.BAG_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 120 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" "${BAG_APP_URL%/}/api/cron/run-automation"

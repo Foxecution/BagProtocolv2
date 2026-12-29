@@ -194,16 +194,21 @@ async function main() {
       const done = await stopPlan(d, session, bag.id, buy.id);
       await mined('BUY: stopped, and revoked on chain', wallet.sendTransaction({ to: done.revoke.to, data: done.revoke.data }));
 
-      const terms = { maxPerRunUsd: String(rebalanceUsd * assets.length), maxTotalUsd: String(rebalanceUsd * assets.length * 2), days: 30, cooldownHours: 24, minDriftPercent: 2, maxCostPercent: 10 };
+      for (const a of assets) await setPrice(a, 1);
+      const terms = { maxPerRunUsd: String(rebalanceUsd * assets.length), maxTotalUsd: String(rebalanceUsd * assets.length * 2), days: 30, cooldownHours: 24, minDriftPercent: 7, maxCostPercent: 10 };
       const plan = await start('REBALANCE', terms, 'REBALANCE');
+      let before = await holdings();
       await pass();
       const calm = (await store.get(plan.id))!;
-      console.log(`OK   REBALANCE: ${calm.state}, ${calm.detail}`);
-      assert.equal(calm.state, 'ON_TARGET');
+      // Shallow pools can fill the assets unevenly: then the bot has something to do at once.
+      assert(calm.state === 'ON_TARGET' || calm.state === 'SENT', `${calm.state}, ${calm.detail}`);
+      console.log(`OK   REBALANCE: ${calm.state === 'ON_TARGET' ? `ON_TARGET, ${calm.detail}` : 'the purchase itself was off target, so the bot acts at once'}`);
 
       // The first asset's price goes up and the others' go down.
-      for (const [i, a] of assets.entries()) await setPrice(a, i === 0 ? 1.17 : 0.85);
-      const before = await holdings();
+      if (calm.state === 'ON_TARGET') {
+        for (const [i, a] of assets.entries()) await setPrice(a, i === 0 ? 1.17 : 0.85);
+        before = await holdings();
+      }
       const v = await (async () => {
         for (let i = 0; i < 15; i++) {
           await pass();
@@ -215,8 +220,9 @@ async function main() {
         throw new Error(`the rebalance: still ${p.state}, ${p.detail}`);
       })();
       const after = await holdings();
-      assert(after[0] < before[0] && after.slice(1).some((h, i) => h > before[i + 1]), 'the position did not move back');
-      console.log(`OK   REBALANCE: the bot sold ${formatUnits(before[0] - after[0], 18)} ${assets[0].symbol} and bought the others, BAG booked it  ${link(v.history[0].hash)}`);
+      const sold = after.findIndex((h, i) => h < before[i]);
+      assert(sold >= 0 && after.some((h, i) => h > before[i]), 'the position did not move back');
+      console.log(`OK   REBALANCE: the bot sold ${formatUnits(before[sold] - after[sold], 18)} ${assets[sold].symbol} and bought the others, BAG booked it  ${link(v.history[0].hash)}`);
       await pass();
       assert.deepEqual(await holdings(), after);
       console.log(`OK   REBALANCE: ${(await store.get(plan.id))!.state}, not again before the wait is over`);

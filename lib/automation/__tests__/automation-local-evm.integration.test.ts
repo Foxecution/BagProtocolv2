@@ -124,6 +124,7 @@ beforeAll(async () => {
       const [i, o] = [tokenIn.toLowerCase(), tokenOut.toLowerCase()];
       const dec = (t: string) => big(10) ** big(t === c.usdg.address.toLowerCase() ? 6 : 18);
       const price = i === c.usdg.address.toLowerCase() ? market : big(100);
+      if (usdPrice[i] === undefined || usdPrice[o] === undefined) return null; // no pool for it here
       const out = (big(100) * amountIn * usdPrice[i] * dec(o)) / (price * usdPrice[o] * dec(i));
       return { routeData: encodeAbiParameters([{ type: 'uint256' }], [big(3000)]), amountOut: i === c.usdg.address.toLowerCase() && !rebalancing ? out : (out * big(9990)) / big(10_000) };
     },
