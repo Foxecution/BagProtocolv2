@@ -108,9 +108,9 @@ export function MoveMoney() {
             : transfer.saved
               ? 'Finish the open transfer first'
               : !amountRaw
-              ? 'Enter an amount'
-              : short
-                ? `Not enough ${assetSymbol(from.network, from.asset)}`
+                ? 'Enter an amount'
+                : short
+                  ? `Not enough ${assetSymbol(from.network, from.asset)}`
                 : loading
                   ? 'Comparing routes…'
                   : route
@@ -122,7 +122,8 @@ export function MoveMoney() {
 
   return (
     <div className="move-grid">
-      <section className="create3-card" aria-label="Move money">
+      <div role="region" className="create3-card" aria-label="Move money">
+        <div>
         <div className="swap-box">
           <div className="swap-box-label">
             <span>From</span>
@@ -159,10 +160,12 @@ export function MoveMoney() {
           </div>
           <div className="swap-amount-row move-row">
             <output className="swap-amount mono" aria-label="You receive">
-              {route ? formatRawAmount(route.received.amountRaw, assetDecimals(to.network, route.received.asset), { maxFractionDigits: route.received.asset === 'eth' ? 6 : 2 }) : '0'}
+              {route ? formatRawAmount(route.received.amountRaw, assetDecimals(to.network, route.received.asset), { maxFractionDigits: route.received.asset === 'eth' ? 6 : 4 }) : '0'}
             </output>
             <SidePicker label="To" side={to} disabled={locked} onChange={changeTo} />
           </div>
+        </div>
+
         </div>
 
         {route && (
@@ -201,9 +204,9 @@ export function MoveMoney() {
             back here and continue. Test networks only: this money has no value.
           </p>
         </details>
-      </section>
+      </div>
 
-      <section className="create3-card" aria-label="Compare routes">
+      <div role="region" className="create3-card" aria-label="Compare routes">
         <div className="create3-card-head">
           <h2>Routes</h2>
         </div>
@@ -226,7 +229,7 @@ export function MoveMoney() {
             <input type="checkbox" checked={expensive} disabled={locked} onChange={(e) => setExpensive(e.target.checked)} /> Show routes that lose 10% or more
           </label>
         )}
-      </section>
+      </div>
     </div>
   );
 }

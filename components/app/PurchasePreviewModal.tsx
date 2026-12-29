@@ -547,7 +547,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
         backdropFilter: 'blur(4px)',
         zIndex: 200,
         display: 'flex',
-        alignItems: 'center',
+        // Centred by the box's own margin: centring here would cut off the top of a window taller than the screen.
+        alignItems: 'flex-start',
         justifyContent: 'center',
         padding: 20,
         overflowY: 'auto',
@@ -563,6 +564,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           border: '1px solid var(--line, rgba(217,185,139,0.16))',
           borderRadius: 16,
           padding: 24,
+          margin: 'auto',
           width: '100%',
           maxWidth: 460,
           color: 'var(--ink, #F6F3EC)',

@@ -54,7 +54,7 @@ export function BringMoney({ chain, asset, missingRaw, evmAddress, onArrived, on
         </p>
       ) : plan && !transfer.saved && !transfer.busy ? (
         <>
-          <b>Your money is on {networkName(plan.request.from.network)}.</b>
+          <b>You have enough on {networkName(plan.request.from.network)}.</b>
           <p>
             Bring {showAsset(plan.request.from.network, asset, plan.request.from.amountRaw)} here with {plan.route.legs[0].bridge}: costs {showCost(plan.route.costBps)}, takes {showSeconds(plan.route.seconds)},{' '}
             {plan.route.signatures} confirmations. Then you buy as usual.

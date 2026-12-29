@@ -31,6 +31,7 @@ export default function SwapPage() {
     <main className="create3" style={{ paddingBottom: 80 }}>
       <div className="swap-head">
         <h1>Swap</h1>
+        {task === 'swap' && <p className="create3-note">Buy several tokens with one payment, or sell several for one, from your own wallet.</p>}
         <div className="invest-tabs" role="group" aria-label="What to do">
           <button type="button" aria-pressed={task === 'swap'} onClick={() => setTask('swap')}>
             Swap tokens

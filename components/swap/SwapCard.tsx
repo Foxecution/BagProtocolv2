@@ -572,7 +572,7 @@ export function SwapCard({ walletAddress, initialMode = 'buy', network }: { wall
 
         {/* Summary */}
         <div role="region" className="swap3-summary" aria-label="Summary">
-          <dl className="swap3-kv" hidden={!ready}>
+          <dl className="swap3-kv" hidden={!quote}>
             {summary.map((row) => (
               <div key={row.k}>
                 <dt>{row.k}</dt>
