@@ -1,18 +1,22 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, ArrowRight, Loader2, CheckCircle2, AlertTriangle, Wallet } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { X, ArrowRight, ChevronDown, Loader2, CheckCircle2, AlertTriangle, Wallet } from 'lucide-react';
 import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS, type ComposerFallbackNotice } from '@/types/purchase-intent';
 import { formatDecimalStringUsd, formatRawAmount, formatRawAmountUsd, parseDecimalToRaw, rawToPlainDecimal } from '@/lib/format';
 import { useWallet } from '@/lib/wallet-context';
 import { usePurchaseExecution } from '@/hooks/use-purchase-execution';
-import { isNativePaymentAsset, useNativeGasReserve, usePaymentBalance, usableBalanceRaw } from '@/hooks/use-payment-balance';
+import { isNativePaymentAsset, readPaymentBalance, useNativeGasReserve, usePaymentBalance, usableBalanceRaw } from '@/hooks/use-payment-balance';
 import { BAG_CHAINS, isBagChain } from '@/lib/config/chains';
 import { NATIVE_ASSET_ADDRESS } from '@/lib/domain/basket-protocol/asset-identity';
 import { purchasePrefetchKey, usePurchasePrefetch } from '@/hooks/use-purchase-prefetch';
 import { usePurchaseOptions, resolveSelectedProviderId, ExecutionCandidateView } from '@/hooks/use-purchase-options';
 import { deriveSigningExpectation } from '@/lib/execution/signing-expectation';
 import { MAX_UNROUTABLE_WEIGHT_BPS } from '@/types/basket-protocol';
+
+// The bridge router and the Stellar SDK are loaded only when the money is on another network.
+const BringMoney = dynamic(() => import('./BringMoney').then((m) => m.BringMoney), { ssr: false });
 
 // -----------------------------------------------------------------------------
 // Phase 12 — Purchase Preview. Replaces InvestModal (components/app/
@@ -148,6 +152,9 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
   const [loadingAssets, setLoadingAssets] = useState(true);
   const [assetsError, setAssetsError] = useState<string | null>(null);
 
+  // What is inside, shares and routes: there for whoever wants it, out of the way of everyone else.
+  const [showDetails, setShowDetails] = useState(false);
+
   const [preview, setPreview] = useState<PurchasePreviewResponse | null>(null);
   const [calculating, setCalculating] = useState(false);
   const [quotesLoading, setQuotesLoading] = useState(false);
@@ -191,6 +198,17 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
   const insufficientBalance = usableRaw !== null && amountRaw !== null && BigInt(amountRaw) > usableRaw;
   const noNativeForFees = nativeAsset !== null && nativeBalance.status === 'ready' && nativeBalance.balanceRaw === BigInt(0);
 
+  // Money moving here from another network: the amount must not change under it.
+  const [bringing, setBringing] = useState(false);
+  const bringAsset =
+    selectedAsset && isBagChain(selectedAsset.chain)
+      ? payingNative
+        ? ('eth' as const)
+        : selectedAsset.address.toLowerCase() === BAG_CHAINS[selectedAsset.chain].sweepOutputToken.address.toLowerCase()
+          ? ('stable' as const)
+          : null
+      : null;
+
   // Both balances change with a purchase (or may have, with a failed one).
   const refetchPayment = paymentBalance.refetch;
   const refetchNative = nativeBalance.refetch;
@@ -224,7 +242,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
   // The automatic launch buy never shows the route comparison, so it doesn't
   // ask for it: that request (and the live per-leg quotes below) only
   // competed with the purchase itself for the server.
-  const { options, isStale, refresh } = usePurchaseOptions(bagId, selectedAssetId, amount, !autoStart);
+  const { options, loading: optionsLoading, isStale, refresh } = usePurchaseOptions(bagId, selectedAssetId, amount, !autoStart);
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
 
   // Only worth a picker when there's an actual CHOICE (item 0: "today the
@@ -235,6 +253,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
   // `compileBagExecution()`'s own ordinary provider-order fallback.
   const executableCandidates = options?.candidates.filter((c) => c.compile.status === 'COMPILED') ?? [];
   const showCandidatePicker = executableCandidates.length > 1;
+  // The route the purchase will use, as far as the comparison knows; its figures are the cost summary.
+  const chosenCandidate = executableCandidates.find((c) => c.providerId === selectedProviderId) ?? (executableCandidates.length === 1 ? executableCandidates[0] : null);
 
   // Review fix #4 — the server already tells us how many providers were
   // ATTEMPTED (not just how many succeeded): `options.candidates` (COMPILED)
@@ -367,6 +387,25 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
     };
   }, [bagId, preferNativeInput]);
 
+  // Pay with what the buyer has: when the first payment asset's balance is zero, start on one that is not. Only
+  // before an amount is typed, because an amount means something else in another asset, and never over a choice.
+  const assetTouched = useRef(false);
+  useEffect(() => {
+    if (!inputAssets || inputAssets.length < 2 || !balanceOwner || preferNativeInput || autoStart || amount !== '') return;
+    let cancelled = false;
+    void Promise.allSettled(inputAssets.map((a) => readPaymentBalance(a, balanceOwner))).then((read) => {
+      if (cancelled || assetTouched.current) return;
+      const has = (i: number) => read[i].status === 'fulfilled' && (read[i] as PromiseFulfilledResult<bigint>).value > BigInt(0);
+      const first = read[0];
+      if (first.status !== 'fulfilled' || first.value > BigInt(0)) return;
+      const held = inputAssets.find((_, i) => has(i));
+      if (held) setSelectedAssetId(held.id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [inputAssets, balanceOwner, preferNativeInput, autoStart, amount]);
+
   // Recompute the preview whenever amount/asset changes (debounced —
   // "Calculating..." for the network round trip, not for pure local math,
   // since there isn't any local math here to begin with).
@@ -492,7 +531,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
   // One place for every reason the Purchase button is off (disabled, opacity
   // and cursor all read it).
   const purchaseBlocked =
-    !preview || !!previewError || calculating || isExecuting || !selectedAssetId || staleComparisonBlocksPurchase || noRouteBlocksPurchase || insufficientBalance;
+    !preview || !!previewError || calculating || isExecuting || !selectedAssetId || staleComparisonBlocksPurchase || noRouteBlocksPurchase || insufficientBalance || bringing;
 
   return (
     <div
@@ -508,7 +547,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
         backdropFilter: 'blur(4px)',
         zIndex: 200,
         display: 'flex',
-        alignItems: 'center',
+        // Centred by the box's own margin: centring here would cut off the top of a window taller than the screen.
+        alignItems: 'flex-start',
         justifyContent: 'center',
         padding: 20,
         overflowY: 'auto',
@@ -524,6 +564,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           border: '1px solid var(--line, rgba(217,185,139,0.16))',
           borderRadius: 16,
           padding: 24,
+          margin: 'auto',
           width: '100%',
           maxWidth: 460,
           color: 'var(--ink, #F6F3EC)',
@@ -545,9 +586,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           </button>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--ink-soft, #B4AEA2)', marginBottom: 18 }}>
-          {isExecuting || execution.state.phase === 'completed'
-            ? 'This purchase uses a real, on-chain route signed by your wallet.'
-            : 'Allocation below is a live preview. Purchasing executes real on-chain transactions from your wallet.'}
+          One payment buys everything in this bag. The assets go to your own wallet.
         </p>
 
         {/* Item 8 — the REAL signature/transaction expectation, taken from
@@ -583,7 +622,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
 
         {/* You Pay */}
         <div style={{ marginBottom: 6, fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--ink-soft, #B4AEA2)' }}>
-          You Pay
+          You pay
         </div>
         <div
           style={{
@@ -591,8 +630,9 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
             alignItems: 'center',
             gap: 10,
             border: '1px solid var(--line-soft, rgba(255,255,255,0.08))',
-            borderRadius: 10,
-            padding: '10px 14px',
+            borderRadius: 14,
+            background: 'var(--surface-2, #141414)',
+            padding: '14px 16px',
             marginBottom: 14,
             opacity: isExecuting ? 0.6 : 1,
           }}
@@ -601,16 +641,17 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
             type="text"
             inputMode="decimal"
             value={amount}
-            disabled={isExecuting}
+            disabled={isExecuting || bringing}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
-            placeholder="Enter amount"
+            placeholder="0"
+            aria-label="Amount to pay"
             style={{
               flex: 1,
               background: 'transparent',
               border: 'none',
               outline: 'none',
               color: 'var(--ink, #F6F3EC)',
-              fontSize: 20,
+              fontSize: 32,
               fontWeight: 600,
               minWidth: 0,
             }}
@@ -624,8 +665,11 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           ) : inputAssets && inputAssets.length > 0 ? (
             <select
               value={selectedAssetId ?? ''}
-              disabled={isExecuting}
-              onChange={(e) => setSelectedAssetId(e.target.value)}
+              disabled={isExecuting || bringing}
+              onChange={(e) => {
+                assetTouched.current = true;
+                setSelectedAssetId(e.target.value);
+              }}
               style={{
                 background: 'var(--gold-tint, rgba(217,185,139,0.1))',
                 border: '1px solid var(--line-soft, rgba(255,255,255,0.08))',
@@ -675,7 +719,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
                 </span>
                 <button
                   type="button"
-                  disabled={isExecuting || usableRaw === null}
+                  disabled={isExecuting || bringing || usableRaw === null}
                   onClick={() => {
                     if (usableRaw !== null) setAmount(rawToPlainDecimal(usableRaw, selectedAsset.decimals));
                   }}
@@ -696,6 +740,21 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
               </>
             )}
           </div>
+        )}
+
+        {balanceOwner && selectedAsset && isBagChain(selectedAsset.chain) && bringAsset && (insufficientBalance || bringing) && !isExecuting && amountRaw !== null && usableRaw !== null && (
+          <BringMoney
+            key={`${selectedAsset.chain}:${bringAsset}`}
+            chain={selectedAsset.chain}
+            asset={bringAsset}
+            missingRaw={BigInt(amountRaw) > usableRaw ? BigInt(amountRaw) - usableRaw : BigInt(0)}
+            evmAddress={balanceOwner}
+            onBusy={setBringing}
+            onArrived={() => {
+              refetchPayment();
+              refetchNative();
+            }}
+          />
         )}
 
         {balanceOwner && noNativeForFees && selectedAsset && isBagChain(selectedAsset.chain) && (
@@ -736,6 +795,51 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
 
         {preview && !previewError && (
           <>
+            <PurchaseSummary
+              network={selectedAsset && isBagChain(selectedAsset.chain) ? BAG_CHAINS[selectedAsset.chain].name : null}
+              paidUsd={preview.quoteAmount ?? null}
+              candidate={chosenCandidate}
+              loading={optionsLoading || (quotesLoading && !options)}
+            />
+            {unvaluedAssets.length > 0 && (
+              <div
+                role="status"
+                style={{
+                  marginBottom: 10,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  fontSize: 12.5,
+                  border: '1px solid var(--line-soft, rgba(255,255,255,0.12))',
+                  color: 'var(--ink-soft, #B4AEA2)',
+                }}
+              >
+                Market price unavailable:{' '}
+                {unvaluedAssets.map((a) => `${a.symbol ?? `${a.address.slice(0, 6)}…`} (${priceCauseLabel(a.cause)})`).join(', ')}. Your purchase still uses
+                live executable routes and their minimum outputs; your shares are priced from that quote.
+              </div>
+            )}
+            <div style={{ fontSize: 12.5, marginBottom: 14 }}>
+              {noRouteBlocksPurchase && (
+                <div style={{ marginTop: 10, color: '#E27D60' }}>
+                  {unroutablePolicy === 'BLOCK'
+                    ? `No swap route for ${unroutableSymbols.join(', ')} right now, so this Bag can't be bought until liquidity exists.`
+                    : `Too much of this Bag has no swap route right now (${unroutableSymbols.join(', ')}, ${unroutableWeightBps / 100}%). Try again later.`}
+                </div>
+              )}
+              {buyingAroundNoRoute && (
+                <div style={{ marginTop: 10, color: 'var(--gold-lt, #F0DFC0)' }}>
+                  {unroutableSymbols.join(', ')} ({unroutableWeightBps / 100}%) can&apos;t be bought right now.{' '}
+                  {unroutablePolicy === 'HOLD_INPUT'
+                    ? `Per this Bag's rules, that share stays in your position as ${preview.inputSymbol} until it can be bought.`
+                    : `Per this Bag's rules, you'll only pay for the rest — about ${(100 - unroutableWeightBps / 100).toFixed(0)}% of the amount above.`}
+                </div>
+              )}
+            </div>
+            <button type="button" className="purchase-details-toggle" aria-expanded={showDetails} onClick={() => setShowDetails((o) => !o)}>
+              What you buy and how
+              <ChevronDown size={15} style={{ transform: showDetails ? 'rotate(180deg)' : undefined }} />
+            </button>
+            <div hidden={!showDetails}>
             <div style={{ marginBottom: 6, fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--ink-soft, #B4AEA2)' }}>
               Allocation
             </div>
@@ -780,23 +884,6 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
               })}
             </div>
 
-            {unvaluedAssets.length > 0 && (
-              <div
-                role="status"
-                style={{
-                  marginBottom: 10,
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  fontSize: 12.5,
-                  border: '1px solid var(--line-soft, rgba(255,255,255,0.12))',
-                  color: 'var(--ink-soft, #B4AEA2)',
-                }}
-              >
-                Market price unavailable:{' '}
-                {unvaluedAssets.map((a) => `${a.symbol ?? `${a.address.slice(0, 6)}…`} (${priceCauseLabel(a.cause)})`).join(', ')}. Your purchase still uses
-                live executable routes and their minimum outputs; your shares are priced from that quote.
-              </div>
-            )}
             <div
               style={{
                 display: 'flex',
@@ -864,21 +951,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
               {preview.quotesError && (
                 <div style={{ marginTop: 10, color: '#E27D60' }}>Live quotes unavailable — allocation above is still accurate.</div>
               )}
-              {noRouteBlocksPurchase && (
-                <div style={{ marginTop: 10, color: '#E27D60' }}>
-                  {unroutablePolicy === 'BLOCK'
-                    ? `No swap route for ${unroutableSymbols.join(', ')} right now, so this Bag can't be bought until liquidity exists.`
-                    : `Too much of this Bag has no swap route right now (${unroutableSymbols.join(', ')}, ${unroutableWeightBps / 100}%). Try again later.`}
-                </div>
-              )}
-              {buyingAroundNoRoute && (
-                <div style={{ marginTop: 10, color: 'var(--gold-lt, #F0DFC0)' }}>
-                  {unroutableSymbols.join(', ')} ({unroutableWeightBps / 100}%) can&apos;t be bought right now.{' '}
-                  {unroutablePolicy === 'HOLD_INPUT'
-                    ? `Per this Bag's rules, that share stays in your position as ${preview.inputSymbol} until it can be bought.`
-                    : `Per this Bag's rules, you'll only pay for the rest — about ${(100 - unroutableWeightBps / 100).toFixed(0)}% of the amount above.`}
-                </div>
-              )}
+            </div>
             </div>
           </>
         )}
@@ -948,7 +1021,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
                 </button>
               </div>
             )}
-            <ExecutionCandidatePicker
+            {showDetails && <ExecutionCandidatePicker
               candidates={executableCandidates}
               winners={options?.winners ?? []}
               selectedProviderId={selectedProviderId}
@@ -959,7 +1032,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
                  refreshed without implying these particular numbers are
                  current right now. */
               dimmed={isStale}
-            />
+            />}
           </>
         )}
 
@@ -1057,6 +1130,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
               'Refresh routes to continue'
             ) : noRouteBlocksPurchase ? (
               'No route available'
+            ) : amount.trim() === '' ? (
+              'Enter an amount'
             ) : (
               'Purchase'
             )}
@@ -1077,6 +1152,38 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
         {wallet.authError && <div style={{ marginTop: 10, fontSize: 12, color: '#E27D60' }}>{wallet.authError}</div>}
       </div>
     </div>
+  );
+}
+
+/** What the purchase costs, before anything is signed. A number nobody gave is said to be missing, never shown as zero. */
+function PurchaseSummary({ network, paidUsd, candidate, loading }: { network: string | null; paidUsd: string | null; candidate: ExecutionCandidateView | null; loading: boolean }) {
+  const received = candidate?.metrics?.quotedOutputUsd ?? null;
+  const gas = candidate?.metrics?.estimatedGasUsd ?? null;
+  const paid = paidUsd === null ? null : Number(paidUsd);
+  const lost = paid && received !== null ? Math.max(0, paid - received) : null;
+  const usd = (n: number) => `≈ ${formatDecimalStringUsd(n.toFixed(2))}`;
+  const unknown = loading ? 'Working it out…' : 'Not known in advance';
+  return (
+    <dl className="purchase-summary" data-testid="purchase-summary">
+      <div>
+        <dt>You get assets worth</dt>
+        <dd>{received === null ? unknown : usd(received)}</dd>
+      </div>
+      <div>
+        <dt>Trading cost</dt>
+        <dd>{lost === null || !paid ? unknown : `${usd(lost)} (${((lost / paid) * 100).toFixed(2)}%)`}</dd>
+      </div>
+      <div>
+        <dt>Network fee</dt>
+        <dd>{gas === null ? 'Your wallet shows it before you sign' : usd(gas)}</dd>
+      </div>
+      {network && (
+        <div>
+          <dt>Network</dt>
+          <dd>{network}, set by this bag</dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
@@ -1221,15 +1328,15 @@ function ExecutionCandidatePicker({
                 {/* Provider-specific output, labelled by what it actually is — a simulation is never shown as a quote, and neither as a guarantee. */}
                 {candidate.metrics?.quotedOutputUsd != null && (
                   <span>
-                    ~${formatDecimalStringUsd(String(candidate.metrics.quotedOutputUsd))} {candidate.metrics.quotedOutputBasis === 'SIMULATION' ? 'simulated' : 'expected'}
+                    ~{formatDecimalStringUsd(String(candidate.metrics.quotedOutputUsd))} {candidate.metrics.quotedOutputBasis === 'SIMULATION' ? 'simulated' : 'expected'}
                   </span>
                 )}
                 {candidate.metrics?.minimumGuaranteedOutputUsd != null ? (
-                  <span>≥${formatDecimalStringUsd(String(candidate.metrics.minimumGuaranteedOutputUsd))} guaranteed min</span>
+                  <span>≥{formatDecimalStringUsd(String(candidate.metrics.minimumGuaranteedOutputUsd))} guaranteed min</span>
                 ) : (
                   candidate.metrics && <span>no guaranteed minimum</span>
                 )}
-                {candidate.metrics?.estimatedGasUsd != null && <span>~${formatDecimalStringUsd(String(candidate.metrics.estimatedGasUsd))} gas</span>}
+                {candidate.metrics?.estimatedGasUsd != null && <span>~{formatDecimalStringUsd(String(candidate.metrics.estimatedGasUsd))} gas</span>}
                 {candidate.metrics?.estimatedDurationSeconds != null && <span>~{Math.round(candidate.metrics.estimatedDurationSeconds)}s</span>}
                 {signing && <span>{signing.summary}</span>}
               </div>

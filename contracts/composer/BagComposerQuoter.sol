@@ -17,6 +17,14 @@ contract BagComposerQuoter is BagSwapVenues {
     /// @dev Keeps one broken pool or hook from using up the whole call.
     uint256 private constant GAS_PER_QUERY = 5_000_000;
 
+    struct Flow {
+        uint256 amountIn;
+        uint256 amountOut;
+    }
+
+    /// @dev What earlier queries already sent through a pool, per pool and direction. Lives only as long as the call.
+    mapping(bytes32 => Flow) private _flows;
+
     error QuoteResult(uint256 consumed, uint256 amountOut);
     error OnlySelf();
 
@@ -24,26 +32,40 @@ contract BagComposerQuoter is BagSwapVenues {
         BagSwapVenues(_weth, _poolManager, factories_)
     {}
 
-    /// @notice One amount per query; 0 when that route does not exist or cannot take the whole input.
-    function quote(Query[] calldata queries) external returns (uint256[] memory amounts) {
+    /// @notice One amount per query; 0 when that route does not exist or cannot take the whole input. The first
+    /// `inOrder` queries are taken one after another, as the legs of one transaction: each meets the pools as the ones
+    /// before it left them. Every later query is quoted by itself on top of those.
+    /// @dev A swap the other way moves a pool's price in the next one's favour; that gain is not counted.
+    function quote(Query[] calldata queries, uint256 inOrder) external returns (uint256[] memory amounts) {
         amounts = new uint256[](queries.length);
         for (uint256 i = 0; i < queries.length; i++) {
-            try this.quoteRoute{gas: GAS_PER_QUERY}(queries[i]) returns (uint256 out) {
+            try this.quoteRoute{gas: GAS_PER_QUERY}(queries[i], i < inOrder) returns (uint256 out) {
                 amounts[i] = out;
             } catch {}
         }
     }
 
-    function quoteRoute(Query calldata q) external returns (uint256 amount) {
+    function quoteRoute(Query calldata q, bool keep) external returns (uint256 amount) {
+        if (msg.sender != address(this)) revert OnlySelf();
         amount = q.amountIn;
         address token = q.tokenIn;
         for (uint256 i = 0; i < q.hops.length; i++) {
-            amount = _quoteHop(token, amount, q.hops[i]);
+            amount = _quoteHop(token, amount, q.hops[i], keep);
             token = q.hops[i].tokenOut;
         }
     }
 
-    function _quoteHop(address tokenIn, uint256 amountIn, Hop calldata hop) private returns (uint256) {
+    /// @dev Swapping a then b through a pool pays the same as swapping a + b at once, so what b gets is the difference.
+    function _quoteHop(address tokenIn, uint256 amountIn, Hop calldata hop, bool keep) private returns (uint256) {
+        Flow storage flow = _flows[keccak256(abi.encode(tokenIn, hop))];
+        uint256 earlierOut = flow.amountOut;
+        uint256 totalIn = flow.amountIn + amountIn;
+        uint256 totalOut = _simulate(tokenIn, totalIn, hop);
+        if (keep) (flow.amountIn, flow.amountOut) = (totalIn, totalOut);
+        return totalOut - earlierOut;
+    }
+
+    function _simulate(address tokenIn, uint256 amountIn, Hop calldata hop) private returns (uint256) {
         try this.simulateHop(tokenIn, amountIn, hop) {
             return 0;
         } catch (bytes memory reason) {

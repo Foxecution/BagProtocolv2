@@ -1,31 +1,56 @@
 'use client';
 
 import { useWallet } from '@/lib/wallet-context';
+import dynamic from 'next/dynamic';
+import { useEffect, useState } from 'react';
 import { SwapCard } from '@/components/swap/SwapCard';
+import { NetworkTabs } from '@/components/ui/NetworkTabs';
+import { APP_NETWORKS_LIST } from '@/lib/config/networks';
+import { loadTransfer } from '@/lib/bridge-router/saved';
+import { useAppNetwork } from '@/lib/network-store';
+
+const MoveMoney = dynamic(() => import('@/components/swap/MoveMoney').then((m) => m.MoveMoney), { ssr: false, loading: () => <p className="swap-empty">Loading…</p> });
+const StellarSwap = dynamic(() => import('@/components/stellar/StellarSwap').then((m) => m.StellarSwap), { ssr: false });
 
 // -----------------------------------------------------------------------------
-// Swap — laid out like Create (components/swap/SwapCard.tsx) on Robinhood Chain,
-// Arbitrum or Base: Multi-buy (one payment → several tokens; ETH needs no
-// approval, one signature) or Multi-sell (several wallet tokens → the
-// stablecoin or ETH), each in ONE transaction. Tokens stay in the user's own
-// wallet; the server compiles, the wallet signs.
+// Swap: exchange tokens on one network (components/swap/SwapCard.tsx on the EVM networks,
+// components/stellar/StellarSwap.tsx on Stellar), or move money between networks (components/swap/MoveMoney.tsx).
+// Tokens stay in the user's own wallet; the wallet signs every step.
 // -----------------------------------------------------------------------------
 
 export default function SwapPage() {
   const { isConnected, isConnecting, isSigningIn, authError, connect, signIn, authUser } = useWallet();
+  const [network, setNetwork] = useAppNetwork();
+  const [task, setTask] = useState<'swap' | 'move'>('swap');
+  // Money that is still on its way comes first.
+  useEffect(() => {
+    if (loadTransfer()) setTask('move');
+  }, []);
 
   return (
     <main className="create3" style={{ paddingBottom: 80 }}>
-      <div className="create3-head">
-        <span className="create3-eyebrow">Swap</span>
-        <h1>Pick tokens. Swap them in one transaction.</h1>
-        <p className="create3-note">
-          Buy several tokens with one payment, or sell several for one — from your own wallet. Test networks of Robinhood Chain, Base and Arbitrum.
-        </p>
+      <div className="swap-head">
+        <h1>Swap</h1>
+        {task === 'swap' && <p className="create3-note">Buy several tokens with one payment, or sell several for one, from your own wallet.</p>}
+        <div className="invest-tabs" role="group" aria-label="What to do">
+          <button type="button" aria-pressed={task === 'swap'} onClick={() => setTask('swap')}>
+            Swap tokens
+            <small>On one network</small>
+          </button>
+          <button type="button" aria-pressed={task === 'move'} onClick={() => setTask('move')}>
+            Move money
+            <small>Between networks</small>
+          </button>
+        </div>
+        {task === 'swap' && <NetworkTabs networks={APP_NETWORKS_LIST} value={network} onChange={setNetwork} />}
       </div>
 
-      {authUser ? (
-        <SwapCard walletAddress={authUser.walletAddress} />
+      {task === 'move' ? (
+        <MoveMoney />
+      ) : network === 'stellar' ? (
+        <StellarSwap />
+      ) : authUser ? (
+        <SwapCard key={network} walletAddress={authUser.walletAddress} network={network} />
       ) : (
         <div className="create-card" style={{ margin: '32px auto 0', maxWidth: 480 }}>
           <button className="btn btn-primary" onClick={isConnected ? signIn : connect} disabled={isConnecting || isSigningIn}>

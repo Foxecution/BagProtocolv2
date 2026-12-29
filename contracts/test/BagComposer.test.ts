@@ -7,7 +7,7 @@ import { composePurchase, composeRebalance, composeSettlementRedeem, composeSwee
 import { V4_VENUE } from '../../lib/bag-composer/config';
 import { BAG_COMPOSER_QUOTER_BYTECODE } from '../../lib/bag-composer/quoter-bytecode';
 import { createRouteQuoter } from '../../lib/bag-composer/quoter';
-import { findRoutes } from '../../lib/bag-composer/router';
+import { findRoutes, HOP_GAS, LEG_GAS } from '../../lib/bag-composer/router';
 import { E18, FAR, setup, V3_FACTORY, V3_POOL } from './helpers/composer-fixture';
 import { toCompactSignature } from '../../lib/blockchain/redeem-settlement-eip712';
 
@@ -163,6 +163,51 @@ describe('Route search on real pools', () => {
     const kept = await composeSweep({ ...base(c), inputs, outputTokenAddress: c.usd.address, skipUnroutable: true }, c.deps);
     assert.deepEqual(kept.kept.map((k) => k.symbol), ['AMKR']);
     assert.deepEqual(kept.skipped?.map((k) => k.symbol), ['DEAD']);
+  });
+
+  it('quotes legs that meet in a pool the way they will execute, so the basket does not miss its own minimum', async () => {
+    const c = await setup();
+    const spend = parseEther('40');
+    const request = { ...base(c), inputTokenAddress: zeroAddress, inputAmountRaw: spend.toString(), legs: [leg(c.usd, 7500, 'USDG'), leg(c.amkr, 2500, 'AMKR')], maxPriceImpactBps: 5000 };
+    const built = await composePurchase(request, c.deps);
+
+    // Planned one by one, the second leg expects more than the first one leaves in the pools.
+    const alone = await composePurchase({ ...request, inputAmountRaw: parseEther('10').toString(), legs: [leg(c.amkr, 10000, 'AMKR')] }, c.deps);
+    assert.ok(c.amounts(built, 'swap_1.amountOut').expected < c.amounts(alone, 'swap_0.amountOut').min, 'the legs do not meet in this test');
+
+    await c.send(built);
+    for (const [i, t] of [c.usd, c.amkr].entries()) {
+      const { expected } = c.amounts(built, `swap_${i}.amountOut`);
+      const off = (await c.balance(t, c.me)) - expected;
+      // Pools round each swap by one unit, and one unit of a 6-decimal stablecoin on the way is many of an 18-decimal token.
+      assert.ok((off < 0n ? -off : off) <= expected / 10n ** 6n + 10n, `leg ${i} is off by ${off} of ${expected}`);
+    }
+    await c.holdsNothing();
+  });
+
+  it('prices an extra route at the gas it takes on chain', async () => {
+    const c = await setup();
+    const wallet = { account: c.user.account };
+    await c.usd.write.mint([c.me, 10n ** 12n]);
+    await c.user.writeContract({ address: c.usd.address, abi: erc20Abi, functionName: 'approve', args: [c.composer.address, 10n ** 12n] } as never);
+    const v3 = { tokenIn: c.usd.address, amountIn: 10n ** 6n, tokenOut: c.aapl.address, minOut: 1n, hops: [c.hop({ tokenOut: c.aapl.address, fee: 3000 })] };
+    const v4 = { ...v3, hops: [c.hop({ venue: V4_VENUE, tokenOut: c.aapl.address, fee: 3000, tickSpacing: 60 })] };
+    const two = { ...v3, tokenOut: c.weth.address, hops: [c.hop({ tokenOut: c.weth.address, fee: 500 })] };
+    const gas = async (...legs: object[]) => {
+      const hash = await c.composer.write.swap([legs, FAR] as never, wallet as never);
+      return Number((await c.pub.waitForTransactionReceipt({ hash })).gasUsed);
+    };
+    await gas(two, v3, v4); // first use of every slot
+    const one = await gas(two);
+    const extra = { v3: (await gas(two, v3)) - one, v4: (await gas(two, v4)) - one };
+    const longer = { ...v3, tokenOut: c.weth.address, hops: [...v3.hops, c.hop({ tokenOut: c.usd.address, fee: 3000 }), ...two.hops] };
+    const three = (await gas(two, longer)) - one;
+    const assumedThree = LEG_GAS + 3 * HOP_GAS.v3;
+    assert.ok(Math.abs(three - assumedThree) < assumedThree * 0.15, `three pools: ${three} gas, assumed ${assumedThree}`);
+    for (const kind of ['v3', 'v4'] as const) {
+      const assumed = LEG_GAS + HOP_GAS[kind];
+      assert.ok(Math.abs(extra[kind] - assumed) < assumed * 0.15, `${kind}: ${extra[kind]} gas, assumed ${assumed}`);
+    }
   });
 
   it('uses a pool looked up by tick spacing', async () => {

@@ -71,7 +71,14 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
   return json as T;
 }
 
-export function AutomationPanel({ bagId, refreshKey }: { bagId: string; refreshKey?: string | number }) {
+export interface AutomationState {
+  /** Automatic buying can be set up on this network. */
+  canBuy: boolean;
+  /** The user has a plan running for this Bag. */
+  active: boolean;
+}
+
+export function AutomationPanel({ bagId, refreshKey, onState }: { bagId: string; refreshKey?: string | number; onState?: (state: AutomationState) => void }) {
   const { authUser } = useWallet();
   const [data, setData] = useState<Listing | null>(null);
   const url = `/api/bags/${encodeURIComponent(bagId)}/automation`;
@@ -83,6 +90,9 @@ export function AutomationPanel({ bagId, refreshKey }: { bagId: string; refreshK
       .catch(() => undefined);
   }, [url]);
   useEffect(() => load(), [load, refreshKey, authUser]);
+  const canBuy = !!data?.available.dca && !!authUser;
+  const active = !!authUser && !!data?.plans.some((p) => p.active);
+  useEffect(() => onState?.({ canBuy, active }), [onState, canBuy, active]);
 
   if (!data || !authUser || (!data.available.dca && !data.available.rebalance)) return null;
   const shared = { url, wallet: authUser.walletAddress, chainId: data.available.chainId!, symbol: data.available.symbol ?? '', onChange: load };
