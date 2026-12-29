@@ -1,81 +1,51 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { ArrowDownLeft } from 'lucide-react';
 import { formatDecimalStringUsd } from '@/lib/format';
-import { useWallet } from '@/lib/wallet-context';
+import type { BagPositionState } from '@/hooks/useBagPosition';
 
 // -----------------------------------------------------------------------------
-// The signed-in user's REAL position in one Bag, via GET
-// /api/portfolio/positions — the same numbers the Portfolio page shows. A4:
-// valued from holdings (exposure vs what the wallet really holds, drift
-// flagged), cost basis and realized P&L from the ledger; never shares × NAV.
+// The signed-in user's REAL position in one Bag (hooks/useBagPosition.ts), the
+// same numbers the Portfolio page shows, with the way out (Sell). A4: valued
+// from holdings (exposure vs what the wallet really holds, drift flagged), cost
+// basis and realized P&L from the ledger; never shares × NAV. Nothing is shown
+// to someone who never bought the Bag.
 // -----------------------------------------------------------------------------
-
-interface PositionView {
-  bagId: string;
-  strategyExposure: string | null;
-  effectivePosition: string | null;
-  /** What the wallet holds, up to what BAG tracks for this strategy: what can be sold. */
-  observedWallet: string | null;
-  hasDrift: boolean;
-  costBasis: string | null;
-  realizedPnl: string | null;
-}
 
 const usdOrDash = (v: string | null) => (v === null ? '—' : formatDecimalStringUsd(v));
 
-export function MyBagPosition({ bagId, refreshKey }: { bagId: string; refreshKey?: unknown }) {
-  const { authUser } = useWallet();
-  const [position, setPosition] = useState<PositionView | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!authUser) return;
-    let cancelled = false;
-    setError(null);
-    fetch('/api/portfolio/positions', { credentials: 'same-origin' })
-      .then(async (res) => {
-        const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.error ?? `Request failed (${res.status}).`);
-        return (body.positions as PositionView[]).find((p) => p.bagId === bagId) ?? null;
-      })
-      .then((p) => {
-        if (!cancelled) setPosition(p);
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setError(err.message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [authUser, bagId, refreshKey]);
-
-  if (!authUser) return null;
+export function MyBagPosition({ state, onSell }: { state: BagPositionState; onSell: () => void }) {
+  const { position, error } = state;
+  if (!position && !error) return null;
 
   const pnl = position && position.strategyExposure !== null && position.costBasis !== null ? Number(position.strategyExposure) - Number(position.costBasis) : null;
 
   return (
-    <div className="rounded-xl border border-white/10 bg-white/5 p-6">
-      <h3 className="text-lg font-bold text-white mb-4">Your position in this Bag</h3>
-      {error ? (
-        <p className="text-sm text-red-400">Could not load your position: {error}</p>
-      ) : position === undefined ? (
-        <p className="text-sm text-white/50">Loading…</p>
-      ) : position === null ? (
-        <p className="text-sm text-white/50">You don&apos;t hold this Bag yet.</p>
-      ) : (
+    <div className="rounded-xl border border-white/10 bg-white/5 p-6" data-testid="my-position">
+      <div className="flex items-center justify-between gap-4 mb-4">
+        <h3 className="text-lg font-bold text-white">Your position</h3>
+        {state.holds && (
+          <button type="button" className="btn btn-ghost" onClick={onSell}>
+            <ArrowDownLeft size={15} /> Sell
+          </button>
+        )}
+      </div>
+      {error && <p className="text-sm text-red-400">Could not load your position: {error}</p>}
+      {position && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Stat label="Worth now" value={usdOrDash(position.strategyExposure)} />
             <Stat label="Invested" value={usdOrDash(position.costBasis)} />
-            <Stat label="Exposure" value={usdOrDash(position.strategyExposure)} />
-            <Stat label="Held (wallet + Aave)" value={usdOrDash(position.observedWallet)} />
             <Stat
-              label="Unrealized"
+              label="Profit / loss"
               value={pnl === null ? '—' : `${pnl >= 0 ? '+' : '-'}${formatDecimalStringUsd(Math.abs(pnl).toFixed(2))}`}
               tone={pnl === null ? undefined : pnl >= 0 ? 'up' : 'down'}
             />
-            <Stat label="Realized" value={usdOrDash(position.realizedPnl)} />
+            <Stat label="From past sales" value={usdOrDash(position.realizedPnl)} />
           </div>
+          {position.observedWallet !== position.strategyExposure && (
+            <p className="mt-3 text-xs text-white/50">In your wallet and Aave right now: {usdOrDash(position.observedWallet)}</p>
+          )}
           {position.hasDrift && (
             <p className="mt-3 text-xs text-amber-300">
               Your wallet holds less than BAG tracks for this strategy. Only what is in the wallet can be sold.

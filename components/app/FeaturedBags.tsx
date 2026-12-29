@@ -38,7 +38,8 @@ const SORTS: { id: BagSort; label: string }[] = [
   { id: 'holders', label: 'Holders' },
 ];
 
-export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
+/** `heading` is the small label above the list; the Invest page has its own title and passes null. */
+export function FeaturedBags({ initialQuery, heading = 'Featured Bags' }: { initialQuery?: string; heading?: string | null } = {}) {
   const [query, setQuery] = useState(initialQuery ?? '');
   // A new search from the header (same page, new ?q=) replaces the current one.
   useEffect(() => {
@@ -64,7 +65,7 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
 
   return (
     <div>
-      <span className="section-label">Featured Bags</span>
+      {heading && <span className="section-label">{heading}</span>}
 
       <div className="search-row">
         <div className="search-input-wrap">
@@ -73,12 +74,13 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Bags, creators or assets..."
+            placeholder="Search bags, creators or assets…"
             className="search-input"
             aria-label="Search Bags"
           />
         </div>
 
+        <div className="discover-row">
         <div className="chip-row" aria-label="Category">
           {chips.map((c) => (
             <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} className={`chip ${category === c.id ? 'active' : ''}`}>
@@ -108,6 +110,7 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
               ))}
             </select>
           </label>
+        </div>
         </div>
       </div>
 
