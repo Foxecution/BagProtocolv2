@@ -149,13 +149,14 @@ const assertIdent = (s: string) => {
 };
 
 /**
- * A filter column: a plain identifier, or PostgREST's JSON text path `column->>key` (as supabase-js sends it, e.g.
- * `.eq('settlement_plan->>contextHash', …)`). Both parts are validated before being written into the SQL.
+ * A filter column: a plain identifier, or PostgREST's JSON text path `column->>key` / `column->key->>key` (as
+ * supabase-js sends it, e.g. `.eq('settlement_plan->>contextHash', …)`). Every part is validated before being written
+ * into the SQL.
  */
-const JSON_PATH_RE = /^([a-z_][a-z0-9_]*)->>([A-Za-z_][A-Za-z0-9_]*)$/;
+const JSON_PATH_RE = /^([a-z_][a-z0-9_]*)(?:->([A-Za-z_][A-Za-z0-9_]*))?->>([A-Za-z_][A-Za-z0-9_]*)$/;
 const filterColumn = (s: string) => {
   const m = JSON_PATH_RE.exec(s);
-  return m ? `(${m[1]} ->> '${m[2]}')` : assertIdent(s);
+  return m ? `(${m[1]}${m[2] ? ` -> '${m[2]}'` : ''} ->> '${m[3]}')` : assertIdent(s);
 };
 
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null };
