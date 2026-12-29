@@ -23,7 +23,7 @@ async function main() {
   const listed = [...new Set(readFileSync(file, 'utf8').split(/\s+/).filter((a) => isAddress(a, { strict: false })).map((a) => getAddress(a)))].filter((a) => a !== stable);
   const tokens = (await Promise.all(listed.map(async (address) => ({ address, symbol: await read(address, 'symbol'), decimals: await read(address, 'decimals') })))).filter((t) => t.symbol && t.decimals !== null);
   const stableDecimals = Number(await read(stable, 'decimals'));
-  const search = routeSearch(chain, pub);
+  const search = { ...routeSearch(chain, pub), independent: true };
 
   for (const amount of amounts.length > 0 ? amounts : ['25', '1000']) {
     const started = Date.now();

@@ -11,6 +11,9 @@ export interface OctopusNetwork {
 }
 
 export const OCTOPUS_NETWORKS: OctopusNetwork[] = [
+  { id: 'robinhood', Panel: dynamic(() => import('./EvmStrategyPanel').then((m) => m.RobinhoodStrategyPanel), { ssr: false }) },
+  { id: 'base', Panel: dynamic(() => import('./EvmStrategyPanel').then((m) => m.BaseStrategyPanel), { ssr: false }) },
+  { id: 'arbitrum', Panel: dynamic(() => import('./EvmStrategyPanel').then((m) => m.ArbitrumStrategyPanel), { ssr: false }) },
   { id: 'stellar', Panel: dynamic(() => import('./StellarStrategyPanel').then((m) => m.StellarStrategyPanel), { ssr: false }) },
 ];
 

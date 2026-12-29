@@ -221,9 +221,11 @@ export interface PortfolioOverviewViewProps {
   onReload: () => void;
   /** Absent when BAG has no Stellar deployment to read. */
   stellar?: { address: string | null; onChange: (address: string | null) => void };
+  /** Something to say about these totals as a whole, right under them. */
+  notice?: ReactNode;
 }
 
-export function PortfolioOverviewView({ data, loading, onReload, stellar }: PortfolioOverviewViewProps) {
+export function PortfolioOverviewView({ data, loading, onReload, stellar, notice }: PortfolioOverviewViewProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const networkName = (id: string) => data.networks.find((n) => n.id === id)?.name ?? id;
   // A network can leave the list on reload: fall back to all of them.
@@ -240,6 +242,7 @@ export function PortfolioOverviewView({ data, loading, onReload, stellar }: Port
       <Totals t={totals} showYield={yields.length > 0 || positions.some(hasInterest)} />
       <p className="pf-note">Every network here is a test network. The amounts are test money and have no real value.</p>
       {incomplete && <p className="pf-note">* Leaves out amounts that could not be read or are not on record.</p>}
+      {notice}
 
       {(active ? [active] : data.networks)
         .filter((n) => n.note)
