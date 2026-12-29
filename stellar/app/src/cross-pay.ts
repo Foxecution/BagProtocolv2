@@ -47,8 +47,8 @@ export function leastArriving(amount: bigint): bigint {
 }
 const feeLimit = (amount: bigint) => (amount * FEE_LIMIT_BPS) / 10_000n;
 
-/** Asks the wallet for an approval and a burn on the source chain. Resolves when the burn is mined. */
-export async function payFrom(source: Source, client: BagClient, quote: BagQuote, bag: string, amount: bigint, owner: string, progress: (text: string) => void): Promise<string> {
+/** Asks the wallet (`injected`, or the browser's default one) for an approval and a burn on the source chain. Resolves when the burn is mined. */
+export async function payFrom(source: Source, client: BagClient, quote: BagQuote, bag: string, amount: bigint, owner: string, progress: (text: string) => void, injected?: Provider): Promise<string> {
   const { chain } = SOURCES[source];
   // A refund is paid in USDC, so the owner has to be able to hold it.
   await client.balance(USDC, owner).catch(() => {
@@ -64,7 +64,7 @@ export async function payFrom(source: Source, client: BagClient, quote: BagQuote
     from: chain, to: stellar, recipient: client.orderAddress(order), amount, maxFee: feeLimit(amount), speed: "fast", payload: orderToBytes(order),
   });
 
-  const wallet = provider();
+  const wallet = injected ?? provider();
   const [account] = (await wallet.request({ method: "eth_requestAccounts" })) as string[];
   if (!account) throw new Error("The wallet did not share an address.");
   await switchTo(wallet, source);
