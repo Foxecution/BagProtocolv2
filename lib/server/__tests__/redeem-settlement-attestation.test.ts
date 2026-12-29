@@ -142,7 +142,7 @@ beforeEach(() => {
   transitions.length = 0;
   transitionSucceeds = true;
   process.env.REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY = ATTESTOR_KEY;
-  process.env.LIFI_API_KEY = 'test-key';
+  process.env.BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET = '0x00000000000000000000000000000000000c0de0';
   intent = {
     id: '6f1c2b3a-0000-4000-8000-000000000001',
     bagId: '11111111-2222-3333-4444-555555555555',

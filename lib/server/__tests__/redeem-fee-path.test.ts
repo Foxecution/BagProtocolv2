@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The legacy (LI.FI) redeem path cannot collect a performance fee — the
+// The one-transaction redeem path cannot collect a performance fee — the
 // proceeds go straight to the redeemer's wallet — so for a Bag that charges
 // one, only RedeemFeeRouter may be used. Otherwise the fee would be recorded
 // as owed and paid to the creator out of the protocol's own wallet.

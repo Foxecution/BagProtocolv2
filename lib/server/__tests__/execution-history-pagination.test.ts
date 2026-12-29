@@ -52,7 +52,7 @@ function purchase(n: number, createdAt: string, over: Partial<Row> = {}): Row {
 function redeem(n: number, createdAt: string): Row {
   return {
     id: uuid(n), userId: 'alice', bagId: BAG, createdAt, status: 'COMPLETED', walletAddress: '0xw', sharesRaw: '1', shareDecimals: 18,
-    outputAsset: { chain: 'robinhood', address: '0x' + '22'.repeat(20) }, outputDecimals: 18, steps: [{ ...step(TX(n)), lifiStep: {} }], executedAt: null,
+    outputAsset: { chain: 'robinhood', address: '0x' + '22'.repeat(20) }, outputDecimals: 18, steps: [step(TX(n))], executedAt: null,
   };
 }
 const ids = (r: { executions: { executionId: string }[] }) => r.executions.map((e) => e.executionId);

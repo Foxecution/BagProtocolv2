@@ -98,15 +98,6 @@ vi.mock('@/lib/blockchain/composer', async (orig) => ({
     };
   },
 }));
-// A fee-paying sale is first quoted per asset; those quotes come from the provider's API.
-vi.mock('@lifi/sdk', async (orig) => ({
-  ...(await orig<object>()),
-  getQuote: async (_c: unknown, q: { fromToken: string; fromAmount: string }) => {
-    const out = worth(q.fromToken, BigInt(q.fromAmount));
-    return { tool: 'test', action: { fromToken: undefined, toToken: { decimals: 6 } }, estimate: { toAmount: out.toString(), toAmountMin: ((out * BigInt(99)) / BigInt(100)).toString() } };
-  },
-}));
-
 const routes = {
   request: (await import('@/app/api/v1/auth/request/route')).POST,
   token: (await import('@/app/api/v1/auth/token/route')).POST,
@@ -138,7 +129,7 @@ beforeAll(async () => {
   vi.stubEnv('BAG_PARTNER_API_ENABLED', 'true');
   vi.stubEnv('SESSION_SECRET', 'x'.repeat(48));
   vi.stubEnv('APP_ORIGIN', 'https://bag.test');
-  vi.stubEnv('LIFI_API_KEY', 'test-key');
+  vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', '0x00000000000000000000000000000000000c0de0');
   vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS_TESTNET', SETTLEMENT);
   vi.stubEnv('REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY', ATTESTOR_KEY);
   vi.stubEnv('BAG_EXECUTION_COMPILER_ENABLED', '');

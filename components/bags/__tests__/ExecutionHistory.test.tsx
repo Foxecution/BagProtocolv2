@@ -6,7 +6,7 @@ import type { ExecutionReceipt } from '@/types/execution-receipt';
 
 const TX = '0x' + 'ab'.repeat(32);
 const receipt = (over: Partial<ExecutionReceipt> = {}): ExecutionReceipt => ({
-  executionId: 'e1', kind: 'PURCHASE', outcome: 'SUCCEEDED', isFinal: true, bagId: 'bag-1', strategyVersion: 5, versionBinding: 'MATCHES_VERSION_RECORD', provider: 'LIFI_COMPOSER',
+  executionId: 'e1', kind: 'PURCHASE', outcome: 'SUCCEEDED', isFinal: true, bagId: 'bag-1', strategyVersion: 5, versionBinding: 'MATCHES_VERSION_RECORD', provider: 'BAG_COMPOSER',
   executionPlanHash: null, planHashCheckedOnchain: false, wallet: '0xw',
   transactions: [{ txHash: TX, chain: 'robinhood', chainId: 46630, role: 'EXECUTION', verification: 'VERIFIED', claim: 'THIS_EXECUTION' }],
   blockNumber: null, blockTimestamp: null, createdAt: '2026-10-01T00:00:00Z', recordedExecutedAt: null,
@@ -33,7 +33,7 @@ describe('ExecutionHistory', () => {
     render(<ExecutionHistory bagId="bag-1" />);
     await screen.findByText('Purchase');
     expect(screen.getByText('v5')).toBeTruthy();
-    expect(screen.getByText('LI.FI Composer')).toBeTruthy();
+    expect(screen.getByText('BAG Composer')).toBeTruthy();
     expect(screen.getByText('Succeeded')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     expect(screen.getByText('1,000')).toBeTruthy();
@@ -62,7 +62,7 @@ describe('ExecutionHistory', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ schemaVersion: 2, bagId: 'bag-1', scope: 'VIEWER_OWN_EXECUTIONS', executions: [redeem], hasMore: false, nextCursor: null }) })));
     render(<ExecutionHistory bagId="bag-1" />);
     await screen.findByText('Redeem');
-    expect(screen.getByText('LI.FI Composer')).toBeTruthy();
+    expect(screen.getByText('BAG Composer')).toBeTruthy();
     expect(screen.getByText('Sold 0.0149')).toBeTruthy();
     expect(screen.getAllByText('In the total below')).toHaveLength(2);
     expect(screen.getByText('2.43 USDG')).toBeTruthy();

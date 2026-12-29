@@ -16,7 +16,7 @@ import { CompiledExecution } from '@/lib/execution/types';
 // lib/server/__tests__/purchase-preview-route.test.ts: computePurchasePreview
 // itself is exercised for real (fixtures below), while all I/O
 // (bag-repo, asset-repo, bag-nav, bag-share-state-repo,
-// purchase-intent-repo, the real-wallet LI.FI quoting/status modules) is
+// purchase-intent-repo, the real-wallet quoting/status modules) is
 // mocked — no real network or database call happens in this suite.
 //
 // Covers the spec Aşama 13 test list items this module is responsible for:
@@ -131,8 +131,8 @@ const {
 
 const USDC: CanonicalAsset = {
   id: 'asset_usdc',
-  chain: 'ethereum',
-  address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238',
+  chain: 'base',
+  address: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
   symbol: 'USDC',
   decimals: 6,
   name: 'USD Coin',
@@ -151,11 +151,11 @@ function recipe(): BasketRecipe {
     name: 'AI Revolution',
     symbol: 'AIREV',
     description: 'NVDA + AAPL',
-    chain: 'ethereum',
+    chain: 'base',
     strategyType: 'STATIC_BASKET',
     assets: [
-      { chain: 'ethereum', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, weightBps: 6000 },
-      { chain: 'ethereum', address: AAPL_ADDRESS, symbol: 'AAPL', decimals: 18, weightBps: 4000 },
+      { chain: 'base', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, weightBps: 6000 },
+      { chain: 'base', address: AAPL_ADDRESS, symbol: 'AAPL', decimals: 18, weightBps: 4000 },
     ],
     rebalanceRule: DEFAULT_REBALANCE_RULE,
     minInvestment: 1,
@@ -176,7 +176,7 @@ function bagRecord(): BagRecord {
     symbol: 'AIREV',
     description: 'NVDA + AAPL',
     creatorId: 'creator_1',
-    chain: 'ethereum',
+    chain: 'base',
     strategyType: 'STATIC_BASKET',
     mutability: 'MUTABLE',
     status: 'ACTIVE',
@@ -222,17 +222,16 @@ function swapStepRecord(overrides: Partial<PurchaseIntentStepRecord> = {}): Purc
     stepIndex: 0,
     action: 'SWAP',
     targetSymbol: 'xNVDA',
-    inputAsset: { chain: 'ethereum', address: USDC.address },
-    outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
-    sourceChain: 'ethereum',
-    destinationChain: 'ethereum',
+    inputAsset: { chain: 'base', address: USDC.address },
+    outputAsset: { chain: 'base', address: NVDA_ADDRESS },
+    sourceChain: 'base',
+    destinationChain: 'base',
     inputAmountRaw: '60000000',
     targetValueRaw: '60000000',
     outputAmountRaw: '10000000000000000000',
     outputDecimals: 18,
     minOutputRaw: '9900000000000000000',
     route: 'uniswap',
-    lifiStep: { some: 'lifi-step-payload' },
     status: 'PENDING',
     approvalTxHash: null,
     txHash: null,
@@ -248,7 +247,7 @@ function intentFixture(overrides: Partial<PurchaseIntent> = {}): PurchaseIntent 
     userId: 'user_1',
     walletAddress: session().walletAddress,
     bagId: 'bag_1',
-    inputAsset: { chain: 'ethereum', address: USDC.address },
+    inputAsset: { chain: 'base', address: USDC.address },
     inputAmountRaw: '100000000',
     sharesRaw: '100000000000000000000',
     shareDecimals: 18,
@@ -258,7 +257,7 @@ function intentFixture(overrides: Partial<PurchaseIntent> = {}): PurchaseIntent 
     // matches" test fail against the new strict check.
     routeFingerprint: computeExecutionPlanFingerprint(
       buildExecutionPlan(
-        calculateDepositAllocation({ bagId: 'bag_1', inputAsset: { chain: 'ethereum', address: USDC.address }, amountRaw: '100000000' }, recipe())
+        calculateDepositAllocation({ bagId: 'bag_1', inputAsset: { chain: 'base', address: USDC.address }, amountRaw: '100000000' }, recipe())
       )
     ),
     recipeVersion: 1,
@@ -291,12 +290,12 @@ function intentFixture(overrides: Partial<PurchaseIntent> = {}): PurchaseIntent 
  * the real check. */
 function realExecutionPlanHash(): string {
   const plan = calculateDepositAllocation(
-    { bagId: 'bag_1', inputAsset: { chain: 'ethereum', address: USDC.address }, amountRaw: '100000000' },
+    { bagId: 'bag_1', inputAsset: { chain: 'base', address: USDC.address }, amountRaw: '100000000' },
     recipe()
   );
   const graph = buildBagExecutionGraph(buildExecutionPlan(plan), {
     wallet: session().walletAddress,
-    chainId: 'ethereum',
+    chainId: 'base',
     defaultSlippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
   });
   return computeBagExecutionGraphHash(graph);
@@ -304,13 +303,6 @@ function realExecutionPlanHash(): string {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // Deterministic regardless of the host shell's own env — the Composer
-  // attempt in createPurchaseIntentForUser is opt-in based on
-  // process.env.LIFI_API_KEY, and these tests exercise the plain
-  // sequential path via the mocked buildPurchaseIntentSteps above either
-  // way, so a real key in the test runner's environment must not change
-  // what args that mock is asserted to have been called with.
-  delete process.env.LIFI_API_KEY;
   delete process.env.BAG_EXECUTION_COMPILER_ENABLED;
   buildDefaultProvidersMock.mockReturnValue([]);
   checkAssetRouteMock.mockResolvedValue('ROUTABLE');
@@ -319,7 +311,7 @@ beforeEach(() => {
   rankCandidatesMock.mockReturnValue({ executable: [], failed: [], winners: [] });
   getBagByIdMock.mockResolvedValue(bagRecord());
   getCurrentBagVersionMock.mockResolvedValue(bagVersion());
-  getVerifiedIdentityKeysMock.mockResolvedValue(new Set(['ethereum:' + NVDA_ADDRESS, 'ethereum:' + AAPL_ADDRESS]));
+  getVerifiedIdentityKeysMock.mockResolvedValue(new Set(['base:' + NVDA_ADDRESS, 'base:' + AAPL_ADDRESS]));
   listAssetsMock.mockResolvedValue([USDC]);
   getBagNavMock.mockResolvedValue(nav());
   getShareSupplyMock.mockResolvedValue(shareSupply());
@@ -392,7 +384,7 @@ describe('createPurchaseIntentForUser', () => {
     });
 
     expect(outcome.ok).toBe(true);
-    expect(buildPurchaseIntentStepsMock).toHaveBeenCalledWith(expect.anything(), session().walletAddress, USDC.decimals, undefined);
+    expect(buildPurchaseIntentStepsMock).toHaveBeenCalledWith(expect.anything(), session().walletAddress, USDC.decimals, expect.objectContaining({ slippageBps: 100 }));
     expect(createPurchaseIntentMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ walletAddress: session().walletAddress, userId: session().userId, status: 'READY' })
@@ -474,12 +466,6 @@ describe('createPurchaseIntentForUser — Composer price-impact refusal', () => 
   };
   const base = { admin: {} as never, bagId: 'bag_1', inputAssetId: 'asset_usdc', amount: '100' };
 
-  beforeEach(() => {
-    process.env.LIFI_API_KEY = 'test-key';
-  });
-  afterEach(() => {
-    delete process.env.LIFI_API_KEY;
-  });
 
   it('fails the intent and returns the refusal to the buyer — never a per-asset purchase', async () => {
     buildPurchaseIntentStepsMock.mockResolvedValue({
@@ -527,33 +513,15 @@ describe('createPurchaseIntentForUser — Composer price-impact refusal', () => 
 describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () => {
   const composerCompiled: CompiledExecution = {
     mode: 'SINGLE_TX',
-    chainId: 1,
-    transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 1 }],
+    chainId: 84532,
+    transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 84532 }],
     expectedOutputs: [
-      { legId: 'leg_0', asset: { chain: 'ethereum', address: NVDA_ADDRESS }, quotedOutputRaw: '10000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
-      { legId: 'leg_1', asset: { chain: 'ethereum', address: AAPL_ADDRESS }, quotedOutputRaw: '4000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
+      { legId: 'leg_0', asset: { chain: 'base', address: NVDA_ADDRESS }, quotedOutputRaw: '10000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
+      { legId: 'leg_1', asset: { chain: 'base', address: AAPL_ADDRESS }, quotedOutputRaw: '4000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
     ],
-    providerId: 'lifi-composer',
+    providerId: 'bag-composer',
     executionPlanHash: 'test-hash-composer-abc',
     providerMetadata: { userProxy: '0xProxy', legQuotes: {} },
-  };
-
-  const sequentialCompiled: CompiledExecution = {
-    mode: 'MULTI_TX',
-    chainId: 1,
-    transactions: [],
-    expectedOutputs: [
-      { legId: 'leg_0', asset: { chain: 'ethereum', address: NVDA_ADDRESS }, quotedOutputRaw: '9900000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9900000000000000000' },
-      { legId: 'leg_1', asset: { chain: 'ethereum', address: AAPL_ADDRESS }, quotedOutputRaw: '3900000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3900000000000000000' },
-    ],
-    providerId: 'lifi-sequential',
-    executionPlanHash: 'test-hash-sequential-xyz',
-    providerMetadata: {
-      legResults: {
-        leg_0: { ok: true, outputAmountRaw: '10000000000000000000', outputDecimals: 18, minOutputRaw: '9900000000000000000', route: 'uniswap', lifiStep: { some: 'lifi-step-nvda' } },
-        leg_1: { ok: true, outputAmountRaw: '4000000000000000000', outputDecimals: 18, minOutputRaw: '3900000000000000000', route: 'uniswap', lifiStep: { some: 'lifi-step-aapl' } },
-      },
-    },
   };
 
   it('routes through compileBagExecution() instead of the legacy buildPurchaseIntentSteps() path (item 4: no provider-specific routing left in this file)', async () => {
@@ -572,7 +540,7 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () =>
     expect(buildPurchaseIntentStepsMock).not.toHaveBeenCalled();
     expect(compileBagExecutionMock).toHaveBeenCalledTimes(1);
     const [bagIntentArg, graphArg] = compileBagExecutionMock.mock.calls[0];
-    expect(bagIntentArg).toMatchObject({ wallet: session().walletAddress, chainId: 'ethereum', bagId: 'bag_1' });
+    expect(bagIntentArg).toMatchObject({ wallet: session().walletAddress, chainId: 'base', bagId: 'bag_1' });
     expect(graphArg.legs).toHaveLength(2);
   });
 
@@ -592,30 +560,10 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () =>
     const insertedInput = createPurchaseIntentMock.mock.calls[0][1];
     expect(insertedInput.status).toBe('READY');
     expect(insertedInput.executionPlanHash).toBe('test-hash-composer-abc');
-    expect(insertedInput.composerTransaction).toEqual({ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 1, userProxy: '0xProxy', approvals: [] });
+    expect(insertedInput.composerTransaction).toEqual({ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 84532, userProxy: '0xProxy', approvals: [] });
     expect(insertedInput.steps).toHaveLength(2);
     expect(insertedInput.steps[0]).toMatchObject({ action: 'SWAP', status: 'PENDING', outputAmountRaw: '10000000000000000000', minOutputRaw: null, route: null, });
     expect(insertedInput.steps[1]).toMatchObject({ action: 'SWAP', status: 'PENDING', outputAmountRaw: '4000000000000000000' });
-  });
-
-  it('a MULTI_TX (sequential) CompiledExecution maps providerMetadata.legResults into steps carrying the real lifiStep/route, composerTransaction stays null', async () => {
-    process.env.BAG_EXECUTION_COMPILER_ENABLED = 'true';
-    compileBagExecutionMock.mockResolvedValue(sequentialCompiled);
-
-    const outcome = await createPurchaseIntentForUser({
-      admin: {} as never,
-      session: session(),
-      bagId: 'bag_1',
-      inputAssetId: 'asset_usdc',
-      amount: '100',
-    });
-
-    expect(outcome.ok).toBe(true);
-    const insertedInput = createPurchaseIntentMock.mock.calls[0][1];
-    expect(insertedInput.composerTransaction).toBeNull();
-    expect(insertedInput.executionPlanHash).toBe('test-hash-sequential-xyz');
-    expect(insertedInput.steps[0]).toMatchObject({ status: 'PENDING', outputAmountRaw: '10000000000000000000', outputDecimals: 18, route: 'uniswap', lifiStep: { some: 'lifi-step-nvda' } });
-    expect(insertedInput.steps[1]).toMatchObject({ status: 'PENDING', lifiStep: { some: 'lifi-step-aapl' } });
   });
 
   it('when every provider is ineligible/fails (compileBagExecution throws), still persists a FAILED, auditable intent rather than dropping the attempt', async () => {
@@ -663,8 +611,8 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () =>
     chainId: 46630,
     transactions: [{ to: '0xBagRouterAddress', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
     expectedOutputs: [
-      { legId: 'leg_0', asset: { chain: 'ethereum', address: NVDA_ADDRESS }, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
-      { legId: 'leg_1', asset: { chain: 'ethereum', address: AAPL_ADDRESS }, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
+      { legId: 'leg_0', asset: { chain: 'base', address: NVDA_ADDRESS }, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
+      { legId: 'leg_1', asset: { chain: 'base', address: AAPL_ADDRESS }, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
     ],
     providerId: 'bag-router',
     executionPlanHash: 'test-hash-bag-router-ghi',
@@ -699,7 +647,7 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED', () =>
       data: '0xexecutecalldata',
       value: '0',
       chainId: 46630,
-      inputToken: USDC.address,
+      inputToken: USDC.address.toLowerCase(),
       inputAmountRaw: '100000000',
       bagOnChainId: '0xOnChainBagId1',
     });
@@ -757,7 +705,7 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED unset (
       bagId: 'bag_1',
       inputAssetId: 'asset_usdc',
       amount: '100',
-      selectedProviderId: 'lifi-composer',
+      selectedProviderId: 'bag-composer',
     });
 
     expect(outcome.ok).toBe(false);
@@ -773,13 +721,13 @@ describe('createPurchaseIntentForUser — BAG_EXECUTION_COMPILER_ENABLED unset (
 describe('createPurchaseIntentForUser — selectedProviderId (item 11)', () => {
   const composerCompiled: CompiledExecution = {
     mode: 'SINGLE_TX',
-    chainId: 1,
-    transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 1 }],
+    chainId: 84532,
+    transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 84532 }],
     expectedOutputs: [
-      { legId: 'leg_0', asset: { chain: 'ethereum', address: NVDA_ADDRESS }, quotedOutputRaw: '10000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
-      { legId: 'leg_1', asset: { chain: 'ethereum', address: AAPL_ADDRESS }, quotedOutputRaw: '4000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
+      { legId: 'leg_0', asset: { chain: 'base', address: NVDA_ADDRESS }, quotedOutputRaw: '10000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
+      { legId: 'leg_1', asset: { chain: 'base', address: AAPL_ADDRESS }, quotedOutputRaw: '4000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
     ],
-    providerId: 'lifi-composer',
+    providerId: 'bag-composer',
     executionPlanHash: 'test-hash-composer-abc',
     providerMetadata: {},
   };
@@ -794,13 +742,13 @@ describe('createPurchaseIntentForUser — selectedProviderId (item 11)', () => {
       bagId: 'bag_1',
       inputAssetId: 'asset_usdc',
       amount: '100',
-      selectedProviderId: 'lifi-composer',
+      selectedProviderId: 'bag-composer',
     });
 
     expect(outcome.ok).toBe(true);
     expect(compileBagExecutionMock).toHaveBeenCalledTimes(1);
     const [bagIntentArg] = compileBagExecutionMock.mock.calls[0];
-    expect(bagIntentArg.constraints).toEqual({ allowedProviders: ['lifi-composer'] });
+    expect(bagIntentArg.constraints).toEqual({ allowedProviders: ['bag-composer'] });
     // The server re-derived and re-compiled everything itself — the request
     // never carried a compiled execution/calldata/price for the server to
     // trust (there IS no such field on CreatePurchaseIntentParams at all).
@@ -808,7 +756,7 @@ describe('createPurchaseIntentForUser — selectedProviderId (item 11)', () => {
 
   it('when the selected provider is no longer eligible, compileBagExecution\'s NO_ELIGIBLE_PROVIDER is surfaced as an ordinary QUOTE_FAILED — same auditable-FAILED-intent behavior as any other compiler failure, not a special case', async () => {
     process.env.BAG_EXECUTION_COMPILER_ENABLED = 'true';
-    compileBagExecutionMock.mockRejectedValue(new BagExecutionError('NO_ELIGIBLE_PROVIDER', 'lifi-composer is no longer eligible for this intent'));
+    compileBagExecutionMock.mockRejectedValue(new BagExecutionError('NO_ELIGIBLE_PROVIDER', 'bag-composer is no longer eligible for this intent'));
 
     const outcome = await createPurchaseIntentForUser({
       admin: {} as never,
@@ -816,7 +764,7 @@ describe('createPurchaseIntentForUser — selectedProviderId (item 11)', () => {
       bagId: 'bag_1',
       inputAssetId: 'asset_usdc',
       amount: '100',
-      selectedProviderId: 'lifi-composer',
+      selectedProviderId: 'bag-composer',
     });
 
     expect(outcome.ok).toBe(false);
@@ -833,7 +781,7 @@ describe('createPurchaseIntentForUser — selectedProviderId (item 11)', () => {
       bagId: 'bag_1',
       inputAssetId: 'asset_usdc',
       amount: '100',
-      selectedProviderId: 'lifi-composer',
+      selectedProviderId: 'bag-composer',
     });
 
     expect(outcome.ok).toBe(false);
@@ -908,26 +856,26 @@ describe('getPurchaseOptionsForUser', () => {
     expect(compileBagExecutionCandidatesMock).toHaveBeenCalledTimes(1);
     const [bagIntentArg, graphArg] = compileBagExecutionCandidatesMock.mock.calls[0];
     expect(bagIntentArg.constraints).toBeUndefined();
-    expect(bagIntentArg).toMatchObject({ wallet: session().walletAddress, chainId: 'ethereum', bagId: 'bag_1' });
+    expect(bagIntentArg).toMatchObject({ wallet: session().walletAddress, chainId: 'base', bagId: 'bag_1' });
     expect(graphArg.legs).toHaveLength(2);
   });
 
   it('annotates metrics using the real getPriceProvider() (never a client-supplied price), ranks the result, and SANITIZES each candidate before returning it (item 2 — never the raw compiled/calldata)', async () => {
     process.env.BAG_EXECUTION_COMPILER_ENABLED = 'true';
-    const candidateSet = { candidates: [{ id: 'lifi-composer' }], executionPlanHash: 'h1', compiledAt: 123 };
+    const candidateSet = { candidates: [{ id: 'bag-composer' }], executionPlanHash: 'h1', compiledAt: 123 };
     compileBagExecutionCandidatesMock.mockResolvedValue(candidateSet);
     const fullCandidate = {
-      id: 'lifi-composer',
-      providerId: 'lifi-composer',
+      id: 'bag-composer',
+      providerId: 'bag-composer',
       compile: { status: 'COMPILED' as const },
       executionMode: 'SINGLE_TX' as const,
       metrics: { quotedOutputUsd: 99.5, quotedOutputBasis: 'SIMULATION' as const, minimumGuaranteedOutputUsd: null, estimatedGasUsd: null, estimatedDurationSeconds: null, requestedSlippageBps: 100 },
       executionPlanHash: 'h1',
       compiledAt: 123,
       // The one field that must NEVER survive into the HTTP response — see the assertions below.
-      compiled: { mode: 'SINGLE_TX', chainId: 1, transactions: [{ to: '0xSECRET', data: '0xSHOULD_NOT_LEAK', value: '0', chainId: 1 }], expectedOutputs: [{ legId: 'leg_0', asset: { chain: 'ethereum', address: '0xA' }, quotedOutputRaw: '1', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null }], providerId: 'lifi-composer', executionPlanHash: 'h1', providerMetadata: { secretInternal: true } },
+      compiled: { mode: 'SINGLE_TX', chainId: 84532, transactions: [{ to: '0xSECRET', data: '0xSHOULD_NOT_LEAK', value: '0', chainId: 84532 }], expectedOutputs: [{ legId: 'leg_0', asset: { chain: 'base', address: '0xA' }, quotedOutputRaw: '1', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null }], providerId: 'bag-composer', executionPlanHash: 'h1', providerMetadata: { secretInternal: true } },
     };
-    const ranked = { executable: [fullCandidate], failed: [], winners: [{ category: 'bestQuotedOutput', candidateId: 'lifi-composer', providerId: 'lifi-composer' }] };
+    const ranked = { executable: [fullCandidate], failed: [], winners: [{ category: 'bestQuotedOutput', candidateId: 'bag-composer', providerId: 'bag-composer' }] };
     rankCandidatesMock.mockReturnValue(ranked);
 
     const outcome = await getPurchaseOptionsForUser({
@@ -950,8 +898,8 @@ describe('getPurchaseOptionsForUser', () => {
     // Sanitized: same id/providerId/compile/executionMode/metrics/hash/compiledAt survive...
     expect(outcome.value.candidates).toEqual([
       {
-        id: 'lifi-composer',
-        providerId: 'lifi-composer',
+        id: 'bag-composer',
+        providerId: 'bag-composer',
         compile: { status: 'COMPILED' },
         executionMode: 'SINGLE_TX',
         metrics: fullCandidate.metrics,
@@ -1053,7 +1001,7 @@ describe('prepareExecution', () => {
       bagVersion({
         recipe: {
           ...recipe(),
-          assets: [{ chain: 'ethereum', address: '0x9999999999999999999999999999999999999999', symbol: 'xTSLA', decimals: 18, weightBps: 10000 }],
+          assets: [{ chain: 'base', address: '0x9999999999999999999999999999999999999999', symbol: 'xTSLA', decimals: 18, weightBps: 10000 }],
         },
       })
     );
@@ -1078,8 +1026,8 @@ describe('prepareExecution', () => {
         recipe: {
           ...recipe(),
           assets: [
-            { chain: 'ethereum', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, weightBps: 5000 },
-            { chain: 'ethereum', address: AAPL_ADDRESS, symbol: 'AAPL', decimals: 18, weightBps: 5000 },
+            { chain: 'base', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, weightBps: 5000 },
+            { chain: 'base', address: AAPL_ADDRESS, symbol: 'AAPL', decimals: 18, weightBps: 5000 },
           ],
         },
       })
@@ -1113,7 +1061,7 @@ describe('prepareExecution', () => {
   it('advances a fresh READY intent all the way to AWAITING_SIGNATURE', async () => {
     const readyIntent = intentFixture({
       status: 'READY',
-      steps: [swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS } }), swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'ethereum', address: AAPL_ADDRESS } })],
+      steps: [swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'base', address: NVDA_ADDRESS } }), swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'base', address: AAPL_ADDRESS } })],
     });
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: readyIntent });
     updatePurchaseIntentStatusMock.mockResolvedValue({ ...readyIntent, status: 'AWAITING_SIGNATURE' });
@@ -1144,8 +1092,8 @@ describe('prepareExecution — executionPlanHash integrity (BAG_EXECUTION_COMPIL
       // (correctly) treats as a real inconsistency, not something to wave
       // through silently.
       steps: [
-        swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS }, targetValueRaw: '60000000' }),
-        swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'ethereum', address: AAPL_ADDRESS }, targetValueRaw: '40000000' }),
+        swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'base', address: NVDA_ADDRESS }, targetValueRaw: '60000000' }),
+        swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'base', address: AAPL_ADDRESS }, targetValueRaw: '40000000' }),
       ],
     });
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: readyIntent });
@@ -1259,8 +1207,8 @@ describe('recordStepEvent', () => {
   it('Phase 18: does NOT immediately fail the whole intent when a DIFFERENT step already has a real transaction submitted — defers to verifyExecution reconciliation', async () => {
     // Step 0 already submitted on-chain (has a txHash); step 1 is the one
     // whose signature the user is now rejecting.
-    const submittedStep = swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS }, status: 'SUBMITTED', txHash: '0xalreadysubmitted' });
-    const awaitingStep = swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'ethereum', address: AAPL_ADDRESS }, status: 'AWAITING_SIGNATURE' });
+    const submittedStep = swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'base', address: NVDA_ADDRESS }, status: 'SUBMITTED', txHash: '0xalreadysubmitted' });
+    const awaitingStep = swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'base', address: AAPL_ADDRESS }, status: 'AWAITING_SIGNATURE' });
     const intent = intentFixture({ status: 'SUBMITTED', steps: [submittedStep, awaitingStep] });
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent });
     updatePurchaseIntentStepsMock.mockResolvedValue({
@@ -1300,7 +1248,7 @@ describe('verifyExecution', () => {
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: submitted });
     trackStepStatusMock.mockResolvedValue({
       kind: 'DONE',
-      receivedAsset: { chain: 'ethereum', address: '0xWRONGASSET' },
+      receivedAsset: { chain: 'base', address: '0xWRONGASSET' },
       receivedAmountRaw: '123',
       matchesExpectedAsset: false,
     });
@@ -1329,7 +1277,7 @@ describe('verifyExecution', () => {
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: submitted });
     trackStepStatusMock.mockResolvedValue({
       kind: 'DONE',
-      receivedAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+      receivedAsset: { chain: 'base', address: NVDA_ADDRESS },
       receivedAmountRaw: '9950000000000000000',
       matchesExpectedAsset: true,
     });
@@ -1376,7 +1324,7 @@ describe('verifyExecution', () => {
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: submitted });
     trackStepStatusMock.mockResolvedValue({
       kind: 'DONE',
-      receivedAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+      receivedAsset: { chain: 'base', address: NVDA_ADDRESS },
       receivedAmountRaw: '9950000000000000000',
       matchesExpectedAsset: true,
     });
@@ -1401,7 +1349,7 @@ describe('verifyExecution', () => {
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: submitted });
     trackStepStatusMock.mockResolvedValue({
       kind: 'DONE',
-      receivedAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+      receivedAsset: { chain: 'base', address: NVDA_ADDRESS },
       receivedAmountRaw: '9950000000000000000',
       matchesExpectedAsset: true,
     });
@@ -1453,7 +1401,7 @@ describe('verifyExecution', () => {
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: submitted });
     trackStepStatusMock.mockResolvedValue({
       kind: 'DONE',
-      receivedAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+      receivedAsset: { chain: 'base', address: NVDA_ADDRESS },
       receivedAmountRaw: '9950000000000000000',
       matchesExpectedAsset: true,
     });
@@ -1494,7 +1442,7 @@ describe('verifyExecution', () => {
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: submitted });
     trackStepStatusMock.mockResolvedValue({
       kind: 'DONE',
-      receivedAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+      receivedAsset: { chain: 'base', address: NVDA_ADDRESS },
       receivedAmountRaw: '9950000000000000000',
       matchesExpectedAsset: true,
     });
@@ -1519,8 +1467,8 @@ describe('verifyExecution', () => {
   });
 
   it('never finalizes the intent while one step failed but ANOTHER step is still pending/confirming — waits for both to reach a terminal state', async () => {
-    const failedStep = swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS }, status: 'FAILED', failureCode: 'SLIPPAGE_EXCEEDED', txHash: '0xfailed' });
-    const pendingStep = swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'ethereum', address: AAPL_ADDRESS }, status: 'SUBMITTED', txHash: '0xpending' });
+    const failedStep = swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'base', address: NVDA_ADDRESS }, status: 'FAILED', failureCode: 'SLIPPAGE_EXCEEDED', txHash: '0xfailed' });
+    const pendingStep = swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'base', address: AAPL_ADDRESS }, status: 'SUBMITTED', txHash: '0xpending' });
     const submitted = intentFixture({ status: 'CONFIRMING', steps: [failedStep, pendingStep] });
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: submitted });
     // Only the still-pending step gets polled (the failed one is already terminal and skipped).
@@ -1541,8 +1489,8 @@ describe('verifyExecution', () => {
   });
 
   it('moves to PARTIAL_SUCCESS -> RECONCILIATION_REQUIRED when one step verifiably completes and a sibling genuinely fails — credits ONLY the verified holdings and mints shares only for the part that executed', async () => {
-    const completedStep = swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS }, status: 'COMPLETED', txHash: '0xdone', outputAmountRaw: '9950000000000000000' });
-    const failedStep = swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'ethereum', address: AAPL_ADDRESS }, status: 'FAILED', failureCode: 'SLIPPAGE_EXCEEDED', txHash: '0xfailed' });
+    const completedStep = swapStepRecord({ stepIndex: 0, targetSymbol: 'xNVDA', outputAsset: { chain: 'base', address: NVDA_ADDRESS }, status: 'COMPLETED', txHash: '0xdone', outputAmountRaw: '9950000000000000000' });
+    const failedStep = swapStepRecord({ stepIndex: 1, targetSymbol: 'xAAPL', outputAsset: { chain: 'base', address: AAPL_ADDRESS }, status: 'FAILED', failureCode: 'SLIPPAGE_EXCEEDED', txHash: '0xfailed' });
     const submitted = intentFixture({ status: 'CONFIRMING', steps: [completedStep, failedStep] });
     getPurchaseIntentForUserMock.mockResolvedValue({ ok: true, intent: submitted });
     // Both steps already terminal (COMPLETED/FAILED) — nothing left to poll.
@@ -1574,7 +1522,7 @@ describe('verifyExecution', () => {
       })
     );
     expect(applyCall(rpcMock).p_holdings).toEqual([
-      expect.objectContaining({ chain: 'ethereum', address: NVDA_ADDRESS, delta_raw: '9950000000000000000' }),
+      expect.objectContaining({ chain: 'base', address: NVDA_ADDRESS, delta_raw: '9950000000000000000' }),
     ]);
     // ...mints shares and cost basis pro rata to the input actually spent
     // (the completed leg's 60 of 100 USDC), through the partial RPC — never
@@ -1686,7 +1634,7 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           stepIndex: 0,
           status: 'SUBMITTED',
           txHash: '0xroutertx',
-          outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+          outputAsset: { chain: 'base', address: NVDA_ADDRESS },
           outputAmountRaw: '9950000000000000000',
           outputDecimals: 18,
           minOutputRaw: '9950000000000000000',
@@ -1739,7 +1687,7 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           status: 'SUBMITTED',
           txHash: '0xroutertx',
           targetSymbol: 'xNVDA',
-          outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+          outputAsset: { chain: 'base', address: NVDA_ADDRESS },
           outputAmountRaw: '9950000000000000000',
           outputDecimals: 18,
           minOutputRaw: '9950000000000000000',
@@ -1750,7 +1698,7 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           status: 'SUBMITTED',
           txHash: '0xroutertx',
           targetSymbol: 'xAAPL',
-          outputAsset: { chain: 'ethereum', address: AAPL_ADDRESS },
+          outputAsset: { chain: 'base', address: AAPL_ADDRESS },
           outputAmountRaw: '3950000000000000000',
           outputDecimals: 18,
           minOutputRaw: '3950000000000000000',
@@ -1805,7 +1753,7 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           status: 'SUBMITTED',
           txHash: '0xroutertx',
           targetSymbol: 'xNVDA',
-          outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+          outputAsset: { chain: 'base', address: NVDA_ADDRESS },
           outputAmountRaw: '9950000000000000000',
           outputDecimals: 18,
           minOutputRaw: '9950000000000000000',
@@ -1816,7 +1764,7 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           status: 'AWAITING_SIGNATURE',
           txHash: null,
           targetSymbol: 'xAAPL',
-          outputAsset: { chain: 'ethereum', address: AAPL_ADDRESS },
+          outputAsset: { chain: 'base', address: AAPL_ADDRESS },
           outputAmountRaw: '3950000000000000000',
           outputDecimals: 18,
           minOutputRaw: '3950000000000000000',
@@ -1933,7 +1881,7 @@ describe('verifyExecution — Bag Router execution hardening', () => {
           stepIndex: 0,
           status: 'COMPLETED',
           txHash: '0xroutertx',
-          outputAsset: { chain: 'ethereum', address: NVDA_ADDRESS },
+          outputAsset: { chain: 'base', address: NVDA_ADDRESS },
           outputAmountRaw: '9961000000000000000',
           outputDecimals: 18,
           minOutputRaw: '9950000000000000000',
@@ -1963,8 +1911,8 @@ describe('createPurchaseIntentForUser / prepareExecution — unroutable-asset po
         ...recipe(),
         unroutablePolicy: policy,
         assets: [
-          { chain: 'ethereum', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, weightBps: weights[0] },
-          { chain: 'ethereum', address: AAPL_ADDRESS, symbol: 'AAPL', decimals: 18, weightBps: weights[1] },
+          { chain: 'base', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, weightBps: weights[0] },
+          { chain: 'base', address: AAPL_ADDRESS, symbol: 'AAPL', decimals: 18, weightBps: weights[1] },
         ],
       },
     });
@@ -2072,7 +2020,7 @@ describe('createPurchaseIntentForUser — an earlier open intent no longer block
 
   it('a half-signed intent past expiry + grace: its unsigned steps fail, it settles, and the new purchase proceeds', async () => {
     const sent = swapStepRecord({ stepIndex: 0, status: 'COMPLETED', txHash: '0x' + 'bb'.repeat(32) });
-    const neverSigned = swapStepRecord({ stepIndex: 1, status: 'PENDING', txHash: null, targetSymbol: 'xAAPL', outputAsset: { chain: 'ethereum', address: AAPL_ADDRESS } });
+    const neverSigned = swapStepRecord({ stepIndex: 1, status: 'PENDING', txHash: null, targetSymbol: 'xAAPL', outputAsset: { chain: 'base', address: AAPL_ADDRESS } });
     const halfSigned = intentFixture({
       id: 'half',
       status: 'SUBMITTED',
@@ -2155,7 +2103,7 @@ describe('verifyExecution — providerEnforcedMinOutputRaw never changes the ver
         status: 'SUBMITTED',
         txHash: '0xcomposertx',
         targetSymbol: i === 0 ? 'xNVDA' : 'xAAPL',
-        outputAsset: { chain: 'ethereum', address },
+        outputAsset: { chain: 'base', address },
         outputAmountRaw: '1000',
         outputDecimals: 18,
         minOutputRaw: null,
@@ -2163,7 +2111,7 @@ describe('verifyExecution — providerEnforcedMinOutputRaw never changes the ver
         ...(providerMins ? { providerEnforcedMinOutputRaw: providerMins[i] } : {}),
       });
     return intentFixture({
-      providerId: 'lifi-composer',
+      providerId: 'bag-composer',
       composerTransaction: COMPOSER_TX,
       status: 'SUBMITTED',
       steps: [leg(0, NVDA_ADDRESS), leg(1, AAPL_ADDRESS)],

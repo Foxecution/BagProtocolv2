@@ -50,9 +50,9 @@ function request(body: unknown): NextRequest {
 const okOptions = {
   ok: true,
   value: {
-    candidates: [{ id: 'lifi-composer', providerId: 'lifi-composer', compile: { status: 'COMPILED' } }],
+    candidates: [{ id: 'bag-composer', providerId: 'bag-composer', compile: { status: 'COMPILED' } }],
     failed: [],
-    winners: [{ category: 'bestQuotedOutput', candidateId: 'lifi-composer', providerId: 'lifi-composer' }],
+    winners: [{ category: 'bestQuotedOutput', candidateId: 'bag-composer', providerId: 'bag-composer' }],
     executionPlanHash: 'hash_1',
     compiledAt: Date.now(),
   },

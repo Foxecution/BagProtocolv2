@@ -11,9 +11,9 @@ import { BagExecutionGraph, CompiledExecution, ExpectedOutput } from '../types';
 // -----------------------------------------------------------------------------
 // Output SEMANTICS across providers, end to end (expected outputs → metrics →
 // ranking). The providers report different things:
-//   LI.FI Sequential  quote = estimate.toAmount   floor = estimate.toAmountMin (enforced)
+//   quoting provider  quote = provider estimate   floor = enforced minimum
 //   BAG Router        quote = QuoterV2 amountOut  floor = quote − slippage (enforced on-chain)
-//   LI.FI Composer    SIMULATION of the composed tx, no enforced floor
+//   BAG Composer      SIMULATION of the composed tx, no enforced floor
 // These tests pin that "Best …" badges only ever come from a like-for-like
 // comparison, and that a simulation is never presented as a guarantee.
 // -----------------------------------------------------------------------------
@@ -72,13 +72,13 @@ async function annotateAndRank(candidates: ExecutionCandidate[], priceProvider: 
 describe('expected vs minimum: two different numbers, never one field', () => {
   it('a quote-with-floor provider reports BOTH, priced separately (expected > guaranteed by the slippage)', async () => {
     // 1 BTC quoted, 0.99 BTC floor.
-    const { byId } = await annotateAndRank([candidate('lifi-sequential', [quote('leg_0', BTC, '100000000', '99000000')])]);
-    expect(byId['lifi-sequential'].metrics).toMatchObject({ quotedOutputUsd: 60000, quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputUsd: 59400 });
+    const { byId } = await annotateAndRank([candidate('quoting-provider', [quote('leg_0', BTC, '100000000', '99000000')])]);
+    expect(byId['quoting-provider'].metrics).toMatchObject({ quotedOutputUsd: 60000, quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputUsd: 59400 });
   });
 
   it('a simulation-only provider shows its simulated figure but NO guaranteed minimum (never back-filled from the simulation)', async () => {
-    const { byId } = await annotateAndRank([candidate('lifi-composer', [simulation('leg_0', BTC, '100000000')])]);
-    expect(byId['lifi-composer'].metrics).toMatchObject({ quotedOutputUsd: 60000, quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputUsd: null });
+    const { byId } = await annotateAndRank([candidate('bag-composer', [simulation('leg_0', BTC, '100000000')])]);
+    expect(byId['bag-composer'].metrics).toMatchObject({ quotedOutputUsd: 60000, quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputUsd: null });
   });
 
   it('a candidate where only SOME legs have a floor has no guaranteed total (never a partial sum)', async () => {
@@ -89,27 +89,27 @@ describe('expected vs minimum: two different numbers, never one field', () => {
 });
 
 describe('provider comparison', () => {
-  it('REGRESSION: Composer\'s simulation no longer "beats" LI.FI\'s slippage floor — no output badge when semantics differ', async () => {
-    // Same real market: LI.FI quotes 1.000 BTC (floor 0.990), Composer simulates 1.000 BTC.
-    // The old single field compared 0.990 (LI.FI floor) to 1.000 (Composer sim) and crowned Composer.
+  it('REGRESSION: Composer\'s simulation no longer "beats" the quoting provider\'s slippage floor — no output badge when semantics differ', async () => {
+    // Same real market: one provider quotes 1.000 BTC (floor 0.990), Composer simulates 1.000 BTC.
+    // The old single field compared 0.990 (its floor) to 1.000 (Composer sim) and crowned Composer.
     const { winner, byId } = await annotateAndRank([
-      candidate('lifi-sequential', [quote('leg_0', BTC, '100000000', '99000000')]),
-      candidate('lifi-composer', [simulation('leg_0', BTC, '100000000')]),
+      candidate('quoting-provider', [quote('leg_0', BTC, '100000000', '99000000')]),
+      candidate('bag-composer', [simulation('leg_0', BTC, '100000000')]),
     ]);
     expect(winner('bestGuaranteedOutput')).toBeUndefined();
     expect(winner('bestQuotedOutput')).toBeUndefined();
     // Each provider's own output is still available for display.
-    expect(byId['lifi-sequential'].metrics?.minimumGuaranteedOutputUsd).toBe(59400);
-    expect(byId['lifi-composer'].metrics?.quotedOutputUsd).toBe(60000);
+    expect(byId['quoting-provider'].metrics?.minimumGuaranteedOutputUsd).toBe(59400);
+    expect(byId['bag-composer'].metrics?.quotedOutputUsd).toBe(60000);
   });
 
   it('two providers that both ENFORCE a floor are compared on the floor — the higher guaranteed minimum wins, even if its quote is lower', async () => {
     const { winner } = await annotateAndRank([
-      candidate('lifi-sequential', [quote('leg_0', BTC, '100500000', '98000000')]), // higher quote, looser floor
+      candidate('quoting-provider', [quote('leg_0', BTC, '100500000', '98000000')]), // higher quote, looser floor
       candidate('bag-router', [quote('leg_0', BTC, '100000000', '99000000')]), // lower quote, tighter floor
     ]);
     expect(winner('bestGuaranteedOutput')).toBe('bag-router');
-    expect(winner('bestQuotedOutput')).toBe('lifi-sequential'); // both are PROVIDER_QUOTEs — a like-for-like expected-output comparison
+    expect(winner('bestQuotedOutput')).toBe('quoting-provider'); // both are PROVIDER_QUOTEs — a like-for-like expected-output comparison
   });
 });
 
@@ -120,9 +120,9 @@ describe('USD normalization and differing decimals', () => {
       quote('leg_1', USDC, '2500000000', '2500000000'), // 2500 USDC × 1  = 2500
       quote('leg_2', WETH, '2000000000000000000', '2000000000000000000'), // 2 WETH × 3000 = 6000
     ];
-    const { byId } = await annotateAndRank([candidate('lifi-sequential', outputs)]);
-    expect(byId['lifi-sequential'].metrics?.quotedOutputUsd).toBe(38500);
-    expect(byId['lifi-sequential'].metrics?.minimumGuaranteedOutputUsd).toBe(38500);
+    const { byId } = await annotateAndRank([candidate('quoting-provider', outputs)]);
+    expect(byId['quoting-provider'].metrics?.quotedOutputUsd).toBe(38500);
+    expect(byId['quoting-provider'].metrics?.minimumGuaranteedOutputUsd).toBe(38500);
   });
 
   it('comparison is on USD, not raw units: fewer raw units of a pricier asset can win', async () => {
@@ -142,17 +142,6 @@ describe('USD normalization and differing decimals', () => {
 });
 
 describe('fees, unavailable quotes, failures, ties', () => {
-  it('missing provider fee: a provider that reports no fee gets no fabricated $0 fee, and its output metrics are unaffected', async () => {
-    const withFee = candidate('lifi-sequential', [quote('leg_0', USDC, '1000000', '990000')], {
-      legResults: { leg_0: { ok: true, outputAmountRaw: '1000000', outputDecimals: 6, minOutputRaw: '990000', route: 'x', lifiStep: { estimate: { feeCosts: [{ amountUSD: '0.30' }] } } } },
-    });
-    const noFee = candidate('bag-router', [quote('leg_0', USDC, '1000000', '990000')]);
-    const { byId } = await annotateAndRank([withFee, noFee]);
-    expect(byId['lifi-sequential'].metrics?.providerMetadata).toEqual({ estimatedFeeUsd: 0.3 });
-    expect(byId['bag-router'].metrics?.providerMetadata).toBeUndefined();
-    expect(byId['bag-router'].metrics?.minimumGuaranteedOutputUsd).toBe(0.99);
-  });
-
   it('unavailable quote: a leg with no quote makes the candidate structurally incomplete (FAILED upstream), never a $0 output', () => {
     const graph: BagExecutionGraph = {
       bagId: 'b',
@@ -178,17 +167,17 @@ describe('fees, unavailable quotes, failures, ties', () => {
   });
 
   it('one FAILED candidate + one valid candidate: the valid one is executable and shows its own output, but no "best" badge is invented', async () => {
-    const { ranked, byId } = await annotateAndRank([failed('lifi-composer'), candidate('lifi-sequential', [quote('leg_0', USDC, '1000000', '990000')])]);
-    expect(ranked.executable.map((c) => c.id)).toEqual(['lifi-sequential']);
-    expect(ranked.failed.map((c) => c.id)).toEqual(['lifi-composer']);
-    expect(byId['lifi-composer'].metrics).toBeNull();
-    expect(byId['lifi-sequential'].metrics?.minimumGuaranteedOutputUsd).toBe(0.99);
+    const { ranked, byId } = await annotateAndRank([failed('bag-composer'), candidate('quoting-provider', [quote('leg_0', USDC, '1000000', '990000')])]);
+    expect(ranked.executable.map((c) => c.id)).toEqual(['quoting-provider']);
+    expect(ranked.failed.map((c) => c.id)).toEqual(['bag-composer']);
+    expect(byId['bag-composer'].metrics).toBeNull();
+    expect(byId['quoting-provider'].metrics?.minimumGuaranteedOutputUsd).toBe(0.99);
     expect(ranked.winners).toEqual([]);
   });
 
   it('equal outputs: two routes with identical guaranteed and quoted outputs get no output badge', async () => {
     const { winner } = await annotateAndRank([
-      candidate('lifi-sequential', [quote('leg_0', USDC, '1000000', '990000')]),
+      candidate('quoting-provider', [quote('leg_0', USDC, '1000000', '990000')]),
       candidate('bag-router', [quote('leg_0', USDC, '1000000', '990000')]),
     ]);
     expect(winner('bestGuaranteedOutput')).toBeUndefined();

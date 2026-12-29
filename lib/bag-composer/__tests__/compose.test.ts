@@ -163,7 +163,7 @@ describe('the switch', () => {
       const quoted = await quoteSwapStep(asset(venues.stable), asset(A), 'robinhood' as never, 'robinhood' as never, '1000', 100);
       expect(quoted.error?.code).toBe('PROVIDER_ERROR');
       expect(urls.length).toBeGreaterThan(0);
-      expect(urls.filter((u) => !u.startsWith('http://node.test'))).toEqual([]);
+      expect(urls.map((u) => new URL(u).host).filter((h) => h !== 'node.test' && h !== 'rpc.testnet.chain.robinhood.com')).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }

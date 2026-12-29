@@ -7,8 +7,7 @@ import type { RedeemIntent } from '@/types/redeem-intent';
 // valid: declining is not final, "Sign again" signs the SAME transaction, and a retry blocked by that pending sale is
 // offered that sale instead of a wait. Plus: an expired session says so. Wallet and API are stubbed.
 
-vi.mock('@lifi/sdk', () => ({ executeRoute: vi.fn(), convertQuoteToRoute: vi.fn() }));
-vi.mock('@/lib/blockchain/wallet-client', () => ({ getBrowserLiFiClient: vi.fn() }));
+vi.mock('@/lib/blockchain/wallet-client', () => ({}));
 vi.mock('@/lib/blockchain/redeem-fee-router-client', () => ({ ensureRouterAllowance: vi.fn(), sendRedeemTransaction: vi.fn(), collectRequiredApprovals: vi.fn() }));
 const sweep = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/blockchain/wallet-sweep-client', () => ({ executeWalletSweep: sweep }));

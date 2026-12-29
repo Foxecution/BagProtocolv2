@@ -70,7 +70,7 @@ vi.mock('@/lib/server/bag-share-state-repo', () => ({ getShareSupply: async () =
 vi.mock('@/lib/server/payment-value', () => ({ valuePayment: async (_: unknown, amount: string) => ({ quoteAmount: amount, inputUsdPrice: '1' }) }));
 vi.mock('@/lib/blockchain/rpc/clients', () => ({ getChainPublicClient: () => chain }));
 vi.mock('@/lib/blockchain/composer', async (orig) => ({ ...(await orig<object>()), buildComposerPurchase: engine.buy }));
-vi.mock('@/lib/blockchain/swap-quote', async (orig) => ({ ...(await orig<object>()), liFiExecutionAdapter: { quoteExecutionPlan: engine.quote } }));
+vi.mock('@/lib/blockchain/swap-quote', async (orig) => ({ ...(await orig<object>()), bagExecutionAdapter: { quoteExecutionPlan: engine.quote } }));
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const USDC_ADDRESS = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
@@ -103,7 +103,7 @@ function builtBuy(r: BuyRequest, over: Record<string, unknown> = {}) {
     approvals: native ? [] : [{ token: r.inputTokenAddress, spender: ROUTER, amountRaw: r.inputAmountRaw }],
     outputs: Object.fromEntries(r.legs.map((l, i) => [`swap_${i}.amountOut`, port(BigInt(l.weightBps), BigInt(l.weightBps - 100), l.address)])),
     priceImpact: { impactBps: 12, inputValueUsd: null, outputValueUsd: null, unpricedInputs: [], unpricedOutputs: [] },
-    userProxy: ROUTER, gasLimitRaw: null, fees: [],
+    userProxy: ROUTER,
     ...over,
   };
 }
@@ -118,7 +118,7 @@ import { POST as tokenRoute } from '@/app/api/v1/auth/token/route';
 import { GET as orderRoute, POST as reportRoute } from '@/app/api/v1/orders/[id]/route';
 import { GET as openApiRoute } from '@/app/api/v1/openapi.json/route';
 import { partnerApiOpenApi } from '../openapi';
-import { composeError } from '@/lib/blockchain/__tests__/composer-fixtures';
+import { priceImpactError } from '@/lib/blockchain/__tests__/composer-fixtures';
 import { createSessionToken, verifySessionToken } from '@/lib/auth/session';
 import { consumeNonce } from '@/lib/auth/nonce';
 import { ExecutionPriceTooLowError } from '@/lib/server/redeem-fee-attestation';
@@ -164,7 +164,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubEnv('BAG_PARTNER_API_ENABLED', 'true');
-  vi.stubEnv('LIFI_API_KEY', 'secret-engine-key');
+  vi.stubEnv('BAG_COMPOSER_ADDRESS_BASE_TESTNET', '0x00000000000000000000000000000000000c0de0');
   vi.stubEnv('BAG_PARTNER_API_KEYS', `acme:${createHash('sha256').update('acme-key').digest('hex')}`);
   db.bag.mockResolvedValue(bag());
   db.current.mockResolvedValue(version());
@@ -313,19 +313,19 @@ describe('buy', () => {
     expect([json.approvals, json.transaction.value]).toEqual([[], '2000000000000000000']);
   });
 
-  it('never leaks the engine: no provider name, key or message', async () => {
+  it('never leaks the engine: no internal name, address or message', async () => {
     const answers = [JSON.stringify((await buy()).json)];
-    engine.buy.mockRejectedValue(new Error('LI.FI Composer at composer.li.quest said no (secret-engine-key)'));
+    engine.buy.mockRejectedValue(new Error('BagComposer at https://node.internal/secret-engine-key said no'));
     const refused = await buy();
     expect([refused.status, refused.json.error.code]).toEqual([422, 'NO_ROUTE']);
-    vi.stubEnv('LIFI_API_KEY', '');
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_BASE_TESTNET', '');
     const off = await buy();
     expect([off.status, off.json.error.code]).toEqual([422, 'NO_ROUTE']);
-    for (const text of [...answers, JSON.stringify(refused.json), JSON.stringify(off.json)]) expect(text).not.toMatch(/li\.?fi|composer|li\.quest|secret/i);
+    for (const text of [...answers, JSON.stringify(refused.json), JSON.stringify(off.json)]) expect(text).not.toMatch(/composer|node\.internal|secret/i);
   });
 
   it('reports a high price impact, and passes on what the user accepted', async () => {
-    engine.buy.mockRejectedValueOnce(await composeError('price_impact_exceeded', 'Price impact 820 bps exceeds maximum 500 bps (input: $10.00, output: $9.18)'));
+    engine.buy.mockRejectedValueOnce(priceImpactError(820));
     expect((await buy()).json.error).toMatchObject({ code: 'PRICE_IMPACT_TOO_HIGH', details: { priceImpactBps: 820, limitBps: 500, maxAcceptableBps: 1500 } });
     expect(engine.buy.mock.calls[0][0]).not.toHaveProperty('maxPriceImpactBps');
     await buy({ acceptedPriceImpactBps: 820 });

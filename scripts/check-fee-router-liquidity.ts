@@ -1,7 +1,7 @@
 /**
  * READ-ONLY: would a fee-paying sale of each Robinhood Chain stock token be signed by signFeeAttestation, at a
- * fair price? (B0 live-validation prerequisite, docs/FEE_ECONOMICS_DESIGN.md.) The fee path does NOT use LI.FI: it
- * quotes and swaps through Uniswap v3 directly. "A LI.FI route exists" says nothing about this path.
+ * fair price? (B0 live-validation prerequisite, docs/FEE_ECONOMICS_DESIGN.md.) The fee path does NOT use BAG Composer: it
+ * quotes and swaps through Uniswap v3 directly. "A composer route exists" says nothing about this path.
  *
  * No key, no transaction: QuoterV2 eth_call simulations, BAG's price provider, and a read of the asset registry.
  *

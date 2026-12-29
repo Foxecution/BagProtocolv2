@@ -13,7 +13,7 @@ const providerDown = { quote: null, error: { code: 'PROVIDER_ERROR', message: 't
 describe('checkAssetRoute', () => {
   beforeEach(() => clearAssetRouteCache());
 
-  it('ROUTABLE when LI.FI quotes the payment token into the asset', async () => {
+  it('ROUTABLE when the engine quotes the payment token into the asset', async () => {
     const quote = vi.fn().mockResolvedValue(okQuote);
     expect(await checkAssetRoute(QNT, 0, quote as never)).toBe('ROUTABLE');
     expect(quote.mock.calls[0][0].address).toBe(PAYMENT_TOKEN_BY_CHAIN.robinhood!.address);

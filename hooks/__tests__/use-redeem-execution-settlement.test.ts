@@ -10,8 +10,7 @@ import type { RedeemIntent } from '@/types/redeem-intent';
 
 const executeWalletSweepMock = vi.fn<(...a: unknown[]) => Promise<void>>();
 vi.mock('@/lib/blockchain/wallet-sweep-client', () => ({ executeWalletSweep: (...a: unknown[]) => executeWalletSweepMock(...a) }));
-vi.mock('@lifi/sdk', () => ({ executeRoute: vi.fn(), convertQuoteToRoute: vi.fn() }));
-vi.mock('@/lib/blockchain/wallet-client', () => ({ getBrowserLiFiClient: vi.fn() }));
+vi.mock('@/lib/blockchain/wallet-client', () => ({}));
 const sendRedeemTransactionMock = vi.fn();
 vi.mock('@/lib/blockchain/redeem-fee-router-client', () => ({
   ensureRouterAllowance: vi.fn(),

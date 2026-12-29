@@ -194,7 +194,7 @@ export function toExecutionCandidateView(candidate: ExecutionCandidate): Executi
   };
 }
 
-/** Default candidate quote TTL — the same spirit as `PURCHASE_INTENT_TTL_MS` (types/purchase-intent.ts) but a much shorter horizon: a provider quote (gas price, DEX pool state, LI.FI route) goes stale far faster than a whole purchase intent. UI/caller-enforced only — the server-side selected-provider path never trusts `compiledAt` for anything security-relevant, since it always recompiles (see `ExecutionCandidate.compiledAt`'s own doc). */
+/** Default candidate quote TTL — the same spirit as `PURCHASE_INTENT_TTL_MS` (types/purchase-intent.ts) but a much shorter horizon: a provider quote (gas price, DEX pool state, route) goes stale far faster than a whole purchase intent. UI/caller-enforced only — the server-side selected-provider path never trusts `compiledAt` for anything security-relevant, since it always recompiles (see `ExecutionCandidate.compiledAt`'s own doc). */
 export const CANDIDATE_TTL_MS = 30_000;
 
 export function isCandidateStale(candidate: Pick<ExecutionCandidate, 'compiledAt'>, now: number = Date.now(), ttlMs: number = CANDIDATE_TTL_MS): boolean {

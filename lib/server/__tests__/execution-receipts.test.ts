@@ -50,7 +50,7 @@ function ctx(over: Partial<ReceiptContext> = {}): ReceiptContext {
 describe('buildPurchaseReceipt', () => {
   it('a completed Composer purchase: provider, version, input, verified tx, on-chain-derived actual outputs and their minimums', () => {
     const r = buildPurchaseReceipt(purchase(), ctx());
-    expect(r).toMatchObject({ executionId: 'intent-1', kind: 'PURCHASE', bagId: 'bag-1', strategyVersion: 5, versionBinding: 'MATCHES_VERSION_RECORD', provider: 'LIFI_COMPOSER' });
+    expect(r).toMatchObject({ executionId: 'intent-1', kind: 'PURCHASE', bagId: 'bag-1', strategyVersion: 5, versionBinding: 'MATCHES_VERSION_RECORD', provider: 'BAG_COMPOSER' });
     expect(r.input).toEqual({ unit: 'TOKEN', asset: { chain: 'robinhood', chainId: 46630, address: USDG, symbol: 'USDG', decimals: 6 }, amountRaw: '1000000', decimals: 6, source: 'EXECUTION_PLAN' });
     expect(r).toMatchObject({ outcome: 'SUCCEEDED', isFinal: true });
     expect(r.evidence).toEqual({ level: 'ONCHAIN', swapSteps: 2, filledSwaps: 2, onchainDerived: 2, providerReported: 0, coveredByTotal: 0, unrecorded: 0 });
@@ -75,13 +75,15 @@ describe('buildPurchaseReceipt', () => {
 
   it('records the provider from server-side fields, and the plan hash; only the BAG Router plan hash counts as checked on-chain', () => {
     expect(purchaseProvider(purchase({ providerId: 'bag-router' }))).toBe('BAG_ROUTER');
-    expect(purchaseProvider(purchase({ providerId: 'lifi-sequential' }))).toBe('LIFI_SEQUENTIAL');
+    expect(purchaseProvider(purchase({ providerId: 'bag-composer' }))).toBe('BAG_COMPOSER');
+    // Written before BAG had its own engine.
+    expect(purchaseProvider(purchase({ providerId: 'lifi-sequential' }))).toBe('UNKNOWN');
     expect(purchaseProvider(purchase({ providerId: 'something-new' }))).toBe('UNKNOWN');
     expect(purchaseProvider(purchase({ composerTransaction: null, bagRouterTransaction: { to: '', data: '', value: '0', chainId: 1, inputToken: '', inputAmountRaw: '', bagOnChainId: '' } }))).toBe('BAG_ROUTER');
 
     const router = buildPurchaseReceipt(purchase({ providerId: 'bag-router', executionPlanHash: PLAN, composerTransaction: null }), ctx());
     expect(router).toMatchObject({ provider: 'BAG_ROUTER', executionPlanHash: PLAN, planHashCheckedOnchain: true });
-    const composer = buildPurchaseReceipt(purchase({ providerId: 'lifi-composer', executionPlanHash: PLAN }), ctx());
+    const composer = buildPurchaseReceipt(purchase({ providerId: 'bag-composer', executionPlanHash: PLAN }), ctx());
     expect(composer).toMatchObject({ executionPlanHash: PLAN, planHashCheckedOnchain: false });
   });
 
@@ -94,13 +96,10 @@ describe('buildPurchaseReceipt', () => {
     expect(r.policyEvaluation.checks[0]).toEqual({ check: 'ACTUAL_AT_LEAST_MINIMUM', result: 'UNKNOWN' });
   });
 
-  it('sequential: actual is provider-reported only when a minimum forced a received amount; otherwise null', () => {
-    const seq = (minOutputRaw: string | null) =>
-      buildPurchaseReceipt(purchase({ composerTransaction: null, steps: [step(0, NVDA, { lifiStep: {}, minOutputRaw, providerEnforcedMinOutputRaw: null })] }), ctx());
-    expect(seq('990').outputs[0]).toMatchObject({ actualRaw: '1000', actualSource: 'PROVIDER_REPORTED' });
-    expect(seq('990').evidence.level).toBe('PROVIDER');
-    expect(seq(null).outputs[0]).toMatchObject({ actualRaw: null, actualSource: null });
-    expect(seq(null).evidence).toMatchObject({ level: 'PARTIAL', unrecorded: 1 });
+  it('an unknown provider: a completed step has no actual amount, because nothing shows where it came from', () => {
+    const r = buildPurchaseReceipt(purchase({ composerTransaction: null, steps: [step(0, NVDA, { minOutputRaw: '990', providerEnforcedMinOutputRaw: null })] }), ctx());
+    expect(r.outputs[0]).toMatchObject({ actualRaw: null, actualSource: null });
+    expect(r.evidence).toMatchObject({ level: 'PARTIAL', unrecorded: 1 });
   });
 
   it('flags a tx claimed by another execution and a version mismatch', () => {
@@ -146,7 +145,7 @@ describe('buildRedeemReceipt', () => {
     ({
       id: 'redeem-1', userId: 'user-1', walletAddress: '0xwallet', bagId: 'bag-1', sharesRaw: '500000000000000000', shareDecimals: 18,
       outputAsset: { chain: 'robinhood', address: USDG }, outputDecimals: 6, routeFingerprint: 'fp', sharePriceAtQuote: '1', redeemValueQuote: '0.5',
-      steps: [step(0, USDG, { inputAsset: { chain: 'robinhood', address: NVDA }, inputAmountRaw: '500', outputAmountRaw: '480000', outputDecimals: 6, minOutputRaw: '470000', providerEnforcedMinOutputRaw: null, lifiStep: {} })],
+      steps: [step(0, USDG, { inputAsset: { chain: 'robinhood', address: NVDA }, inputAmountRaw: '500', outputAmountRaw: '480000', outputDecimals: 6, minOutputRaw: '470000', providerEnforcedMinOutputRaw: null })],
       status: 'COMPLETED', failureCode: null, createdAt: '2026-10-02T10:00:00Z', updatedAt: '', expiresAt: '', executedAt: '2026-10-02T10:01:00Z',
       accountingAppliedAt: null, reconciliationAppliedAt: null, ...over,
     }) as RedeemIntent;
@@ -154,17 +153,17 @@ describe('buildRedeemReceipt', () => {
   it('uses the same receipt shape: shares in, payment token out, no version recorded', () => {
     const claims = new Map([[`robinhood:${TX}`, { chain: 'robinhood', tx_hash: TX, intent_kind: 'REDEEM' as const, intent_id: 'redeem-1' }]]);
     const r = buildRedeemReceipt(redeem(), ctx({ claims }));
-    expect(r).toMatchObject({ kind: 'REDEEM', provider: 'LIFI_SEQUENTIAL', strategyVersion: null, versionBinding: 'NOT_RECORDED', executionPlanHash: null, planHashCheckedOnchain: false });
+    expect(r).toMatchObject({ kind: 'REDEEM', provider: 'UNKNOWN', strategyVersion: null, versionBinding: 'NOT_RECORDED', executionPlanHash: null, planHashCheckedOnchain: false });
     expect(r.input).toEqual({ unit: 'BAG_SHARES', asset: null, amountRaw: '500000000000000000', decimals: 18, source: 'EXECUTION_PLAN' });
-    expect(r.outputs[0]).toMatchObject({ asset: { symbol: 'USDG', decimals: 6 }, actualRaw: '480000', actualSource: 'PROVIDER_REPORTED', minimumRespected: true });
+    expect(r.outputs[0]).toMatchObject({ asset: { symbol: 'USDG', decimals: 6 }, actualRaw: null, actualSource: null, minimumRespected: null });
     expect(r.policyEvaluation.checks.find((c) => c.check === 'VERSION_BINDING')).toEqual({ check: 'VERSION_BINDING', result: 'UNKNOWN' });
-    // What was sold is on each output; one transaction per asset → total from the legs, weakest source.
+    // What was sold is on each output.
     expect(r.outputs[0].soldAsset).toMatchObject({ address: NVDA });
-    expect(r.totalReceived).toMatchObject({ asset: { symbol: 'USDG' }, actualRaw: '480000', actualSource: 'PROVIDER_REPORTED', providerEnforcedMinimumRaw: null });
-    expect(r.evidence).toMatchObject({ level: 'PROVIDER', coveredByTotal: 0, unrecorded: 0 });
+    expect(r.totalReceived).toBeNull();
+    expect(r.evidence).toMatchObject({ coveredByTotal: 0, unrecorded: 1 });
   });
 
-  // The live V2 round trip: a 50% sale of four holdings into USDG in ONE LI.FI Composer transaction.
+  // The live V2 round trip: a 50% sale of four holdings into USDG in ONE BAG Composer transaction.
   const composerRedeem = (over: Partial<RedeemIntent> = {}) =>
     redeem({
       composerTransaction: { to: '0xvm', data: '0x', value: '0', chainId: 46630, approvals: [] },
@@ -175,10 +174,10 @@ describe('buildRedeemReceipt', () => {
       ...over,
     });
 
-  it('one-transaction (Composer) redeem: provider is LI.FI Composer, the total comes from the tx receipt, legs are never shown as per-leg outcomes', () => {
+  it('one-transaction (Composer) redeem: provider is BAG Composer, the total comes from the tx receipt, legs are never shown as per-leg outcomes', () => {
     const claims = new Map([[`robinhood:${TX}`, { chain: 'robinhood', tx_hash: TX, intent_kind: 'REDEEM' as const, intent_id: 'redeem-1' }]]);
     const r = buildRedeemReceipt(composerRedeem(), ctx({ claims }));
-    expect(r.provider).toBe('LIFI_COMPOSER');
+    expect(r.provider).toBe('BAG_COMPOSER');
     for (const o of r.outputs) expect(o).toMatchObject({ outcome: 'FILLED', actualRaw: null, actualSource: null, quotedRaw: null, minimumRespected: null });
     expect(r.outputs.map((o) => o.soldAsset?.address)).toEqual([NVDA, AMD]);
     expect(r.totalReceived).toEqual({
