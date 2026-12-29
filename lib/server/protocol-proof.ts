@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BAG_CHAINS, isBagChain } from '@/lib/config/chains';
-import { ROBINHOOD_REWARD_TOKEN } from '@/lib/config/robinhood-chain';
 import {
   ExecutionInput,
   ExecutionSummary,
@@ -36,8 +35,8 @@ export const PROOF_WINDOW_DAYS = 30;
 export const PROOF_ROW_CAP = 2000;
 export const PROOF_RECENT_LIMIT = 25;
 
-/** RedeemSettlement and CreatorRewardsVault both live on Robinhood Chain. */
-const SETTLEMENT_CHAIN = 'robinhood';
+/** CreatorRewardsVault lives on Robinhood Chain only; a settled sale names its own chain. */
+const VAULT_CHAIN = 'robinhood';
 
 export interface ProofTxLink {
   chain: string;
@@ -64,7 +63,7 @@ export function explorerTxUrl(chain: string, txHash: string): string | null {
 }
 
 export function tokenSymbol(token: string): string | null {
-  return token.toLowerCase() === ROBINHOOD_REWARD_TOKEN.address.toLowerCase() ? ROBINHOOD_REWARD_TOKEN.symbol : null;
+  return Object.values(BAG_CHAINS).find((c) => c.sweepOutputToken.address.toLowerCase() === token.toLowerCase())?.sweepOutputToken.symbol ?? null;
 }
 
 interface IntentRow {
@@ -118,7 +117,7 @@ export async function loadProtocolProof(admin: SupabaseClient, now: number = Dat
       .limit(PROOF_ROW_CAP),
     admin
       .from('redeem_intents')
-      .select('id,bag_id,output_asset_address,output_decimals,settlement_plan,executed_at,updated_at')
+      .select('id,bag_id,output_asset_chain,output_asset_address,output_decimals,settlement_plan,executed_at,updated_at')
       .eq('status', 'COMPLETED')
       .not('settlement_plan', 'is', null)
       .order('updated_at', { ascending: false })
@@ -161,7 +160,7 @@ export async function loadProtocolProof(admin: SupabaseClient, now: number = Dat
   ];
 
   const settledSales: SettledSaleInput[] = [];
-  for (const r of (sales.data ?? []) as { id: string; bag_id: string; output_asset_address: string; output_decimals: number; settlement_plan: RedeemSettlementPlan | null; executed_at: string | null; updated_at: string }[]) {
+  for (const r of (sales.data ?? []) as { id: string; bag_id: string; output_asset_chain: string; output_asset_address: string; output_decimals: number; settlement_plan: RedeemSettlementPlan | null; executed_at: string | null; updated_at: string }[]) {
     const result = r.settlement_plan?.result;
     if (!result) continue;
     settledSales.push({
@@ -169,6 +168,7 @@ export async function loadProtocolProof(admin: SupabaseClient, now: number = Dat
       bagId: r.bag_id,
       txHash: String(result.txHash),
       at: r.executed_at ?? r.updated_at,
+      chain: r.output_asset_chain,
       token: r.output_asset_address,
       decimals: r.output_decimals,
       receivedRaw: String(result.received),
@@ -204,7 +204,7 @@ export async function loadProtocolProof(admin: SupabaseClient, now: number = Dat
     bags: proofBags.map((b) => ({ id: b.id, name: b.name, tvl: b.tvl, return7d: b.return7d, return30d: b.return30d, state: b.state, checkedAt: b.checkedAt })),
     executions: summarizeExecutions(executions),
     money: summarizeMoney(settledSales, vaultCredits).map((m) => ({ ...m, symbol: tokenSymbol(m.token) })),
-    recent: recentEvents(executions, settledSales, vaultCredits, { settlement: SETTLEMENT_CHAIN }, PROOF_RECENT_LIMIT).map((e) => ({
+    recent: recentEvents(executions, settledSales, vaultCredits, { vault: VAULT_CHAIN }, PROOF_RECENT_LIMIT).map((e) => ({
       ...e,
       bagName: names.get(e.bagId) ?? null,
       tx: { ...e.tx, url: explorerTxUrl(e.tx.chain, e.tx.txHash) },

@@ -29,6 +29,7 @@ const intent = (over: Partial<RedeemIntent> = {}): RedeemIntent =>
     id: 'redeem_1',
     status: 'READY',
     steps: [{ stepIndex: 0, action: 'SWAP' }],
+    outputAsset: { chain: 'robinhood' },
     composerTransaction: LEGACY_TX,
     failureCode: null,
     ...over,

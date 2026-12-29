@@ -128,6 +128,8 @@ export function summarizeExecutions(rows: ExecutionInput[]): ExecutionSummary {
 // ---------------------------------- Money ------------------------------------
 
 export interface SettledSaleInput {
+  /** The network the sale settled on. */
+  chain: string;
   intentId: string;
   bagId: string;
   txHash: string;
@@ -262,7 +264,7 @@ export function recentEvents(
   executions: ExecutionInput[],
   sales: SettledSaleInput[],
   credits: VaultCreditInput[],
-  chainOf: { settlement: string },
+  chainOf: { vault: string },
   limit: number
 ): ProofEvent[] {
   const events: ProofEvent[] = [];
@@ -272,12 +274,12 @@ export function recentEvents(
   }
   for (const s of sales) {
     if (isValidSale(s) && BigInt(s.feeRaw) > BigInt(0)) {
-      events.push({ type: 'FEE_PAID', at: s.at, bagId: s.bagId, tx: { chain: chainOf.settlement, txHash: s.txHash }, token: s.token.toLowerCase(), decimals: s.decimals, amountRaw: s.feeRaw, royaltyRaw: s.royaltyRaw ?? '0' });
+      events.push({ type: 'FEE_PAID', at: s.at, bagId: s.bagId, tx: { chain: s.chain, txHash: s.txHash }, token: s.token.toLowerCase(), decimals: s.decimals, amountRaw: s.feeRaw, royaltyRaw: s.royaltyRaw ?? '0' });
     }
   }
   for (const c of credits) {
     if (isValidCredit(c)) {
-      events.push({ type: 'VAULT_CREDIT', at: c.at, bagId: c.bagId, rewardType: c.rewardType, tx: { chain: chainOf.settlement, txHash: c.txHash }, token: c.token.toLowerCase(), decimals: c.decimals, amountRaw: c.amountRaw });
+      events.push({ type: 'VAULT_CREDIT', at: c.at, bagId: c.bagId, rewardType: c.rewardType, tx: { chain: chainOf.vault, txHash: c.txHash }, token: c.token.toLowerCase(), decimals: c.decimals, amountRaw: c.amountRaw });
     }
   }
   const t = (iso: string) => (Number.isFinite(Date.parse(iso)) ? Date.parse(iso) : 0);

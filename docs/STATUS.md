@@ -25,6 +25,20 @@ The names are the ones `bag.json` and the database always used; only what they p
 EVM addresses are in `lib/config/deployments.ts`, Stellar ones in `stellar/DEPLOYMENT.md`. A contract without an address
 there is not deployed, and the feature that needs it stays off. `BagArrival` addresses are in `docs/BAG_ARRIVAL.md`.
 
+## Creator fee
+
+Paid by `RedeemSettlement` when a holder sells at a profit, on Robinhood Chain, Base and Arbitrum, in that chain's
+stablecoin. Stellar has no creator fee. Tried through the app on 2026-12-29 with a 10% fee, a creator wallet and a
+second wallet as the holder:
+
+| Network | Profit | Fee paid to the creator | Transaction |
+|---|---|---|---|
+| Robinhood Chain Testnet | 0.068651 USDG | 0.006865 | `0x3723d41c53623f1749ac0902efcdf473ae34af1de03d1072febae9eefe28ffb1` |
+| Base Sepolia | 0.334113 USDC | 0.033411 | `0x91af105df33f71567754e59cf1725b15d1f8b91d5df3aaf13c5247c862a6fa6f` |
+| Arbitrum Sepolia | 0.016220 USDC | 0.001622 | `0x92ad8fe44acd099c413c07d98e9100acb7e744f75004ba31fa5f5b0996ca00ea` |
+
+One signing key (`REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY`) serves all three; the signature names the chain.
+
 ## Decisions in force
 
 - **Non-custodial ("A model").** Assets stay in the user's wallet; BAG never

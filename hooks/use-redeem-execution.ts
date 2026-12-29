@@ -1,6 +1,7 @@
 'use client';
 
 import { deployedAddress } from '@/lib/config/deployments';
+import { isBagChain } from '@/lib/config/chains';
 import { useCallback, useRef, useState } from 'react';
 import { RedeemIntent, RedeemIntentFailureCode, RedeemIntentStepRecord } from '@/types/redeem-intent';
 import { ensureRouterAllowance, sendRedeemTransaction, collectRequiredApprovals } from '@/lib/blockchain/redeem-fee-router-client';
@@ -32,8 +33,8 @@ function getConfiguredRedeemFeeRouterAddress(): `0x${string}` | null {
   return raw ? (raw as `0x${string}`) : null;
 }
 
-function isRedeemSettlementConfigured(): boolean {
-  return deployedAddress('redeemSettlement', 'robinhood', process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET) !== null;
+function isRedeemSettlementConfigured(chain: string): boolean {
+  return isBagChain(chain) && deployedAddress('redeemSettlement', chain, chain === 'robinhood' ? process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET : undefined) !== null;
 }
 
 /** `partial`: some legs sold and some failed (A4) — never reported as a completed sale. */
@@ -324,7 +325,8 @@ export function useRedeemExecution() {
       let createdIntentId: string | null = null;
       // Routing invariant (lib/server/fee-redemption-path.ts): with RedeemSettlement configured, the older router is
       // never used; a fee-paying sale takes the settlement path below, a free one the existing path.
-      const routerAddress = isRedeemSettlementConfigured() ? null : getConfiguredRedeemFeeRouterAddress();
+      // The router exists on Robinhood Chain only.
+      let routerAddress: `0x${string}` | null = null;
 
       try {
         const { intent: created } = await postJson<{ intent: RedeemIntent }>(`/api/bags/${bagId}/redeem-intent`, {
@@ -333,6 +335,8 @@ export function useRedeemExecution() {
         });
         createdIntentId = created.id;
         setState((s) => ({ ...s, intent: created }));
+        const saleChain = created.outputAsset.chain;
+        routerAddress = saleChain !== 'robinhood' || isRedeemSettlementConfigured(saleChain) ? null : getConfiguredRedeemFeeRouterAddress();
 
         if (routerAddress) {
           await runRouterFlow(created.id, walletAddress, routerAddress);
@@ -346,7 +350,7 @@ export function useRedeemExecution() {
         try {
           ({ intent: prepared } = await postJson<{ intent: RedeemIntent }>(`/api/redeem-intent/${created.id}/execute`));
         } catch (err) {
-          if (!(err instanceof RedeemExecutionHttpError && err.code === 'FEE_ROUTER_REQUIRED' && isRedeemSettlementConfigured())) throw err;
+          if (!(err instanceof RedeemExecutionHttpError && err.code === 'FEE_ROUTER_REQUIRED' && isRedeemSettlementConfigured(saleChain))) throw err;
           // A fee-paying sale: phase 1 quotes and plans (signs nothing), phase 2 re-checks, signs and compiles the
           // final settlement transaction. Either refusing is a server answer, reported as is.
           await postJson(`/api/redeem-intent/${created.id}/settlement-quote`);

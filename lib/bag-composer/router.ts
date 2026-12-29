@@ -180,10 +180,16 @@ export async function findRoutes(search: RouteSearch, swaps: SwapRequest[]): Pro
   const wayBack = swaps.flatMap((s, i) => parts[i].map((p) => ({ tokenIn: s.tokenOut, amountIn: p.amountOut, hops: reverseHops(s.tokenIn, p.hops) })));
   const back = await quote(wayBack, shared ? wayBack.length : 0);
   let b = 0;
+  const legsBack = parts.map((legs) => legs.map(() => back[b++]));
+  // A pool can hold only one of its two tokens, for instance after earlier sales took all of the other. It still sells
+  // well, but there is no way back through it. What the whole order fetches over the other routes is the measure then.
+  const stuck = swaps.flatMap((_, i) => (legsBack[i].some((v) => v === ZERO) ? [i] : []));
+  const others = stuck.length > 0 ? await quoteLists(quote, stuck.map((i) => ({ tokenIn: swaps[i].tokenOut, amountIn: outOf(parts[i]), routes: found[i].candidates.map((c) => reverseHops(swaps[i].tokenIn, c.hops)) }))) : [];
   return swaps.map((s, i) => {
     if (parts[i].length === 0) return null;
-    const returned = parts[i].reduce((sum) => sum + back[b++], ZERO);
-    return { parts: parts[i], amountOut: outOf(parts[i]), costBps: oneWayCostBps(s.amountIn, returned) };
+    const sameWay = legsBack[i].reduce((sum, v) => sum + v, ZERO);
+    const otherWay = others[stuck.indexOf(i)]?.[0]?.out ?? ZERO;
+    return { parts: parts[i], amountOut: outOf(parts[i]), costBps: oneWayCostBps(s.amountIn, otherWay > sameWay ? otherWay : sameWay) };
   });
 }
 

@@ -8,7 +8,7 @@
 //   none      cannot work there (the reason is in `note`)
 //
 // Change a cell only with evidence (a transaction, docs/STATUS.md, the deployment
-// records); `evidence` says which. Last checked 2026-12-29, 13:15 UTC.
+// records); `evidence` says which. Last checked 2026-12-29, 13:45 UTC.
 // -----------------------------------------------------------------------------
 
 export type FeatureState = 'tested' | 'ready' | 'building' | 'none';
@@ -54,7 +54,7 @@ export const FEATURES: FeatureStatus[] = [
     name: 'Pay from another network',
     states: { robinhood: 'building', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
     note: 'BAG compares Circle, Across and LayerZero and offers the cheapest route. Robinhood Chain worked in tests, but moving money there costs too much on the test networks, so the app leaves it out.',
-    evidence: 'docs/BAG_ARRIVAL.md (PR 180, PR 187)',
+    evidence: 'docs/BAG_ARRIVAL.md (PR 180, PR 187, PR 200, PR 204)',
   },
   {
     id: 'automatic',
@@ -76,6 +76,13 @@ export const FEATURES: FeatureStatus[] = [
     states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
     note: 'It can also spread one payment across networks, with confirmations on each network it uses. The number is shown before you start.',
     evidence: 'docs/OCTOPUS.md (PR 186, PR 193); stellar/DEPLOYMENT.md strategy',
+  },
+  {
+    id: 'creator-fee',
+    name: 'Creators earn a share of the profit',
+    states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'none' },
+    note: 'The creator’s share is paid when a holder sells at a profit. Baskets on Stellar have no creator fee.',
+    evidence: 'docs/STATUS.md, creator fee sales of 2026-12-29',
   },
 ];
 

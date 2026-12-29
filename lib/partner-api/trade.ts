@@ -223,7 +223,7 @@ export async function sellBasket(admin: SupabaseClient, session: SessionPayload,
   if (paysFee && receiveToken.native) {
     throw new ApiError('UNSUPPORTED_TOKEN', 'A basket with a performance fee is sold into the stablecoin.', { accepted: payTokensFor(chain).filter((t) => !t.native).map((t) => t.address) });
   }
-  if (paysFee && feeRedemptionPath() !== 'SETTLEMENT') throw new ApiError('TEMPORARILY_UNAVAILABLE', 'Baskets with a performance fee cannot be sold here right now.');
+  if (paysFee && feeRedemptionPath(chain) !== 'SETTLEMENT') throw new ApiError('TEMPORARILY_UNAVAILABLE', 'Baskets with a performance fee cannot be sold here right now.');
 
   const outputAssetId = await assetIdOf(admin, chain, receiveToken);
   const create = () => createRedeemIntentForUser({ admin, session, bagId: bag.id, fractionBps: body.fractionBps, outputAssetId });
