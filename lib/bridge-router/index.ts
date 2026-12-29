@@ -3,7 +3,7 @@ import { StrKey } from '@stellar/stellar-sdk';
 import { BAG_COMPOSER_ABI } from '../bag-composer/abi';
 import { findRoutes } from '../bag-composer/router';
 import { across } from './carriers/across';
-import { cctp } from './carriers/cctp';
+import { cctp, cctpDelivered } from './carriers/cctp';
 import { layerzero } from './carriers/layerzero';
 import { evm, isEvm, nameOf, type EvmId } from './networks';
 import { BridgeRouterError, type Asset, type Call, type Carrier, type Leg, type NetworkId, type QuoteRequest, type QuoteResult, type RouteOption, type TransferRef, type TransferStatus } from './types';
@@ -15,7 +15,7 @@ export { nameOf } from './networks';
 // fees around it are worked out, and the ways are sorted by what is left at the end. docs/BRIDGE_ROUTER.md.
 
 /** Test networks only. Documented there: bridges that would only work on main networks. */
-export const CARRIERS: readonly Carrier[] = [cctp, across, layerzero];
+export const CARRIERS: readonly Carrier[] = [cctp, cctpDelivered, across, layerzero];
 export const NETWORKS: readonly NetworkId[] = ['base', 'arbitrum', 'robinhood', 'stellar'];
 /** A route that loses this much is not offered unless asked for. */
 export const MAX_COST_BPS = 1_000;
@@ -25,7 +25,7 @@ const SWAP_SLIPPAGE_BPS = 100;
 const ZERO = BigInt(0);
 const BPS = BigInt(10_000);
 // Measured on the test networks, rounded up.
-const GAS = { approve: 60_000, swap: 250_000, send: 450_000, claim: 250_000 };
+const GAS = { approve: 60_000, swap: 250_000, send: 450_000, claim: 250_000, basket: 900_000 };
 
 const minus = (x: bigint, bps: number) => (x * (BPS - BigInt(bps))) / BPS;
 /** Stellar's USDC has one decimal more than the others. */
@@ -78,31 +78,31 @@ async function gasIn(deps: RouterDeps, asset: Asset, wei: bigint, network: EvmId
   return (await deps.swap(network, 'eth', wei))?.out ?? ZERO;
 }
 
-type Ask = Pick<QuoteRequest, 'sender' | 'recipient'> & { from: NetworkId; to: NetworkId; asset: Asset; amount: bigint; payload: Hex };
+type Ask = Pick<QuoteRequest, 'sender' | 'recipient'> & { from: NetworkId; to: NetworkId; asset: Asset; amount: bigint; payload: Hex; basket: boolean };
 type Unavailable = QuoteResult['unavailable'];
 
 async function crossings(deps: RouterDeps, ask: Ask, unavailable: Unavailable): Promise<Crossing[]> {
   const { from, to, asset, amount } = ask;
   const swapped = isEvm(from) ? await deps.swap(from, asset, amount).catch(() => null) : null;
-  const ways = deps.carriers.flatMap((carrier) => (['stable', 'eth'] as const).map((carried) => ({ carrier, carried })));
+  const ways = deps.carriers.filter((c) => ask.basket || c.id !== 'cctp-delivered').flatMap((carrier) => (['stable', 'eth'] as const).map((carried) => ({ carrier, carried })));
   const found = await Promise.all(ways.map(async ({ carrier, carried }): Promise<Crossing | null> => {
     const refuse = (reason: string) => { unavailable.push({ bridge: carrier.bridge, from, to, reason }); return null; };
-    const refusal = carrier.refuses(from, to, carried);
+    const refusal = carrier.refuses(from, to, carried, ask.basket);
     if (refusal) {
       // A bridge that moves only the other asset is not worth a line of its own.
-      return carrier.refuses(from, to, carried === 'eth' ? 'stable' : 'eth') && carried === asset ? refuse(refusal) : null;
+      return carrier.refuses(from, to, carried === 'eth' ? 'stable' : 'eth', ask.basket) && carried === asset ? refuse(refusal) : null;
     }
     const needsSwap = carried !== asset;
     if (needsSwap && !swapped) return refuse('There is no good swap for it on the paying network.');
     const sent = needsSwap ? minus(swapped!.out, SWAP_SLIPPAGE_BPS) : amount;
     try {
-      const q = await carrier.quote({ from, to, asset: carried, amount: sent, sender: ask.sender, recipient: ask.recipient, payload: ask.payload });
+      const q = await carrier.quote({ from, to, asset: carried, amount: sent, sender: ask.sender, recipient: ask.recipient, payload: ask.payload, basket: ask.basket });
       const calls = [...(needsSwap ? swapped!.calls(sent) : []), ...q.calls];
       const evmCalls = calls.filter((c) => c.kind === 'evm');
       const gasUnits = evmCalls.reduce((sum, c) => sum + (c.label.startsWith('Approve') ? GAS.approve : c.label.startsWith('Swap') ? GAS.swap : GAS.send), 0);
       const [here, there] = await Promise.all([
         isEvm(from) ? deps.gasPrice(from).then((p) => p * BigInt(gasUnits)) : ZERO,
-        q.needsClaim && isEvm(to) ? deps.gasPrice(to).then((p) => p * BigInt(GAS.claim)) : ZERO,
+        isEvm(to) ? deps.gasPrice(to).then((p) => p * BigInt((q.needsClaim ? GAS.claim : 0) + (ask.basket && !q.buysBasket ? GAS.basket : 0))) : ZERO,
       ]);
       const gasWei = here + there;
       const priced = isEvm(from) ? from : (to as EvmId);
@@ -112,7 +112,7 @@ async function crossings(deps: RouterDeps, ask: Ask, unavailable: Unavailable): 
       return {
         received: q.received, minimum: q.minimum, gasWei, lost, warnings: q.warnings,
         leg: {
-          carrier: carrier.id, bridge: carrier.bridge, party: carrier.party, from, to, seconds: q.seconds, needsClaim: q.needsClaim, calls,
+          carrier: carrier.id, bridge: carrier.bridge, party: carrier.party, from, to, seconds: q.seconds, needsClaim: q.needsClaim, buysBasket: q.buysBasket ?? false, expiresAt: q.expiresAt, calls,
           sent: { asset, amountRaw: `${amount}` }, received: { asset: carried, amountRaw: `${q.received}`, minimumRaw: `${q.minimum}` },
         },
       };
@@ -134,6 +134,7 @@ function check(r: QuoteRequest): bigint {
   const valid = (network: NetworkId, a: string) => (isEvm(network) ? isAddress(a) && a !== zeroAddress : StrKey.isValidEd25519PublicKey(a) || StrKey.isValidContract(a));
   if (!valid(r.from.network, r.sender)) throw new BridgeRouterError(`The sender is not an address on ${nameOf(r.from.network)}.`);
   if (!valid(r.to.network, r.recipient)) throw new BridgeRouterError(`The recipient is not an address on ${nameOf(r.to.network)}.`);
+  if (r.basket && (!r.payload || !isEvm(r.to.network))) throw new BridgeRouterError('A basket needs its order, and a network with BagArrival.');
   if (r.middle && !valid('base', r.middle)) throw new BridgeRouterError('The address for the middle network is not valid.');
   return amount;
 }
@@ -143,18 +144,18 @@ export async function quote(request: QuoteRequest, deps: RouterDeps = DEPS): Pro
   const amount = check(request);
   const { from, to, sender, recipient, middle } = request;
   const unavailable: Unavailable = [];
-  const ask: Ask = { from: from.network, to: to.network, asset: from.asset, amount, sender, recipient, payload: request.payload ?? '0x' };
+  const ask: Ask = { from: from.network, to: to.network, asset: from.asset, amount, sender, recipient, payload: request.payload ?? '0x', basket: request.basket ?? false };
 
   const direct = crossings(deps, ask, unavailable).then((list) => list.map((c) => [c]));
   // Through a middle network the money rests at the user's own address, never at one of BAG's.
   const around = !middle ? [] : NETWORKS.filter((n) => isEvm(n) && n !== from.network && n !== to.network).map(async (via): Promise<Crossing[][]> => {
-    const first = best(await crossings(deps, { ...ask, to: via, recipient: middle, payload: '0x' }, []));
+    const first = best(await crossings(deps, { ...ask, to: via, recipient: middle, payload: '0x', basket: false }, []));
     if (!first) return [];
     const second = best(await crossings(deps, { ...ask, from: via, asset: first.leg.received.asset, amount: first.minimum, sender: middle }, []));
     return second ? [[first, second]] : [];
   });
 
-  const options = await Promise.all((await Promise.all([direct, ...around])).flat().map((legs) => weigh(deps, legs, to)));
+  const options = await Promise.all((await Promise.all([direct, ...around])).flat().map((legs) => weigh(deps, legs, to, ask.basket)));
   const usable = options.filter((o) => {
     if (o.costBps < MAX_COST_BPS || request.allowExpensive) return true;
     unavailable.push({ bridge: o.legs.map((l) => l.bridge).join(' + '), from: from.network, to: to.network, reason: `It would lose about ${Math.round(o.costBps / 100)}% of the money.` });
@@ -170,7 +171,7 @@ export async function quote(request: QuoteRequest, deps: RouterDeps = DEPS): Pro
   return { options: usable, unavailable };
 }
 
-async function weigh(deps: RouterDeps, crossed: Crossing[], to: QuoteRequest['to']): Promise<RouteOption> {
+async function weigh(deps: RouterDeps, crossed: Crossing[], to: QuoteRequest['to'], basket: boolean): Promise<RouteOption> {
   const last = crossed[crossed.length - 1];
   const arrives = last.leg.received.asset;
   const gasWei = crossed.reduce((sum, c) => sum + c.gasWei, ZERO);
@@ -191,7 +192,7 @@ async function weigh(deps: RouterDeps, crossed: Crossing[], to: QuoteRequest['to
     costBps,
     gasWei: `${gasWei}`,
     seconds: crossed.reduce((sum, c) => sum + c.leg.seconds, 0),
-    signatures: crossed.reduce((sum, c) => sum + c.leg.calls.length + (c.leg.needsClaim ? 1 : 0), 0),
+    signatures: crossed.reduce((sum, c) => sum + c.leg.calls.length + (c.leg.needsClaim ? 1 : 0), 0) + (basket && !last.leg.buysBasket ? 1 : 0),
     warnings,
   };
 }

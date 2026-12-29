@@ -10,7 +10,7 @@ import type { BagChain } from './chains';
 // more, so a hosting account that still holds them cannot bring a main network back.
 // -----------------------------------------------------------------------------
 
-export type BagContract = 'factory' | 'strategyRegistry' | 'strategyCompositions' | 'composer' | 'redeemSettlement' | 'creatorRewardsVault' | 'steps' | 'arrival' | 'courier';
+export type BagContract = 'factory' | 'strategyRegistry' | 'strategyCompositions' | 'composer' | 'redeemSettlement' | 'creatorRewardsVault' | 'arrival' | 'courier' | 'landing' | 'steps';
 
 export const DEPLOYMENTS: Record<BagChain, Partial<Record<BagContract, `0x${string}`>>> = {
   robinhood: {
@@ -30,6 +30,7 @@ export const DEPLOYMENTS: Record<BagChain, Partial<Record<BagContract, `0x${stri
     composer: '0xe9a418d072d545d882ab3f2a647cfbbec6e8f8be',
     arrival: '0x8f1ddec24737c6c2597def05974e8bc1331f60d0',
     courier: '0x70441461a3bc68f4c9dfb6b499a0f8aee4bbba5e',
+    landing: '0x8e12ca92f39dbab25bc0f13aecc61c08f6cad0ef',
     steps: '0xdcec5f26b4fc2d8b02e78f1fa9ae0686e3066e5d',
   },
   arbitrum: {
@@ -39,6 +40,7 @@ export const DEPLOYMENTS: Record<BagChain, Partial<Record<BagContract, `0x${stri
     composer: '0x3e992b4a5ce1ec89044cf04c3069ce529c90b7a7',
     arrival: '0x0d058d7f386cca5ae2300f25946b95631d44a7c7',
     courier: '0x0ddbb51876aad8f489ddeeaf59784689e075f732',
+    landing: '0xf9360f3be34dc60d338bcec1b35314cdd54a9e52',
     steps: '0xdcec5f26b4fc2d8b02e78f1fa9ae0686e3066e5d',
   },
 };

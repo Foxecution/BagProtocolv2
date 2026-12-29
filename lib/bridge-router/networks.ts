@@ -28,6 +28,8 @@ export interface EvmNetwork {
   weth: Hex;
   composer: Hex;
   courier: Hex;
+  /** Buys a basket as the money arrives. Only where Circle delivers. */
+  landing: Hex | null;
   client: PublicClient;
   search: RouteSearch;
 }
@@ -38,13 +40,13 @@ export function evm(id: EvmId): EvmNetwork {
   if (!found) {
     const { testnet, endpoint, eid } = EVM[id];
     const { chainId, rpcUrl, venues } = COMPOSER_TESTNETS[testnet];
-    const { composer, courier } = DEPLOYMENTS[id];
+    const { composer, courier, landing } = DEPLOYMENTS[id];
     if (!composer || !courier) throw new BridgeRouterError(`BAG's contracts are not on ${nameOf(id)}.`);
     const chain = defineChain({ id: chainId, name: testnet, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } } });
     const client = createPublicClient({ chain, transport: http(rpcUrl, { retryCount: 4 }) }) as PublicClient;
     found = {
       id, chainId, endpoint, eid, client, stable: getAddress(venues.stable), weth: getAddress(venues.weth),
-      composer: getAddress(composer), courier: getAddress(courier),
+      composer: getAddress(composer), courier: getAddress(courier), landing: landing ? getAddress(landing) : null,
       search: { chain: id, venues, quote: createRouteQuoter(client, venues), maxParts: 1 },
     };
     open.set(id, found);
