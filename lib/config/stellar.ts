@@ -15,6 +15,8 @@ export interface StellarDeployment {
   registry: string;
   composer: string;
   venue: string;
+  /** The contract of automatic buying and rebalancing. Its purchases do not pass through the registry. */
+  autopilot?: string;
   /** Ledger the registry was created in: no purchase is older. */
   sinceLedger: number;
   /** The token purchases are paid in; counted as one dollar. */
@@ -42,6 +44,7 @@ export const STELLAR_TESTNET: StellarDeployment | null = {
   registry: deployment.registry,
   composer: deployment.composer,
   venue: deployment.venue.address,
+  autopilot: deployment.autopilot.address,
   sinceLedger: 6_497_397,
   cash: STELLAR_CASH.address,
   tokens,

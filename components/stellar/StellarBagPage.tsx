@@ -11,6 +11,7 @@ import { toBag } from '@/lib/stellar/bag-view';
 import { showUnits } from '@/lib/stellar/client';
 import { useStellarBalances } from '@/lib/stellar/use-balances';
 import { useStellarWallet } from '@/lib/stellar/wallet-context';
+import { AutopilotPanel } from './AutopilotPanel';
 import { BuyPanel } from './BuyPanel';
 import { SellPanel } from './SellPanel';
 import { useStellarBag } from './use-bag';
@@ -138,6 +139,8 @@ export function StellarBagPage({ id }: { id: number }) {
           </div>
         </section>
       </div>
+
+      <AutopilotPanel bag={bag} balances={balances} onTraded={onTraded} />
     </main>
   );
 }

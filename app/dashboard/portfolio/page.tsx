@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useWallet } from '@/lib/wallet-context';
 import { STELLAR_TESTNET } from '@/lib/config/stellar';
 import { useStellarWallet } from '@/lib/stellar/wallet-context';
@@ -7,6 +8,9 @@ import { usePortfolioOverview } from '@/hooks/usePortfolioOverview';
 import { PortfolioOverviewView } from '@/components/portfolio/PortfolioOverviewView';
 import { WalletAssetsPanel } from '@/components/portfolio/WalletAssetsPanel';
 import { IdleYieldPanel } from '@/components/yield/IdleYieldPanel';
+
+// Brings the Stellar SDK with it, so it is loaded only for someone with a Stellar address.
+const StellarPlans = dynamic(() => import('@/components/stellar/StellarPlans').then((m) => m.StellarPlans), { ssr: false });
 
 // -----------------------------------------------------------------------------
 // Portfolio: the user's baskets on every network, with interest and profit/
@@ -93,6 +97,8 @@ export default function PortfolioPage() {
       ) : (
         !error && <p style={{ color: 'var(--ink-soft)', fontSize: 13.5, marginTop: 32 }}>Reading every network…</p>
       )}
+
+      {STELLAR_TESTNET && stellarAddress && <StellarPlans key={stellarAddress} address={stellarAddress} onChanged={reload} />}
 
       {authUser && (
         <>
