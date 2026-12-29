@@ -17,9 +17,9 @@ removed:
 
 | Secret | Where to rotate |
 | --- | --- |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project settings → API → roll the service role / secret key |
+| `SUPABASE_SERVICE_ROLE_KEY_TESTNET` | Supabase → Project settings → API → roll the service role / secret key |
 | `SESSION_SECRET` | New random value, **at least 32 characters** (`openssl rand -base64 48`). Rotating it signs everyone out. |
-| `REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY` (the **active** sale-settlement attestor) | New plain EOA holding nothing. The RedeemSettlement owner calls `setAttestor(new)` on the configured contract (`REDEEM_SETTLEMENT_ADDRESS`, `docs/REDEEM_SETTLEMENT_DEPLOYMENT.md`), then the new key is set in Netlify and the site redeployed. Until `setAttestor` lands, sales with the new key are refused on chain; with the old key still configured after it lands, likewise. |
+| `REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY` (the **active** sale-settlement attestor) | New plain EOA holding nothing. The RedeemSettlement owner calls `setAttestor(new)` on the configured contract (`REDEEM_SETTLEMENT_ADDRESS_TESTNET`), then the new key is set in Netlify and the site redeployed. Until `setAttestor` lands, sales with the new key are refused on chain; with the old key still configured after it lands, likewise. |
 | `DEPLOYER_PRIVATE_KEY`, `CREATOR_REWARDS_DEPLOYER_PRIVATE_KEY`, `CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY`, `BAG_ROUTER_PLAN_SIGNER_KEY`, `REDEEM_FEE_ATTESTOR_PRIVATE_KEY` (legacy `RedeemFeeRouter`, not the active sale path) | New wallets. Move any funds off the old ones, then point the contracts at the new addresses (`setPlanSigner`, `setFeeAttestor`, `setSettler`). |
 | `LIFI_API_KEY`, `ALCHEMY_API_KEY`, `COINGECKO_API_KEY` | Provider dashboards |
 | `CRON_SECRET` | New random value |
@@ -73,9 +73,9 @@ $CRON_SECRET`:
 - `reconcile-wallets` — hourly (plus a check of each wallet when it connects)
 - `snapshot-bag-navs` — hourly (a Bag page visit also records one when the last is over 15 minutes old)
 - `settle-creator-rewards` — every 15 minutes; skipped while
-  `CREATOR_REWARDS_VAULT_ADDRESS` or `CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY` is unset
+  `CREATOR_REWARDS_VAULT_ADDRESS_TESTNET` or `CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY` is unset
 - `refresh-asset-routes` — hourly
-- `reconcile-creator-rewards` — hourly; skipped while `CREATOR_REWARDS_VAULT_ADDRESS` is unset
+- `reconcile-creator-rewards` — hourly; skipped while `CREATOR_REWARDS_VAULT_ADDRESS_TESTNET` is unset
 
 They need `CRON_SECRET` in the Netlify environment (`URL` is set by
 Netlify). Without it they log and skip; the routes also refuse all calls.

@@ -9,10 +9,11 @@ import { describe, expect, it, vi } from 'vitest';
 // -----------------------------------------------------------------------------
 
 const captured: { legs: { address: string; weightBps: number }[]; inputAmountRaw: string }[] = [];
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/blockchain/composer')>();
   return {
     ...actual,
+    isComposerEligible: () => true,
     buildComposerPurchase: async (req: { legs: { address: string; weightBps: number }[]; inputAmountRaw: string }) => {
       captured.push({ legs: req.legs.map((l) => ({ address: l.address, weightBps: l.weightBps })), inputAmountRaw: req.inputAmountRaw });
       throw new Error('test: captured, not compiled');
@@ -22,7 +23,7 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
 
 import { calculateDepositAllocation } from '@/lib/domain/basket-protocol/deposit/allocation';
 import { buildExecutionPlan } from '@/lib/domain/basket-protocol/deposit/execution-plan';
-import { buildPurchaseIntentSteps } from '@/lib/blockchain/lifi-purchase-quote';
+import { buildPurchaseIntentSteps } from '@/lib/blockchain/purchase-quote';
 import { parseBag, planPartition, planPurchase, PurchasePlanError, type BagDocument, type PurchasePlan } from '@/packages/bag-sdk/src';
 import type { BasketRecipe } from '@/types/basket-protocol';
 
@@ -70,7 +71,7 @@ async function appSide(assets: { address: string; decimals: number; weightBps: n
   const plan = calculateDepositAllocation({ bagId: 'b', inputAsset: { chain: 'robinhood', address: USDG }, amountRaw: deposit.toString() }, recipe(assets));
   const exec = buildExecutionPlan(plan);
   captured.length = 0;
-  await buildPurchaseIntentSteps(exec.steps, SIGNER, 6, { apiKey: 'test', slippageBps: 100, resolveOutputDecimals: () => 18 });
+  await buildPurchaseIntentSteps(exec.steps, SIGNER, 6, { slippageBps: 100, resolveOutputDecimals: () => 18 });
   if (captured.length === 0) return { kind: 'REFUSED' };
   return { kind: 'COMPOSER', legs: captured[0].legs.map((l) => ({ address: l.address.toLowerCase(), weightBps: l.weightBps })), inputAmountRaw: captured[0].inputAmountRaw };
 }

@@ -46,7 +46,7 @@ vi.mock('@/lib/blockchain/composer-tx-search', () => ({
   findComposerTransactionFromWallet: (...a: unknown[]) => searchMock(...a),
   findTokenSaleTransactionFromWallet: (...a: unknown[]) => tokenSaleSearchMock(...a),
 }));
-vi.mock('@/lib/blockchain/lifi-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepMock(...a) }));
+vi.mock('@/lib/blockchain/step-status', () => ({ trackStepStatus: (...a: unknown[]) => trackStepMock(...a) }));
 // An outflow recorded before 0057 cannot be classified: such a recovered sale is closed unbooked.
 vi.mock('@/lib/server/outflow-classification', () => ({ recoveryGate: async () => (outflowBooked ? 'LEGACY_OUTFLOW' : 'OK'), classifyOutflowsForSale: async () => BigInt(0) }));
 vi.mock('@/lib/blockchain/composer-status', () => ({ trackComposerTransaction: (...a: unknown[]) => trackComposerMock(...a) }));
@@ -124,7 +124,7 @@ describe('createRedeemIntentForUser — an abandoned sale does not lock the posi
 describe('createRedeemIntentForUser — a free Composer sale awaiting a signature (#27)', () => {
   const TX = `0x${'ab'.repeat(32)}`;
   const longPast = new Date(Date.now() - 60 * 60_000).toISOString(); // expiry an hour ago: past the grace period
-  const composerTransaction = { to: '0xComposerVM', data: '0xdeadbeef', value: '0', chainId: 4663, approvals: [] };
+  const composerTransaction = { to: '0xComposerVM', data: '0xdeadbeef', value: '0', chainId: 46630, approvals: [] };
   const swap = (i: number) => ({
     stepIndex: i,
     action: 'SWAP' as const,
@@ -203,7 +203,7 @@ describe('createRedeemIntentForUser — a free Composer sale awaiting a signatur
 describe('cancelOpenRedeemIntent — the owner closes a sale that blocks a new one, once the chain says it is safe', () => {
   const cancel = () => cancelOpenRedeemIntent({} as never, { userId: 'u1', walletAddress: '0x1' } as never, 'old');
   const swap = (txHash: string | null = null) => ({ stepIndex: 0, action: 'SWAP', status: 'AWAITING_SIGNATURE', txHash, sourceChain: 'robinhood', inputAsset: { address: '0xaa' } });
-  const composerTransaction = { to: '0x7', data: '0xdead', value: '0', chainId: 4663, approvals: [] };
+  const composerTransaction = { to: '0x7', data: '0xdead', value: '0', chainId: 46630, approvals: [] };
 
   it('a sale never handed to the wallet is cancelled', async () => {
     active = { id: 'old', status: 'READY', steps: [swap()] as never, expiresAt: future };

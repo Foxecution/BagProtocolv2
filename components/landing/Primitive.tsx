@@ -10,7 +10,7 @@ const ANATOMY = [
   { k: 'version', v: 'every edit is a new numbered version' },
   { k: 'lineage', v: 'parent Bag · root Bag' },
   { k: 'economics', v: 'performance fee · fork royalty' },
-  { k: 'execution', v: 'chain + routes (BAG Router / LI.FI)' },
+  { k: 'execution', v: 'chain + routes (BAG Composer)' },
 ];
 
 const PROPAGATION = ['Strategy', 'Bag', 'Publish', 'Discover', 'Invest', 'Fork', 'New Bag'];

@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// quoteRebalance: the preview (mocked) turned into a real Composer flow (the real builder and SDK; only Composer's
-// HTTP response is fake). The compiled transaction must never leave this function.
+// quoteRebalance: the preview (mocked) turned into a rebalance request (only the engine's answer is fake).
+// The compiled transaction must never leave this function.
 
 const TSLA = '0x322f0929c4625ed5bad873c95208d54e1c003b2d';
 const NVDA = '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec';
@@ -11,8 +11,10 @@ const E18 = BigInt(10) ** BigInt(18);
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/rebalance-preview', () => ({ loadRebalancePreview: load }));
+const composeRebalance = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/bag-composer/compose', () => ({ composeRebalance }));
 
-import { composeResponse, wireOut } from '@/lib/blockchain/__tests__/composer-fixtures';
+import { out, withComposerOn } from '@/lib/blockchain/__tests__/composer-fixtures';
 import { quoteRebalance, weightsFromValues } from '../rebalance-quote';
 
 const order = (address: string, side: 'BUY' | 'SELL', value: string, quantityRaw: string | null) => ({ asset: { chain: 'robinhood', address }, symbol: address, side, value, quantityRaw, decimals: 18 });
@@ -31,23 +33,25 @@ function loaded(orders: ReturnType<typeof order>[], over: Record<string, unknown
   };
 }
 
+const TO = '0x0a6baefc776477c494ab8b0a288881a7b72196f7';
 function composer(produced: Record<string, { amountOut: string; amountOutMin: string }>) {
-  const body = {
-    data: {
-      outputs: Object.fromEntries(Object.entries(produced).map(([k, v]) => [k, wireOut(v.amountOut, v.amountOutMin)])),
-      transactionRequest: { to: '0x0a6baefc776477c494ab8b0a288881a7b72196f7', chainId: 4663, data: '0xdeadbeef', value: '0' },
-      userProxy: '0x0a6baefc776477c494ab8b0a288881a7b72196f7',
-      priceImpact: { inputValueUsd: 10, outputValueUsd: 9.97, impactBps: 30, unpricedInputs: [], unpricedOutputs: [] },
-      approvals: [{ token: TSLA, spender: '0x0a6baefc776477c494ab8b0a288881a7b72196f7', amount: (BigInt(10) * E18).toString() }],
-      fees: [{ token: TSLA, recipient: 'lifi', bps: 25, amount: '25' }],
-    },
-  };
-  return vi.fn(async () => composeResponse(body)) as unknown as typeof fetch;
+  composeRebalance.mockResolvedValue({
+    shape: 'ONE_SELL',
+    outputs: Object.fromEntries(Object.entries(produced).map(([k, v]) => [k, out(v.amountOut, v.amountOutMin)])),
+    transactionRequest: { to: TO, chainId: 46630, data: '0xdeadbeef', value: '0' },
+    userProxy: TO,
+    priceImpact: { impactBps: 30 },
+    approvals: [{ token: TSLA, spender: TO, amountRaw: (BigInt(10) * E18).toString() }],
+  });
 }
-const run = (fetchImpl?: typeof fetch, opts: { noKey?: boolean } = {}) =>
-  quoteRebalance({} as never, {} as never, {} as never, { userId: 'u', walletAddress: SIGNER }, 'b', { apiKey: opts.noKey ? undefined : 'k', fetchImpl });
+const run = () => quoteRebalance({} as never, {} as never, {} as never, { userId: 'u', walletAddress: SIGNER }, 'b');
 
-beforeEach(() => load.mockReset());
+beforeEach(() => {
+  load.mockReset();
+  composeRebalance.mockReset().mockImplementation(async (_request: unknown, shape: string) => ({ shape }));
+  withComposerOn('robinhood');
+});
+afterEach(() => vi.unstubAllEnvs());
 
 describe('weightsFromValues', () => {
   it('splits by value into whole bps that sum to exactly 10000', () => {
@@ -60,15 +64,14 @@ describe('weightsFromValues', () => {
 describe('quoteRebalance', () => {
   it.each(['base', 'arbitrum'])('keeps %s execution unavailable even when its allocation is readable', async (chain) => {
     load.mockResolvedValue(loaded([], { bag: { id: 'b', chain } }));
-    const f = composer({});
-    expect(await run(f)).toMatchObject({ ok: false, status: 422, error: 'Rebalancing runs on Robinhood Chain only for now.' });
-    expect(f).not.toHaveBeenCalled();
+    expect(await run()).toMatchObject({ ok: false, status: 422, error: 'Rebalancing runs on Robinhood Chain only for now.' });
+    expect(composeRebalance).not.toHaveBeenCalled();
   });
 
   it('one sell, one buy: sells exactly the planned amount and reports the buy’s expected and minimum output, never the transaction', async () => {
     load.mockResolvedValue(loaded([order(TSLA, 'SELL', '10', (BigInt(10) * E18).toString()), order(NVDA, 'BUY', '10', (BigInt(10) * E18).toString())]));
-    const f = composer({ 'rb_buy_0.amountOut': { amountOut: '9900000000000000000', amountOutMin: '9801000000000000000' } });
-    const r = await run(f);
+    composer({ 'rb_buy_0.amountOut': { amountOut: '9900000000000000000', amountOutMin: '9801000000000000000' } });
+    const r = await run();
     expect(r).toMatchObject({
       ok: true,
       targetVersion: 2,
@@ -80,31 +83,32 @@ describe('quoteRebalance', () => {
       approvalsNeeded: 1,
     });
     expect(JSON.stringify(r)).not.toMatch(/deadbeef|transactionRequest|"data"/);
-    const sent = String((f as unknown as { mock: { calls: [unknown, RequestInit][] } }).mock.calls[0][1].body);
-    expect(sent).toContain((BigInt(10) * E18).toString());
+    expect(composeRebalance.mock.calls[0][0]).toMatchObject({ sells: [{ address: TSLA, amountRaw: (BigInt(10) * E18).toString() }], signerAddress: SIGNER, maxPriceImpactBps: 500 });
   });
 
   it('splits the proceeds across several buys by planned value', async () => {
     load.mockResolvedValue(loaded([order(TSLA, 'SELL', '30', (BigInt(30) * E18).toString()), order(NVDA, 'BUY', '20', null), order(AMKR, 'BUY', '10', null)]));
-    const r = await run(composer({ 'rb_buy_0.amountOut': { amountOut: '1', amountOutMin: '1' }, 'rb_buy_1.amountOut': { amountOut: '2', amountOutMin: '1' } }));
+    composer({ 'rb_buy_0.amountOut': { amountOut: '1', amountOutMin: '1' }, 'rb_buy_1.amountOut': { amountOut: '2', amountOutMin: '1' } });
+    const r = await run();
     expect(r.ok && r.buys.map((b) => [b.symbol, b.weightBps])).toEqual([
       ['NVDA', 6667],
       ['AMKR', 3333],
     ]);
   });
 
-  it('refuses before calling LI.FI: no key, within tolerance, a preview that is not OK, a sell above what the wallet holds', async () => {
-    const f = composer({});
-    expect(await run(f, { noKey: true })).toMatchObject({ ok: false, status: 503 });
-    expect(load).not.toHaveBeenCalled();
+  it('refuses before asking for a route: no composer, within tolerance, a preview that is not OK, a sell above what the wallet holds', async () => {
+    vi.unstubAllEnvs();
+    load.mockResolvedValue(loaded([]));
+    expect(await run()).toMatchObject({ ok: false, status: 503 });
+    withComposerOn('robinhood');
     load.mockResolvedValue(loaded([], { preview: { status: 'OK', requiresRebalance: false, orders: [] } }));
-    expect(await run(f)).toMatchObject({ ok: false, status: 409 });
+    expect(await run()).toMatchObject({ ok: false, status: 409 });
     load.mockResolvedValue(loaded([], { preview: { status: 'UNREADABLE_BALANCES' } }));
-    expect(await run(f)).toMatchObject({ ok: false, status: 409 });
+    expect(await run()).toMatchObject({ ok: false, status: 409 });
     load.mockResolvedValue(loaded([order(TSLA, 'SELL', '70', (BigInt(70) * E18).toString()), order(NVDA, 'BUY', '70', null)]));
-    expect(await run(f)).toMatchObject({ ok: false, status: 409, error: expect.stringMatching(/more TSLA than your wallet holds/) });
+    expect(await run()).toMatchObject({ ok: false, status: 409, error: expect.stringMatching(/more TSLA than your wallet holds/) });
     load.mockResolvedValue({ ok: false, status: 404, error: 'Bag not found.' });
-    expect(await run(f)).toMatchObject({ ok: false, status: 404 });
-    expect(f).not.toHaveBeenCalled();
+    expect(await run()).toMatchObject({ ok: false, status: 404 });
+    expect(composeRebalance).not.toHaveBeenCalled();
   });
 });

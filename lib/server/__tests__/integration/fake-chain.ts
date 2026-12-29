@@ -24,7 +24,7 @@ import { bagFactoryAbi } from '@/lib/blockchain/evm/factory-abi';
 // -----------------------------------------------------------------------------
 
 export const FAKE_FACTORY = '0xfac70fac70fac70fac70fac70fac70fac70fac70' as Hex;
-export const FAKE_CHAIN_ID = 4663;
+export const FAKE_CHAIN_ID = 46630;
 
 interface FakeTx {
   from: string;

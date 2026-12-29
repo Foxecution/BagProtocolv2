@@ -53,7 +53,7 @@ export function withReceiptEvidence(client: PurchaseReceiptClient & { request: u
       }
       if (mode === 'ROBINHOOD_NITRO_TRANSACTION_INDEX') {
         if (await client.getChainId() !== BAG_V1_CHAINS.robinhood) {
-          throw new Error('Robinhood Nitro balance adapter requires the Robinhood mainnet chain.');
+          throw new Error('Robinhood Nitro balance adapter requires the Robinhood testnet chain.');
         }
         const version = await rpc({ method: 'web3_clientVersion', params: [] });
         // Qualified with real historical state reads on this Nitro build. A newer

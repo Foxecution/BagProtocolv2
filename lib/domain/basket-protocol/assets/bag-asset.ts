@@ -1,5 +1,4 @@
 import { AssetPrice } from '@/types/basket-protocol';
-import type { BagCryptoAsset } from '@/lib/blockchain/lifi-token-data';
 import type { RobinhoodStockQuote, RobinhoodStockToken } from '@/lib/domain/basket-protocol/pricing/robinhood-stock-api';
 import { isFractionallyTradable } from '@/lib/domain/basket-protocol/pricing/robinhood-stock-api';
 
@@ -11,12 +10,12 @@ import { isFractionallyTradable } from '@/lib/domain/basket-protocol/pricing/rob
 // quotes, never from here.
 //
 // Sources are reported as they actually were, including documented fallbacks
-// (a price never claims "LIFI" when a TWAP produced it).
+// (a price never claims an average when one pool's current price produced it).
 // -----------------------------------------------------------------------------
 
 export type BagAssetType = 'CRYPTO' | 'STOCK_TOKEN';
-export type BagPriceSource = 'LIFI' | 'ROBINHOOD_STOCK_API' | 'UNISWAP_V3_TWAP' | 'COINGECKO' | 'USDG_PEG' | 'MOCK';
-export type BagMetadataSource = 'LIFI' | 'ROBINHOOD' | 'ONCHAIN';
+export type BagPriceSource = 'ROBINHOOD_STOCK_API' | 'UNISWAP_V3_TWAP' | 'UNISWAP_V3_SPOT' | 'COINGECKO' | 'USDG_PEG' | 'MOCK';
+export type BagMetadataSource = 'ROBINHOOD' | 'ONCHAIN';
 
 export interface BagAsset {
   /** `${chainId}:${lowercase address}` */
@@ -57,8 +56,8 @@ export const bagAssetId = (chainId: number, address: string) => `${chainId}:${ad
 export function priceSourceOf(source: string): BagPriceSource {
   const head = source.split('|')[0];
   if (head.startsWith('robinhood-api:')) return 'ROBINHOOD_STOCK_API';
-  if (head.startsWith('lifi:')) return 'LIFI';
   if (head.startsWith('uniswap-v3-twap:')) return 'UNISWAP_V3_TWAP';
+  if (head.startsWith('uniswap-v3-spot:')) return 'UNISWAP_V3_SPOT';
   if (head.startsWith('peg:')) return 'USDG_PEG';
   if (head.startsWith('coingecko')) return 'COINGECKO';
   return 'MOCK';
@@ -68,24 +67,6 @@ function withPrice<T extends Omit<BagAsset, 'priceKind'>>(base: T, price: AssetP
   return price
     ? { ...base, priceUSD: price.price, priceSource: priceSourceOf(price.source), priceSourceDetail: price.source, priceAsOf: price.timestamp, priceKind: 'INDICATIVE' }
     : { ...base, priceKind: 'INDICATIVE', priceUnavailable: unavailable ?? 'PRICE_UNAVAILABLE' };
-}
-
-export function bagAssetFromCrypto(t: BagCryptoAsset, price: AssetPrice | null, unavailable?: string): BagAsset {
-  return withPrice(
-    {
-      id: bagAssetId(t.chainId, t.address),
-      chainId: t.chainId,
-      address: t.address,
-      symbol: t.symbol,
-      name: t.name,
-      decimals: t.decimals,
-      logoURI: t.logoURI,
-      assetType: 'CRYPTO',
-      metadataSource: 'LIFI',
-    },
-    price,
-    unavailable
-  );
 }
 
 export function bagAssetFromOnchain(

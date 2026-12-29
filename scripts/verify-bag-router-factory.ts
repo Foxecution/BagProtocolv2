@@ -10,10 +10,10 @@ import { verifyRouterFactoryMatchesConfig, RouterFactoryMismatchError } from '..
 // `bagFactory` and confirms it equals the application's configured
 // `FACTORY_ADDRESS_<CHAIN>`. Run this:
 //   - after deploying/redeploying BagExecutionRouter, before setting
-//     BAG_EXECUTION_ROUTER_ADDRESS in production;
+//     BAG_EXECUTION_ROUTER_ADDRESS_TESTNET in production;
 //   - after redeploying BagFactory (a new registry — see
 //     scripts/deploy-bag-factory.ts's own warning), before leaving the old
-//     BAG_EXECUTION_ROUTER_ADDRESS in place;
+//     BAG_EXECUTION_ROUTER_ADDRESS_TESTNET in place;
 //   - as a deploy-pipeline gate, so a testnet/production or router/factory
 //     mismatch is caught here, not by every purchase reverting in production.
 //
@@ -22,7 +22,7 @@ import { verifyRouterFactoryMatchesConfig, RouterFactoryMismatchError } from '..
 //
 // USAGE
 //   npx tsx scripts/verify-bag-router-factory.ts robinhood 0x<routerAddress>
-//   # or omit the address to read it from BAG_EXECUTION_ROUTER_ADDRESS
+//   # or omit the address to read it from BAG_EXECUTION_ROUTER_ADDRESS_TESTNET
 // -----------------------------------------------------------------------------
 
 const SUPPORTED = ['robinhood', 'ethereum', 'base', 'arbitrum'] as const;
@@ -33,9 +33,9 @@ function parseArgs(): { chain: SupportedChain; routerAddress: `0x${string}` } {
   if (!chainArg || !(SUPPORTED as readonly string[]).includes(chainArg)) {
     throw new Error(`Usage: npx tsx scripts/verify-bag-router-factory.ts <${SUPPORTED.join('|')}> [routerAddress]`);
   }
-  const routerAddress = (routerArg || process.env.BAG_EXECUTION_ROUTER_ADDRESS) as `0x${string}` | undefined;
+  const routerAddress = (routerArg || process.env.BAG_EXECUTION_ROUTER_ADDRESS_TESTNET) as `0x${string}` | undefined;
   if (!routerAddress) {
-    throw new Error('No router address given and BAG_EXECUTION_ROUTER_ADDRESS is not set.');
+    throw new Error('No router address given and BAG_EXECUTION_ROUTER_ADDRESS_TESTNET is not set.');
   }
   return { chain: chainArg as SupportedChain, routerAddress };
 }

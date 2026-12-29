@@ -8,7 +8,7 @@ vi.mock('@/lib/blockchain/wallet-sweep-client', () => ({ executeWalletSweep: (..
 import { SwapCard, equalShares } from '../SwapCard';
 
 const WALLET = '0x49da000000000000000000000000000000fe46';
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const AAPL = '0x00000000000000000000000000000000000000a1';
 const NVDA = '0x00000000000000000000000000000000000000b2';
 const DUST = '0x00000000000000000000000000000000000000d5';
@@ -25,16 +25,16 @@ const holdings = {
     {
       walletAddress: WALLET,
       chain: 'robinhood',
-      chainId: 4663,
+      chainId: 46630,
       nativeBalance: '0.05',
       outputToken: { address: USDG, symbol: 'USDG', decimals: 6 },
       tokens: [tok(AAPL, 'AAPL', '500000000000000000', '0.5', '115.25'), tok(NVDA, 'NVDA', '10000000000000000', '0.01', '2.24'), tok(USDG, 'USDG', '2500000', '2.5', '2.5', false, 6), tok(DUST, 'AVAV', '1', '0.000000000000000001', '0')],
     },
-    { chain: 'base', chainId: 8453, error: 'rpc down' },
+    { chain: 'base', chainId: 84532, error: 'rpc down' },
   ],
 };
 const buyQuote = {
-  transaction: { to: '0xVM', data: '0xabc', value: '10000000000000000', chainId: 4663 },
+  transaction: { to: '0xVM', data: '0xabc', value: '10000000000000000', chainId: 46630 },
   approvals: [],
   payToken: { address: '0x0000000000000000000000000000000000000000', symbol: 'ETH', decimals: 18, native: true },
   amountRaw: '10000000000000000',
@@ -45,7 +45,7 @@ const buyQuote = {
   priceImpactBps: 10,
 };
 const sellQuote = {
-  transaction: { to: '0xVM', data: '0xdef', value: '0', chainId: 4663 },
+  transaction: { to: '0xVM', data: '0xdef', value: '0', chainId: 46630 },
   approvals: [{ token: AAPL, spender: '0xVM', amountRaw: '500000000000000000' }],
   legs: [{ address: AAPL, symbol: 'AAPL', amountRaw: '500000000000000000', decimals: 18, expectedOutRaw: '115000000', minOutRaw: '113850000' }],
   outputToken: { address: USDG, symbol: 'USDG', decimals: 6 },

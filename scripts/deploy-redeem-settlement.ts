@@ -1,6 +1,5 @@
 /**
- * Deploys contracts/RedeemSettlement.sol to Robinhood Chain (4663), then reads it back and checks every value.
- * Runbook: docs/REDEEM_SETTLEMENT_DEPLOYMENT.md.
+ * Deploys contracts/RedeemSettlement.sol to Robinhood Chain (46630), then reads it back and checks every value.
  *
  *   npx hardhat compile
  *   npx tsx scripts/deploy-redeem-settlement.ts                    # deploy + verify
@@ -21,14 +20,14 @@
  * then checks that the key the backend will sign with belongs to the on-chain attestor. Only the match is printed.
  *
  * Writes no files. Prints addresses and transaction hashes only; never a key or the RPC URL.
- * Env: ROBINHOOD_RPC_URL / RPC_URL_ROBINHOOD (optional; never printed).
+ * Env: ROBINHOOD_TESTNET_RPC_URL / RPC_URL_ROBINHOOD_TESTNET (optional; never printed).
  */
 import './load-env';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createPublicClient, createWalletClient, defineChain, getAddress, http, isAddress, type Hex, type PublicClient } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { ROBINHOOD_CHAIN_ID, ROBINHOOD_REWARD_TOKEN, ROBINHOOD_RPC_URL } from '../lib/config/robinhood-chain';
+import { ROBINHOOD_CHAIN_ID, ROBINHOOD_REWARD_TOKEN, ROBINHOOD_TESTNET_RPC_URL } from '../lib/config/robinhood-chain';
 import { redactRpcUrl } from '../lib/domain/basket-protocol/redeem/fee-router-executability';
 import { accountKind, accountKindProblems, validateSettlementDeployConfig, verifySettlementDeployment, type DeploymentCheck } from '../lib/blockchain/redeem-settlement-deploy';
 
@@ -51,7 +50,7 @@ function printChecks(checks: DeploymentCheck[]): boolean {
   return checks.every((c) => c.ok);
 }
 
-const rpcUrl = ROBINHOOD_RPC_URL;
+const rpcUrl = ROBINHOOD_TESTNET_RPC_URL;
 const chain = defineChain({
   id: ROBINHOOD_CHAIN_ID,
   name: 'Robinhood Chain',
@@ -161,7 +160,7 @@ async function main() {
     process.exit(1);
   }
   console.log('VERIFIED');
-  console.log('Next (only when ready for the live test): set REDEEM_SETTLEMENT_ADDRESS and NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS');
+  console.log('Next (only when ready for the live test): set REDEEM_SETTLEMENT_ADDRESS_TESTNET and NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET');
   console.log('to this address and REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY as a server secret. Then remove the deployer key.');
 }
 

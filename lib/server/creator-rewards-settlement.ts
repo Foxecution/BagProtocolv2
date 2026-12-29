@@ -1,12 +1,12 @@
 import { keccak256, stringToHex } from 'viem';
-import { quoteDecimalToRewardTokenRaw, ROBINHOOD_REWARD_TOKEN, assertRobinhoodChainMainnetLike } from '@/lib/config/robinhood-chain';
+import { quoteDecimalToRewardTokenRaw, ROBINHOOD_REWARD_TOKEN, assertRobinhoodChainTestnet } from '@/lib/config/robinhood-chain';
 
 // -----------------------------------------------------------------------------
 // The "activities -> on-chain vault credit" bridge this codebase has never
 // had. Only handles the FORK ROYALTY path — performance fees settle
 // atomically via RedeemFeeRouter (contracts/RedeemFeeRouter.sol) at redeem
 // time and never touch this worker; see 0014's migration doc block for why
-// the two paths differ (fork royalty is resolved mid a cross-chain LI.FI
+// the two paths differ (fork royalty is resolved mid a cross-chain
 // purchase flow, which can't yet be made atomic with the vault call the way
 // a same-chain redeem swap can).
 //
@@ -119,7 +119,7 @@ export async function reconcileStuckSubmissions(
   chain: VaultChainClient,
   olderThanMs = 15 * 60 * 1000 // 15 minutes — generous for an L2, short enough that a genuinely stuck row doesn't sit unresolved for hours
 ): Promise<StuckSubmissionReconciliationResult> {
-  assertRobinhoodChainMainnetLike(chain.chainId);
+  assertRobinhoodChainTestnet(chain.chainId);
 
   const stuck = await repo.getStuckSubmitted(olderThanMs);
   const result: StuckSubmissionReconciliationResult = { checked: stuck.length, confirmed: 0, markedRetryable: 0 };
@@ -179,7 +179,7 @@ export async function runSettlementBatch(
   workerId: string,
   limit = 20
 ): Promise<SettlementRunResult> {
-  assertRobinhoodChainMainnetLike(chain.chainId);
+  assertRobinhoodChainTestnet(chain.chainId);
 
   const reconciliation = await reconcileStuckSubmissions(repo, chain);
 

@@ -26,7 +26,7 @@ import { ChainId } from '../types/basket-protocol';
 // only way to know the CURRENT on-chain set without a subgraph).
 //
 // Dry-run by default, same convention as every other importer/sync script
-// in this repo (scripts/import-lifi-assets.ts, import-robinhood-assets.ts):
+// in this repo (import-robinhood-assets.ts):
 // prints the diff, writes nothing unless run with --apply.
 //
 // `missing` (registry says allowed, chain doesn't have it yet) is the only

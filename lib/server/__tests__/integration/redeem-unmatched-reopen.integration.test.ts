@@ -21,7 +21,7 @@ afterAll(async () => {
   await db?.drop();
 });
 
-const COMPOSER_TX = JSON.stringify({ to: '0x' + '4'.repeat(40), data: '0xdeadbeef', value: '0', chainId: 4663, approvals: [] });
+const COMPOSER_TX = JSON.stringify({ to: '0x' + '4'.repeat(40), data: '0xdeadbeef', value: '0', chainId: 46630, approvals: [] });
 
 async function insertRedeem(userId: string, wallet: string, o: { status?: string; failureCode?: string | null; composer?: boolean; accounted?: boolean } = {}) {
   return (

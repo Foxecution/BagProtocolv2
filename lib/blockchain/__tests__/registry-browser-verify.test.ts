@@ -21,7 +21,7 @@ function chain(o: { chainId?: number; hash?: string; down?: boolean } = {}) {
     reads,
     getChainId: async () => {
       if (o.down) throw new Error('HTTP request failed.');
-      return o.chainId ?? 4663;
+      return o.chainId ?? 46630;
     },
     getCode: async () => '0x6000' as const,
     readContract: async ({ address, functionName, args }: { address: string; functionName: string; args?: readonly unknown[] }) => {
@@ -68,7 +68,7 @@ describe('verifyRegistrationsInBrowser', () => {
     expect((await verifyRegistrationsInBrowser({ ...base, client: chain({ down: true }), fetchFn: served() })).checks[0].state).toBe('UNAVAILABLE');
     expect((await verifyRegistrationsInBrowser({ ...base, client: chain({ chainId: 1 }), fetchFn: served() })).checks[0].state).toBe('UNAVAILABLE');
     expect((await verifyRegistrationsInBrowser({ ...base, client: chain(), fetchFn: served(404, '{}') })).checks[0].state).toBe('UNAVAILABLE');
-    const none = await verifyRegistrationsInBrowser({ ...base, chain: 'arbitrum', client: chain(), fetchFn: served() }); // a chain with no known registry
+    const none = await verifyRegistrationsInBrowser({ ...base, chain: 'ethereum', client: chain(), fetchFn: served() }); // a chain with no known registry
     expect(none).toMatchObject({ registry: null, checks: [{ version: 1, state: 'UNAVAILABLE' }] });
   });
 });

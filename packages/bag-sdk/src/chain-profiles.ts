@@ -11,8 +11,8 @@ import { BAG_V1_CHAINS, type BagChain } from './chains';
 //   - receipts: which purchase-receipt evidence modes can work there, so an integration picks one that can return
 //     VERIFIED instead of discovering INDETERMINATE after the purchase.
 //
-// Composer deployment pins are deliberately NOT here: they stay caller-supplied and reviewed per chain
-// (docs/SDK_DEPLOYMENT_PIN_*.md). A profile existing says nothing about whether execution is qualified there.
+// Composer deployment pins are deliberately NOT here: they stay caller-supplied and reviewed per chain.
+// A profile existing says nothing about whether execution is qualified there.
 // -----------------------------------------------------------------------------
 
 export interface ChainTokenRef {
@@ -58,7 +58,7 @@ export const CHAIN_PROFILES: Readonly<Partial<Record<BagChain, Readonly<ChainPro
     nativeCurrency: { symbol: 'ETH', decimals: 18 },
     // OP Stack WETH predeploy; Circle's native USDC (not bridged USDbC). Both read on chain 2026-11-04.
     wrappedNative: { address: '0x4200000000000000000000000000000000000006', symbol: 'WETH', decimals: 18 },
-    settlementStablecoin: { address: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', symbol: 'USDC', decimals: 6 },
+    settlementStablecoin: { address: '0x036cbd53842c5426634e7929541ec2318f3dcf7e', symbol: 'USDC', decimals: 6 },
     receipts: { deliveryLog: true, singleTransactionBlock: false, indexedReader: null },
   }),
   robinhood: freezeProfile({
@@ -66,7 +66,7 @@ export const CHAIN_PROFILES: Readonly<Partial<Record<BagChain, Readonly<ChainPro
     chainId: BAG_V1_CHAINS.robinhood,
     nativeCurrency: { symbol: 'ETH', decimals: 18 },
     wrappedNative: null,
-    settlementStablecoin: { address: '0x5fc5360d0400a0fd4f2af552add042d716f1d168', symbol: 'USDG', decimals: 6 },
+    settlementStablecoin: { address: '0x7e955252e15c84f5768b83c41a71f9eba181802f', symbol: 'USDG', decimals: 6 },
     receipts: { deliveryLog: true, singleTransactionBlock: false, indexedReader: 'ROBINHOOD_NITRO_TRANSACTION_INDEX' },
   }),
 });

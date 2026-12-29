@@ -8,15 +8,15 @@ import { RobinhoodApiPriceProvider, RobinhoodStockApi } from './robinhood-stock-
 // BAG price router — the ONE PriceProvider production code uses, for every
 // chain. Explicit source priority, never "whichever answered":
 //
-//   STOCK TOKEN (address listed ACTIVE on chain 4663 in Robinhood /rhj/assets)
+//   STOCK TOKEN (address listed ACTIVE on chain 46630 in Robinhood /rhj/assets)
 //     1. Robinhood Stock Token API: /rhj/prices mid × currentMultiplier
 //     2. Chainlink feed, when configured: VERIFIES the API price on-chain
 //        (per-token vs per-token; disagreement > maxDeviationBps fails closed).
 //        It never substitutes for a failed API price.
 //   CRYPTO (everything else, any chain)
-//     1. LI.FI token priceUSD
-//     2. a per-chain fallback ONLY on a LI.FI data gap (token unknown to LI.FI
-//        or no priceUSD) — never on a LI.FI outage. Robinhood Chain: the
+//     1. the chain's own pools (onchain-twap-provider.ts, pool-spot-provider.ts)
+//     2. a per-chain fallback ONLY when no pool prices the token — never
+//        when the chain could not be read. Robinhood Chain: the
 //        Uniswap v3 TWAP (pools must be configured); other chains: CoinGecko
 //        only if CRYPTO_PRICE_FALLBACK=coingecko. The source string records it.
 //

@@ -19,22 +19,22 @@ const FEETEST_HASH = '0x089fc9ba2754f4180658c5f809986e606f8ec63d55430e3ab33da204
 const FEETEST_UUID = '170e5e72-d5d5-4f16-b180-24b3dc525b37';
 const FEETEST_CREATOR = '0x49Dadd8212128bDf6752351bf70f6A5D8b73FE46';
 const FEETEST_REGISTRY_ID = '0x2518fc2191cd250b9dea7fec6c4e8a6c31e897881255cd5ef0af4dbe085f0326';
-const REGISTRY = '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8';
+const REGISTRY = '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3';
 const ZERO = '0x' + '0'.repeat(40);
 const ZERO32 = '0x' + '0'.repeat(64);
 
 describe('StrategyRegistry deployment', () => {
   it('Robinhood Chain: full address, chain id from the chain table, deployment block', () => {
-    expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood).toEqual({ chainId: BAG_V1_CHAINS.robinhood, address: REGISTRY, deployedAtBlock: 85332074 });
-    expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood!.chainId).toBe(4663);
+    expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood).toEqual({ chainId: BAG_V1_CHAINS.robinhood, address: REGISTRY, deployedAtBlock: 170042427 });
+    expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood!.chainId).toBe(46630);
     expect(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood!.address).toMatch(/^0x[0-9a-f]{40}$/);
     // No registry is claimed where none was deployed.
-    expect(Object.keys(STRATEGY_REGISTRY_DEPLOYMENTS)).toEqual(['robinhood', 'base']);
+    expect(Object.keys(STRATEGY_REGISTRY_DEPLOYMENTS)).toEqual(['robinhood', 'base', 'arbitrum']);
     expect(Object.isFrozen(STRATEGY_REGISTRY_DEPLOYMENTS)).toBe(true);
   });
 
-  it('Base: full address, chain id 8453, deployment block', () => {
-    expect(STRATEGY_REGISTRY_DEPLOYMENTS.base).toEqual({ chainId: 8453, address: '0xcad829dcc30fa88b3d57cc0a6fa32bd56c9a5920', deployedAtBlock: 53499552 });
+  it('Base: full address, chain id 84532, deployment block', () => {
+    expect(STRATEGY_REGISTRY_DEPLOYMENTS.base).toEqual({ chainId: 84532, address: '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3', deployedAtBlock: 77957870 });
     expect(STRATEGY_REGISTRY_DEPLOYMENTS.base!.chainId).toBe(BAG_V1_CHAINS.base);
     expect(Object.isFrozen(STRATEGY_REGISTRY_DEPLOYMENTS.base)).toBe(true);
   });
@@ -50,7 +50,7 @@ describe('StrategyRegistry deployment', () => {
 
 /** A mocked RPC holding feetest v1 under FEETEST_CREATOR. */
 function chain(overrides: Partial<{ chainId: number; code: Hex | undefined; hash: string; fail: unknown }> = {}): RegistryReadClient {
-  const o = { chainId: 4663, code: '0x6080604052' as Hex | undefined, hash: FEETEST_HASH, ...overrides };
+  const o = { chainId: 46630, code: '0x6080604052' as Hex | undefined, hash: FEETEST_HASH, ...overrides };
   return {
     getChainId: async () => {
       if (o.fail) throw o.fail;
@@ -74,7 +74,7 @@ describe('verify-registry (mocked network: logic only, not live)', () => {
   it('PASS: right chain, contract code, feetest v1 committed by the expected creator', async () => {
     const r = await verifyRegistry({ source: 'feetest.bag.json', expectedCreator: FEETEST_CREATOR, client: chain(), readText });
     expect(r.verdict).toBe('PASS');
-    expect(r.registry).toEqual({ chainId: 4663, address: REGISTRY });
+    expect(r.registry).toEqual({ chainId: 46630, address: REGISTRY });
     expect(r.checks.map((c) => c.name)).toEqual([
       'BAG_JSON_PARSES',
       'STATED_HASH_MATCHES',
@@ -128,9 +128,9 @@ describe('live-compile judgement (mocked network: logic only, not live)', () => 
     validate: 'ok',
     quote: { slippageBps: 100, legs: [{ token: '0xa', expectedOutRaw: '400', minOutRaw: '396' }] },
     approvals: [] as { token: string; spender: string; amountRaw: string }[],
-    unsignedTransaction: { to: T, data: '0xdeadbeef00', value: '1000000000000000', chainId: 4663 },
+    unsignedTransaction: { to: T, data: '0xdeadbeef00', value: '1000000000000000', chainId: 46630 },
   });
-  const opts = { chainId: 4663, inputToken: native, amountRaw: BigInt('1000000000000000'), trustedTargets: [T], trustedSpenders: [] };
+  const opts = { chainId: 46630, inputToken: native, amountRaw: BigInt('1000000000000000'), trustedTargets: [T], trustedSpenders: [] };
 
   it('a correct native purchase passes every check', () => {
     const checks = checkLiveReport(good(), opts);

@@ -49,10 +49,10 @@ import { getViemChainFor } from '../lib/blockchain/evm/config';
 //
 // OUTPUT
 //   Deployed BagFactory address plus the exact env line to paste into .env
-//   (FACTORY_ADDRESS_<CHAIN>=...). Nothing is written to disk.
+//   (FACTORY_ADDRESS_<CHAIN>_TESTNET=...). Nothing is written to disk.
 // -----------------------------------------------------------------------------
 
-const SUPPORTED = ['ethereum', 'base', 'arbitrum', 'robinhood'] as const;
+const SUPPORTED = ['base', 'arbitrum', 'robinhood'] as const;
 type SupportedChain = (typeof SUPPORTED)[number];
 
 function requireEnv(name: string): string {
@@ -163,7 +163,7 @@ async function main() {
   console.log(`BagFactory (${chain}): ${receipt.contractAddress}`);
   console.log(`Block: ${receipt.blockNumber}`);
   console.log('\nPaste into .env:');
-  console.log(`FACTORY_ADDRESS_${key}=${receipt.contractAddress}`);
+  console.log(`FACTORY_ADDRESS_${key}_TESTNET=${receipt.contractAddress}`);
 }
 
 main().catch((err) => {

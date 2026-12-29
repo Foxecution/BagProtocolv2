@@ -153,7 +153,7 @@ describe('mapCreateBagRequestToRecipeInput — asset registry lookup (Phase 17)'
     };
     const input = mapCreateBagRequestToRecipeInput(body, 'creator_1');
 
-    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'ETH', chain: 'ethereum', address: '__PENDING__' });
+    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'ETH', chain: 'robinhood', address: '__PENDING__' });
   });
 });
 
@@ -199,12 +199,12 @@ describe('mapBagRecordToApiResponse — settlement stablecoin', () => {
   it('marks the pinned Robinhood USDG as stable, by address; a lookalike symbol elsewhere is not', () => {
     const version = bagVersionRecord();
     version.recipe.assets = [
-      { chain: 'robinhood', address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', symbol: 'USDG', decimals: 6, weightBps: 5000 },
+      { chain: 'robinhood', address: '0x7E955252E15c84f5768B83c41a71F9eba181802F', symbol: 'USDG', decimals: 6, weightBps: 5000 },
       { chain: 'robinhood', address: '0x3333333333333333333333333333333333333333', symbol: 'USDG', decimals: 6, weightBps: 5000 },
     ];
     const bag = mapBagRecordToApiResponse(bagRecord(), version);
     expect(bag.composition).toEqual([
-      { symbol: 'USDG', weight: 50, weightBps: 5000, address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', stable: true },
+      { symbol: 'USDG', weight: 50, weightBps: 5000, address: '0x7E955252E15c84f5768B83c41a71F9eba181802F', stable: true },
       { symbol: 'USDG', weight: 50, weightBps: 5000, address: '0x3333333333333333333333333333333333333333' },
     ]);
   });

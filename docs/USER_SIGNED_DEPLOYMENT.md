@@ -158,8 +158,7 @@ Covered above (§2, §6). Additionally: an unmined transaction answers
 
 ## 9. Test results
 
-Current numbers and the exact commands run are in
-[`DEMO_READINESS.md`](archive/DEMO_READINESS.md) ("Verified" section). All suites
+All suites
 (unit, real-Postgres/local-EVM integration, Hardhat contracts), `tsc`, lint
 and `next build` pass on Node 24. The receipt check is a bounded, per-call
 poller (`lib/blockchain/evm/receipt-confirmation.ts`), so concurrent confirms
@@ -210,8 +209,7 @@ risk.
 
 **Why no DB/runtime fix now:** at this stage nothing is deployed to a
 real chain yet (no `BagFactory`, no real Bag history, no
-`BagExecutionRouter` in production — see docs/archive/FINAL_PRODUCTION_AUDIT.md
-§E). Adding a `bag_deployments`-vs-`FACTORY_ADDRESS_<CHAIN>` cross-check
+`BagExecutionRouter` in production). Adding a `bag_deployments`-vs-`FACTORY_ADDRESS_<CHAIN>` cross-check
 now would be solving for a rotation that has never happened, against a
 factory that doesn't exist yet — real complexity for a hypothetical.
 
@@ -223,7 +221,7 @@ factory is ever genuinely needed:
 1. Deploy the new `BagFactory`.
 2. Deploy a new `BagExecutionRouter` pointed at it (its `bagFactory` is
    immutable — this is not optional).
-3. Update `FACTORY_ADDRESS_<CHAIN>` / `BAG_EXECUTION_ROUTER_ADDRESS` together, as one atomic config change, never independently.
+3. Update `FACTORY_ADDRESS_<CHAIN>` / `BAG_EXECUTION_ROUTER_ADDRESS_TESTNET` together, as one atomic config change, never independently.
 4. Run `scripts/verify-bag-router-factory.ts` against the new pair before flipping production traffic to it (section 3 above).
 5. Any Bag created under the OLD factory keeps working for LI.FI-based
    execution (it never depended on the Bag Router path); it simply never
@@ -248,8 +246,7 @@ per-chain model.
   recognized by an already-deployed router instance until then.
 - Migrations 0024–0036 have not been applied to any real Supabase
   project (0033 fee lock, 0034 accounting reconciliation, 0035 on-chain
-  versioning, 0036 accounting guards among them) — apply them in order, then re-run the privilege/RLS checks
-  (`docs/archive/FINAL_PRODUCTION_AUDIT.md`'s addendum, section D) directly
+  versioning, 0036 accounting guards among them) — apply them in order, then re-run the privilege/RLS checks directly
   against that project rather than trusting the local emulation alone.
 
 ## Versioning a deployed MUTABLE Bag (on-chain path)

@@ -54,7 +54,7 @@ describe('EVM source', () => {
     soldMock.mockResolvedValue(['sold']);
     eventsMock.mockImplementation(async (_: unknown, _u: string, id: string) => (id === 'open' ? [buy] : [buy, sellAll, fee]));
     const r = await loadEvmPortfolio(admin(), user);
-    expect(r.networks.map((n) => n.id)).toEqual(['base', 'robinhood']);
+    expect(r.networks.map((n) => n.id)).toEqual(['robinhood', 'base']);
     expect(r.positions).toEqual([
       expect.objectContaining({ id: 'open', closed: false, networks: ['base'], costBasis: '100', exposure: '120', realizedPnl: '0', assets: [expect.objectContaining({ quantity: '1', costBasis: '100' })] }),
       expect.objectContaining({ id: 'sold', closed: true, networks: ['base'], value: null, realizedPnl: '27' }),
@@ -94,14 +94,14 @@ describe('EVM source', () => {
     valueMock.mockRejectedValue(new Error('db down'));
     const r = await loadEvmPortfolio(admin(), user);
     expect(r.positions).toEqual([]);
-    expect(r.networks.map((n) => [n.id, n.status])).toEqual([['base', 'ERROR'], ['robinhood', 'ERROR']]);
+    expect(r.networks.map((n) => [n.id, n.status])).toEqual([['robinhood', 'ERROR'], ['base', 'ERROR']]);
   });
 });
 
 describe('yield source', () => {
   const vault = { chain: 'base' as const, address: '0x2222222222222222222222222222222222222222' as const, name: 'USDC vault', asset: { address: '0x3333333333333333333333333333333333333333' as const, symbol: 'USDC', decimals: 6 }, fromBlock: 1, shareDecimals: 18, protocol: '', curator: '', url: '', risks: [] };
   const chain = (over: { chainId?: number; shares?: bigint; deposits?: unknown[]; withdrawals?: unknown[]; logs?: () => Promise<never> }) => ({
-    getChainId: async () => over.chainId ?? 8453,
+    getChainId: async () => over.chainId ?? 84532,
     getBlockNumber: async () => BigInt(9),
     readContract: async ({ functionName }: { functionName: string }) => (functionName === 'balanceOf' ? over.shares ?? BigInt(100) : BigInt(105_000_000)),
     request: vi.fn(async () => (over.logs ? over.logs() : [...(over.deposits ?? []), ...(over.withdrawals ?? [])])),

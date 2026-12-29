@@ -21,14 +21,14 @@ import feetest from './fixtures/feetest.v1.bag.json';
 
 const TSLA = '0x322f0929c4625ed5bad873c95208d54e1c003b2d' as Hex;
 const NVDA = '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec' as Hex;
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168' as Hex;
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f' as Hex;
 const OWNER = '0x1111111111111111111111111111111111111111' as Hex;
 const RECIPIENT = '0x2222222222222222222222222222222222222222' as Hex;
 const EXECUTOR = '0x3333333333333333333333333333333333333333' as Hex;
 const ADAPTER = '0x4444444444444444444444444444444444444444' as Hex;
 const ROUTER = '0xcaf681a66d020601342297493863e78c959e5cb2' as Hex;
 const KEEPER = '0x5555555555555555555555555555555555555555' as Hex;
-const DEP = { chainId: 4663, executor: EXECUTOR };
+const DEP = { chainId: 46630, executor: EXECUTOR };
 const DAY = BigInt(86_400);
 const START = BigInt(1_800_000_000);
 const B = (x: number | string) => BigInt(x);
@@ -175,7 +175,7 @@ const goodLogs = () => [deliveredLog(0), deliveredLog(1), purchaseLog()];
 
 function client(o: Partial<{ logs: DcaReceiptLog[]; chainId: number; status: 'success' | 'reverted'; blockHash: Hex | null; time: bigint; head: bigint; missing: boolean; code: Hex }> = {}): DcaReceiptClient {
   return {
-    getChainId: async () => o.chainId ?? 4663,
+    getChainId: async () => o.chainId ?? 46630,
     getTransactionReceipt: async () => {
       if (o.missing) throw Object.assign(new Error('nope'), { name: 'TransactionReceiptNotFoundError' });
       return { transactionHash: TX, blockHash: BLOCK_HASH, blockNumber: B(1000), status: o.status ?? 'success', logs: o.logs ?? goodLogs() };
@@ -256,7 +256,7 @@ describe('verifyDcaReceipt', () => {
   });
 
   it('the id binds the deployment: the same logs do not verify an authorization for another executor', async () => {
-    const r = await verifyDcaReceipt({ client: client(), transactionHash: TX, auth: AUTH, deployment: { chainId: 4663, executor: ADAPTER } });
+    const r = await verifyDcaReceipt({ client: client(), transactionHash: TX, auth: AUTH, deployment: { chainId: 46630, executor: ADAPTER } });
     expect(r.status).toBe('FAILED');
     expect(codes(r)).toContain('NO_PURCHASE_EVENT');
   });

@@ -7,7 +7,7 @@ import { compiledExecutionToPurchaseIntentSteps } from '../purchase-intent-bridg
 // Bag Router execution hardening, checkpoint 1 — provider identity.
 //
 // The bug this file exists to pin down: `compiled.mode === 'SINGLE_TX'` is
-// true for BOTH `lifi-composer` and `bag-router` (both compile to one
+// true for BOTH `bag-composer` and `bag-router` (both compile to one
 // shared transaction), so using `mode` as the ONLY discriminator silently
 // mapped a BAG Router result into the Composer branch. That's wrong on
 // every axis a BAG Router step actually needs: Composer's branch treats a
@@ -63,8 +63,8 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
   it('a bag-router SINGLE_TX result never maps into composerTransaction, even though mode === SINGLE_TX', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
       expectedOutputs: [
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
@@ -84,14 +84,14 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
       to: '0xRouter',
       data: '0xexecutecalldata',
       value: '0',
-      chainId: 4663,
+      chainId: 46630,
       inputToken: USDC.address,
       inputAmountRaw: '100000000',
       bagOnChainId: '0xOnChainBagId',
     });
   });
 
-  it('a lifi-composer SINGLE_TX result never maps into bagRouterTransaction', () => {
+  it('a bag-composer SINGLE_TX result never maps into bagRouterTransaction', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
       chainId: 1,
@@ -100,7 +100,7 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '10000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '4000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
       ],
-      providerId: 'lifi-composer',
+      providerId: 'bag-composer',
       executionPlanHash: 'hash-composer',
       providerMetadata: { userProxy: '0xProxy' },
     };
@@ -118,7 +118,7 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
     });
   });
 
-  it('a lifi-composer step carries real outputDecimals so accounting credits its holdings', () => {
+  it('a bag-composer step carries real outputDecimals so accounting credits its holdings', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
       chainId: 1,
@@ -127,7 +127,7 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '10000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '4000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
       ],
-      providerId: 'lifi-composer',
+      providerId: 'bag-composer',
       executionPlanHash: 'hash-composer',
       providerMetadata: { userProxy: '0xProxy' },
     };
@@ -140,7 +140,7 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
     expect(result.allSwapsQuoted).toBe(true);
   });
 
-  it('never persists a null outputDecimals for a lifi-composer step — an unresolvable asset fails the leg', () => {
+  it('never persists a null outputDecimals for a bag-composer step — an unresolvable asset fails the leg', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
       chainId: 1,
@@ -149,7 +149,7 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '10000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '4000000000000000000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
       ],
-      providerId: 'lifi-composer',
+      providerId: 'bag-composer',
       executionPlanHash: 'hash-composer',
       providerMetadata: { userProxy: '0xProxy' },
     };
@@ -164,8 +164,8 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
   it('a bag-router step carries a REAL, non-null outputDecimals/minOutputRaw — unlike Composer, whose figure is a non-enforced simulation', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
       expectedOutputs: [
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
@@ -184,7 +184,6 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
       outputDecimals: 18,
       minOutputRaw: '9950000000000000000',
       route: null,
-      lifiStep: null,
     });
     expect(result.steps[1]).toMatchObject({ outputDecimals: 18, minOutputRaw: '3950000000000000000' });
     expect(result.allSwapsQuoted).toBe(true);
@@ -193,8 +192,8 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
   it('never persists a null outputDecimals for a bag-router step — a resolver failure is treated as a genuine leg failure, not silently defaulted', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
       expectedOutputs: [
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '9950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9950000000000000000' },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '3950000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3950000000000000000' },
@@ -210,46 +209,20 @@ describe('compiledExecutionToPurchaseIntentSteps — explicit provider identity'
     expect(result.steps.every((s) => s.action !== 'SWAP' || (s.status === 'FAILED' && s.outputDecimals === null))).toBe(true);
     expect(result.firstFailure?.failureCode).toBe('PROVIDER_ERROR');
   });
-
-  it('a lifi-sequential (MULTI_TX) result is unaffected — still maps providerMetadata.legResults, both transaction summaries stay null', () => {
-    const compiled: CompiledExecution = {
-      mode: 'MULTI_TX',
-      chainId: 1,
-      transactions: [],
-      expectedOutputs: [
-        { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '9900000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9900000000000000000' },
-        { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '3900000000000000000', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3900000000000000000' },
-      ],
-      providerId: 'lifi-sequential',
-      executionPlanHash: 'hash-sequential',
-      providerMetadata: {
-        legResults: {
-          leg_0: { ok: true, outputAmountRaw: '10000000000000000000', outputDecimals: 18, minOutputRaw: '9900000000000000000', route: 'uniswap', lifiStep: { a: 1 } },
-          leg_1: { ok: true, outputAmountRaw: '4000000000000000000', outputDecimals: 18, minOutputRaw: '3900000000000000000', route: 'uniswap', lifiStep: { a: 2 } },
-        },
-      },
-    };
-
-    const result = compiledExecutionToPurchaseIntentSteps(plan(), compiled, 6, alwaysResolveDecimalsTo18);
-
-    expect(result.composerTransaction).toBeNull();
-    expect(result.bagRouterTransaction).toBeNull();
-    expect(result.steps[0]).toMatchObject({ outputAmountRaw: '10000000000000000000', outputDecimals: 18, route: 'uniswap' });
-  });
 });
 
 describe('compiledExecutionToPurchaseIntentSteps — providerEnforcedMinOutputRaw', () => {
   it('a Composer step carries the provider-enforced minimum of ITS OWN leg, and BAG\'s minOutputRaw stays null', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 46630 }],
       expectedOutputs: [
         // Deliberately listed out of order: mapping must follow legId, not array position.
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '400', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null, providerEnforcedMinOutputRaw: '396' },
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '1000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null, providerEnforcedMinOutputRaw: '990' },
       ],
-      providerId: 'lifi-composer',
+      providerId: 'bag-composer',
       executionPlanHash: 'hash-composer',
       providerMetadata: { userProxy: '0xProxy' },
     };
@@ -265,13 +238,13 @@ describe('compiledExecutionToPurchaseIntentSteps — providerEnforcedMinOutputRa
   it('a Composer leg whose compile response carried no minimum records null, never a guess', () => {
     const compiled: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xComposerRouter', data: '0xdeadbeef', value: '0', chainId: 46630 }],
       expectedOutputs: [
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '1000', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null },
         { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '400', quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputRaw: null, providerEnforcedMinOutputRaw: null },
       ],
-      providerId: 'lifi-composer',
+      providerId: 'bag-composer',
       executionPlanHash: 'hash-composer',
       providerMetadata: { userProxy: '0xProxy' },
     };
@@ -279,11 +252,11 @@ describe('compiledExecutionToPurchaseIntentSteps — providerEnforcedMinOutputRa
     expect(result.steps.map((st) => st.providerEnforcedMinOutputRaw)).toEqual([null, null]);
   });
 
-  it('BAG Router and sequential LI.FI steps always leave it null (their floor is BAG\'s own minOutputRaw)', () => {
+  it('BAG Router steps always leave it null (their floor is BAG\'s own minOutputRaw)', () => {
     const router: CompiledExecution = {
       mode: 'SINGLE_TX',
-      chainId: 4663,
-      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 4663 }],
+      chainId: 46630,
+      transactions: [{ to: '0xRouter', data: '0xexecutecalldata', value: '0', chainId: 46630 }],
       expectedOutputs: [
         // Even if a provider reported one, only Composer steps record it.
         { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '995', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '995', providerEnforcedMinOutputRaw: '1' },
@@ -293,32 +266,10 @@ describe('compiledExecutionToPurchaseIntentSteps — providerEnforcedMinOutputRa
       executionPlanHash: 'hash-bag-router',
       providerMetadata: { routerAddress: '0xRouter', signedPlan: { bagId: '0xOnChainBagId' } },
     };
-    const sequential: CompiledExecution = {
-      mode: 'MULTI_TX',
-      chainId: 1,
-      transactions: [],
-      expectedOutputs: [
-        { legId: 'leg_0', asset: NVDA, quotedOutputRaw: '10', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '9' },
-        { legId: 'leg_1', asset: AAPL, quotedOutputRaw: '4', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '3' },
-      ],
-      providerId: 'lifi-sequential',
-      executionPlanHash: 'hash-sequential',
-      providerMetadata: {
-        legResults: {
-          leg_0: { ok: true, outputAmountRaw: '10', outputDecimals: 18, minOutputRaw: '9', route: 'uniswap', lifiStep: {} },
-          leg_1: { ok: true, outputAmountRaw: '4', outputDecimals: 18, minOutputRaw: '3', route: 'uniswap', lifiStep: {} },
-        },
-      },
-    };
 
-    for (const [compiled, bagMins] of [
-      [router, ['995', '395']],
-      [sequential, ['9', '3']],
-    ] as const) {
-      const result = compiledExecutionToPurchaseIntentSteps(plan(), compiled, 6, alwaysResolveDecimalsTo18);
-      expect(result.steps.map((st) => st.providerEnforcedMinOutputRaw)).toEqual([null, null]);
-      expect(result.steps.map((st) => st.minOutputRaw)).toEqual(bagMins);
-    }
+    const result = compiledExecutionToPurchaseIntentSteps(plan(), router, 6, alwaysResolveDecimalsTo18);
+    expect(result.steps.map((st) => st.providerEnforcedMinOutputRaw)).toEqual([null, null]);
+    expect(result.steps.map((st) => st.minOutputRaw)).toEqual(['995', '395']);
   });
 });
 

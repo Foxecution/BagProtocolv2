@@ -10,10 +10,10 @@ beforeEach(() => clearCompileCache());
 
 // -----------------------------------------------------------------------------
 // These tests exercise ONLY the provider-selection/error-handling logic in
-// `compiler.ts` — pure, in-memory mock providers, no network, no real LI.FI
-// SDK. Provider-specific behavior (Composer flow building, LI.FI quoting)
+// `compiler.ts` — pure, in-memory mock providers, no network, no real
+// chain. Provider-specific behavior (Composer building, quoting)
 // is covered by the existing tests for those modules
-// (lifi-composer-adapter.test.ts, lifi-execution-adapter.test.ts); this
+// (composer.test.ts, swap-quote.test.ts); this
 // file only needs to prove the compiler picks the RIGHT one and fails the
 // RIGHT way when it should.
 // -----------------------------------------------------------------------------
@@ -166,16 +166,16 @@ describe('compileBagExecution', () => {
 
   it('falls back to the next eligible provider when the first one is eligible but compile() throws (Composer-outage scenario)', async () => {
     const composer = makeProvider({
-      id: 'lifi-composer',
+      id: 'bag-composer',
       capabilities: { atomic: true, singleTransaction: true },
       compileError: new Error('composer network error'),
     });
     const sequential = makeProvider({
-      id: 'lifi-sequential',
+      id: 'quoting-provider',
       compileResult: { mode: 'MULTI_TX' },
     });
     const result = await compileBagExecution(makeIntent(), makeGraph(), [composer, sequential]);
-    expect(result.providerId).toBe('lifi-sequential');
+    expect(result.providerId).toBe('quoting-provider');
     expect(result.mode).toBe('MULTI_TX');
   });
 
@@ -206,10 +206,10 @@ describe('compileBagExecution — price-impact refusal', () => {
   beforeEach(() => clearCompileCache());
   it('never falls through to another provider: the buyer sees the impact and may accept it', async () => {
     const refusal = new BagExecutionError('PRICE_IMPACT_REFUSED', 'Price impact 820 bps exceeds maximum 500 bps', { composerFallback: { reason: 'PRICE_IMPACT' } });
-    const sequential = makeProvider({ id: 'lifi-sequential' });
+    const sequential = makeProvider({ id: 'quoting-provider' });
     let sequentialCalled = false;
     const watched = { ...sequential, compile: async (...a: Parameters<BagExecutionProvider['compile']>) => { sequentialCalled = true; return sequential.compile(...a); } };
-    await expect(compileBagExecution(makeIntent(), makeGraph(), [makeProvider({ id: 'lifi-composer', compileError: refusal }), watched])).rejects.toMatchObject({ code: 'PRICE_IMPACT_REFUSED' });
+    await expect(compileBagExecution(makeIntent(), makeGraph(), [makeProvider({ id: 'bag-composer', compileError: refusal }), watched])).rejects.toMatchObject({ code: 'PRICE_IMPACT_REFUSED' });
     expect(sequentialCalled).toBe(false);
   });
 });

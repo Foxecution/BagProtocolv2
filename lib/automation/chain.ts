@@ -77,7 +77,7 @@ export function automationChain(config: AutomationConfig): AutomationChain {
     publicClient,
     walletClient: account ? createWalletClient({ account, chain: BAG_CHAINS[config.chain].viemChain, transport: getChainTransport(config.chain) }) : null,
     routesFor(swapRouter) {
-      if (config.chain === 'robinhood' && swapRouter.toLowerCase() === UNISWAP_ROUTER_ADDRESS?.toLowerCase()) {
+      if (UNISWAP_QUOTER_V2_ADDRESS && config.chain === 'robinhood' && swapRouter.toLowerCase() === UNISWAP_ROUTER_ADDRESS?.toLowerCase()) {
         return v3RouteFinder(publicClient, { quoter: UNISWAP_QUOTER_V2_ADDRESS, v3Factory: UNISWAP_V3_FACTORY_ADDRESS });
       }
       // Otherwise the executor trades through BagComposer. A wrong guess cannot trade: its route data does not decode.

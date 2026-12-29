@@ -11,9 +11,9 @@ type Reply = { result: unknown } | { error: { code: number; message: string } } 
 type Handler = (method: string, params: unknown[]) => Reply;
 
 const EP: RpcEndpoint[] = [
-  { tier: 'primary', provider: 'alchemy', url: 'https://robinhood-mainnet.g.alchemy.com/v2/SECRET' },
+  { tier: 'primary', provider: 'alchemy', url: 'https://robinhood-testnet.g.alchemy.com/v2/SECRET' },
   { tier: 'secondary', provider: 'custom', url: 'https://secondary.example/key' },
-  { tier: 'public', provider: 'public', url: 'https://rpc.mainnet.chain.robinhood.com' },
+  { tier: 'public', provider: 'public', url: 'https://rpc.testnet.chain.robinhood.com' },
 ];
 
 function setup(handlers: Handler[], opts: Partial<ConstructorParameters<typeof ResilientRpc>[0]> = {}) {
@@ -50,8 +50,8 @@ const ok = (result: unknown): Reply => ({ result });
 
 describe('reads: failover, deterministic errors, bounded retry', () => {
   it('RPC connectivity: primary answers eth_chainId', async () => {
-    const s = setup([() => ok('0x1237'), () => ok('0x0')]);
-    expect(await s.rpc.request('eth_chainId')).toBe('0x1237');
+    const s = setup([() => ok('0xb626'), () => ok('0x0')]);
+    expect(await s.rpc.request('eth_chainId')).toBe('0xb626');
     expect(s.calls).toEqual([{ endpoint: 0, method: 'eth_chainId' }]);
   });
 
@@ -65,7 +65,7 @@ describe('reads: failover, deterministic errors, bounded retry', () => {
     const s = setup([() => failure, () => ok('0x10')]);
     expect(await s.rpc.request('eth_blockNumber')).toBe('0x10');
     expect(s.calls.map((c) => c.endpoint)).toEqual([0, 1]);
-    expect(s.events.find((e) => e.event === 'rpc.request.failed')?.fields.endpoint).toBe('https://robinhood-mainnet.g.alchemy.com/…'); // key redacted
+    expect(s.events.find((e) => e.event === 'rpc.request.failed')?.fields.endpoint).toBe('https://robinhood-testnet.g.alchemy.com/…'); // key redacted
   });
 
   it('a deterministic JSON-RPC error (revert) is returned immediately, no failover', async () => {
@@ -103,7 +103,7 @@ describe('circuit breaker and health', () => {
     s.calls.length = 0;
     expect(await s.rpc.request('eth_blockNumber')).toBe('0x1');
     expect(s.calls.map((c) => c.endpoint)).toEqual([0]);
-    expect(s.rpc.healthSnapshot()[0]).toMatchObject({ circuit: 'closed', consecutiveFailures: 0, url: 'https://robinhood-mainnet.g.alchemy.com/…' });
+    expect(s.rpc.healthSnapshot()[0]).toMatchObject({ circuit: 'closed', consecutiveFailures: 0, url: 'https://robinhood-testnet.g.alchemy.com/…' });
   });
 
   it('stale RPC detection: an endpoint far behind the best block is demoted', async () => {
@@ -173,13 +173,13 @@ describe('transactions: never blindly re-broadcast', () => {
 });
 
 describe('viem PublicClient over the resilient transport (balances, calls, allowance, logs, receipts)', () => {
-  const TOKEN = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+  const TOKEN = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
   const OWNER = '0x000000000000000000000000000000000000dEaD';
   const TXH = `0x${'ab'.repeat(32)}` as Hex;
   const handler: Handler = (method, params) => {
     switch (method) {
       case 'eth_chainId':
-        return ok('0x1237');
+        return ok('0xb626');
       case 'eth_blockNumber':
         return ok('0x2a');
       case 'eth_getBalance':
@@ -203,7 +203,7 @@ describe('viem PublicClient over the resilient transport (balances, calls, allow
   it('primary down: every read transparently served by the secondary', async () => {
     const s = setup([() => 503, handler], { circuitFailureThreshold: 100 });
     const client = createPublicClient({ chain: BAG_CHAINS.robinhood.viemChain, transport: custom({ request: ({ method, params }) => s.rpc.request(method, params) }, { retryCount: 0 }) });
-    expect(await client.getChainId()).toBe(4663);
+    expect(await client.getChainId()).toBe(46630);
     expect(await client.getBlockNumber()).toBe(BigInt(42));
     expect(await client.getBalance({ address: OWNER })).toBe(BigInt('1000000000000000000'));
     expect(await client.readContract({ address: TOKEN, abi: erc20Abi, functionName: 'balanceOf', args: [OWNER] })).toBe(BigInt(1_500_000));

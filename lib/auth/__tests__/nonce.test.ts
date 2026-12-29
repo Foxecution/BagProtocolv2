@@ -99,7 +99,7 @@ describe('buildSignMessage (EIP-4361)', () => {
       '',
       'URI: https://bagprotocol.com',
       'Version: 1',
-      'Chain ID: 4663',
+      'Chain ID: 46630',
       'Nonce: abc123def456',
       'Issued At: 2026-09-28T12:00:00.000Z',
       'Expiration Time: 2026-09-28T12:05:00.000Z',

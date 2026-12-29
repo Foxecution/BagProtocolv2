@@ -12,6 +12,9 @@ import { YIELD_VAULTS } from '@/lib/config/yield-vaults';
 import { attachPlanYield, automationBeforeRun, detachPlanYield, planYield, yieldConfig, type YieldConfig } from '../automation';
 import { yieldAuthorizationForDca, yieldTypedData } from '../terms';
 
+const BASE_VAULT = YIELD_VAULTS.find((v) => v.chain === 'base')!;
+const ROBINHOOD_VAULT = YIELD_VAULTS.find((v) => v.chain === 'robinhood')!;
+
 // The app's scheduled pass buying with money from a vault: a real PostgreSQL, the real DCA executor and
 // BagYieldTopUp on Hardhat's in-process EVM, a mock vault and market. NOT a real network.
 
@@ -38,7 +41,7 @@ beforeAll(async () => {
   const topUp = await c.viem.deployContract('BagYieldTopUp', []);
   const codeHash = async (address: Hex) => keccak256((await c.publicClient.getCode({ address }))!);
   y = {
-    vault: { ...YIELD_VAULTS[1], address: vault.address, asset: { address: c.usdg.address, symbol: 'USDG', decimals: 6 } },
+    vault: { ...ROBINHOOD_VAULT, address: vault.address, asset: { address: c.usdg.address, symbol: 'USDG', decimals: 6 } },
     topUp: topUp.address, codeHash: await codeHash(topUp.address), caller: c.other.account.address.toLowerCase() as Hex,
   };
   // Everything the owner has goes to the vault.
@@ -132,12 +135,12 @@ it('a wrong contract or a shared key turns yield off and says so; purchases go o
 });
 
 it('is off unless the feature, the contract and its caller are all configured', () => {
-  const v = YIELD_VAULTS[1];
+  const v = ROBINHOOD_VAULT;
   const env = { YIELD_TOP_UP_ADDRESS_ROBINHOOD: y.topUp, YIELD_TOP_UP_CODE_HASH_ROBINHOOD: y.codeHash, YIELD_CALLER_ADDRESS: y.caller };
   expect(yieldConfig('robinhood', v.asset.address, env)).toBeNull();
   vi.stubEnv('NEXT_PUBLIC_IDLE_YIELD', 'true');
   expect(yieldConfig('robinhood', v.asset.address, env)).toMatchObject({ vault: v });
-  expect(yieldConfig('base', YIELD_VAULTS[0].asset.address, env)).toBeNull();
+  expect(yieldConfig('base', BASE_VAULT.asset.address, env)).toBeNull();
   expect(yieldConfig('robinhood', v.asset.address, { ...env, YIELD_CALLER_ADDRESS: '' })).toBeNull();
   vi.unstubAllEnvs();
 });

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // USD price is fixed on the intent when quoted, a sale that pays a performance fee stays in the settlement token,
 // and without a price there is no sale.
 
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const MSFT = '0x00000000000000000000000000000000000000a1';
 const WALLET = '0x1111111111111111111111111111111111111111';
 const PFE = '0x00000000000000000000000000000000000000f1';
@@ -12,7 +12,7 @@ const priceMock = vi.fn();
 
 const bagMock = vi.fn();
 const insertMock = vi.fn();
-const sequentialMock = vi.fn();
+const composerMock = vi.fn();
 const sellableMock = vi.fn();
 const getIntentMock = vi.fn();
 const updateStatusMock = vi.fn();
@@ -49,26 +49,25 @@ vi.mock('@/lib/server/position-valuation', () => ({
 }));
 vi.mock('@/lib/blockchain/rpc/clients', () => ({ getChainPublicClient: () => ({}) }));
 vi.mock('@/lib/server/price-provider', () => ({ getPriceProvider: () => ({ getPrice: (...a: unknown[]) => priceMock(...a) }) }));
-vi.mock('@/lib/blockchain/lifi-purchase-quote', async (orig) => ({ ...(await orig<object>()), buildPurchaseIntentSteps: (...a: unknown[]) => sequentialMock(...a) }));
+vi.mock('@/lib/server/redeem-composer', async (orig) => ({ ...(await orig<object>()), buildRedeemComposer: (...a: unknown[]) => composerMock(...a) }));
 
 const { createRedeemIntentForUser } = await import('../redeem-execution');
 
+const COMPOSER_TX = { to: '0xabc', data: '0x01', value: '0', chainId: 46630, approvals: [] };
 const session = { userId: 'investor', walletAddress: WALLET } as never;
 const create = (outputAssetId: string) => createRedeemIntentForUser({ admin: {} as never, session, bagId: 'bag_1', fractionBps: 10_000, outputAssetId });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv('LIFI_API_KEY', '');
   bagMock.mockResolvedValue({ id: 'bag_1', chain: 'robinhood', creatorId: 'creator', performanceFeeBpsLocked: null });
   sellableMock.mockReturnValue([{ chain: 'robinhood', address: MSFT, decimals: 18, quantityRaw: '100', sellableRaw: '100' }]);
   positionMock.mockResolvedValue({ sharesRaw: '100', shareDecimals: 18 });
   feePathMock.mockReturnValue('SETTLEMENT');
   openRebalanceMock.mockResolvedValue(null);
   priceMock.mockImplementation(async (asset: { address: string }) => ({ asset, price: '25', quoteCurrency: 'USD', timestamp: '', source: 'test' }));
-  sequentialMock.mockImplementation(async (steps: { route: { inputAsset: unknown; inputAmountRaw: string } }[]) => ({
+  composerMock.mockImplementation(async ({ steps }: { steps: { route: { inputAsset: unknown; inputAmountRaw: string } }[] }) => ({
     steps: steps.map((s, i) => ({ stepIndex: i, action: 'SWAP', status: 'PENDING', inputAsset: s.route.inputAsset, inputAmountRaw: s.route.inputAmountRaw, outputAmountRaw: '2000000000000000000', minOutputRaw: '1900000000000000000' })),
-    allSwapsQuoted: true,
-    firstFailure: null,
+    composerTransaction: COMPOSER_TX,
   }));
   insertMock.mockImplementation(async (_a: unknown, input: Record<string, unknown>) => ({ id: 'r1', ...input }));
 });
@@ -86,10 +85,9 @@ describe('createRedeemIntentForUser — any verified output token', () => {
   });
 
   it('into the settlement token nothing changes: no price lookup, no price on the steps', async () => {
-    sequentialMock.mockImplementation(async (steps: { route: { inputAsset: unknown; inputAmountRaw: string } }[]) => ({
+    composerMock.mockImplementation(async ({ steps }: { steps: { route: { inputAsset: unknown; inputAmountRaw: string } }[] }) => ({
       steps: steps.map((s, i) => ({ stepIndex: i, action: 'SWAP', status: 'PENDING', inputAsset: s.route.inputAsset, inputAmountRaw: s.route.inputAmountRaw, outputAmountRaw: '41500000', minOutputRaw: '41000000' })),
-      allSwapsQuoted: true,
-      firstFailure: null,
+      composerTransaction: COMPOSER_TX,
     }));
     expect((await create('usdg')).ok).toBe(true);
     const input = insertMock.mock.calls[0][1] as { redeemValueQuote: string; steps: { outputUsdPrice?: string }[] };
@@ -112,9 +110,9 @@ describe('createRedeemIntentForUser — any verified output token', () => {
   });
 
   it('into native ETH: only through the one-transaction route; without it the sale is refused, never sent per asset', async () => {
-    const outcome = await create('native:robinhood'); // LIFI_API_KEY is unset here: no Composer route
+    composerMock.mockResolvedValue(null); // no route in one transaction
+    const outcome = await create('native:robinhood');
     expect(outcome).toMatchObject({ ok: false, error: { kind: 'QUOTE_FAILED', failureCode: 'UNSUPPORTED_ROUTE' } });
-    expect(sequentialMock).not.toHaveBeenCalled();
-    expect(insertMock).not.toHaveBeenCalled();
+    expect(insertMock.mock.calls[0][1]).toMatchObject({ status: 'FAILED' });
   });
 });

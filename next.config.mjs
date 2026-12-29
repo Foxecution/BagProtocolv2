@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 /** @type {import('next').NextConfig} */
 
 // Baseline response security headers. A full Content-Security-Policy is not
-// set yet on purpose: wallet extensions, RPC endpoints, LI.FI and Supabase
+// set yet on purpose: wallet extensions, RPC endpoints and Supabase
 // all need explicit allowances and a wrong policy silently breaks signing.
 // `frame-ancestors 'none'` (with X-Frame-Options for old browsers) stops the
 // app — which asks users to sign transactions — from being framed for

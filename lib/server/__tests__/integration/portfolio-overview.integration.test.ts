@@ -8,7 +8,7 @@ import { ASSET, insertPurchaseIntent, insertRedeemIntent, newWallet } from './ec
 
 vi.mock('@/lib/blockchain/rpc/clients', () => ({
   getChainPublicClient: () => ({
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getBlockNumber: async () => BigInt(1),
     multicall: async ({ contracts }: { contracts: unknown[] }) => contracts.map(() => ({ status: 'success', result: BigInt(10) ** BigInt(18) })),
   }),
@@ -51,7 +51,7 @@ describe('portfolio overview over a real database', () => {
     ]);
 
     const r = await loadEvmPortfolio(db.client, { userId: u.userId, walletAddress: u.wallet });
-    expect(r.networks).toEqual([expect.objectContaining({ id: 'robinhood', status: 'OK' })]);
+    expect(r.networks).toContainEqual(expect.objectContaining({ id: 'robinhood', status: 'OK' }));
     const byId = new Map(r.positions.map((p) => [p.id, p]));
     expect(byId.size).toBe(2);
     expect(byId.get(kept)).toMatchObject({ closed: false, exposure: '150', value: '150', costBasis: '100', realizedPnl: '0' });

@@ -3,7 +3,6 @@ import { assertMatches, type Burn, type CctpMessage } from "./cctp";
 import { BridgeError } from "./errors";
 
 export const IRIS: Record<Network, string> = {
-  mainnet: "https://iris-api.circle.com",
   testnet: "https://iris-api-sandbox.circle.com",
 };
 

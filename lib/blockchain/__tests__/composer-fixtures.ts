@@ -1,53 +1,24 @@
-import type { Output, Outputs } from '@lifi/compose-spec';
+import { vi } from 'vitest';
+import { BagComposerPriceImpactError } from '@/lib/bag-composer/errors';
+import type { ComposerOutputs } from '../composer';
 
-// Shapes of the Compose API as @lifi/composer-sdk 0.11.3 reads them, for tests.
+type Amount = bigint | number | string | null;
 
-/** One `outputs` entry as the SDK returns it (amounts as bigint). `min` absent = no floor enforced. */
-export function out(expected: bigint | number | string | null, min?: bigint | number | string | null, token = '0x0', chainId = 4663): Output {
+/** One entry of a built trade's `outputs`. */
+export function out(expected: Amount, min?: Amount, token = '0x0'): ComposerOutputs[string] {
   return {
-    role: 'terminal',
-    owner: '0xSigner',
-    delivery: { when: 'now' },
-    resource: { kind: 'erc20', token, chainId },
+    resource: { kind: 'erc20', token },
     amount: {
-      ...(expected !== null && expected !== undefined ? { estimate: { basis: 'simulated' as const, value: BigInt(expected) } } : {}),
-      ...(min !== null && min !== undefined ? { minimum: { basis: 'op' as const, value: BigInt(min) } } : {}),
+      ...(expected !== null ? { estimate: { value: BigInt(expected) } } : {}),
+      ...(min !== null && min !== undefined ? { minimum: { value: BigInt(min) } } : {}),
     },
   };
 }
 
-/** The same entry as it travels on the wire (amounts as decimal strings), for HTTP-level mocks. */
-export function wireOut(expected: bigint | number | string | null, min?: bigint | number | string | null, token = '0x0', chainId = 4663) {
-  return {
-    role: 'terminal',
-    owner: '0xSigner',
-    delivery: { when: 'now' },
-    resource: { kind: 'erc20', token, chainId },
-    amount: {
-      ...(expected !== null && expected !== undefined ? { estimate: { basis: 'simulated', value: String(expected) } } : {}),
-      ...(min !== null && min !== undefined ? { minimum: { basis: 'op', value: String(min) } } : {}),
-    },
-  };
-}
+/** The refusal a buyer may accept. */
+export const priceImpactError = (impactBps: number, maxImpactBps = 500, symbol = 'TKN') => new BagComposerPriceImpactError(impactBps, maxImpactBps, symbol);
 
-export type { Outputs };
-
-/** A fetch Response stand-in the SDK accepts (it reads the version header). */
-export function composeResponse(body: unknown, status = 200) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: new Headers(),
-    json: async () => body,
-    text: async () => JSON.stringify(body),
-  } as unknown as Response;
-}
-
-/**
- * A typed Compose SDK refusal, as `compile()` throws it under strict simulation.
- * The SDK does not export the `ComposeError` class at runtime; its guards
- * (`isComposeError`) accept any Error named 'ComposeError' with a `code`.
- */
-export async function composeError(kind: string, message: string, extra: Record<string, unknown> = {}) {
-  return Object.assign(new Error(message), { name: 'ComposeError', code: 'VALIDATION_ERROR', kind, ...extra });
+/** Runs the test as if BagComposer were deployed on these chains. Undo with vi.unstubAllEnvs(). */
+export function withComposerOn(...chains: ('robinhood' | 'base' | 'arbitrum')[]): void {
+  for (const chain of chains) vi.stubEnv(`BAG_COMPOSER_ADDRESS_${chain.toUpperCase()}_TESTNET`, '0x00000000000000000000000000000000000c0de0');
 }

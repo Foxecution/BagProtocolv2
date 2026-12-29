@@ -11,7 +11,7 @@ import { encodeFunctionData, getAddress, keccak256, parseEventLogs, parseSignatu
 // RedeemSettlement (B: fee on actual proceeds): the settlement primitive behind a Composer
 // redemption. The executor mock plays the user's Composer proxy: it pushes
 // USDG to the contract and calls settle in one transaction — the shape proven
-// live on Robinhood Chain (docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §7).
+// live on Robinhood Chain.
 // Every security boundary below must fail closed.
 // -----------------------------------------------------------------------------
 

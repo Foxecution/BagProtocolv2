@@ -17,7 +17,7 @@ export default async function handler(): Promise<Response> {
   // The route needs the vault address and the settler key (createVaultChainClient).
   // Skipped here, before the route is invoked, so an unconfigured deployment does not spend a
   // function run (and Netlify credits) every few minutes on a call that can only return 503.
-  const missing = ['CREATOR_REWARDS_VAULT_ADDRESS', 'CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY'].filter((k) => !process.env[k]);
+  const missing = ['CREATOR_REWARDS_VAULT_ADDRESS_TESTNET', 'CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY'].filter((k) => !process.env[k]);
   if (missing.length > 0) {
     console.log(`[cron:settle-creator-rewards] ${missing.join(', ')} not set — skipping.`);
     return new Response(`skipped: ${missing.join(', ')} not set`, { status: 200 });

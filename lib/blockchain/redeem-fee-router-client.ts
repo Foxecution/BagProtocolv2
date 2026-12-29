@@ -2,7 +2,7 @@
 
 import { getEthereumProvider } from '@/lib/wallet/eth-provider';
 import { createPublicClient, createWalletClient, custom, http, type Chain } from 'viem';
-import { ROBINHOOD_CHAIN_ID, ROBINHOOD_RPC_URL } from '@/lib/config/robinhood-chain';
+import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_RPC_URL } from '@/lib/config/robinhood-chain';
 import type { FeeAttestation, AttestedRedeemLeg } from '@/lib/server/redeem-fee-attestation';
 
 // -----------------------------------------------------------------------------
@@ -20,8 +20,7 @@ import type { FeeAttestation, AttestedRedeemLeg } from '@/lib/server/redeem-fee-
 // pulls them via transferFrom too), then (2) exactly ONE `redeem()` call
 // covering every leg atomically. This is more signatures than the brief's
 // "one user confirmation" ideal for a wallet that's never approved these
-// tokens before — see docs/archive/V11_HARDENING_REPORT.md's honest accounting of
-// this; Permit2 (confirmed deployed on Robinhood Chain — see
+// tokens before. Permit2 (confirmed deployed on Robinhood Chain — see
 // lib/config/robinhood-chain.ts) could collapse this to one signature in a
 // follow-up, not attempted this pass to avoid scope creep into a second
 // signing standard on top of an already-large change.
@@ -87,7 +86,7 @@ const ROBINHOOD_VIEM_CHAIN: Chain = {
   id: ROBINHOOD_CHAIN_ID,
   name: 'Robinhood Chain',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [ROBINHOOD_RPC_URL] } },
+  rpcUrls: { default: { http: [ROBINHOOD_TESTNET_RPC_URL] } },
 };
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
@@ -115,7 +114,7 @@ export async function ensureRouterAllowance(
   requiredAmount: bigint
 ): Promise<`0x${string}` | null> {
   const ethereum = requireWallet();
-  const publicClient = createPublicClient({ chain: ROBINHOOD_VIEM_CHAIN, transport: http(ROBINHOOD_RPC_URL) });
+  const publicClient = createPublicClient({ chain: ROBINHOOD_VIEM_CHAIN, transport: http(ROBINHOOD_TESTNET_RPC_URL) });
 
   const current = await publicClient.readContract({
     address: tokenAddress,
@@ -159,7 +158,7 @@ export async function sendRedeemTransaction(
 ): Promise<RedeemTransactionResult> {
   const ethereum = requireWallet();
   const walletClient = createWalletClient({ account: userWalletAddress, chain: ROBINHOOD_VIEM_CHAIN, transport: custom(ethereum) });
-  const publicClient = createPublicClient({ chain: ROBINHOOD_VIEM_CHAIN, transport: http(ROBINHOOD_RPC_URL) });
+  const publicClient = createPublicClient({ chain: ROBINHOOD_VIEM_CHAIN, transport: http(ROBINHOOD_TESTNET_RPC_URL) });
 
   const legs = attestation.legs.map((leg: AttestedRedeemLeg) => ({
     inputToken: leg.inputToken,

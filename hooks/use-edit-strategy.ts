@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { getBrowserWalletClientForChain } from '@/lib/blockchain/lifi-wallet-client';
+import { getBrowserWalletClientForChain } from '@/lib/blockchain/wallet-client';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 
 // -----------------------------------------------------------------------------

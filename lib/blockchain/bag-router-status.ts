@@ -8,8 +8,8 @@ import { PurchaseIntentFailureCode } from '@/types/purchase-intent';
 // bag-router-status.ts — the BAG Router counterpart to composer-status.ts.
 //
 // WHY THIS IS A SEPARATE FILE, NOT A BRANCH INSIDE composer-status.ts OR
-// lifi-status.ts: a BAG Router transaction is neither a LI.FI-quoted route
-// (lifi-status.ts's `getStatus()` has no idea it exists) nor a Composer
+// step-status.ts: a BAG Router transaction is neither one swap of one step
+// (step-status.ts) nor a Composer
 // transaction (composer-status.ts's generic "sum every Transfer log to the
 // recipient" check has no notion of `bagId`/`executionPlanHash`/plan
 // identity, and this router — unlike Composer — emits its own attestation
@@ -107,7 +107,7 @@ export async function trackBagRouterTransaction(input: TrackBagRouterTransaction
     return {
       kind: 'FAILED',
       failureCode: 'PROVIDER_ERROR',
-      message: `No RPC endpoint configured for ${input.chain} (${input.chain.toUpperCase()}_RPC_URL or ALCHEMY_API_KEY) — cannot verify this transaction.`,
+      message: `No RPC endpoint configured for ${input.chain} (${input.chain.toUpperCase()}_TESTNET_RPC_URL or ALCHEMY_API_KEY) — cannot verify this transaction.`,
     };
   }
 

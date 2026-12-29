@@ -89,7 +89,7 @@ describe('RebalancePreviewCard', () => {
   });
 
   it('price impact between 5% and 10%: shown, and only an explicit "Rebalance anyway" retries with that impact accepted', async () => {
-    const tx = { to: '0x' + 'c'.repeat(40), data: '0xdead', value: '0', chainId: 4663, approvals: [] };
+    const tx = { to: '0x' + 'c'.repeat(40), data: '0xdead', value: '0', chainId: 46630, approvals: [] };
     const intent = { id: 'r1', status: 'READY', expiresAt: new Date(Date.now() + 300_000).toISOString(), failureMessage: null, composerTransaction: tx };
     const intentBodies: (string | null)[] = [];
     global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -146,7 +146,7 @@ describe('RebalancePreviewCard', () => {
   });
 
   it('Rebalance now: records the plan, the wallet signs the one transaction, and the card reports it once BAG booked it', async () => {
-    const tx = { to: '0x' + 'c'.repeat(40), data: '0xdead', value: '0', chainId: 4663, approvals: [{ token: TSLA, spender: '0x' + 's'.repeat(40), amountRaw: '1' }] };
+    const tx = { to: '0x' + 'c'.repeat(40), data: '0xdead', value: '0', chainId: 46630, approvals: [{ token: TSLA, spender: '0x' + 's'.repeat(40), amountRaw: '1' }] };
     const intent = { id: 'r1', status: 'READY', expiresAt: new Date(Date.now() + 300_000).toISOString(), failureMessage: null, composerTransaction: tx };
     let verifies = 0;
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {

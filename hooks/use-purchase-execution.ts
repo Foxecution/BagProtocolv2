@@ -1,60 +1,32 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
-import { executeRoute, convertQuoteToRoute, LiFiStep, RouteExtended, ExecutionAction } from '@lifi/sdk';
+import { useCallback, useState } from 'react';
 import { ComposerFallbackNotice, PurchaseIntent, PurchaseIntentFailureCode, PurchaseIntentStepRecord } from '@/types/purchase-intent';
 import {
   ensureErc20AllowanceOnChain,
-  getBrowserLiFiClient,
   getBrowserWalletClientForChain,
   simulateTransactionOnChain,
-} from '@/lib/blockchain/lifi-wallet-client';
+} from '@/lib/blockchain/wallet-client';
 import { ensureBagRouterAllowance, sendBagRouterTransaction } from '@/lib/blockchain/bag-router-client';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 import { isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identity';
 
 // -----------------------------------------------------------------------------
-// Phase 17 — spec Aşama 6: drives the "Purchase" button's entire lifecycle
-// from `PurchasePreviewModal`. Every network call that CREATES or ADVANCES
-// server state goes through the typed `/api/.../purchase-intent*` routes
-// (lib/server/purchase-execution.ts) — this hook never talks to Supabase or
-// LI.FI's quote endpoints directly, only `@lifi/sdk`'s `executeRoute()` for
-// the one thing that must run in-browser: turning an already-quoted,
-// already-authorized LI.FI step into a signed, sent transaction via the
-// user's own wallet (lib/blockchain/lifi-wallet-client.ts).
+// Drives the "Purchase" button's whole lifecycle from PurchasePreviewModal.
+// Everything that creates or advances server state goes through the
+// `/api/.../purchase-intent*` routes (lib/server/purchase-execution.ts); the one
+// thing done here is asking the wallet to sign and send.
 //
-// SEQUENTIAL, not parallel, in the fallback case: a Bag purchase can have
-// several SWAP steps (one per target asset); when `intent.composerTransaction`
-// is null (Composer wasn't eligible/configured for this purchase — see
-// lib/blockchain/lifi-purchase-quote.ts's `tryBuildComposerSteps()`), this
-// hook executes them ONE AT A TIME so the wallet only ever shows one
-// signature prompt at once and a rejection on step 2 doesn't leave step 1's
-// tx racing an abandoned step 3.
-//
-// Phase 22 — when `intent.composerTransaction` IS set, every SWAP step was
-// built as ONE shared LI.FI Composer transaction instead, and this hook
-// sends that ONE transaction (`executeComposerTransaction()` below) rather
-// than looping — genuinely one signature for every target asset, not N.
-//
-// Bag Router execution hardening (item 3) — `intent.bagRouterTransaction`
-// is checked BEFORE `intent.composerTransaction` and routed to its OWN
-// `executeBagRouterTransaction()` below, NEVER to
-// `executeComposerTransaction()`: the BAG Router pulls its input via
-// `transferFrom` and therefore needs an ERC-20 allowance check/request
-// Composer's flow does not (lib/blockchain/bag-router-client.ts). The two
-// fields are mutually exclusive by construction (purchase-intent-bridge.ts
-// sets at most one, keyed off the compiled result's explicit `providerId`
-// — never both, and never based on `mode` alone, since `mode` cannot tell
-// the two providers apart), but the check order here is still a
-// deliberate, defensive "BAG Router never reinterpreted as Composer" —
-// exactly the invariant this hardening pass exists to protect.
+// A purchase is ONE transaction for all its assets. `bagRouterTransaction` is
+// checked before `composerTransaction`: at most one is set, and the two have
+// different approval flows (lib/blockchain/bag-router-client.ts).
 // -----------------------------------------------------------------------------
 
 export type PurchaseExecutionPhase =
   | 'idle'
   | 'creating'
   | 'preparing'
-  /** LI.FI Composer refused the single-transaction route over price impact; waiting for the buyer to accept it (see `priceImpactNotice`). Nothing was signed. */
+  /** The purchase was refused over price impact; waiting for the buyer to accept it (see `priceImpactNotice`). Nothing was signed. */
   | 'awaiting_price_impact_confirmation'
   | 'awaiting_signature'
   | 'confirming'
@@ -185,64 +157,10 @@ async function verifyIntent(intentId: string): Promise<PurchaseIntent> {
   return intent;
 }
 
-/** Flattens every included LI.FI step's `execution.actions` into one ordered list — a single `PurchaseIntentStepRecord` (one asset swap) can involve more than one on-chain action (allowance + swap, or swap + bridge leg), and this app reports ONE approval state + ONE main-tx state per record, not per LI.FI sub-action. */
-function flattenActions(route: RouteExtended): ExecutionAction[] {
-  return route.steps.flatMap((s) => s.execution?.actions ?? []);
-}
-
-const ALLOWANCE_ACTION_TYPES = new Set(['CHECK_ALLOWANCE', 'SET_ALLOWANCE', 'RESET_ALLOWANCE', 'PERMIT', 'NATIVE_PERMIT']);
-const MAIN_ACTION_TYPES = new Set(['SWAP', 'CROSS_CHAIN', 'RECEIVING_CHAIN']);
-
-function isUserRejection(action: ExecutionAction): boolean {
-  const code = action.error?.code;
-  const message = action.error?.message?.toLowerCase() ?? '';
-  return code === 4001 || code === '4001' || message.includes('reject') || message.includes('denied') || message.includes('user cancel');
-}
-
-/**
- * Maps the latest allowance/main action from a LI.FI route update to a
- * server step-report event. Returns `null` when there's nothing new to
- * report (e.g. `STARTED` with no signature prompt yet) — the caller only
- * calls the report endpoint for a non-null result, and only when it
- * differs from the last-reported event for that step (deduped by the
- * caller via a ref), to avoid spamming the server on every LI.FI progress
- * tick.
- */
-function mapActionToEvent(
-  action: ExecutionAction,
-  kind: 'approval' | 'main'
-): Parameters<typeof reportStep>[2] | null {
-  switch (action.status) {
-    case 'ACTION_REQUIRED':
-      return kind === 'approval' ? { type: 'APPROVAL_REQUIRED' } : { type: 'AWAITING_SIGNATURE' };
-    case 'PENDING':
-      if (action.txHash) {
-        return kind === 'approval' ? { type: 'APPROVAL_SUBMITTED', txHash: action.txHash } : { type: 'SUBMITTED', txHash: action.txHash };
-      }
-      return kind === 'approval' ? { type: 'APPROVAL_AWAITING_SIGNATURE' } : { type: 'AWAITING_SIGNATURE' };
-    case 'DONE':
-      return kind === 'approval' ? { type: 'APPROVAL_CONFIRMED' } : action.txHash ? { type: 'SUBMITTED', txHash: action.txHash } : null;
-    case 'FAILED':
-      if (isUserRejection(action)) return { type: 'REJECTED' };
-      return {
-        type: 'FAILED',
-        failureCode: kind === 'approval' ? 'INSUFFICIENT_ALLOWANCE' : 'TRANSACTION_REVERTED',
-        message: action.error?.message,
-      };
-    default:
-      return null;
-  }
-}
-
 export function usePurchaseExecution() {
   const [state, setState] = useState<PurchaseExecutionState>(INITIAL_STATE);
-  // Dedupes reportStep() calls across rapid-fire updateRouteHook ticks —
-  // keyed by `${stepIndex}:${kind}`, value is the last event `type` sent.
-  const lastReportedRef = useRef<Map<string, string>>(new Map());
-
   const reset = useCallback(() => {
     setState(INITIAL_STATE);
-    lastReportedRef.current.clear();
   }, []);
 
   const fail = useCallback((error: string, failureCode: PurchaseIntentFailureCode | null = null) => {
@@ -251,11 +169,9 @@ export function usePurchaseExecution() {
 
   /**
    * Single-signature path (Phase 22): `intent.composerTransaction` is set
-   * when `lib/blockchain/lifi-purchase-quote.ts`'s `tryBuildComposerSteps()`
-   * built every SWAP step as ONE shared LI.FI Composer transaction rather
-   * than N independent LI.FI routes. Sends that ONE transaction directly
-   * (not via `executeRoute()` — Composer's `transactionRequest` is plain
-   * `{to, data, value}` calldata, not a `LiFiStep`/`Route`) and reports the
+   * when `lib/blockchain/purchase-quote.ts`'s `tryBuildComposerSteps()`
+   * built every SWAP step as ONE shared Composer transaction. Sends that ONE
+   * transaction and reports the
    * SAME resulting tx hash for EVERY swap step index, since the server's
    * `/verify` endpoint still checks each step's `txHash` independently —
    * this keeps that check meaningful (one real receipt, looked up once per
@@ -284,8 +200,8 @@ export function usePurchaseExecution() {
           await ensureErc20AllowanceOnChain(walletAddress, composerTransaction.chainId, approval.token, approval.spender, approval.amountRaw);
         }
         // Older intents carry no approval list, and an empty list can't be
-        // told apart from "LI.FI omitted it". Composer's entry point is the
-        // transaction target (the LI.FI Diamond), so make sure it may pull the
+        // told apart from "the composer omitted it". Composer's entry point is the
+        // transaction target (BagComposer), so make sure it may pull the
         // purchase's input — a no-op when the allowance already covers it.
         // A native-ETH payment travels as the transaction value: there is no allowance to check.
         if (approvals.length === 0 && swapSteps.length > 0 && !isNativeAssetIdentity(swapSteps[0].inputAsset)) {
@@ -330,8 +246,7 @@ export function usePurchaseExecution() {
    * yet). `ensureBagRouterAllowance()` itself waits for the approval
    * receipt before returning, so by the time this reports
    * `APPROVAL_SUBMITTED`/`APPROVAL_CONFIRMED` the approval is already
-   * final — no separate polling loop needed the way LI.FI's
-   * `updateRouteHook` streams intermediate states for `executeOneStep()`.
+   * final.
    */
   const executeBagRouterTransaction = useCallback(
     async (
@@ -376,59 +291,6 @@ export function usePurchaseExecution() {
 
       setState((s) => ({ ...s, phase: 'confirming' }));
       await reportStepsInOrder(intentId, swapSteps, { type: 'SUBMITTED', txHash });
-    },
-    []
-  );
-
-  const executeOneStep = useCallback(
-    async (intentId: string, step: PurchaseIntentStepRecord, walletAddress: string): Promise<void> => {
-      if (step.action !== 'SWAP' || !step.lifiStep) return; // KEEP / already-failed steps need nothing
-      setState((s) => ({ ...s, activeStepIndex: step.stepIndex, phase: 'awaiting_signature' }));
-
-      const client = getBrowserLiFiClient(walletAddress);
-      const route = convertQuoteToRoute(step.lifiStep as LiFiStep);
-
-      const handleUpdate = (updatedRoute: RouteExtended) => {
-        const actions = flattenActions(updatedRoute);
-        const approvalAction = [...actions].reverse().find((a) => ALLOWANCE_ACTION_TYPES.has(a.type));
-        const mainAction = [...actions].reverse().find((a) => MAIN_ACTION_TYPES.has(a.type));
-
-        for (const [kind, action] of [
-          ['approval', approvalAction] as const,
-          ['main', mainAction] as const,
-        ]) {
-          if (!action) continue;
-          const key = `${step.stepIndex}:${kind}`;
-          const dedupeKey = `${action.status}:${action.txHash ?? ''}`;
-          if (lastReportedRef.current.get(key) === dedupeKey) continue;
-          const event = mapActionToEvent(action, kind);
-          if (!event) continue;
-          lastReportedRef.current.set(key, dedupeKey);
-          // Fire-and-forget from LI.FI's own callback (which isn't async-
-          // aware) — errors here surface on the NEXT poll/report, never
-          // silently swallowed, since `executeRoute()`'s own resolution/
-          // rejection below is still the source of truth for this step.
-          reportStep(intentId, step.stepIndex, event).catch(() => {});
-          if (event.type === 'SUBMITTED') {
-            setState((s) => ({ ...s, phase: 'confirming' }));
-          }
-        }
-      };
-
-      try {
-        await executeRoute(client, route, { updateRouteHook: handleUpdate });
-      } catch (err) {
-        // executeRoute() throwing after a rejection/failure is expected —
-        // the LAST updateRouteHook tick already reported the specific
-        // REJECTED/FAILED reason above; this catch only guards against a
-        // step that failed before ever producing a reportable action tick.
-        const key = `${step.stepIndex}:main`;
-        if (!lastReportedRef.current.has(key)) {
-          const { message } = describeWalletError(err);
-          await reportStep(intentId, step.stepIndex, { type: 'FAILED', failureCode: 'UNKNOWN_ERROR', message }).catch(() => {});
-        }
-        throw err;
-      }
     },
     []
   );
@@ -499,10 +361,10 @@ export function usePurchaseExecution() {
           await executeBagRouterTransaction(prepared.id, prepared.bagRouterTransaction, swapSteps, walletAddress);
         } else if (prepared.composerTransaction) {
           await executeComposerTransaction(prepared.id, prepared.composerTransaction, swapSteps, walletAddress);
-        } else {
-          for (const step of swapSteps) {
-            await executeOneStep(prepared.id, step, walletAddress);
-          }
+        } else if (swapSteps.length > 0) {
+          // Nothing to sign, so nothing for /verify to find.
+          fail('This purchase has no transaction to sign. Please try again.');
+          return;
         }
       } catch (err) {
         // Composer refused the single-transaction route over price impact:
@@ -532,7 +394,7 @@ export function usePurchaseExecution() {
         console.error('[purchase] wallet/execution error', err);
         // A wallet/execution-layer error (user rejection, revert, an RPC
         // hiccup while broadcasting) AFTER the intent existed and a step
-        // was attempted. executeOneStep() already reported the specific
+        // was attempted. The execute function already reported the specific
         // REJECTED/FAILED reason to the server before rethrowing here —
         // deliberately fall through to the SAME verify loop the happy
         // path uses below, rather than ending the flow on this client-side
@@ -573,7 +435,7 @@ export function usePurchaseExecution() {
         }
       }
     },
-    [executeOneStep, executeComposerTransaction, executeBagRouterTransaction, fail, reset]
+    [executeComposerTransaction, executeBagRouterTransaction, fail, reset]
   );
 
   return { state, start, reset };

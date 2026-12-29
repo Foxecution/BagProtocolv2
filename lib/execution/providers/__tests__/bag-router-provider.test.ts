@@ -100,7 +100,7 @@ function makeConfig(overrides: Partial<BagRouterProviderConfig> = {}): BagRouter
 
   return {
     routerAddress: ROUTER,
-    chainId: 8453,
+    chainId: 84532,
     toOnChainBagId: (bagId: string) => pad(`0x${Buffer.from(bagId).toString('hex')}` as Hex, { size: 32 }),
     legBuilder,
     signPlan: vi.fn(async () => SIGNATURE),
@@ -189,7 +189,7 @@ describe('BagRouterProvider — chain binding (config.chainId is really enforced
     return { graph, intent };
   };
   const robinhoodRouter = () => new BagRouterProvider(makeConfig({ chainId: ROBINHOOD_CHAIN_ID }));
-  const baseRouter = () => new BagRouterProvider(makeConfig({ chainId: 8453 }));
+  const baseRouter = () => new BagRouterProvider(makeConfig({ chainId: 84532 }));
 
   it('matching chain: a Robinhood-pinned router supports a Robinhood graph; a Base-pinned router supports a Base graph', () => {
     const rh = onChain('robinhood');
@@ -208,9 +208,9 @@ describe('BagRouterProvider — chain binding (config.chainId is really enforced
     expect(baseRouter().supports(intent, graph)).toBe(false);
   });
 
-  it('uses the canonical mapping, not coercion: the Robinhood TESTNET id (46630) never matches the mainnet ChainId', () => {
+  it('uses the canonical mapping, not coercion: another chain id never matches Robinhood Chain', () => {
     const { graph, intent } = onChain('robinhood');
-    expect(new BagRouterProvider(makeConfig({ chainId: 46630 })).supports(intent, graph)).toBe(false);
+    expect(new BagRouterProvider(makeConfig({ chainId: 84532 })).supports(intent, graph)).toBe(false);
   });
 
   it('mixed-chain graph: one leg (or one leg asset, or the input asset) on another chain → false, even when graph.chainId matches', () => {
@@ -253,7 +253,7 @@ describe('BagRouterProvider — chain binding (config.chainId is really enforced
       identify: () => 'fallback',
       getCapabilities: () => router.getCapabilities(),
       supports: () => true,
-      compile: async () => ({ mode: 'MULTI_TX' as const, chainId: 8453, transactions: [], expectedOutputs: [], providerId: 'fallback', executionPlanHash: 'x' }),
+      compile: async () => ({ mode: 'MULTI_TX' as const, chainId: 84532, transactions: [], expectedOutputs: [], providerId: 'fallback', executionPlanHash: 'x' }),
     };
     const { graph, intent } = onChain('base');
     const compiled = await compileBagExecution(intent, graph, [router, fallback]);
@@ -273,7 +273,7 @@ describe('BagRouterProvider — compilation', () => {
     expect(compiled.mode).toBe('SINGLE_TX');
     expect(compiled.transactions).toHaveLength(1);
     expect(compiled.transactions[0].to).toBe(ROUTER);
-    expect(compiled.transactions[0].chainId).toBe(8453);
+    expect(compiled.transactions[0].chainId).toBe(84532);
   });
 
   it('encodes the built legs into the execute() calldata verbatim — the provider never invents swap calldata of its own', async () => {
@@ -338,7 +338,7 @@ describe('BagRouterProvider — compilation', () => {
     const [, signature] = decodePlan(compiled.transactions[0].data as Hex);
 
     expect(signPlan).toHaveBeenCalledTimes(1);
-    expect(signPlan).toHaveBeenCalledWith(expect.objectContaining({ wallet: makeGraph().wallet }), 8453, ROUTER);
+    expect(signPlan).toHaveBeenCalledWith(expect.objectContaining({ wallet: makeGraph().wallet }), 84532, ROUTER);
     expect(signature).toBe(SIGNATURE);
   });
 
@@ -384,7 +384,7 @@ describe('BagRouterProvider — compiler integration (no architecture bypass)', 
       supports: () => true,
       compile: async () => ({
         mode: 'MULTI_TX' as const,
-        chainId: 8453,
+        chainId: 84532,
         transactions: [],
         expectedOutputs: [],
         providerId: 'fallback',
@@ -414,7 +414,7 @@ describe('BagRouterProvider — compiler integration (no architecture bypass)', 
       supports: () => true,
       compile: async () => ({
         mode: 'MULTI_TX' as const,
-        chainId: 8453,
+        chainId: 84532,
         transactions: [],
         expectedOutputs: [],
         providerId: 'fallback',
@@ -542,7 +542,7 @@ describe('BagRouterProvider — signing boundary through the real compiler (comp
       supports: () => true,
       compile: async (): Promise<CompiledExecution> => ({
         mode: 'MULTI_TX',
-        chainId: 8453,
+        chainId: 84532,
         transactions: [],
         expectedOutputs: [
           { legId: 'leg_0', asset: { chain: 'base', address: TARGET_A }, quotedOutputRaw: '1', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '1' },
@@ -569,22 +569,11 @@ describe('BagRouterProvider — signing boundary through the real compiler (comp
 });
 
 describe('buildDefaultProviders — registry wiring', () => {
-  it('does NOT register the router when it is not configured (deployment is unchanged from before item 7)', () => {
-    const providers = buildDefaultProviders({});
-    expect(providers.map((p) => p.identify())).not.toContain(BAG_ROUTER_PROVIDER_ID);
-    expect(providers.map((p) => p.identify())).toEqual(['lifi-sequential']);
-  });
-
-  it('registers the router FIRST when configured, keeping LI.FI as the fallback tail', () => {
-    const providers = buildDefaultProviders({ bagRouter: makeConfig() });
-    expect(providers.map((p) => p.identify())).toEqual([BAG_ROUTER_PROVIDER_ID, 'lifi-sequential']);
-  });
-
-  it('keeps the existing Composer ordering intact when both are configured', () => {
-    const providers = buildDefaultProviders({
-      bagRouter: makeConfig(),
-      lifiComposer: { apiKey: 'test-key' },
-    });
-    expect(providers.map((p) => p.identify())).toEqual([BAG_ROUTER_PROVIDER_ID, 'lifi-composer', 'lifi-sequential']);
+  it('registers only what is configured, the router first', () => {
+    const names = (config: Parameters<typeof buildDefaultProviders>[0]) => buildDefaultProviders(config).map((p) => p.identify());
+    expect(names({})).toEqual([]);
+    expect(names({ composer: {} })).toEqual(['bag-composer']);
+    expect(names({ bagRouter: makeConfig() })).toEqual([BAG_ROUTER_PROVIDER_ID]);
+    expect(names({ composer: {}, bagRouter: makeConfig() })).toEqual([BAG_ROUTER_PROVIDER_ID, 'bag-composer']);
   });
 });

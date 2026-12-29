@@ -21,7 +21,7 @@ const B = '0xb0000000000000000000000000000000000000bb';
 const USDG = '0x' + 'c'.repeat(40);
 const SIGNER = '0x' + '5'.repeat(40);
 const CREATOR = '0x' + '1'.repeat(40);
-const REGISTRY = '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8' as Hex;
+const REGISTRY = '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3' as Hex;
 const STRATEGY = '33333333-3333-4333-8333-333333333333';
 const ZERO32 = `0x${'0'.repeat(64)}`;
 
@@ -29,10 +29,10 @@ function composerFetch() {
   const wire = JSON.stringify({
     data: {
       outputs: {
-        'swap_0.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: A, chainId: 4663 }, amount: { estimate: { basis: 'simulated', value: '400' }, minimum: { basis: 'op', value: '396' } } },
-        'swap_1.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: B, chainId: 4663 }, amount: { estimate: { basis: 'simulated', value: '600' }, minimum: { basis: 'op', value: '594' } } },
+        'swap_0.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: A, chainId: 46630 }, amount: { estimate: { basis: 'simulated', value: '400' }, minimum: { basis: 'op', value: '396' } } },
+        'swap_1.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: B, chainId: 46630 }, amount: { estimate: { basis: 'simulated', value: '600' }, minimum: { basis: 'op', value: '594' } } },
       },
-      transactionRequest: { to: '0x' + '7'.repeat(40), chainId: 4663, data: '0xdeadbeef', value: '0' },
+      transactionRequest: { to: '0x' + '7'.repeat(40), chainId: 46630, data: '0xdeadbeef', value: '0' },
       userProxy: '0x' + '8'.repeat(40),
       priceImpact: { inputValueUsd: 10, outputValueUsd: 9.99, impactBps: 10, unpricedInputs: [], unpricedOutputs: [] },
       approvals: [],
@@ -45,7 +45,7 @@ function composerFetch() {
 /** The caller's RPC: token decimals, balance, allowance, the registry, and eth_call. */
 function rpc(hash: string) {
   return {
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getCode: async (): Promise<Hex> => '0x6000',
     readContract: async ({ functionName, args, address }: { functionName: string; args?: readonly unknown[]; address?: string }) => {
       if (functionName === 'decimals') return address?.toLowerCase() === USDG ? 6 : 18;
@@ -70,7 +70,7 @@ describe('external script: bag.json → unsigned Composer transaction', () => {
     expect(report.definitionHash).toBe(EXTERNAL_DEFINITION_HASH);
     expect(report.quote).toMatchObject({ provider: 'lifi-composer', accounting: 'NOT_BAG_ACCOUNTED', slippageBps: 100, maxPriceImpactBps: 500, priceImpactBps: 10 });
     expect(report.simulate).toEqual({ status: 'OK' });
-    expect(report.unsignedTransaction).toEqual({ to: '0x' + '7'.repeat(40), data: '0xdeadbeef', value: '0', chainId: 4663 });
+    expect(report.unsignedTransaction).toEqual({ to: '0x' + '7'.repeat(40), data: '0xdeadbeef', value: '0', chainId: 46630 });
   });
 
   it('from a URL, with registry verification against the expected creator', async () => {

@@ -15,7 +15,7 @@ import { requireCronSecret } from '@/lib/server/require-cron-secret';
 // `for update skip locked` (0014) means two overlapping invocations simply
 // split the pending batch rather than double-processing any row.
 //
-// Fails closed if CREATOR_REWARDS_VAULT_ADDRESS or
+// Fails closed if CREATOR_REWARDS_VAULT_ADDRESS_TESTNET or
 // CREATOR_REWARDS_SETTLEMENT_PRIVATE_KEY aren't configured yet — returns
 // 503, never silently no-ops as if there were nothing to settle.
 //

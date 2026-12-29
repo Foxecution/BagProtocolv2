@@ -24,14 +24,14 @@ const compiled = { mode: 'SINGLE_TX', transactions: [] } as unknown as CompiledE
 
 function provider(extra: Partial<BagExecutionProvider> = {}) {
   const compile = vi.fn(async () => compiled);
-  return { compile, p: { identify: () => 'lifi-composer', compile, ...extra } as unknown as BagExecutionProvider };
+  return { compile, p: { identify: () => 'bag-composer', compile, ...extra } as unknown as BagExecutionProvider };
 }
 
 describe('compileWithCache', () => {
   it('reuses a result for the same wallet/amount/graph, ignoring deadline and constraints', async () => {
     const { p, compile } = provider();
     await compileWithCache(p, intent(), graph, 1000);
-    await compileWithCache(p, intent({ deadline: 1, constraints: { allowedProviders: ['lifi-composer'] } }), graph, 2000);
+    await compileWithCache(p, intent({ deadline: 1, constraints: { allowedProviders: ['bag-composer'] } }), graph, 2000);
     expect(compile).toHaveBeenCalledTimes(1);
   });
 
@@ -46,7 +46,7 @@ describe('compileWithCache', () => {
 
   it('never caches a failed compile', async () => {
     const compile = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(compiled);
-    const p = { identify: () => 'lifi-composer', compile } as unknown as BagExecutionProvider;
+    const p = { identify: () => 'bag-composer', compile } as unknown as BagExecutionProvider;
     await expect(compileWithCache(p, intent(), graph, 1000)).rejects.toThrow('boom');
     await expect(compileWithCache(p, intent(), graph, 1000)).resolves.toBe(compiled);
     expect(compile).toHaveBeenCalledTimes(2);

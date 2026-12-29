@@ -4,7 +4,7 @@ import { useWallet } from '@/lib/wallet-context';
 import { SwapCard } from '@/components/swap/SwapCard';
 
 // -----------------------------------------------------------------------------
-// Swap — laid out like Create (components/swap/SwapCard.tsx) on Robinhood Chain, Ethereum,
+// Swap — laid out like Create (components/swap/SwapCard.tsx) on Robinhood Chain,
 // Arbitrum or Base: Multi-buy (one payment → several tokens; ETH needs no
 // approval, one signature) or Multi-sell (several wallet tokens → the
 // stablecoin or ETH), each in ONE transaction. Tokens stay in the user's own
@@ -20,7 +20,7 @@ export default function SwapPage() {
         <span className="create3-eyebrow">Swap</span>
         <h1>Pick tokens. Swap them in one transaction.</h1>
         <p className="create3-note">
-          Buy several tokens with one payment, or sell several for one — from your own wallet. Robinhood Chain, Ethereum, Arbitrum and Base.
+          Buy several tokens with one payment, or sell several for one — from your own wallet. Test networks of Robinhood Chain, Base and Arbitrum.
         </p>
       </div>
 

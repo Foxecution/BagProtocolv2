@@ -4,7 +4,7 @@ const PILLARS = [
   { t: 'Creator economics', b: 'Root creators earn on forks; creators set a fee on realized profit. Enforced by the protocol.' },
   { t: 'One-action execution', b: 'An amount becomes a full portfolio without rebuilding each position by hand.' },
   { t: 'Portable format', b: 'Strategies are data in an open format, not screens locked inside one interface.' },
-  { t: 'Multi-chain', b: 'One model across Ethereum, Arbitrum, Base and Robinhood Chain.' },
+  { t: 'Multi-chain', b: 'One model across Robinhood Chain, Base, Arbitrum and Stellar test networks.' },
 ];
 
 export default function Different() {

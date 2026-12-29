@@ -19,7 +19,7 @@ const OTHER = hex('9', 40);
 const USDG = hex('c', 40);
 const HASH = hex('1', 64);
 const BLOCK = hex('2', 64);
-const TRUST = { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [PROXY] } as const;
+const TRUST = { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [PROXY] } as const;
 const DISCRIMINATOR = keccak256(new TextEncoder().encode(DELIVERY_PROOF_SIGNATURE));
 const w = (v: string | bigint) => (typeof v === 'bigint' ? v.toString(16) : v.slice(2).toLowerCase()).padStart(64, '0');
 
@@ -40,12 +40,12 @@ function proofCompileData(tokens: string[]) {
   const outputs: Record<string, unknown> = {};
   tokens.forEach((token, i) => {
     const amount = { estimate: { basis: 'simulated', value: String(4000 + i) }, minimum: { basis: 'op', value: String(3960 + i) } };
-    outputs[`swap_${i}.amountOut`] = { role: 'consumed', consumedBy: `deliver_${i}`, resource: { kind: 'erc20', token, chainId: 4663 }, amount };
-    outputs[`deliver_${i}.transferred`] = { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token, chainId: 4663 }, amount };
+    outputs[`swap_${i}.amountOut`] = { role: 'consumed', consumedBy: `deliver_${i}`, resource: { kind: 'erc20', token, chainId: 46630 }, amount };
+    outputs[`deliver_${i}.transferred`] = { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token, chainId: 46630 }, amount };
   });
   return {
     outputs,
-    transactionRequest: { to: ROUTER, chainId: 4663, data: '0xdeadbeef', value: '0', gasLimit: '900000' },
+    transactionRequest: { to: ROUTER, chainId: 46630, data: '0xdeadbeef', value: '0', gasLimit: '900000' },
     userProxy: PROXY,
     priceImpact: { inputValueUsd: 10, outputValueUsd: 9.99, impactBps: 10, unpricedInputs: [], unpricedOutputs: [] },
     approvals: [{ token: USDG, spender: PROXY, amount: '10000000', transactionRequest: { to: USDG, data: '0x', value: '0' } }],
@@ -87,7 +87,7 @@ describe('lifiComposer deliveryProof', () => {
     const tokens: string[] = externalBag().definition.assets.map((a: { address: string }) => a.address.toLowerCase()).sort();
     const data = proofCompileData(tokens);
     data.outputs = Object.fromEntries(tokens.map((token, i) => [`swap_${i}.amountOut`,
-      { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token, chainId: 4663 }, amount: { minimum: { basis: 'op', value: '1' }, estimate: { basis: 'simulated', value: '2' } } }]));
+      { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token, chainId: 46630 }, amount: { minimum: { basis: 'op', value: '1' }, estimate: { basis: 'simulated', value: '2' } } }]));
     const fetchImpl = composeFetch(data);
     const compiled = await compileBag(bag(), req, { provider: lifiComposer({ apiKey: 'k', baseUrl: 'https://composer.test', fetch: fetchImpl }), trust: TRUST });
     expect(compiled.deliveryProof).toBeUndefined();
@@ -133,7 +133,7 @@ describe('verifyPurchaseReceipt DELIVERY_LOG', () => {
     const tokens = compiled.quote.plan.legs.map(l => l.token as Hex);
     const minimumReceived = tokens.map(token => ({ token, amountRaw: BigInt(80) }));
     const transaction: PurchaseReceiptTransaction = {
-      hash: HASH, from: SIGNER, to: ROUTER, input: compiled.transaction.data, value: BigInt(0), chainId: 4663, blockHash: BLOCK, blockNumber: BigInt(10),
+      hash: HASH, from: SIGNER, to: ROUTER, input: compiled.transaction.data, value: BigInt(0), chainId: 46630, blockHash: BLOCK, blockNumber: BigInt(10),
     };
     const log = (token: string, before: bigint, after: bigint, index: number, address: Hex = PROXY, layout: 'plain' | 'dynamic' = 'plain'): PurchaseReceiptLog => ({
       address, topics: [hex('e', 64)], logIndex: index, transactionHash: HASH, blockHash: BLOCK, blockNumber: BigInt(10), removed: false,
@@ -146,7 +146,7 @@ describe('verifyPurchaseReceipt DELIVERY_LOG', () => {
       logs: tokens.map((t, i) => log(t, BigInt(5), BigInt(105), i)),
     };
     const client = {
-      getChainId: vi.fn(async () => 4663),
+      getChainId: vi.fn(async () => 46630),
       getTransaction: vi.fn(async () => transaction),
       getTransactionReceipt: vi.fn(async () => receipt),
       getBlock: vi.fn(async () => ({ hash: BLOCK })),

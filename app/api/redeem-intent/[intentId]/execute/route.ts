@@ -13,10 +13,10 @@ const RATE_LIMIT = { windowSeconds: 60, maxRequests: 10 };
 // execute/route.ts. Same idempotency guarantee (repeated calls never
 // create a second transaction — see `prepareRedeemExecution()`'s doc) and
 // same signing boundary: this never signs or sends anything itself, only
-// advances server-side status and hands back the per-step LI.FI payload
+// advances server-side status and hands back the transaction
 // for the client's own wallet to sign.
 //
-//   POST /api/redeem-intent/:intentId/execute -> RedeemIntent (with steps[].lifiStep)
+//   POST /api/redeem-intent/:intentId/execute -> RedeemIntent
 // -----------------------------------------------------------------------------
 
 export async function POST(_req: Request, { params }: { params: Promise<{ intentId: string }> }) {

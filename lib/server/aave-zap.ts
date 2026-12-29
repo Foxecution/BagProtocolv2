@@ -95,12 +95,15 @@ async function listTracked(admin: SupabaseClient, userId: string, bagId: string,
     .map((r) => ({ address: r.address.toLowerCase(), decimals: r.decimals, trackedRaw: BigInt(r.quantity_raw) }));
 }
 
-async function readReserves(client: PublicClient, reserves: AaveReserve[], pool: `0x${string}`, owner: string, blockNumber: bigint) {
+async function readReserves(client: PublicClient, reserves: AaveReserve[], market: AaveMarket, owner: string, blockNumber: bigint) {
   if (reserves.length === 0) return [];
+  const pool = market.pool;
   const contracts = reserves.flatMap((r) => [
     { address: pool, abi: AAVE_POOL_ABI, functionName: 'getReserveData' as const, args: [r.asset] as const },
     { address: pool, abi: AAVE_POOL_ABI, functionName: 'getReserveNormalizedIncome' as const, args: [r.asset] as const },
-    { address: pool, abi: AAVE_POOL_ABI, functionName: 'getVirtualUnderlyingBalance' as const, args: [r.asset] as const },
+    market.multicall
+      ? { address: pool, abi: AAVE_POOL_ABI, functionName: 'getVirtualUnderlyingBalance' as const, args: [r.asset] as const }
+      : { address: r.asset, abi: ATOKEN_ABI, functionName: 'balanceOf' as const, args: [r.aToken] as const },
     { address: r.aToken, abi: ATOKEN_ABI, functionName: 'scaledBalanceOf' as const, args: [owner as `0x${string}`] as const },
     { address: r.aToken, abi: ATOKEN_ABI, functionName: 'totalSupply' as const },
   ]);
@@ -146,7 +149,7 @@ async function loadState(admin: SupabaseClient, clients: HoldingsClients, user: 
   const listed = list.flatMap((a) => aaveReserve(chain, a.address) ?? []);
   const [held, reserves] = await Promise.all([
     readHeldBalancesAtBlock(client, chain, user.walletAddress, list, block),
-    readReserves(client, listed, market.pool, user.walletAddress, block),
+    readReserves(client, listed, market, user.walletAddress, block),
   ]);
   const byAsset = new Map(reserves.map((r) => [r.reserve.asset.toLowerCase(), r]));
 

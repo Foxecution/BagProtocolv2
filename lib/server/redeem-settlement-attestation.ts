@@ -1,4 +1,4 @@
-import { composerApiKey } from '@/lib/bag-composer/config';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { getAddress, zeroAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -10,8 +10,8 @@ import { assetIdentityKey } from '@/lib/domain/basket-protocol/asset-identity';
 import { getAssetsByIdentities } from '@/lib/server/asset-repo';
 import { getPriceProvider } from '@/lib/server/price-provider';
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_REWARD_TOKEN, DEPLOYED_CONTRACTS } from '@/lib/config/robinhood-chain';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/lifi-purchase-quote';
-import { buildComposerSettlementRedeem, buildComposerSweep, composerPortAmounts, sweepNodeId } from '@/lib/blockchain/lifi-composer-adapter';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/purchase-quote';
+import { buildComposerSettlementRedeem, buildComposerSweep, composerPortAmounts, sweepNodeId } from '@/lib/blockchain/composer';
 import { getRobinhoodPublicClient } from '@/lib/blockchain/robinhood-public-client';
 import {
   SETTLEMENT_TYPES,
@@ -47,7 +47,7 @@ import {
 
 // -----------------------------------------------------------------------------
 // Two-phase settlement attestation for a fee-paying redemption through
-// RedeemSettlement (docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §9).
+// RedeemSettlement.
 //
 // The backend is NOT the fee authority: the contract computes the fee from the
 // USDG that actually arrives (B). The backend only attests the inputs it owns —
@@ -158,7 +158,7 @@ interface SettlementState {
 
 function settlementAddress(): `0x${string}` {
   const a = DEPLOYED_CONTRACTS.redeemSettlement;
-  if (!a) throw new SettlementNotConfiguredError('REDEEM_SETTLEMENT_ADDRESS');
+  if (!a) throw new SettlementNotConfiguredError('REDEEM_SETTLEMENT_ADDRESS_TESTNET');
   return getAddress(a);
 }
 
@@ -280,8 +280,7 @@ export interface SettlementQuote {
 /** Phase 1. Signs nothing. */
 export async function quoteSettlement(admin: SupabaseClient, userId: string, intentId: string): Promise<SettlementQuote> {
   const settlement = settlementAddress();
-  const apiKey = composerApiKey('robinhood');
-  if (!apiKey) throw new SettlementNotConfiguredError('LIFI_API_KEY');
+  if (!ownComposerAddress('robinhood')) throw new SettlementNotConfiguredError('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET');
   const state = await loadSettlementState(admin, userId, intentId, settlement);
 
   const usdg = ROBINHOOD_REWARD_TOKEN.address.toLowerCase();
@@ -296,7 +295,6 @@ export async function quoteSettlement(admin: SupabaseClient, userId: string, int
     outputTokenAddress: ROBINHOOD_REWARD_TOKEN.address,
     signerAddress: state.redeemer,
     slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
-    apiKey,
   });
 
   // #16 price quality: each leg's quoted output against its value at BAG's verified price.
@@ -388,8 +386,7 @@ export async function attestSettlement(admin: SupabaseClient, userId: string, in
   const settlement = settlementAddress();
   const privateKey = process.env.REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY;
   if (!privateKey) throw new SettlementNotConfiguredError('REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY');
-  const apiKey = composerApiKey('robinhood');
-  if (!apiKey) throw new SettlementNotConfiguredError('LIFI_API_KEY');
+  if (!ownComposerAddress('robinhood')) throw new SettlementNotConfiguredError('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET');
 
   // Fresh state, read again from scratch — never phase 1's objects.
   const state = await loadSettlementState(admin, userId, intentId, settlement);
@@ -455,7 +452,6 @@ export async function attestSettlement(admin: SupabaseClient, userId: string, in
     settle: { ...message, r, vs },
     signerAddress: state.redeemer,
     slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
-    apiKey,
   });
   // The attested executor must be the account that will actually call settle.
   if (getAddress(final.userProxy) !== message.executor) throw new ExecutorMismatchError(message.executor, final.userProxy);

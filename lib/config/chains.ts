@@ -1,4 +1,4 @@
-import { arbitrum, base, mainnet, type Chain } from 'viem/chains';
+import { arbitrumSepolia, baseSepolia, type Chain } from 'viem/chains';
 import { defineChain } from 'viem';
 import {
   ROBINHOOD_CHAIN_ID,
@@ -14,21 +14,21 @@ import {
 // (chain id, native token, explorer, which RPC providers exist, which asset
 // types live there) is read from here; nothing else re-types these values.
 //
-// Solana stays in the protocol-level `ChainId` union (types/basket-protocol.ts)
-// for LI.FI routing, but it is not an EVM chain and has no entry here.
+// BAG runs on TEST NETWORKS ONLY: Robinhood Chain testnet, Base Sepolia and
+// Arbitrum Sepolia (and Stellar testnet, lib/config/stellar.ts). The names
+// 'robinhood', 'base' and 'arbitrum' stay as they are, because bag.json and the
+// database use them; what they point at is a test network. Tokens there are
+// worth nothing. lib/config/__tests__/testnets-only.test.ts fails if a main
+// network comes back.
 //
 // RPC providers per chain (resolved in lib/blockchain/rpc/endpoints.ts):
-//   1. primary   — `<CHAIN>_RPC_URL` (or legacy `RPC_URL_<CHAIN>`), else an
-//                  Alchemy URL built from ALCHEMY_API_KEY + `alchemyNetwork`
-//   2. secondary — `<CHAIN>_RPC_URL_SECONDARY` (e.g. QuickNode)
-//   3. public    — `publicRpcUrls`, only where the chain's OPERATOR runs one.
-//                  Ethereum has none: a third-party public endpoint is not a
-//                  protocol-blessed default.
-// Alchemy network slugs: alchemy.com/docs (eth-mainnet, arb-mainnet,
-// base-mainnet) and alchemy.com/rpc/robinhood (robinhood-mainnet).
+//   1. primary   — `<CHAIN>_TESTNET_RPC_URL`, else an Alchemy URL built from
+//                  ALCHEMY_API_KEY + `alchemyNetwork`
+//   2. secondary — `<CHAIN>_TESTNET_RPC_URL_SECONDARY` (e.g. QuickNode)
+//   3. public    — `publicRpcUrls`, run by the chain's operator
 // -----------------------------------------------------------------------------
 
-export const BAG_CHAINS_LIST = ['ethereum', 'arbitrum', 'base', 'robinhood'] as const;
+export const BAG_CHAINS_LIST = ['robinhood', 'base', 'arbitrum'] as const;
 export type BagChain = (typeof BAG_CHAINS_LIST)[number];
 
 export type BagAssetType = 'CRYPTO' | 'STOCK_TOKEN';
@@ -54,7 +54,7 @@ export interface BagChainConfig {
   wrappedNativeAddress: string | null;
   /**
    * The stablecoin a wallet sweep sells into on this chain (Swap page, lib/server/wallet-holdings.ts):
-   * USDG on Robinhood Chain, Circle's native USDC on Ethereum, Arbitrum and Base.
+   * test USDG on Robinhood Chain, Circle's test USDC on Arbitrum and Base.
    */
   sweepOutputToken: { address: string; symbol: string; decimals: number };
 }
@@ -63,63 +63,48 @@ const ROBINHOOD_NATIVE = { name: 'Ether', ...ROBINHOOD_NATIVE_CURRENCY };
 
 const robinhoodViemChain = defineChain({
   id: ROBINHOOD_CHAIN_ID,
-  name: 'Robinhood Chain',
+  name: 'Robinhood Chain Testnet',
   nativeCurrency: ROBINHOOD_NATIVE,
   rpcUrls: { default: { http: [ROBINHOOD_PUBLIC_RPC_URL] } },
   blockExplorers: { default: { name: 'Blockscout', url: ROBINHOOD_EXPLORER_URL } },
 });
 
 export const BAG_CHAINS: Record<BagChain, BagChainConfig> = {
-  ethereum: {
-    chain: 'ethereum',
-    chainId: mainnet.id,
-    name: 'Ethereum',
-    nativeCurrency: mainnet.nativeCurrency,
-    explorerUrl: mainnet.blockExplorers.default.url,
-    alchemyNetwork: 'eth-mainnet',
-    publicRpcUrls: [],
-    supportedAssetTypes: ['CRYPTO'],
-    viemChain: mainnet,
-    // Canonical WETH9 on Ethereum mainnet.
-    wrappedNativeAddress: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
-    sweepOutputToken: { address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', symbol: 'USDC', decimals: 6 },
-  },
   arbitrum: {
     chain: 'arbitrum',
-    chainId: arbitrum.id,
-    name: 'Arbitrum One',
-    nativeCurrency: arbitrum.nativeCurrency,
-    explorerUrl: arbitrum.blockExplorers.default.url,
-    alchemyNetwork: 'arb-mainnet',
-    publicRpcUrls: arbitrum.rpcUrls.default.http,
+    chainId: arbitrumSepolia.id,
+    name: 'Arbitrum Sepolia',
+    nativeCurrency: arbitrumSepolia.nativeCurrency,
+    explorerUrl: arbitrumSepolia.blockExplorers.default.url,
+    alchemyNetwork: 'arb-sepolia',
+    publicRpcUrls: arbitrumSepolia.rpcUrls.default.http,
     supportedAssetTypes: ['CRYPTO'],
-    viemChain: arbitrum,
-    // Canonical WETH on Arbitrum One.
-    wrappedNativeAddress: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
-    // Native USDC (not the bridged USDC.e).
-    sweepOutputToken: { address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', symbol: 'USDC', decimals: 6 },
+    viemChain: arbitrumSepolia,
+    // The WETH that Uniswap's published Arbitrum Sepolia deployment uses.
+    wrappedNativeAddress: '0x980B62Da83eFf3D4576C647993b0c1D7faf17c73',
+    sweepOutputToken: { address: '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d', symbol: 'USDC', decimals: 6 },
   },
   base: {
     chain: 'base',
-    chainId: base.id,
-    name: 'Base',
-    nativeCurrency: base.nativeCurrency,
-    explorerUrl: base.blockExplorers.default.url,
-    alchemyNetwork: 'base-mainnet',
-    publicRpcUrls: base.rpcUrls.default.http,
+    chainId: baseSepolia.id,
+    name: 'Base Sepolia',
+    nativeCurrency: baseSepolia.nativeCurrency,
+    explorerUrl: baseSepolia.blockExplorers.default.url,
+    alchemyNetwork: 'base-sepolia',
+    publicRpcUrls: baseSepolia.rpcUrls.default.http,
     supportedAssetTypes: ['CRYPTO'],
-    viemChain: base as unknown as Chain,
-    // WETH predeploy on Base (OP Stack).
+    viemChain: baseSepolia as unknown as Chain,
+    // WETH predeploy (OP Stack).
     wrappedNativeAddress: '0x4200000000000000000000000000000000000006',
-    sweepOutputToken: { address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', symbol: 'USDC', decimals: 6 },
+    sweepOutputToken: { address: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', symbol: 'USDC', decimals: 6 },
   },
   robinhood: {
     chain: 'robinhood',
     chainId: ROBINHOOD_CHAIN_ID,
-    name: 'Robinhood Chain',
+    name: 'Robinhood Chain Testnet',
     nativeCurrency: ROBINHOOD_NATIVE,
     explorerUrl: ROBINHOOD_EXPLORER_URL,
-    alchemyNetwork: 'robinhood-mainnet',
+    alchemyNetwork: 'robinhood-testnet',
     publicRpcUrls: [ROBINHOOD_PUBLIC_RPC_URL],
     supportedAssetTypes: ['CRYPTO', 'STOCK_TOKEN'],
     viemChain: robinhoodViemChain,

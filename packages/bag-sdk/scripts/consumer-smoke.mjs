@@ -44,7 +44,7 @@ assert.ok(parsed.ok, JSON.stringify(parsed.issues));
 assert.equal(validateBag(parsed.bag).valid, true);
 assert.equal(hashBag(parsed.bag), parsed.bag.definitionHash);
 assert.equal(registryStrategyId('0x49Dadd8212128bDf6752351bf70f6A5D8b73FE46', parsed.bag.ref.strategyId), '0x2518fc2191cd250b9dea7fec6c4e8a6c31e897881255cd5ef0af4dbe085f0326');
-assert.deepEqual(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood, { chainId: 4663, address: '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8', deployedAtBlock: 85332074 });
+assert.deepEqual(STRATEGY_REGISTRY_DEPLOYMENTS.robinhood, { chainId: 46630, address: '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3', deployedAtBlock: 170042427 });
 
 const ROUTER = '0x' + '7'.repeat(40);
 const stub = { name: 'stub', async compile(q) {
@@ -53,7 +53,7 @@ const stub = { name: 'stub', async compile(q) {
 } };
 const amountRaw = 1000000000000000n;
 const compiled = await compileBag(parsed.bag, { inputToken: NATIVE_TOKEN, amountRaw, signer: '0x' + '5'.repeat(40) },
-  { provider: stub, trust: { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [] } });
+  { provider: stub, trust: { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [] } });
 assert.equal(compiled.quote.plan.inputKind, 'native');
 assert.equal(compiled.transaction.value, amountRaw);
 assert.deepEqual(compiled.approvals, []);
@@ -106,9 +106,9 @@ const nitroVerified = await verifyPurchaseReceipt(compiled, {
 assert.equal(nitroVerified.status, 'VERIFIED');
 assert.equal(nitroVerified.balanceScope, 'TRANSACTION');
 assert.equal(nitroVerified.outputs[0].balanceDeltaRaw, 10n);
-const account = await resolveLifiComposerAccount({ chainId: 4663, signer: compiled.quote.plan.signer,
-  deployment: { chainId: 4663, factory: ROUTER, factoryCodeHash: keccak256('0x6000') },
-  client: { getChainId: async () => 4663, getBlockNumber: async () => 10n, getBlock: async () => ({ hash: blockHash }),
+const account = await resolveLifiComposerAccount({ chainId: 46630, signer: compiled.quote.plan.signer,
+  deployment: { chainId: 46630, factory: ROUTER, factoryCodeHash: keccak256('0x6000') },
+  client: { getChainId: async () => 46630, getBlockNumber: async () => 10n, getBlock: async () => ({ hash: blockHash }),
     getCode: async ({ address }) => address === ROUTER ? '0x6000' : undefined,
     readContract: async () => '0x' + '8'.repeat(40),
   },

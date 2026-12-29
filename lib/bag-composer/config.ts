@@ -1,21 +1,21 @@
 import { getAddress, isAddress, zeroAddress, type Hex } from 'viem';
 import { BAG_CHAINS, type BagChain } from '@/lib/config/chains';
+import { deployedAddress } from '@/lib/config/deployments';
 import { UNISWAP_V3_FACTORY_ADDRESS } from '@/lib/config/robinhood-chain';
 
 // -----------------------------------------------------------------------------
 // Where BAG's own composer runs and which pools it may use (docs/BAG_COMPOSER.md).
 //
-// A chain uses the own engine as soon as its BAG_COMPOSER_ADDRESS_<CHAIN> is set,
-// and then never asks LI.FI for a route or a transaction on that chain. Unset:
-// that chain keeps LI.FI exactly as before. That one variable is also the way back.
+// It is the only engine: BAG runs on test networks (lib/config/chains.ts), and no
+// outside router serves those. A chain without a deployed BagComposer cannot trade.
 //
-// Venue addresses are the operators' published deployments:
-//   Uniswap v3/v4   developers.uniswap.org/docs/protocols/{v3,v4}/deployments
-//   Slipstream      github.com/aerodrome-finance/slipstream README, "Deployments"
+// Venue addresses on Base Sepolia and Arbitrum Sepolia are Uniswap's published
+// deployments (developers.uniswap.org/docs/protocols/{v3,v4}/deployments). Those on
+// the Robinhood Chain testnet were found on chain (lib/config/robinhood-chain.ts).
 // scripts/deploy-bag-composer.ts checks each of them on chain before deploying.
 // -----------------------------------------------------------------------------
 
-export const OWN_COMPOSER_CHAINS = ['robinhood', 'base'] as const satisfies readonly BagChain[];
+export const OWN_COMPOSER_CHAINS = ['robinhood', 'base', 'arbitrum'] as const satisfies readonly BagChain[];
 export type OwnComposerChain = (typeof OWN_COMPOSER_CHAINS)[number];
 
 export const V4_VENUE = 255;
@@ -38,27 +38,23 @@ export interface ComposerVenues {
 }
 
 const UNISWAP_V3_TIERS = [100, 500, 3000, 10000] as const;
-const SLIPSTREAM_TICK_SPACINGS = [1, 10, 50, 100, 200, 2000] as const;
+
+const uniswapV3 = (factory: Hex): VenueFactory[] => [{ name: 'uniswap-v3', factory, byTickSpacing: false, tiers: UNISWAP_V3_TIERS }];
 
 export const COMPOSER_VENUES: Record<OwnComposerChain, ComposerVenues> = {
-  robinhood: {
-    weth: getAddress(BAG_CHAINS.robinhood.wrappedNativeAddress!),
-    stable: getAddress(BAG_CHAINS.robinhood.sweepOutputToken.address),
-    poolManager: getAddress('0x8366a39cc670b4001a1121b8f6a443a643e40951'),
-    factories: [{ name: 'uniswap-v3', factory: UNISWAP_V3_FACTORY_ADDRESS, byTickSpacing: false, tiers: UNISWAP_V3_TIERS }],
-  },
-  base: {
-    weth: getAddress(BAG_CHAINS.base.wrappedNativeAddress!),
-    stable: getAddress(BAG_CHAINS.base.sweepOutputToken.address),
-    poolManager: getAddress('0x498581ff718922c3f8e6a244956af099b2652b2b'),
-    factories: [
-      { name: 'uniswap-v3', factory: '0x33128a8fC17869897dcE68Ed026d694621f6FDfD', byTickSpacing: false, tiers: UNISWAP_V3_TIERS },
-      { name: 'slipstream', factory: '0x5e7BB104d84c7CB9B682AaC2F3d509f5F406809A', byTickSpacing: true, tiers: SLIPSTREAM_TICK_SPACINGS },
-      { name: 'slipstream-2', factory: '0xaDe65c38CD4849aDBA595a4323a8C7DdfE89716a', byTickSpacing: true, tiers: SLIPSTREAM_TICK_SPACINGS },
-      { name: 'slipstream-3', factory: '0xf8f2eB4940CFE7d13603DDDD87f123820Fc061Ef', byTickSpacing: true, tiers: SLIPSTREAM_TICK_SPACINGS },
-    ],
-  },
+  robinhood: venuesOf('robinhood', '0x8366a39cc670b4001a1121b8f6a443a643e40951', UNISWAP_V3_FACTORY_ADDRESS),
+  base: venuesOf('base', '0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408', '0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24'),
+  arbitrum: venuesOf('arbitrum', '0xFB3e0C6F74eB1a21CC1Da29aeC80D2Dfe6C9a317', '0x248AB79Bbb9bC29bB72f7Cd42F17e054Fc40188e'),
 };
+
+function venuesOf(chain: OwnComposerChain, poolManager: Hex, v3Factory: Hex): ComposerVenues {
+  return {
+    weth: getAddress(BAG_CHAINS[chain].wrappedNativeAddress!),
+    stable: getAddress(BAG_CHAINS[chain].sweepOutputToken.address),
+    poolManager: getAddress(poolManager),
+    factories: uniswapV3(getAddress(v3Factory)),
+  };
+}
 
 /** The hookless v4 pools a pair is normally opened with. Others come from data/bag-composer-pools.json. */
 export const V4_STANDARD_POOLS: readonly { fee: number; tickSpacing: number }[] = [
@@ -69,26 +65,18 @@ export const V4_STANDARD_POOLS: readonly { fee: number; tickSpacing: number }[] 
 ];
 
 /** v4 hooks reviewed for use, by lowercase address. A hook can change what a swap pays, so none is used unreviewed. */
-export const ALLOWED_V4_HOOKS: Record<OwnComposerChain, readonly string[]> = { robinhood: [], base: [] };
+export const ALLOWED_V4_HOOKS: Record<OwnComposerChain, readonly string[]> = { robinhood: [], base: [], arbitrum: [] };
 
 export function isOwnComposerChain(chain: string): chain is OwnComposerChain {
   return (OWN_COMPOSER_CHAINS as readonly string[]).includes(chain);
 }
 
-/** The BagComposer in use on `chain`, or null when that chain still routes through LI.FI. A malformed address throws. */
+/** The BagComposer in use on `chain`, or null when none is deployed there: the chain cannot trade then. A malformed address throws. */
 export function ownComposerAddress(chain: string): Hex | null {
   if (!isOwnComposerChain(chain)) return null;
-  const name = `BAG_COMPOSER_ADDRESS_${chain.toUpperCase()}`;
-  const value = process.env[name]?.trim();
+  const name = `BAG_COMPOSER_ADDRESS_${chain.toUpperCase()}_TESTNET`;
+  const value = deployedAddress('composer', chain, process.env[name]);
   if (!value) return null;
   if (!isAddress(value, { strict: false }) || value.toLowerCase() === zeroAddress) throw new Error(`${name} is not a contract address.`);
   return getAddress(value);
-}
-
-/**
- * What the flows that need "a composer" check for on `chain`: a value when one is available. LI.FI's needs its API
- * key; BAG's own needs none, so the placeholder only says it is there and is never sent anywhere.
- */
-export function composerApiKey(chain: string, lifiApiKey: string | undefined = process.env.LIFI_API_KEY): string | undefined {
-  return ownComposerAddress(chain) ? 'bag-composer' : lifiApiKey || undefined;
 }

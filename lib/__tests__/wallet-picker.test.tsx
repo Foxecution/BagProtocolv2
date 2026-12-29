@@ -11,7 +11,7 @@ function fakeWallet(address: string, opts: { reject?: boolean } = {}) {
         if (opts.reject) throw Object.assign(new Error('rejected'), { code: 4001 });
         return [address];
       }
-      if (method === 'eth_chainId') return '0x1237';
+      if (method === 'eth_chainId') return '0xb626';
       if (method === 'eth_accounts') return [];
       return null;
     }),
@@ -82,7 +82,7 @@ describe('wallet picker', () => {
     expect(metamask.request).not.toHaveBeenCalledWith({ method: 'eth_requestAccounts' });
     // Every signing path now talks to the wallet the user picked.
     expect(getEthereumProvider()).toBe(rabby);
-    expect(result.current.chainName).toBe('Robinhood Chain');
+    expect(result.current.chainName).toBe('Robinhood Testnet');
     expect(screen.queryByRole('dialog', { name: 'Connect a wallet' })).toBeNull();
     expect(window.localStorage.getItem('bag-protocol:wallet-id')).toBe('io.rabby');
   });

@@ -43,19 +43,19 @@ async function setup(native = false, kept = false) {
         };
       },
     },
-    trust: { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [] },
+    trust: { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [] },
   });
   const minimumReceived = compiled.quote.plan.legs.map(leg => ({ token: leg.token, amountRaw: BigInt(80) }));
   const transaction: PurchaseReceiptTransaction = {
     hash: HASH, from: SIGNER, to: ROUTER, input: compiled.transaction.data,
-    value: compiled.transaction.value, chainId: 4663, blockHash: BLOCK, blockNumber: BigInt(10),
+    value: compiled.transaction.value, chainId: 46630, blockHash: BLOCK, blockNumber: BigInt(10),
   };
   const receipt: PurchaseTransactionReceipt = {
     transactionHash: HASH, from: SIGNER, to: ROUTER, blockHash: BLOCK, blockNumber: BigInt(10), status: 'success',
     logs: minimumReceived.map((output, i) => transfer(output.token as Hex, BigInt(100), i)),
   };
   const client = {
-    getChainId: vi.fn(async () => 4663),
+    getChainId: vi.fn(async () => 46630),
     getTransaction: vi.fn(async () => transaction),
     getTransactionReceipt: vi.fn(async () => receipt),
     getBlock: vi.fn(async () => ({ hash: BLOCK })),

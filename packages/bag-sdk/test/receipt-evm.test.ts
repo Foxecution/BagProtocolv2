@@ -51,7 +51,7 @@ const walletArtifact = output.contracts['ReceiptToken.sol'].ReceiptWallet;
 const walletAbi = walletArtifact.abi as Abi;
 let connection: NetworkConnection;
 let client: PublicClient;
-const chain = defineChain({ id: 4663, name: 'SDK local EVM', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [] } } });
+const chain = defineChain({ id: 46630, name: 'SDK local EVM', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [] } } });
 const transport = () => custom({ request: args => connection.provider.request(args) });
 const localWallet = (account: Address) => createWalletClient({ account, chain, transport: transport() });
 let wallet: ReturnType<typeof localWallet>;
@@ -60,7 +60,7 @@ let smartWallet: Hex;
 
 beforeAll(async () => {
   // Minimal local runtime: no root-config plugins, user keystore or global wallet state.
-  const runtime = await createHardhatRuntimeEnvironment({ networks: { sdk: { type: 'edr-simulated', chainId: 4663 } } });
+  const runtime = await createHardhatRuntimeEnvironment({ networks: { sdk: { type: 'edr-simulated', chainId: 46630 } } });
   connection = await runtime.network.connect('sdk');
   client = createPublicClient({ chain, transport: transport() }) as PublicClient;
   const accounts = await connection.provider.request({ method: 'eth_accounts' }) as Address[];
@@ -86,10 +86,10 @@ async function purchase(actual: bigint, reported: bigint, recipient = wallet.acc
     inputToken: NATIVE_TOKEN, amountRaw: BigInt(10000), signer,
   }, {
     provider: { name: 'local-evm', async compile(request) {
-      return { transaction: { to: token, data, value: request.amountRaw.toString(), chainId: 4663 },
+      return { transaction: { to: token, data, value: request.amountRaw.toString(), chainId: 46630 },
         executor: null, approvals: [], legs: [{ token, expectedOutRaw: '900', minOutRaw: '900' }], priceImpactBps: 0, gasLimit: null, fees: [] };
     } },
-    trust: { chainId: 4663, allowedTransactionTargets: [token], allowedApprovalSpenders: [] },
+    trust: { chainId: 46630, allowedTransactionTargets: [token], allowedApprovalSpenders: [] },
   });
   return { compiled, data, options: { client: withReceiptEvidence(client), minimumReceived: [{ token, amountRaw: BigInt(900) }] } };
 }
@@ -115,10 +115,10 @@ describe('SDK receipt verification against actual local EVM state', () => {
       const data = encodeFunctionData({ abi, functionName: 'swapFrom', args: [input, wallet.account.address, BigInt(spent), BigInt(1000)] });
       const compiled = await compileBag(parsed.bag, { inputToken: input, amountRaw: BigInt(10000), signer: wallet.account.address }, {
         provider: { name: 'local-input', async compile() { return {
-          transaction: { to: token, data, value: '0', chainId: 4663 }, executor: null,
+          transaction: { to: token, data, value: '0', chainId: 46630 }, executor: null,
           approvals: [{ token: input, spender: token, amountRaw: '5000' }],
           legs: [{ token, expectedOutRaw: '900', minOutRaw: '900' }], priceImpactBps: 0, gasLimit: null, fees: [],
-        }; } }, trust: { chainId: 4663, allowedTransactionTargets: [token], allowedApprovalSpenders: [token] },
+        }; } }, trust: { chainId: 46630, allowedTransactionTargets: [token], allowedApprovalSpenders: [token] },
       });
       const hash = await wallet.sendTransaction({ to: token, data });
       await client.waitForTransactionReceipt({ hash });

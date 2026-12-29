@@ -12,21 +12,13 @@ import type { RedeemIntent } from '@/types/redeem-intent';
 //
 // Covers the V11 addition specifically: `start()` must call the
 // RedeemFeeRouter path (attest-fee -> approvals -> redeem() -> confirm-router-tx)
-// whenever NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS is configured, and must NOT
-// fall through to the legacy `/execute` + LI.FI per-step path in that case —
+// whenever NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET is configured, and must NOT
+// fall through to the `/execute` path in that case —
 // per the V11 brief's explicit requirement that a router-configured
 // deployment can never silently bypass fee enforcement.
 // -----------------------------------------------------------------------------
 
-const executeRouteMock = vi.fn<(...args: unknown[]) => unknown>();
-const convertQuoteToRouteMock = vi.fn<(...args: unknown[]) => unknown>((step: unknown) => ({ __fromStep: step }));
-vi.mock('@lifi/sdk', () => ({
-  executeRoute: (...args: unknown[]) => executeRouteMock(...args),
-  convertQuoteToRoute: (...args: unknown[]) => convertQuoteToRouteMock(...args),
-}));
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({
-  getBrowserLiFiClient: vi.fn(() => ({ __fakeLiFiClient: true })),
-}));
+vi.mock('@/lib/blockchain/wallet-client', () => ({}));
 
 const ensureRouterAllowanceMock = vi.fn();
 const sendRedeemTransactionMock = vi.fn();
@@ -66,12 +58,10 @@ function mockFetchSequence(responses: { url: RegExp; body: unknown; ok?: boolean
 
 describe('useRedeemExecution', () => {
   beforeEach(() => {
-    executeRouteMock.mockReset();
-    convertQuoteToRouteMock.mockClear();
     ensureRouterAllowanceMock.mockReset();
     sendRedeemTransactionMock.mockReset();
     collectRequiredApprovalsMock.mockReset();
-    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS;
+    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET;
   });
 
   afterEach(() => {
@@ -85,8 +75,8 @@ describe('useRedeemExecution', () => {
     expect(typeof result.current.start).toBe('function');
   });
 
-  it('when NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS is configured, start() uses the router path: attest-fee -> approvals -> redeem() -> confirm-router-tx, and NEVER calls /execute or LI.FI', async () => {
-    process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS = ROUTER_ADDRESS;
+  it('when NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET is configured, start() uses the router path: attest-fee -> approvals -> redeem() -> confirm-router-tx, and NEVER calls /execute', async () => {
+    process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET = ROUTER_ADDRESS;
     const { useRedeemExecution } = await import('../use-redeem-execution');
 
     const attestation = {
@@ -116,7 +106,6 @@ describe('useRedeemExecution', () => {
 
     expect(ensureRouterAllowanceMock).toHaveBeenCalledWith('0x1', WALLET_ADDRESS, ROUTER_ADDRESS, BigInt(100));
     expect(sendRedeemTransactionMock).toHaveBeenCalledWith(ROUTER_ADDRESS, WALLET_ADDRESS, attestation);
-    expect(executeRouteMock).not.toHaveBeenCalled();
     expect(result.current.state.phase).toBe('completed');
 
     const fetchedUrls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
@@ -124,7 +113,7 @@ describe('useRedeemExecution', () => {
   });
 
   it('a reverted router transaction fails the whole redemption immediately, without falling through to the legacy verify-poll loop', async () => {
-    process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS = ROUTER_ADDRESS;
+    process.env.NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET = ROUTER_ADDRESS;
     const { useRedeemExecution } = await import('../use-redeem-execution');
 
     collectRequiredApprovalsMock.mockReturnValue([]);
@@ -147,7 +136,7 @@ describe('useRedeemExecution', () => {
     expect(fetchedUrls.some((u: string) => u.endsWith('/verify'))).toBe(false);
   });
 
-  it('when the router address is NOT configured, start() falls back to the legacy /execute + LI.FI path and never calls attest-fee', async () => {
+  it('when the router address is NOT configured, start() falls back to the /execute path and never calls attest-fee', async () => {
     const { useRedeemExecution } = await import('../use-redeem-execution');
 
     mockFetchSequence([
@@ -166,27 +155,22 @@ describe('useRedeemExecution', () => {
     const fetchedUrls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
     expect(fetchedUrls.some((u: string) => u.endsWith('attest-fee'))).toBe(false);
   });
-  it('declining the first per-asset swap in the wallet closes the remaining steps too, so the sale does not stay open', async () => {
+  it('a sale with swaps but no transaction is never signed: it fails with a clear message', async () => {
     const { useRedeemExecution } = await import('../use-redeem-execution');
-    const swap = (stepIndex: number) => ({ stepIndex, action: 'SWAP', targetSymbol: `T${stepIndex}`, lifiStep: { id: `q${stepIndex}` } });
+    const swap = (stepIndex: number) => ({ stepIndex, action: 'SWAP', targetSymbol: `T${stepIndex}` });
     mockFetchSequence([
       { url: /\/redeem-intent$/, body: { intent: baseIntent({ id: 'intent_1' }) } },
-      { url: /\/execute$/, body: { intent: baseIntent({ id: 'intent_1', steps: [swap(0), swap(1), swap(2)] as never }) } },
+      { url: /\/execute$/, body: { intent: baseIntent({ id: 'intent_1', steps: [swap(0), swap(1)] as never }) } },
       { url: /\/step\/\d+\/report$/, body: { intent: baseIntent({ id: 'intent_1' }) } },
       { url: /verify$/, body: { intent: baseIntent({ id: 'intent_1', status: 'FAILED' }) } },
     ]);
-    executeRouteMock.mockRejectedValueOnce(Object.assign(new Error('User rejected the request.'), { code: 4001 }));
 
     const { result } = renderHook(() => useRedeemExecution());
     await act(async () => {
       await result.current.start(BAG_ID, 10_000, 'asset_usdg', WALLET_ADDRESS);
     });
 
-    expect(executeRouteMock).toHaveBeenCalledTimes(1); // never asked to sign the next swaps
-    const reports = (global.fetch as ReturnType<typeof vi.fn>).mock.calls
-      .filter((c) => /\/step\/\d+\/report$/.test(c[0]))
-      .map((c) => [String(c[0]).match(/step\/(\d+)/)![1], JSON.parse(c[1].body).type]);
-    expect(reports).toEqual(expect.arrayContaining([['1', 'REJECTED'], ['2', 'REJECTED']]));
+    expect(result.current.state).toMatchObject({ phase: 'failed', error: 'This sale has no transaction to sign. Please try again.' });
   });
 
   it('A4: one leg sold and one failed ends as a partial sale, never as completed (and stops polling)', async () => {

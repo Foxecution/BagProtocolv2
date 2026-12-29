@@ -14,18 +14,6 @@ import type { UniswapQuoter } from '@/lib/execution/legbuilders/robinhood-uniswa
 // call is meant to be run as an `eth_call`/simulation, never as a real
 // state-changing transaction) — so this MUST go through
 // `publicClient.simulateContract`, never `writeContract`/`sendTransaction`.
-//
-// SANDBOX NOTE: this file has NOT been exercised against a live RPC
-// endpoint in this session — this container's network egress allowlist
-// does not include any Robinhood Chain RPC host (see
-// docs/archive/PHASE_19X_REPORT.md's own `curl` 403 finding against
-// rpc.mainnet.chain.robinhood.com, same restriction applies here). The
-// code path is written to the real QuoterV2 ABI and is unit-testable with
-// an injected/mocked `PublicClient` (see
-// __tests__/robinhood-uniswap-quoter.test.ts), but "compiles and has a
-// passing unit test against a mock" is not the same claim as "verified
-// against the live contract" — do not report this as PASS against real
-// liquidity until it has actually been run with real RPC access.
 // -----------------------------------------------------------------------------
 
 const QUOTER_V2_ABI = [

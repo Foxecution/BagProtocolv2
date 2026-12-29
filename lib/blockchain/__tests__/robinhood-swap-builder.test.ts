@@ -1,7 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { decodeFunctionData } from 'viem';
 import { buildRobinhoodSwapLeg, UniswapRouterNotConfiguredError, SameTokenSwapError } from '../robinhood-swap-builder';
 import { UNISWAP_ROUTER_ADDRESS } from '@/lib/config/robinhood-chain';
+
+// No swap router address is pinned for the test network, so the builder runs against a made-up one here.
+vi.mock('@/lib/config/robinhood-chain', async (original) => ({ ...(await original<object>()), UNISWAP_ROUTER_ADDRESS: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }));
 
 const BTC = '0x1111111111111111111111111111111111111111';
 const USDG = '0x2222222222222222222222222222222222222222';

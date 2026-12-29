@@ -11,12 +11,12 @@ import { ChainId, SUPPORTED_CHAINS } from '../types/basket-protocol';
 //   npx tsx scripts/refresh-asset-routes.ts            # every chain
 //   npx tsx scripts/refresh-asset-routes.ts robinhood  # one chain
 //
-// Needs Supabase (service role) and outbound access to LI.FI. Re-checks every
+// Needs Supabase (service role) and outbound access to the chain nodes. Re-checks every
 // asset regardless of when it was last checked.
 // -----------------------------------------------------------------------------
 
 async function main() {
-  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).');
+  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (SUPABASE_URL_TESTNET / SUPABASE_SERVICE_ROLE_KEY_TESTNET).');
   const arg = process.argv[2];
   if (arg && !(SUPPORTED_CHAINS as readonly string[]).includes(arg)) {
     throw new Error(`Unknown chain "${arg}". Use one of: ${SUPPORTED_CHAINS.join(', ')}`);

@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 const client = vi.hoisted(() => ({ loadVaultPosition: vi.fn(), depositToVault: vi.fn(), withdrawFromVault: vi.fn() }));
 vi.mock('@/lib/yield/client', () => client);
 
+import { YIELD_VAULTS } from '@/lib/config/yield-vaults';
 import { IdleYieldPanel } from '../IdleYieldPanel';
 
 const WALLET = '0x49da000000000000000000000000000000fe46aa';
@@ -69,6 +70,6 @@ describe('IdleYieldPanel', () => {
   it('shows an error instead of zero when a vault cannot be read', async () => {
     client.loadVaultPosition.mockRejectedValue(new Error('rpc'));
     render(<IdleYieldPanel walletAddress={WALLET} />);
-    expect((await screen.findAllByText(/Could not read this vault/)).length).toBe(2);
+    expect((await screen.findAllByText(/Could not read this vault/)).length).toBe(YIELD_VAULTS.length);
   });
 });

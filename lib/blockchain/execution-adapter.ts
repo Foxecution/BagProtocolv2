@@ -2,7 +2,7 @@ import { AssetIdentity, ExecutionPlan, ExecutionStep } from '@/types/basket-prot
 
 // -----------------------------------------------------------------------------
 // Execution adapter interface — the seam where a real router/aggregator
-// (LI.FI's getRoutes/Composer today; possibly "Robinhood Chain" or "ATLAS"
+// (swap-quote.ts today)
 // later — spec section 7/10) gets plugged in without touching
 // `lib/domain/basket-protocol/deposit/*` (the pure allocation/plan layer)
 // or any UI that renders an `ExecutionPlan`.
@@ -12,7 +12,7 @@ import { AssetIdentity, ExecutionPlan, ExecutionStep } from '@/types/basket-prot
 // Bag itself; this one is about routing a deposit's constituent swaps.
 // Mirrors that file's own `MockAdapter`/`EvmAdapter` split: today only
 // `MockExecutionAdapter` (mock-execution-adapter.ts) exists; a future
-// `LiFiExecutionAdapter` implements this same interface (spec section 8).
+// `bagExecutionAdapter` implements this same interface (spec section 8).
 //
 // `quoteExecutionPlan()` returns QUOTES ONLY. No implementation of this
 // interface may sign a transaction, request wallet approval, or submit
@@ -29,7 +29,7 @@ import { AssetIdentity, ExecutionPlan, ExecutionStep } from '@/types/basket-prot
  * for a `KEEP` step: there is nothing to quote when nothing is swapped.
  *
  * Phase 14 — fields below `executionFeeRaw` were added for
- * `LiFiExecutionAdapter` (lifi-execution-adapter.ts). Every one of them is
+ * `bagExecutionAdapter` (swap-quote.ts). Every one of them is
  * `null` unless the adapter's underlying provider genuinely returned a
  * value for it (spec section 13: "Fake/default values oluşturma. Veri
  * yoksa null olarak bırak.") — `MockExecutionAdapter` sets every new field
@@ -37,7 +37,7 @@ import { AssetIdentity, ExecutionPlan, ExecutionStep } from '@/types/basket-prot
  * never a fabricated number.
  */
 export interface ExecutionStepQuote {
-  /** Which adapter produced this quote — `'mock'` today; `'lifi'` once `LiFiExecutionAdapter` exists. Never used for branching logic, only for display/debugging — same spirit as `AssetPrice.source`. */
+  /** Which adapter produced this quote: `'mock'` or `'bag'`. Never used for branching logic, only for display/debugging — same spirit as `AssetPrice.source`. */
   provider: string;
   outputAmountRaw: string;
   outputDecimals: number;
@@ -49,7 +49,7 @@ export interface ExecutionStepQuote {
 
   /**
    * Guaranteed minimum quantity of `outputAsset` this quote's `slippageBps`
-   * enforces — LI.FI's `estimate.toAmountMin` (spec section 12: never
+   * allows (never
    * conflated with `ExecutionRouteRequest.targetValueRaw`, a VALUE in the
    * input asset, not a quantity of the output asset). `MockExecutionAdapter`
    * sets this equal to `outputAmountRaw`, matching its own `slippageBps: 0`.
@@ -57,18 +57,13 @@ export interface ExecutionStepQuote {
   minOutputRaw: string | null;
   /**
    * Human-readable identifier of the route/tool the quote came from — e.g.
-   * a DEX or bridge name (LI.FI's `estimate.tool`) for a live quote,
+   * the pools of a route for a live quote,
    * `'mock'` for the mock adapter. Display/debugging only, same as
    * `provider` above — never branched on.
    */
   route: string | null;
   /**
-   * 0–1 price-impact fraction. Reserved for forward compatibility — LI.FI's
-   * `/v1/quote` response (as of this phase) does not include a top-level
-   * price-impact figure, so this is always `null` today for every adapter,
-   * `LiFiExecutionAdapter` included, rather than a value estimated/derived
-   * here (spec section 13/16: never fabricate what the provider doesn't
-   * hand back).
+   * 0–1 price-impact fraction, `null` when the adapter does not measure one.
    */
   priceImpact: number | null;
   /** Estimated gas cost for this step's route, in `gasCostAsset`'s raw units — `null` when the provider reports none (a `KEEP` step, or a quote-only provider that doesn't estimate gas). */

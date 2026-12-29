@@ -43,36 +43,7 @@ export default defineConfig({
     },
   },
   networks: {
-    // -------------------------------------------------------------------
-    // Phase 19.X-B — Robinhood Chain MAINNET fork, for the LI.FI
-    // composability spike ONLY. Never used for a real broadcast (no
-    // accounts/private key configured here on purpose — forking gives you
-    // Hardhat's own funded dummy accounts, never real signers).
-    //
-    // Requires ROBINHOOD_MAINNET_RPC_URL to be set to a real Robinhood
-    // Chain mainnet RPC endpoint — this sandbox's network egress allowlist
-    // does not include rpc.mainnet.chain.robinhood.com (confirmed via a
-    // direct curl returning 403 during this session), so `npx hardhat test
-    // --network robinhoodFork` cannot actually run from here. It CAN run
-    // anywhere with normal internet access once that env var is set — see
-    // scripts/spike/19x-b/README.md.
-    // -------------------------------------------------------------------
-    robinhoodFork: {
-      type: 'edr-simulated',
-      chainType: 'l1',
-      forking: process.env.ROBINHOOD_MAINNET_RPC_URL
-        ? {
-            url: process.env.ROBINHOOD_MAINNET_RPC_URL,
-            // Pinning a block lets Hardhat cache fork reads on disk, so a re-run is fast.
-            ...(process.env.ROBINHOOD_FORK_BLOCK ? { blockNumber: BigInt(process.env.ROBINHOOD_FORK_BLOCK) } : {}),
-          }
-        : undefined,
-    },
-    // Base mainnet, local fork only: contracts/test/fork/IdleYieldVaults.fork.test.ts. No accounts, never a broadcast.
-    baseFork: {
-      type: 'edr-simulated',
-      chainType: 'op',
-      forking: process.env.BASE_FORK_RPC_URL ? { url: process.env.BASE_FORK_RPC_URL } : undefined,
-    },
+    // A local copy of a test network; scripts/testnet-composer.ts fills in which one. No accounts, never a broadcast.
+    testnetFork: { type: 'edr-simulated', chainType: 'l1' },
   },
 });

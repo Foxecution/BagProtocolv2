@@ -16,7 +16,7 @@
 // closed union so recipe/registry code gets exhaustiveness checks. UI code
 // can keep passing free-form strings through `Bag.chains`; only the
 // protocol layer needs this narrower type.
-// 'robinhood' = Robinhood Chain (EVM, chain id 4663 mainnet / 46630 testnet;
+// 'robinhood' = Robinhood Chain (EVM, chain id 46630 mainnet / 46630 testnet;
 // Arbitrum Orbit L2, settles to Ethereum) — added to support importing
 // Robinhood's tokenized Stock Tokens as canonical assets. See
 // scripts/import-robinhood-assets.ts and
@@ -274,7 +274,7 @@ export const DEFAULT_STRATEGY_TYPE: StrategyType = 'STATIC_BASKET';
 //
 // The design questions Phase 11's note above left open are now answered,
 // specific to this protocol's NO-POOLED-CUSTODY architecture
-// (lib/blockchain/lifi-purchase-quote.ts — every swap settles straight to
+// (lib/blockchain/purchase-quote.ts — every swap settles straight to
 // the depositor's own wallet, so there is no vault a fee could be skimmed
 // from at settlement time):
 //   - High Water Mark      — NOT a separate tracked value. Instead,
@@ -560,7 +560,7 @@ export interface BagVersion {
 //     ↓ ExecutionAdapter.quoteExecutionPlan()  [lib/blockchain/execution-adapter.ts]
 //   ExecutionResult              (adapter-produced quote per step — the
 //                                first point a route/DEX/aggregator like
-//                                LI.FI ever enters the picture, and, in
+//                                a quote ever enters the picture, and, in
 //                                this phase, still only a MOCK adapter —
 //                                see mock-execution-adapter.ts)
 //
@@ -638,7 +638,7 @@ export interface DepositPlan {
 
 /**
  * Generic execution-route request — the seam between this protocol's own
- * allocation math and ANY router/aggregator (LI.FI today; "Robinhood
+ * allocation math and ANY router/aggregator ("Robinhood
  * Chain"/"ATLAS" mentioned as future options — spec section 7). Nothing
  * that produces or consumes this type knows or cares which router will
  * eventually service it.

@@ -7,14 +7,13 @@ import type { RedeemIntent } from '@/types/redeem-intent';
 // valid: declining is not final, "Sign again" signs the SAME transaction, and a retry blocked by that pending sale is
 // offered that sale instead of a wait. Plus: an expired session says so. Wallet and API are stubbed.
 
-vi.mock('@lifi/sdk', () => ({ executeRoute: vi.fn(), convertQuoteToRoute: vi.fn() }));
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({ getBrowserLiFiClient: vi.fn() }));
+vi.mock('@/lib/blockchain/wallet-client', () => ({}));
 vi.mock('@/lib/blockchain/redeem-fee-router-client', () => ({ ensureRouterAllowance: vi.fn(), sendRedeemTransaction: vi.fn(), collectRequiredApprovals: vi.fn() }));
 const sweep = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/blockchain/wallet-sweep-client', () => ({ executeWalletSweep: sweep }));
 
 const WALLET = '0x00000000000000000000000000000000000000aa';
-const TX = { to: '0x' + '7'.repeat(40), data: '0xdead', value: '0', chainId: 4663, approvals: [] };
+const TX = { to: '0x' + '7'.repeat(40), data: '0xdead', value: '0', chainId: 46630, approvals: [] };
 const HASH = '0x' + 'f'.repeat(64);
 const swapStep = { stepIndex: 0, action: 'SWAP', status: 'PENDING', txHash: null, inputAsset: { address: '0x1' } };
 
@@ -57,10 +56,10 @@ function feeSaleRoutes(deadline: number, extra: Route[] = []): Route[] {
 describe('useRedeemExecution: declined fee-paying sale', () => {
   beforeEach(() => {
     sweep.mockReset();
-    process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS = '0x' + '5'.repeat(40);
+    process.env.NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET = '0x' + '5'.repeat(40);
   });
   afterEach(() => {
-    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS;
+    delete (process.env as Record<string, string | undefined>).NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET;
     vi.restoreAllMocks();
   });
 

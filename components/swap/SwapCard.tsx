@@ -21,7 +21,7 @@ import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 //               (POST /api/wallet/buy-quote).
 //   Multi-sell: several wallet tokens, each 25/50/75% or all of it → the chain's
 //               stablecoin or ETH (POST /api/wallet/sweep-quote).
-// Either way ONE LI.FI Composer transaction on one chain, compiled by the
+// Either way ONE composer transaction on one chain, compiled by the
 // server and signed only by the user's wallet; with a MetaMask smart account,
 // any approvals and the swap are confirmed together (EIP-5792).
 // -----------------------------------------------------------------------------
@@ -653,7 +653,6 @@ export function SwapCard({ walletAddress, initialMode = 'buy' }: { walletAddress
               </button>
             </p>
           )}
-          {chain === 'ethereum' && <p className="swap-hint">Network fees on Ethereum can be higher than small amounts are worth — check the fee in your wallet.</p>}
           <div className="swap-metamask">
             <b>Works best with MetaMask.</b> Buying with ETH is one signature. Paying or selling with tokens needs exact-amount approvals: with a MetaMask smart
             account they are confirmed together with the swap, in one step. Other wallets (e.g. Rabby) confirm each step separately.

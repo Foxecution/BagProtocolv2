@@ -16,7 +16,7 @@ import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 // Base), read from the chain, one tab per chain with its total. Selling any of
 // them — one, or several at once like a dust sweeper — happens on that chain,
 // for that chain's stablecoin (USDG on Robinhood Chain, USDC elsewhere), in ONE
-// LI.FI Composer transaction. Used by the Swap page and Portfolio's Wallet section.
+// Composer transaction. Used by the Swap page and Portfolio's Wallet section.
 // -----------------------------------------------------------------------------
 
 interface SweepQuote {
@@ -246,12 +246,6 @@ export function WalletAssetsPanel({ walletAddress }: { walletAddress: string }) 
             </button>
           ))}
         </div>
-      )}
-
-      {active === 'ethereum' && (
-        <p style={{ color: 'var(--ink-soft)', fontSize: 12.5, margin: '0 0 12px' }}>
-          Network fees on Ethereum can be higher than small balances are worth. Check the fee in your wallet before you confirm.
-        </p>
       )}
 
       {chainError && <p style={{ color: '#E0847A', fontSize: 13 }}>Could not read your wallet on {chainName}: {chainError}</p>}
