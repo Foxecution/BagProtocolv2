@@ -53,7 +53,8 @@ lib/
   execution/        Provider compiler (see lib/execution/README.md)
   config/           Chains, tokens and contract addresses (single source)
 contracts/          Solidity: BagFactory, Bag, StrategyRegistry, RedeemSettlement,
-                    RedeemFeeRouter, BagExecutionRouter, CreatorRewardsVault (+ tests)
+                    RedeemFeeRouter, BagExecutionRouter, CreatorRewardsVault,
+                    BagComposer (docs/BAG_COMPOSER.md, not deployed yet) (+ tests)
 packages/bag-sdk/   Standalone SDK for bag.json and registry verification
 stellar/            BAG on Stellar: Soroban contracts, SDK and app (separate workspace,
                     see stellar/README.md)

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, xdr, Address } from "@stellar/stellar-sdk";
 import {
-  BagClient, BagError, applySlippage, assertOnlyExpectedTransfers, candidatePaths,
+  BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedTransfers, candidatePaths,
   formatUnits, keypairSigner, parseUnits, quoteBestRoute,
 } from "../dist/index.js";
 
@@ -178,4 +178,22 @@ test("client rejects altered transactions, old quotes and failed results", async
   assert.equal(server.sent.length, 0);
   await assert.rejects(bag.buyBag({ ...quote, deadline: 1 }, keypairSigner(buyer)), code("QUOTE_EXPIRED"));
   await assert.rejects(bag.buyBag(quote, keypairSigner(buyer)), (e) => code("TRANSACTION_FAILED")(e) && e.txHash === "abc");
+});
+
+test("an order's address is fixed by everything in the order", () => {
+  const owner = StrKey.encodeEd25519PublicKey(new Uint8Array(32).fill(9));
+  const order = {
+    owner, bagId: 3, tokenIn: USD, minAmountIn: 99n, deadline: 1_800_000_000, nonce: new Uint8Array(32).fill(8),
+    routes: [{ venue: VENUE, path: [USD, AAA], minOut: 60n }, { venue: VENUE, path: [USD, BBB], minOut: 40n }],
+  };
+  const at = (change) => arrivalAddress(REGISTRY, { ...order, ...change }, Networks.TESTNET);
+  // scripts/arrival.mjs compares this calculation with the contract's own on testnet.
+  assert.equal(at({}), "CDZUXHBRGZOO4UQFIW7MJN6UORT2D3NYJ4XNEXOHK2CYY2MHEH3QZOPO");
+  const changes = [
+    { owner: user }, { bagId: 4 }, { tokenIn: AAA }, { minAmountIn: 98n }, { deadline: 1_800_000_001 },
+    { nonce: new Uint8Array(32) }, { routes: [order.routes[1], order.routes[0]] },
+    { routes: [{ ...order.routes[0], minOut: 59n }, order.routes[1]] },
+  ];
+  assert.equal(new Set([at({}), ...changes.map(at)]).size, changes.length + 1);
+  assert.throws(() => at({ nonce: new Uint8Array(31) }), code("INVALID_INPUT"));
 });

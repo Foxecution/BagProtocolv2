@@ -19,12 +19,15 @@ export function stellarBurnOps(burn: Burn, sender: string, allowanceExpiresAtLed
   const { from } = burn;
   if (from.kind !== "stellar") throw new BridgeError("INVALID_INPUT", "The source is not Stellar.");
   const amount = i128(toStellarUnits(burn.amount));
+  const args = [
+    addr(sender), amount, u32(burn.to.domain), bytes(burn.mintRecipient), addr(from.usdc),
+    bytes(burn.destinationCaller), i128(toStellarUnits(burn.maxFee)), u32(burn.finality),
+  ];
   return [
     new Contract(from.usdc).call("approve", addr(sender), addr(from.tokenMessenger), amount, u32(allowanceExpiresAtLedger)),
-    new Contract(from.tokenMessenger).call(
-      "deposit_for_burn", addr(sender), amount, u32(burn.to.domain), bytes(burn.mintRecipient), addr(from.usdc),
-      bytes(burn.destinationCaller), i128(toStellarUnits(burn.maxFee)), u32(burn.finality),
-    ),
+    burn.hookData.length
+      ? new Contract(from.tokenMessenger).call("deposit_for_burn_with_hook", ...args, bytes(burn.hookData))
+      : new Contract(from.tokenMessenger).call("deposit_for_burn", ...args),
   ];
 }
 

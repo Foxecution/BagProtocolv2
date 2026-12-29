@@ -8,6 +8,8 @@ import {
   ExecutionStepResult,
 } from './execution-adapter';
 import { getLiFiClient, toLiFiChainId, UnsupportedChainError } from './lifi-config';
+import { quoteOwnSwap } from '@/lib/bag-composer/compose';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 
 // -----------------------------------------------------------------------------
 // Phase 14 — LI.FI Live Quote Adapter.
@@ -115,6 +117,41 @@ function sumSingleTokenRawAmounts(
   return { amountRaw: total.toString(), address: first.address };
 }
 
+/** The same quote from BAG's own route search, on a chain that uses it (lib/bag-composer/). */
+async function quoteWithOwnEngine(
+  inputAsset: AssetIdentity,
+  outputAsset: AssetIdentity,
+  sourceChain: ChainId,
+  destinationChain: ChainId,
+  inputAmountRaw: string,
+  slippageBps: number
+): Promise<{ quote: ExecutionStepQuote | null; error: ExecutionQuoteError | null }> {
+  if (sourceChain !== destinationChain) return { quote: null, error: { code: 'UNSUPPORTED_ROUTE', message: 'Swaps between networks are not available here.' } };
+  try {
+    const q = await quoteOwnSwap(sourceChain, inputAsset.address, outputAsset.address, inputAmountRaw);
+    if (!q) return { quote: null, error: { code: 'QUOTE_UNAVAILABLE', message: 'No route is currently available for this swap.' } };
+    return {
+      quote: {
+        provider: 'bag',
+        outputAmountRaw: q.amountOut.toString(),
+        outputDecimals: q.outputDecimals,
+        slippageBps,
+        protocolFeeRaw: '0',
+        executionFeeRaw: '0',
+        minOutputRaw: ((q.amountOut * BigInt(10000 - slippageBps)) / BigInt(10000)).toString(),
+        route: q.route,
+        priceImpact: q.costBps / 10000,
+        gasCostRaw: null,
+        gasCostAsset: null,
+        timestamp: new Date().toISOString(),
+      },
+      error: null,
+    };
+  } catch (err) {
+    return { quote: null, error: { code: 'PROVIDER_ERROR', message: err instanceof Error ? err.message : 'The network could not be read.' } };
+  }
+}
+
 export async function quoteSwapStep(
   inputAsset: AssetIdentity,
   outputAsset: AssetIdentity,
@@ -123,6 +160,7 @@ export async function quoteSwapStep(
   inputAmountRaw: string,
   slippageBps: number | undefined
 ): Promise<{ quote: ExecutionStepQuote | null; error: ExecutionQuoteError | null }> {
+  if (ownComposerAddress(sourceChain)) return quoteWithOwnEngine(inputAsset, outputAsset, sourceChain, destinationChain, inputAmountRaw, slippageBps ?? 0);
   try {
     const fromChainId = toLiFiChainId(sourceChain);
     const toChainId = toLiFiChainId(destinationChain);

@@ -1,3 +1,4 @@
+import { composerApiKey } from '@/lib/bag-composer/config';
 import { liveSettlementAttestationFor } from '@/lib/server/fee-redemption-lock';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { recordNavSnapshot } from '@/lib/server/bag-nav-snapshots';
@@ -223,13 +224,14 @@ export async function createRedeemIntentForUser(params: CreateRedeemIntentParams
   // A RedeemFeeRouter only settles fees (fee-redemption-path.ts: fee = 0 → the free path), so having one
   // configured is no reason to make a free sale sign one transaction per asset.
   let composer: Awaited<ReturnType<typeof buildRedeemComposer>> = null;
-  if (process.env.LIFI_API_KEY && feeBps === 0) {
+  const composerKey = composerApiKey(outputAsset.chain);
+  if (composerKey && feeBps === 0) {
     composer = await buildRedeemComposer({
       steps: executionSteps,
       walletAddress: session.walletAddress,
       outputAsset,
       outputDecimals: outputAssetRecord.decimals,
-      apiKey: process.env.LIFI_API_KEY,
+      apiKey: composerKey,
     });
   }
   // Native ETH arrives without a Transfer log; only the one-transaction route measures it (native-received.ts).
