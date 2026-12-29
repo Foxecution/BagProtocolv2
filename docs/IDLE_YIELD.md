@@ -95,9 +95,19 @@ BASE_FORK_RPC_URL=… ROBINHOOD_MAINNET_RPC_URL=… npx hardhat test contracts/t
 
 Behind an HTTPS proxy, set `NODE_USE_ENV_PROXY=1` for the second one. Run the last two before turning the panel on or changing the list.
 
+## Test networks
+
+`contracts/testnet/TestnetYieldVault.sol` stands in for a lending vault: it lends nothing, pays out test
+money added with `fund`, and cannot be deployed on a main network. This deploys it with `BagYieldTopUp`:
+
+```
+npx hardhat compile
+npx tsx scripts/deploy-yield-testnet.ts base-sepolia <test USDC> --deploy --fund 5 30
+```
+
 ## Removing it
 
-Delete `contracts/yield`, `contracts/mocks/YieldVaultMock.sol`, `lib/yield`, `components/yield`,
+Delete `contracts/yield`, `contracts/testnet/TestnetYieldVault.sol`, `scripts/deploy-yield-testnet.ts`, `contracts/mocks/YieldVaultMock.sol`, `lib/yield`, `components/yield`,
 `lib/config/yield-vaults.ts`, their tests and `scripts/check-yield-vaults.ts`; then the
 `IdleYieldPanel` line in the Portfolio page, the `PlanYield` line in `components/bags/AutomationPanel.tsx`,
 the `automation/[planId]/yield` route, `beforeRun` in `app/api/cron/run-automation/route.ts`, the `yield` lines in
