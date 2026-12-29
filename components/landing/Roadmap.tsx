@@ -38,18 +38,23 @@ const SHIPPED: Day[] = [
       },
       {
         t: 'BAG on Stellar',
-        b: 'Baskets on Stellar testnet, and Octopus: one signature over several baskets and lending in Blend.',
-        prs: [159, 174],
+        b: 'Stellar baskets sit next to the others in the same app: buy, sell, swap and publish.',
+        prs: [159, 185],
+      },
+      {
+        t: 'Octopus on all four networks',
+        b: 'One payment goes into baskets and lending at once, and comes back the same way.',
+        prs: [174, 186],
       },
       {
         t: 'Pay from another network',
-        b: 'USDC on Base and Arbitrum bought baskets on another network in real test-network transfers. The order travels with the payment and can be refunded.',
-        prs: [158, 161, 167, 171, 172, 178, 180],
+        b: 'BAG compares bridges and picks the cheapest route. Real test-network transfers bought baskets on another network, and two failed purchases were refunded in full.',
+        prs: [158, 161, 167, 171, 172, 178, 180, 187],
       },
       {
         t: 'Automatic buying and rebalancing',
         b: 'Runs only inside the amount, dates and cost the owner signs. Money stays in the owner’s wallet between runs.',
-        prs: [175],
+        prs: [175, 181],
       },
       {
         t: 'Lending',
@@ -59,7 +64,7 @@ const SHIPPED: Day[] = [
       {
         t: 'One portfolio screen',
         b: 'Baskets, interest and profit or loss from every network in one place.',
-        prs: [166, 176],
+        prs: [166, 176, 182],
       },
       {
         t: 'Creator earnings and an API for wallets',
@@ -69,7 +74,7 @@ const SHIPPED: Day[] = [
       {
         t: 'Test networks only',
         b: 'Every main-network address and setting was removed from the app. The tokens BAG uses now are free and worth nothing.',
-        prs: [179],
+        prs: [179, 184],
       },
     ],
   },
@@ -439,23 +444,18 @@ const SHIPPED: Day[] = [
 const NEXT = [
   {
     tag: 'IN PROGRESS',
-    t: 'Octopus on every network',
-    b: 'One signature over baskets and lending on Robinhood Chain, Base and Arbitrum, as on Stellar.',
-  },
-  {
-    tag: 'IN PROGRESS',
-    t: 'Stellar inside the main app',
-    b: 'Stellar baskets next to the others, with one menu and one portfolio.',
-  },
-  {
-    tag: 'IN PROGRESS',
-    t: 'Automatic buying on Stellar',
+    t: 'Automatic buying and rebalancing on Stellar',
     b: 'The same signed limits as on the other networks.',
   },
   {
     tag: 'IN PROGRESS',
-    t: 'A way in and out of Robinhood Chain',
-    b: 'Circle does not move USDC there, so it needs another route.',
+    t: 'A cheaper way into Robinhood Chain',
+    b: 'The route works, but costs too much on the test networks to offer.',
+  },
+  {
+    tag: 'COMING NEXT',
+    t: 'Octopus across networks',
+    b: 'Pay on one network, with arms on any of the four.',
   },
   {
     tag: 'COMING NEXT',

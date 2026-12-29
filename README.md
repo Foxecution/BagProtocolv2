@@ -3,8 +3,8 @@
 BAG is one app for putting onchain money to work, on four test networks: swap at the
 best route BAG's own engine finds, buy a whole basket of assets in one transaction, pay for
 it from another network, buy automatically by date or by price, lend what is waiting, and see
-all of it on one portfolio screen. **Octopus** goes one step further: one signature spreads a
-payment over several baskets and lending, and brings it back.
+all of it on one portfolio screen. **Octopus** goes one step further: one payment goes
+into several baskets and lending at once, and comes back the same way.
 
 Anyone can publish a basket (a "Bag": assets with target weights) and earn a fee when others
 profit from it. Baskets are described by an open format, `bag.json`, and can be registered
@@ -32,9 +32,9 @@ page shows as a table.
   possible, per-asset swaps otherwise.
 - **Swap page**: multi-buy and multi-sell of wallet tokens on Robinhood Chain,
   Base and Arbitrum.
-- **Octopus**: one signature over several baskets and lending (Stellar; the EVM networks are in progress).
-- **Pay from another network**: USDC on Base or Arbitrum buys a basket on another network through
-  Circle's CCTP (`packages/stellar-bridge`, `contracts/arrival`).
+- **Octopus**: one payment over several baskets and lending, on all four networks ([docs/OCTOPUS.md](docs/OCTOPUS.md)).
+- **Pay from another network**: BAG compares Circle, Across and LayerZero and buys
+  the basket with what arrives (`lib/bridge-router`, [docs/BAG_ARRIVAL.md](docs/BAG_ARRIVAL.md)).
 - **Automatic buying and rebalancing** inside limits the owner signs, off by default
   ([docs/AUTOMATION.md](docs/AUTOMATION.md)).
 - **Lending**: a Bag's assets into Aave and back, and optional yield on money waiting for the next

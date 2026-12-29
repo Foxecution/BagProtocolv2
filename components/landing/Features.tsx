@@ -77,8 +77,8 @@ export default function Features() {
         <div>
           <h3>Octopus</h3>
           <p>
-            One payment reaches several baskets and lending at once, with one signature. Bring back a part or
-            all of it the same way, and see what each arm earned or lost.
+            One payment goes into baskets and lending at once. Bring back a part or all of it the same way, and
+            see what each arm earned or lost.
           </p>
           <p className="lp-tested">Tested on {networksIn('octopus', 'tested').join(', ')}</p>
           <Link className="btn btn-primary" href="/dashboard/octopus">

@@ -8,7 +8,7 @@ const PARTS = [
   },
   {
     name: 'Outside protocols',
-    items: ['Uniswap and Soroswap pools, for trading', 'Circle, for moving USDC between networks', 'Aave and Blend, for lending'],
+    items: ['Uniswap and Soroswap pools, for trading', 'Circle, Across and LayerZero, for moving money between networks', 'Aave and Blend, for lending'],
   },
   {
     name: 'For developers',
@@ -21,7 +21,7 @@ export default function Architecture() {
     <section id="architecture" className="wrap">
       <div className="section-head" data-reveal>
         <h2>Our own engine, and open about the rest.</h2>
-        <p>Routing and execution run on BAG’s own contracts. The pools, the USDC transfers and the lending come from others.</p>
+        <p>Routing and execution run on BAG’s own contracts. The pools, the bridges and the lending come from others.</p>
       </div>
       <ul className="arch-grid" data-reveal>
         {PARTS.map((p) => (

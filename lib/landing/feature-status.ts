@@ -2,7 +2,7 @@
 // What the home page says about each feature on each test network. One place, so
 // the page can never claim more here than there.
 //
-//   tested    a real transaction went through on that public test network
+//   tested    a real transaction went through on that public test network (test keys, not a wallet extension)
 //   ready     built and deployed, but nobody has run it on that network yet
 //   building  being worked on; not usable
 //   none      cannot work there (the reason is in `note`)
@@ -47,8 +47,8 @@ export const FEATURES: FeatureStatus[] = [
     id: 'cross-network',
     name: 'Pay from another network',
     states: { robinhood: 'building', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
-    note: 'Pays with USDC from Base or Arbitrum. Robinhood Chain has no Circle transfer, so it needs another way in.',
-    evidence: 'docs/BAG_ARRIVAL.md (PR 180): Arbitrum to Stellar, Arbitrum to Base, Base to Arbitrum; PR 178: Base to Stellar',
+    note: 'BAG compares Circle, Across and LayerZero and offers the cheapest route. Robinhood Chain worked in tests, but moving money there costs too much on the test networks, so the app leaves it out.',
+    evidence: 'docs/BAG_ARRIVAL.md (PR 180, PR 187)',
   },
   {
     id: 'automatic',
@@ -59,15 +59,16 @@ export const FEATURES: FeatureStatus[] = [
   {
     id: 'earn',
     name: 'Earn interest by lending',
-    states: { robinhood: 'ready', base: 'ready', arbitrum: 'ready', stellar: 'tested' },
-    note: 'Aave on Base and Arbitrum, Blend on Stellar, and a BAG test vault with test interest on Robinhood Chain.',
-    evidence: 'lib/lending/aave-markets.ts, lib/config/yield-vaults.ts; stellar/DEPLOYMENT.md strategy',
+    states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
+    note: 'A BAG test vault with test interest on Robinhood Chain, Base and Arbitrum, Aave on Base and Arbitrum, and Blend on Stellar. Aave on Base has little room left at the moment.',
+    evidence: 'docs/OCTOPUS.md live runs (PR 186); stellar/DEPLOYMENT.md strategy',
   },
   {
     id: 'octopus',
-    name: 'Octopus: many places, one signature',
-    states: { robinhood: 'building', base: 'building', arbitrum: 'building', stellar: 'tested' },
-    evidence: 'stellar/DEPLOYMENT.md: open and close, one signature each',
+    name: 'Octopus: many places at once',
+    states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
+    note: 'One signature on Stellar. On the other networks your wallet confirms once if it can group transactions, and step by step if it can’t.',
+    evidence: 'docs/OCTOPUS.md (PR 186); stellar/DEPLOYMENT.md strategy',
   },
 ];
 
