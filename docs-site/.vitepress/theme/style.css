@@ -1,0 +1,59 @@
+/* BAG's colors and fonts (app/globals.css) on VitePress's default theme. */
+:root {
+  --vp-font-family-base: 'Inter Variable', system-ui, sans-serif;
+  --vp-font-family-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --disp: 'Jost Variable', system-ui, sans-serif;
+}
+.dark {
+  --vp-c-bg: #000;
+  --vp-c-bg-alt: #0a0a0a;
+  --vp-c-bg-elv: #141414;
+  --vp-c-bg-soft: #0d0d0d;
+  --vp-c-text-1: #f6f3ec;
+  --vp-c-text-2: #b4aea2;
+  --vp-c-text-3: #8c857a;
+  --vp-c-divider: rgba(217, 185, 139, 0.16);
+  --vp-c-gutter: rgba(217, 185, 139, 0.12);
+  --vp-c-border: rgba(217, 185, 139, 0.28);
+  --vp-c-brand-1: #d9b98b;
+  --vp-c-brand-2: #f0dfc0;
+  --vp-c-brand-3: #d9b98b;
+  --vp-c-brand-soft: rgba(217, 185, 139, 0.12);
+  --vp-button-brand-text: #000;
+  --vp-button-brand-bg: #d9b98b;
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-hover-text: #000;
+  --vp-button-brand-hover-bg: #f0dfc0;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-active-text: #000;
+  --vp-button-brand-active-bg: #c9a878;
+  --vp-button-brand-active-border: transparent;
+  --vp-code-block-bg: #0d0d0d;
+  --vp-code-color: #f0dfc0;
+  --vp-custom-block-tip-bg: rgba(217, 185, 139, 0.08);
+  --vp-custom-block-tip-border: rgba(217, 185, 139, 0.2);
+}
+.vp-doc h1, .vp-doc h2, .vp-doc h3, .VPHero .name, .VPHero .text { font-family: var(--disp); letter-spacing: 0; }
+.vp-doc h1 { font-weight: 500; font-size: 38px; line-height: 1.15; }
+.vp-doc h2 { font-weight: 500; }
+.vp-doc table { font-size: 14px; }
+.vp-doc td code { font-size: 12px; overflow-wrap: anywhere; }
+.vp-doc td { vertical-align: top; }
+.VPNavBarTitle .title { font-family: var(--disp); font-weight: 500; }
+
+/* Flow diagrams (```flow) */
+.vp-doc ol.flow { list-style: none; margin: 24px 0; padding: 0; display: grid; gap: 28px; }
+.vp-doc ol.flow li { position: relative; margin: 0; padding: 14px 18px; border: 1px solid var(--vp-c-border); border-radius: 10px; background: var(--vp-c-bg-soft); }
+.vp-doc ol.flow li strong { display: block; color: var(--vp-c-brand-2); font-weight: 600; }
+.vp-doc ol.flow li span { display: block; color: var(--vp-c-text-2); font-size: 14px; line-height: 1.55; }
+.vp-doc ol.flow li:not(:last-child)::after { content: '↓'; position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); color: var(--vp-c-brand-1); line-height: 24px; }
+
+/* Home page */
+.VPHero .name { display: none; }
+.VPHero .text { font-weight: 500 !important; }
+.VPHome .VPFeature { border-color: var(--vp-c-divider); border-radius: 12px; }
+.VPHome .VPFeature:hover { border-color: var(--vp-c-brand-1); }
+
+.dark { --vp-button-alt-bg: #141414; --vp-button-alt-border: rgba(217, 185, 139, 0.28); --vp-button-alt-hover-bg: #1c1a17; --vp-button-alt-hover-border: #d9b98b; }
+/* Addresses stay on one line; a narrow screen scrolls the table. */
+.vp-doc td a code { font-size: 11px; white-space: nowrap; }

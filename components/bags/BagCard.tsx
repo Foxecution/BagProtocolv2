@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Bag } from '@/types';
-import { bagReturns, formatCompact, formatReturn, formatUsdCompact } from '@/lib/format';
+import { bagReturns, pricedOn, returnsBasis, formatCompact, formatReturn, formatUsdCompact } from '@/lib/format';
 import dynamic from 'next/dynamic';
 import { getCategoryBreakdown, CATEGORY_COLORS } from '@/lib/categorize';
 import { Star } from 'lucide-react';
@@ -116,8 +116,8 @@ function EvmBagCard({ bag, isNew }: BagCardProps) {
 
       <div className="bcv-numbers">
         <div>
-          <div className={`bcv-ret mono ${change === null ? '' : change >= 0 ? 'pos' : 'neg'}`}>{formatReturn(change)}</div>
-          <span className="l">{change === null ? 'No return yet' : `Return, ${period}`}</span>
+          <div className={`bcv-ret mono ${change === null ? '' : change >= 0 ? 'pos' : 'neg'}`} title={returnsBasis(bag)}>{formatReturn(change)}</div>
+          <span className="l">{change === null ? 'No return yet' : `Return, ${period}${pricedOn(bag) ? ` to ${pricedOn(bag)}` : ''}`}</span>
         </div>
         {risk && (
           <span className={`bag-risk-chip risk-${risk.level.toLowerCase()}`} title={`${risk.reasons.join(' · ')}. Rule-based estimate from the composition, not investment advice.`}>

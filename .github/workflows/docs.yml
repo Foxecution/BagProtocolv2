@@ -1,0 +1,27 @@
+name: Docs
+
+# Builds docs-site when it changes, or when a file its tables are read from changes. A dead link fails the build.
+on:
+  pull_request:
+    paths:
+      - 'docs-site/**'
+      - 'lib/config/**'
+      - 'lib/automation/deployments.ts'
+      - 'lib/landing/feature-status.ts'
+      - 'stellar/app/public/deployment.json'
+      - '.github/workflows/docs.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the docs site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci && npm run build
+        working-directory: docs-site

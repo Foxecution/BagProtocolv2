@@ -73,7 +73,7 @@ npm run deploy:testnet
 
 The script creates a testnet account, deploys everything, publishes two bags and
 buys one through the SDK as an end-to-end check. To publish the app on GitHub Pages, set
-**Settings > Pages > Source** to *GitHub Actions* and run the **Publish Stellar app** workflow.
+**Settings > Pages > Source** to *GitHub Actions* and run the **Publish GitHub Pages** workflow with `stellar_ref` set to the branch or commit to publish.
 
 ## Strategies
 

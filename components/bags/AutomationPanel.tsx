@@ -214,7 +214,7 @@ function Automation({ kind, plans, ...s }: Shared & { kind: Kind; plans: PlanVie
 }
 
 /** A plan that waits for a price says how far away it is. */
-function stateText(plan: PlanView): string {
+export function stateText(plan: PlanView): string {
   if (plan.kind === 'DCA' && plan.terms.dropBps !== null) {
     if (plan.state === 'WAITING_PRICE') return plan.detail?.startsWith('the basket') ? `Waiting: ${plan.detail}` : 'Waiting: one of the assets costs too much';
     if (plan.state === 'DONE_THIS_WINDOW') return 'Bought. Watching the price again after the wait you set';

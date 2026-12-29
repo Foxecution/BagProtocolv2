@@ -1165,18 +1165,35 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
 }
 
 /** What the purchase costs, before anything is signed. A number nobody gave is said to be missing, never shown as zero. */
-function PurchaseSummary({ network, paidUsd, candidate, quotedUsd, loading }: { network: string | null; paidUsd: string | null; candidate: ExecutionCandidateView | null; quotedUsd: number | null; loading: boolean }) {
+export function PurchaseSummary({ network, paidUsd, candidate, quotedUsd, loading }: { network: string | null; paidUsd: string | null; candidate: ExecutionCandidateView | null; quotedUsd: number | null; loading: boolean }) {
   const received = candidate?.metrics?.quotedOutputUsd ?? quotedUsd;
   const gas = candidate?.metrics?.estimatedGasUsd ?? null;
   const paid = paidUsd === null ? null : Number(paidUsd);
   const lost = paid && received !== null ? Math.max(0, paid - received) : null;
   const usd = (n: number) => `≈ ${formatDecimalStringUsd(n.toFixed(2))}`;
+  const least = candidate?.metrics?.minimumGuaranteedOutputUsd ?? null;
+  const slippage = candidate?.metrics?.requestedSlippageBps ?? null;
+  const impact = (candidate?.metrics?.providerMetadata?.priceImpact as { impactBps?: unknown } | undefined)?.impactBps;
   const unknown = loading ? 'Working it out…' : 'Not known in advance';
   return (
     <dl className="purchase-summary" data-testid="purchase-summary">
       <div>
         <dt>You get assets worth</dt>
         <dd>{received === null ? unknown : usd(received)}</dd>
+      </div>
+      <div>
+        <dt>You get at least</dt>
+        <dd>{least === null ? unknown : usd(least)}</dd>
+      </div>
+      {slippage !== null && (
+        <div>
+          <dt>Slippage limit</dt>
+          <dd>{(slippage / 100).toFixed(2)}%</dd>
+        </div>
+      )}
+      <div>
+        <dt>Price impact</dt>
+        <dd>{typeof impact === 'number' ? `${(impact / 100).toFixed(2)}%` : unknown}</dd>
       </div>
       <div>
         <dt>Trading cost</dt>

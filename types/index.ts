@@ -137,5 +137,7 @@ export interface BagPerformance {
   YTD: number | null;
   sinceFirst: number | null;
   firstSnapshotAt: string | null;
+  /** The latest recorded price: what every return above is measured up to. */
+  lastSnapshotAt?: string | null;
   snapshots: number;
 }

@@ -21,7 +21,7 @@ const fetchMock = vi.fn(async (_url: string) => ({
   status: 200,
   json: async () => buildOverview([{ networks: [{ id: 'stellar-testnet', name: 'Stellar testnet', status: 'OK' }], positions: [], yields: [] }], 'x'),
 }));
-const urls = () => fetchMock.mock.calls.map((c) => c[0]);
+const urls = () => fetchMock.mock.calls.map((c) => c[0]).filter((u) => u.includes('/overview'));
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);

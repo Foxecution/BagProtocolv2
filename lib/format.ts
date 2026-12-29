@@ -207,6 +207,21 @@ export function bagReturns(bag: {
   return { d7: bag.performance7d, d30: bag.performance30d, ytd: bag.performanceYtd };
 }
 
+type Recorded = { performanceRecorded?: { lastSnapshotAt?: string | null } };
+
+/** The day a Bag's returns are measured up to ("29 Dec"), or null when it is not on record. */
+export function pricedOn(bag: Recorded): string | null {
+  const at = bag.performanceRecorded?.lastSnapshotAt;
+  return at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null;
+}
+
+/** How the returns are worked out, in one sentence. */
+export function returnsBasis(bag: Recorded): string {
+  const at = bag.performanceRecorded?.lastSnapshotAt;
+  if (!bag.performanceRecorded) return 'Reported figures, not recorded prices.';
+  return `Price change of what the bag holds, from recorded prices${at ? `, last on ${new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}. Trading costs and fees are not included.`;
+}
+
 /** "+1.2%" / "-0.4%" / "—" for a missing figure. */
 export function formatReturn(pct: number | null): string {
   return pct === null ? '—' : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;

@@ -149,7 +149,7 @@ function changeSince(points: NavSnapshotPoint[], start: number): number | null {
 export function computeBagPerformance(all: NavSnapshotPoint[], now: number = Date.now()): BagPerformance {
   const points = indexed(all);
   if (points.length < 2) {
-    return { '7D': null, '30D': null, YTD: null, sinceFirst: null, firstSnapshotAt: points[0]?.capturedAt ?? null, snapshots: points.length };
+    return { '7D': null, '30D': null, YTD: null, sinceFirst: null, firstSnapshotAt: points[0]?.capturedAt ?? null, lastSnapshotAt: points[0]?.capturedAt ?? null, snapshots: points.length };
   }
   const yearStart = Date.UTC(new Date(now).getUTCFullYear(), 0, 1);
   return {
@@ -158,6 +158,7 @@ export function computeBagPerformance(all: NavSnapshotPoint[], now: number = Dat
     YTD: changeSince(points, yearStart),
     sinceFirst: changeSince(points, Date.parse(points[0].capturedAt)),
     firstSnapshotAt: points[0].capturedAt,
+    lastSnapshotAt: points[points.length - 1].capturedAt,
     snapshots: points.length,
   };
 }
@@ -210,6 +211,7 @@ export async function getNavSummaries(admin: SupabaseClient, bagIds: string[]): 
         YTD: pctFrom(row.price_index_ytd, latest),
         sinceFirst: null,
         firstSnapshotAt: null,
+        lastSnapshotAt: row.latest_at,
         snapshots: 0,
       },
     });
