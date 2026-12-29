@@ -57,7 +57,7 @@ page shows as a table.
 ## Stack
 
 Next.js (App Router) · TypeScript · Supabase (PostgreSQL) · viem ·
-Solidity (Hardhat) · Vitest · hosted on Netlify.
+Solidity (Hardhat) · Vitest · hosted on Vercel, scheduled jobs in Supabase ([docs/HOSTING.md](docs/HOSTING.md)).
 
 ## Repository layout
 

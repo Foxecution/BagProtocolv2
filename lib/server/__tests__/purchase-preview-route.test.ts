@@ -264,6 +264,17 @@ describe('POST /api/bags/:id/purchase-preview', () => {
     expect(json.preview.quotesError).toBeNull();
   });
 
+  it('quotes=true says what the quoted assets are worth, and nothing at all when a part has no price', async () => {
+    const ask = async () => (await (await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }, '?quotes=true'), { params: Promise.resolve({ id: 'bag_1' }) })).json()).preview.quotedOutputUsd;
+    const steps = mockExecutionResult().steps.filter((s) => s.quote);
+    const units = steps.reduce((n, s) => n + Number(s.quote!.outputAmountRaw) / 10 ** s.quote!.outputDecimals, 0);
+    quoteExecutionPlanMock.mockResolvedValue({ ...mockExecutionResult(), steps });
+    priceMock.mockResolvedValue({ price: '2' });
+    expect(await ask()).toBeCloseTo(units * 2);
+    priceMock.mockRejectedValue(new Error('no price'));
+    expect(await ask()).toBeNull();
+  });
+
   it('quotes=true degrades gracefully: a rejected quote call never turns a valid preview into a 500', async () => {
     quoteExecutionPlanMock.mockRejectedValueOnce(new Error('The network is unreachable'));
 

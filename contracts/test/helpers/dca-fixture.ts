@@ -19,7 +19,7 @@ export type Auth = {
   owner: Hex; recipient: Hex; inputToken: Hex; allowedCaller: Hex;
   bag: { bagId: Hex; bagVersion: bigint; compositionHash: Hex; definitionHash: Hex; strategyId: Hex; strategyVersion: number };
   assets: Asset[];
-  schedule: { amountPerRun: bigint; totalBudget: bigint; maxRuns: number; startsAt: bigint; periodSeconds: bigint; expiresAt: bigint };
+  schedule: { amountPerRun: bigint; totalBudget: bigint; maxRuns: number; startsAt: bigint; periodSeconds: bigint; expiresAt: bigint; minValueBps: number };
   route: { adapter: Hex; swapRouter: Hex };
   guard: { maxDeviationBps: number; maxAgeSeconds: number };
   nonce: bigint;
@@ -116,7 +116,7 @@ export async function setup(opts: { strategy?: boolean; adapter?: 'real' | 'misb
     allowedCaller: keeper.account.address, // v1 requires the keeper's address
     bag: { bagId, bagVersion: 1n, compositionHash: comp, definitionHash, strategyId, strategyVersion: opts.strategy ? 1 : 0 },
     assets,
-    schedule: { amountPerRun: USDG(10), totalBudget: USDG(50), maxRuns: 5, startsAt, periodSeconds: DAY, expiresAt: startsAt + 5n * DAY },
+    schedule: { amountPerRun: USDG(10), totalBudget: USDG(50), maxRuns: 5, startsAt, periodSeconds: DAY, expiresAt: startsAt + 5n * DAY, minValueBps: 0 },
     route: { adapter: adapter.address, swapRouter: router.address },
     guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce: 1n,

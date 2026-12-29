@@ -223,3 +223,35 @@ it('the default logger writes warnings only, as JSON', () => {
   expect(JSON.parse(spy.mock.calls[0][0] as string)).toEqual({ level: 'warn', event: 'rpc.request.failed', chain: 'x' });
   spy.mockRestore();
 });
+
+describe('a node that caps the eth_getLogs range (Base Sepolia: 200 blocks, HTTP 413)', () => {
+  const node = (head: number) => {
+    const ranges: [number, number][] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const { method, params, id } = JSON.parse(init.body as string);
+      const reply = (status: number, body: object) => new Response(JSON.stringify({ jsonrpc: '2.0', id, ...body }), { status });
+      if (method === 'eth_blockNumber') return reply(200, { result: `0x${head.toString(16)}` });
+      const [from, to] = [Number(params[0].fromBlock), params[0].toBlock === 'latest' ? head : Number(params[0].toBlock)];
+      if (to - from + 1 > 200) return reply(413, { error: { code: -32614, message: 'eth_getLogs is limited to a 200 range' } });
+      ranges.push([from, to]);
+      return reply(200, { result: [{ blockNumber: from }] });
+    }) as unknown as typeof fetch;
+    return { ranges, rpc: new ResilientRpc({ chain: 'base', endpoints: EP.slice(0, 1), fetchImpl, logger: () => {} }) };
+  };
+
+  it('asks again in ranges it accepts: every block once, logs in order', async () => {
+    const { rpc, ranges } = node(10_999);
+    const logs = (await rpc.request('eth_getLogs', [{ fromBlock: '0x3e8', toBlock: 'latest' }])) as { blockNumber: number }[];
+    ranges.sort((a, b) => a[0] - b[0]);
+    expect([ranges[0][0], ranges[ranges.length - 1][1]]).toEqual([1_000, 10_999]);
+    ranges.slice(1).forEach((r, i) => expect(r[0]).toBe(ranges[i][1] + 1));
+    expect(logs.map((l) => l.blockNumber)).toEqual(ranges.map((r) => r[0]));
+    expect(rpc.healthSnapshot()[0].circuit).toBe('closed');
+  });
+
+  it('leaves a scan that is far too wide to the caller, which narrows it', async () => {
+    const { rpc, ranges } = node(1_000_000);
+    await expect(rpc.request('eth_getLogs', [{ fromBlock: '0x0', toBlock: 'latest' }])).rejects.toThrow(/limited to a 200 range/);
+    expect(ranges).toEqual([]);
+  });
+});

@@ -43,5 +43,6 @@ export const DCA_TYPES = {
     { name: 'startsAt', type: 'uint64' },
     { name: 'periodSeconds', type: 'uint64' },
     { name: 'expiresAt', type: 'uint64' },
+    { name: 'minValueBps', type: 'uint32' },
   ],
 } as const;

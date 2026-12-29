@@ -5,17 +5,16 @@
  *   npx hardhat compile
  *   npx tsx scripts/deploy-automation.ts --chain base --rpc https://sepolia.base.org \
  *     --factory 0xBagFactory --composer 0xBagComposer [--registry 0xStrategyRegistry] [--via 0xWETH,0xUSDC] \
- *     [--test-feed 0xToken=123.45 ...]                       # prints the plan and the gas; sends nothing
+ *                                                            # prints the plan and the gas; sends nothing
  *   ... --deploy                                             # deploys, checks, prints the environment lines
  *
  * --chain is the network's name in the app (lib/config/chains.ts): it becomes part of the contracts.
  * --via lists the tokens a route may pass through on its way.
- * --test-feed also deploys a hand-set price feed for a token Chainlink does not serve on that network.
  * --deploy needs AUTOMATION_DEPLOYER_PRIVATE_KEY (a test key; never printed). The contracts have no owner.
  */
 import './load-env';
 import { readFileSync } from 'node:fs';
-import { createPublicClient, createWalletClient, defineChain, encodeDeployData, formatEther, getAddress, http, isAddress, keccak256, parseAbi, parseUnits, type Abi, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, defineChain, encodeDeployData, formatEther, getAddress, http, isAddress, keccak256, parseAbi, type Abi, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 /** The networks this script may deploy to: Base Sepolia, Arbitrum Sepolia, Sepolia, Robinhood Chain Testnet, a local node. */
@@ -35,11 +34,6 @@ const factory = address(values('--factory')[0] ?? '', '--factory');
 const composer = address(values('--composer')[0] ?? '', '--composer');
 const registry = values('--registry')[0] ? address(values('--registry')[0], '--registry') : ZERO;
 const via = (values('--via')[0] ?? '').split(',').filter(Boolean).map((v) => address(v, '--via'));
-const testFeeds = values('--test-feed').map((v) => {
-  const [token, usd] = v.split('=');
-  if (!/^\d+(\.\d{1,8})?$/.test(usd ?? '') || Number(usd) <= 0) refuse('--test-feed needs 0xToken=price.');
-  return { token: address(token, '--test-feed'), answer: parseUnits(usd, 8) };
-});
 
 const artifact = (path: string) => JSON.parse(readFileSync(`artifacts/contracts/${path}`, 'utf8')) as { abi: Abi; bytecode: Hex };
 
@@ -56,15 +50,14 @@ async function main() {
   const adapter = artifact('dca/BagComposerDcaAdapter.sol/BagComposerDcaAdapter.json');
   const dca = artifact('dca/BagDcaExecutor.sol/BagDcaExecutor.json');
   const rebalance = artifact('rebalance/BagRebalanceExecutor.sol/BagRebalanceExecutor.json');
-  const feed = artifact('mocks/TestnetPriceFeed.sol/TestnetPriceFeed.json');
   const key = process.env.AUTOMATION_DEPLOYER_PRIVATE_KEY as Hex | undefined;
   const gasPrice = await pub.getGasPrice();
 
   if (!process.argv.includes('--deploy')) {
-    // The executors read their adapter while being built, so only the adapter and feeds can be estimated before it
+    // The executors read their adapter while being built, so only the adapter can be estimated before it
     // exists. Code storage dominates: 200 gas per byte plus creation overhead.
-    const estimate = (await pub.estimateGas({ data: encodeDeployData({ abi: adapter.abi, bytecode: adapter.bytecode, args: [composer, via] }) } as never)) + [dca, rebalance, ...testFeeds.map(() => feed)].reduce((sum, a) => sum + BigInt(a.bytecode.length / 2) * BigInt(230) + BigInt(150_000), BigInt(0));
-    console.log(`Chain ${id} as "${label}": adapter, DCA executor, rebalance executor and ${testFeeds.length} test feed(s).`);
+    const estimate = (await pub.estimateGas({ data: encodeDeployData({ abi: adapter.abi, bytecode: adapter.bytecode, args: [composer, via] }) } as never)) + [dca, rebalance].reduce((sum, a) => sum + BigInt(a.bytecode.length / 2) * BigInt(230) + BigInt(150_000), BigInt(0));
+    console.log(`Chain ${id} as "${label}": adapter, DCA executor and rebalance executor.`);
     console.log(`COST about ${formatEther(estimate * gasPrice)} test ETH (${estimate} gas). Nothing was sent. Add --deploy to deploy.`);
     return;
   }
@@ -81,8 +74,6 @@ async function main() {
 
   const at = await deploy('BagComposerDcaAdapter', adapter, [composer, via]);
   const executors = { DCA: await deploy('BagDcaExecutor', dca, [factory, registry, at, label]), REBALANCE: await deploy('BagRebalanceExecutor', rebalance, [factory, registry, at, label]) };
-  const feeds: Record<string, Hex> = {};
-  for (const f of testFeeds) feeds[f.token.toLowerCase()] = await deploy(`TestnetPriceFeed for ${f.token}`, feed, [f.answer]);
 
   const views = parseAbi(['function adapter() view returns (address)', 'function swapRouter() view returns (address)', 'function bagFactory() view returns (address)', 'function chainLabel() view returns (string)']);
   console.log('\nFor the app’s environment:');
@@ -92,7 +83,6 @@ async function main() {
     console.log(`${kind}_EXECUTOR_ADDRESS_${label.toUpperCase()}=${executor}`);
     console.log(`${kind}_EXECUTOR_CODE_HASH_${label.toUpperCase()}=${keccak256((await pub.getCode({ address: executor }))!)}`);
   }
-  if (testFeeds.length) console.log(`${label === 'robinhood' ? 'ROBINHOOD_CHAINLINK_FEEDS' : `CHAINLINK_FEEDS_${label.toUpperCase()}`}='${JSON.stringify(feeds)}'`);
 }
 
 main().catch((e) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, erc20Abi, getAddress, parseAbi, zeroAddress, type Hex, type Log } from 'viem';
+import { BAG_STEPS_ABI, KIND } from '@/lib/steps/abi';
 import { BAG_COMPOSER_ABI } from '@/lib/bag-composer/abi';
 import type { ComposeDeps } from '@/lib/bag-composer/compose';
 import { COMPOSER_VENUES } from '@/lib/bag-composer/config';
@@ -11,6 +12,7 @@ import { ERC4626_ABI } from '@/lib/yield/abi';
 import { BAG_CHAINS_LIST } from '@/lib/config/chains';
 import { AAVE_ARM, STOCKS_ARM, VAULT_ARM, bagArm, builtInArms, presetsFor, type Arm } from '../catalog';
 import { applyKept, applyReceipt, dropEmptied, isEmpty, payToken, shareOut, stableOf, wethOf, type Flow, type Position } from '../ledger';
+import { applyOnce, planOpenOnce } from '../once';
 import { planClose, planOpen, toBps, type StrategyCall } from '../plan';
 import { readHoldings, unrecordedLending } from '../reads';
 
@@ -148,14 +150,6 @@ describe('planOpen', () => {
     await expect(planOpen(deps(), { ...base, amount: n(2), arms: mix })).rejects.toThrow('too small');
     await expect(planOpen(deps(), { ...base, amount: ETH, arms: [] })).rejects.toThrow('at least one');
   });
-
-  it('leaves room for swaps that share a thin pool, and none when they are cheap', async () => {
-    const open = (bps: number) => planOpen(deps({}, bps), { chain, owner: OWNER, pay: 'NATIVE', amount: ETH, arms: [{ arm: stocks, weightBps: 10000 }], maxImpactBps: 10000 });
-    expect((await open(0)).slippageBps).toBe(100);
-    const thin = await open(200);
-    expect(thin.slippageBps).toBeGreaterThan(400);
-    expect(thin.slippageBps).toBeLessThanOrEqual(1000);
-  });
 });
 
 describe('ledger', () => {
@@ -262,5 +256,54 @@ describe('planClose', () => {
   it('pays out in the token the position was paid with', () => {
     expect(payToken(chain, 'NATIVE').symbol).toBe('ETH');
     expect(payToken(chain, 'STABLE').address).toBe(stable);
+  });
+});
+
+describe('opening in one transaction', () => {
+  const STEPS = getAddress('0x000000000000000000000000000000000005be95');
+  const mix = [{ arm: stocks, weightBps: 4000 }, { arm: aave, weightBps: 3000 }, { arm: vault, weightBps: 3000 }];
+  const once = (pay: 'NATIVE' | 'STABLE', amount: bigint, chosen = mix, world: World = {}) => planOpenOnce({ ...deps(world), steps: STEPS }, { chain, owner: OWNER, pay, amount, arms: chosen });
+  const run = (c: StrategyCall) => decodeFunctionData({ abi: BAG_STEPS_ABI, data: c.data }).args as unknown as [string, bigint, { kind: number; bps: bigint; trades: unknown[] }[], boolean, bigint];
+
+  it('pays ETH with a single call: baskets first, then one swap for the lending', async () => {
+    const plan = (await once('NATIVE', ETH))!;
+    expect(plan.calls).toHaveLength(1);
+    expect([plan.calls[0].to, plan.calls[0].value]).toEqual([STEPS, ETH]);
+    const [tokenIn, amount, steps] = run(plan.calls[0]);
+    expect([tokenIn, amount]).toEqual([zeroAddress, ETH]);
+    expect(steps.map((s) => [s.kind, Number(s.bps)])).toEqual([[KIND.BUY, 4000], [KIND.SWAP, 10000], [KIND.LEND, 5000], [KIND.VAULT, 10000]]);
+    expect(plan.arms.map((a) => [a.armId, a.expected.length])).toEqual([[STOCKS_ARM, 3], [AAVE_ARM, 1], [VAULT_ARM, 1]]);
+  });
+
+  it('pays the stablecoin with an exact approval and deposits it without a swap', async () => {
+    const plan = (await once('STABLE', n(1_000_000)))!;
+    expect(plan.calls).toHaveLength(2);
+    expect(approved(plan.calls[0])).toEqual([STEPS, n(1_000_000)]);
+    expect(run(plan.calls[1])[2].map((s) => [s.kind, Number(s.bps)])).toEqual([[KIND.LEND, 3000], [KIND.VAULT, 4286], [KIND.BUY, 10000]]);
+  });
+
+  it('leaves what does not fit, and wrong input, to the long way; refuses a full Aave', async () => {
+    const dai: Arm = { ...vault, id: 'v2', asset: { address: getAddress(`0x${'d'.repeat(40)}`), symbol: 'DAI', decimals: 18 } };
+    expect(await once('NATIVE', ETH, [{ arm: vault, weightBps: 5000 }, { arm: dai, weightBps: 5000 }])).toBeNull();
+    expect(await once('NATIVE', ETH, [{ arm: stocks, weightBps: 9000 }])).toBeNull();
+    await expect(once('STABLE', n(1_000_000), mix, { cap: n(1), supplied: n(1_000_000) })).rejects.toThrow('limit');
+  });
+
+  it('books the receipt: tokens to their basket, shares to the vault, and only what was not returned', async () => {
+    const plan = (await once('NATIVE', ETH, [{ arm: stocks, weightBps: 4000 }, { arm: vault, weightBps: 6000 }]))!;
+    const logs = [
+      ...stocks.tokens.map((t, i) => log(STEPS, BAG_STEPS_ABI, 'Bought', { user: OWNER, token: t.address, amount: n(10 + i) })),
+      log(vault.vault, parseAbi(['event Deposit(address indexed sender, address indexed owner, uint256 assets, uint256 shares)']), 'Deposit', { sender: STEPS, owner: OWNER, assets: n(5), shares: n(77) }),
+      log(STEPS, BAG_STEPS_ABI, 'Returned', { user: OWNER, token: zeroAddress, amount: n(3) }),
+    ];
+    const receipt = { transactionHash: '0xaa' as Hex, logs };
+    const p = applyOnce(position(), plan.once, receipt);
+    expect(p.putIn).toBe(ETH - n(3));
+    expect(Object.values(p.arms[0].tokens)).toEqual([n(10), n(11), n(12)]);
+    expect(p.arms[2].units).toBe(n(77));
+    expect(applyOnce(p, plan.once, receipt)).toBe(p);
+    expect(applyOnce(position(), plan.once, { transactionHash: '0xbb', logs: [] }).txs).toEqual([]);
+    const forged = logs.map((l) => ({ ...l, address: COMPOSER }) as Log);
+    expect(applyOnce(position(), plan.once, { transactionHash: '0xcc', logs: forged }).putIn).toBe(ZERO);
   });
 });

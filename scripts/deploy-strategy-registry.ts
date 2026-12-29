@@ -14,7 +14,7 @@ import { getViemChainFor } from '../lib/blockchain/evm/config';
 // server never signs a registration or a version.
 //
 // `DEPLOYER_PRIVATE_KEY` is a ONE-TIME key used only to broadcast this
-// contract-creation transaction. Never commit it; never put it in Netlify.
+// contract-creation transaction. Never commit it; never put it on the web host.
 //
 // CANNOT BE RUN FROM THE DEVELOPMENT SANDBOX (no RPC-provider egress).
 // Behavior is covered by contracts/test/StrategyRegistry.test.ts (in-process

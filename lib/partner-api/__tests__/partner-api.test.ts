@@ -127,7 +127,7 @@ import { createBagApi, type ApiSession } from '@/packages/bag-sdk/src/adapters/a
 
 const ctx = (id = ID) => ({ params: Promise.resolve({ id }) });
 const req = (path: string, body?: unknown, headers: Record<string, string> = {}) =>
-  new Request(`https://bag.test/api/v1${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'x-nf-client-connection-ip': '9.9.9.9', ...headers }, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) });
+  new Request(`https://bag.test/api/v1${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'x-real-ip': '9.9.9.9', ...headers }, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) });
 const buyBody = (over = {}) => ({ payToken: USDC_ADDRESS, amountRaw: '100000000', version: 3, ...over });
 const sellBody = (over = {}) => ({ receiveToken: USDC_ADDRESS, fractionBps: 5000, ...over });
 let session: ApiSession;

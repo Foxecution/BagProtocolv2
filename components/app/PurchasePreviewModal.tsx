@@ -111,6 +111,8 @@ interface PurchasePreviewResponse {
   /** Phase 14 — present (possibly `null`) only because this file always requests `?quotes=true`; a caller of the raw API without that flag never gets this field populated. */
   quotes: ExecutionResultView | null;
   quotesError: string | null;
+  /** What the quoted assets are worth in USD; null when a part has no quote or no price. */
+  quotedOutputUsd?: number | null;
   /** The creator's rule for legs with no swap route: 'BLOCK' | 'HOLD_INPUT' | 'REFUND'. */
   unroutablePolicy?: string;
   /** The payment in USD (a stablecoin 1:1; native ETH at its oracle price) — what shares and the minimum investment use. */
@@ -200,6 +202,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
 
   // Money moving here from another network: the amount must not change under it.
   const [bringing, setBringing] = useState(false);
+  /** Paid for on another network and bought on arrival, without the purchase below. */
+  const [boughtFromAfar, setBoughtFromAfar] = useState(false);
   const bringAsset =
     selectedAsset && isBagChain(selectedAsset.chain)
       ? payingNative
@@ -641,7 +645,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
             type="text"
             inputMode="decimal"
             value={amount}
-            disabled={isExecuting || bringing}
+            disabled={isExecuting || bringing || boughtFromAfar}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
             placeholder="0"
             aria-label="Amount to pay"
@@ -665,7 +669,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           ) : inputAssets && inputAssets.length > 0 ? (
             <select
               value={selectedAssetId ?? ''}
-              disabled={isExecuting || bringing}
+              disabled={isExecuting || bringing || boughtFromAfar}
               onChange={(e) => {
                 assetTouched.current = true;
                 setSelectedAssetId(e.target.value);
@@ -719,7 +723,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
                 </span>
                 <button
                   type="button"
-                  disabled={isExecuting || bringing || usableRaw === null}
+                  disabled={isExecuting || bringing || boughtFromAfar || usableRaw === null}
                   onClick={() => {
                     if (usableRaw !== null) setAmount(rawToPlainDecimal(usableRaw, selectedAsset.decimals));
                   }}
@@ -742,12 +746,19 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           </div>
         )}
 
-        {balanceOwner && selectedAsset && isBagChain(selectedAsset.chain) && bringAsset && (insufficientBalance || bringing) && !isExecuting && amountRaw !== null && usableRaw !== null && (
+        {balanceOwner && selectedAsset && isBagChain(selectedAsset.chain) && bringAsset && (insufficientBalance || bringing || boughtFromAfar) && !isExecuting && amountRaw !== null && (usableRaw !== null || bringing || boughtFromAfar) && (
           <BringMoney
             key={`${selectedAsset.chain}:${bringAsset}`}
+            bagId={bagId}
+            amountRaw={BigInt(amountRaw)}
+            signedIn={!!wallet.authUser}
+            onBought={() => {
+              setBoughtFromAfar(true);
+              onCompleted?.();
+            }}
             chain={selectedAsset.chain}
             asset={bringAsset}
-            missingRaw={BigInt(amountRaw) > usableRaw ? BigInt(amountRaw) - usableRaw : BigInt(0)}
+            missingRaw={usableRaw !== null && BigInt(amountRaw) > usableRaw ? BigInt(amountRaw) - usableRaw : BigInt(0)}
             evmAddress={balanceOwner}
             onBusy={setBringing}
             onArrived={() => {
@@ -799,6 +810,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
               network={selectedAsset && isBagChain(selectedAsset.chain) ? BAG_CHAINS[selectedAsset.chain].name : null}
               paidUsd={preview.quoteAmount ?? null}
               candidate={chosenCandidate}
+              quotedUsd={preview.quotedOutputUsd ?? null}
               loading={optionsLoading || (quotesLoading && !options)}
             />
             {unvaluedAssets.length > 0 && (
@@ -1053,7 +1065,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
             }}
             onCancel={() => execution.reset()}
           />
-        ) : execution.state.phase === 'completed' ? (
+        ) : execution.state.phase === 'completed' || boughtFromAfar ? (
           <button
             onClick={(e) => {
               e.preventDefault();
@@ -1156,8 +1168,8 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
 }
 
 /** What the purchase costs, before anything is signed. A number nobody gave is said to be missing, never shown as zero. */
-function PurchaseSummary({ network, paidUsd, candidate, loading }: { network: string | null; paidUsd: string | null; candidate: ExecutionCandidateView | null; loading: boolean }) {
-  const received = candidate?.metrics?.quotedOutputUsd ?? null;
+function PurchaseSummary({ network, paidUsd, candidate, quotedUsd, loading }: { network: string | null; paidUsd: string | null; candidate: ExecutionCandidateView | null; quotedUsd: number | null; loading: boolean }) {
+  const received = candidate?.metrics?.quotedOutputUsd ?? quotedUsd;
   const gas = candidate?.metrics?.estimatedGasUsd ?? null;
   const paid = paidUsd === null ? null : Number(paidUsd);
   const lost = paid && received !== null ? Math.max(0, paid - received) : null;

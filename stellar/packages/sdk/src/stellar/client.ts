@@ -5,6 +5,7 @@ import {
   Contract,
   Keypair,
   Networks,
+  StrKey,
   TransactionBuilder,
   buildInvocationTree,
   nativeToScVal,
@@ -12,7 +13,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { quoteBestRoute } from "../routing.js";
+import { quoteBestRoute, quoteInOrder } from "../routing.js";
 import {
   BagError,
   type ChainQuoter,
@@ -160,21 +161,36 @@ export class BagClient implements ChainQuoter {
     return quoteBestRoute(this, request, options);
   }
 
+  /** Quotes for swaps that will run in this order in one transaction, such as the legs of `compose`. */
+  quoteSwaps(requests: readonly SwapRequest[], options?: QuoteOptions): Promise<QuotedLeg[]>;
+  quoteSwaps(requests: readonly (SwapRequest | null)[], options?: QuoteOptions): Promise<(QuotedLeg | null)[]>;
+  quoteSwaps(requests: readonly (SwapRequest | null)[], options?: QuoteOptions): Promise<(QuotedLeg | null)[]> {
+    return quoteInOrder(this, requests, options);
+  }
+
   async quoteBag(bagId: number, tokenIn: string, amountIn: bigint, options?: QuoteOptions): Promise<BagQuote> {
-    if (amountIn <= 0n) throw new BagError("INVALID_INPUT", "Amount must be positive.");
-    const [bag, parts] = await Promise.all([
-      this.getBag(bagId),
-      this.read<bigint[]>(this.config.registry, "split", arg.u32(bagId), arg.i128(amountIn)),
-    ]);
-    const positions = await Promise.all(
-      bag.assets.map(async ({ token, weightBps }, i) => {
-        const part = parts[i]!;
-        const leg =
-          token === tokenIn ? null : await this.quoteSwap({ tokenIn, tokenOut: token, amountIn: part }, options);
-        return { token, weightBps, amountIn: part, leg };
-      }),
+    return (await this.quoteBags([{ bagId, amountIn }], tokenIn, options))[0]!;
+  }
+
+  /** Quotes for purchases that will run in this order in one transaction. */
+  async quoteBags(purchases: readonly { bagId: number; amountIn: bigint }[], tokenIn: string, options?: QuoteOptions): Promise<BagQuote[]> {
+    const plans = await Promise.all(purchases.map(async ({ bagId, amountIn }) => {
+      if (amountIn <= 0n) throw new BagError("INVALID_INPUT", "Amount must be positive.");
+      const [bag, parts] = await Promise.all([
+        this.getBag(bagId),
+        this.read<bigint[]>(this.config.registry, "split", arg.u32(bagId), arg.i128(amountIn)),
+      ]);
+      return bag.assets.map(({ token, weightBps }, i) => ({ token, weightBps, amountIn: parts[i]! }));
+    }));
+    const legs = await this.quoteSwaps(
+      plans.flat().map((p) => (p.token === tokenIn ? null : { tokenIn, tokenOut: p.token, amountIn: p.amountIn })),
+      options,
     );
-    return { bagId, tokenIn, amountIn, positions, deadline: now() + QUOTE_LIFETIME };
+    let next = 0;
+    return purchases.map(({ bagId, amountIn }, i) => ({
+      bagId, tokenIn, amountIn, deadline: now() + QUOTE_LIFETIME,
+      positions: plans[i]!.map((p) => ({ ...p, leg: legs[next++]! })),
+    }));
   }
 
   // ---- Transactions ----
@@ -290,8 +306,8 @@ export class BagClient implements ChainQuoter {
     return this.config.arrival;
   }
 
-  /** The contract that takes the input of a swap: Soroswap's pair, or the venue itself if it has no pairs. */
-  private async firstPool(venue: string, path: string[]): Promise<string> {
+  /** @internal The contract that takes the input of a swap: Soroswap's pair, or the venue itself if it has no pairs. */
+  async firstPool(venue: string, path: string[]): Promise<string> {
     let factory: string;
     try {
       factory = await this.read<string>(venue, "get_factory");
@@ -320,7 +336,7 @@ export class BagClient implements ChainQuoter {
 
   private async simulate(tx: Parameters<rpc.Server["simulateTransaction"]>[0]) {
     const sim = await this.#server.simulateTransaction(tx);
-    if (rpc.Api.isSimulationError(sim)) throw new BagError("SIMULATION_FAILED", sim.error);
+    if (rpc.Api.isSimulationError(sim)) throw new BagError("SIMULATION_FAILED", sim.error, undefined, refusedBy(sim.events));
     if (!sim.result) throw new BagError("SIMULATION_FAILED", "The network returned no result.");
     return sim;
   }
@@ -388,6 +404,18 @@ function addHeadroom(sim: rpc.Api.SimulateTransactionSuccessResponse): void {
     .setResources(used.instructions + extra, used.diskReadBytes, used.writeBytes + extraBytes)
     .setResourceFee(fee);
   sim.minResourceFee = fee.toString();
+}
+
+/** Error numbers mean nothing without the contract that gave them, which is the last one to fail by itself. */
+function refusedBy(events: xdr.DiagnosticEvent[] = []): BagError["refusedBy"] {
+  for (const { event } of [...events].reverse()) {
+    if (!event.contractId || event.body.type !== "v0") continue;
+    const data: unknown = scValToNative(event.body.v0.data);
+    if (Array.isArray(data) && data[0] === "failing with contract error") {
+      return { contract: StrKey.encodeContract(event.contractId.value), code: Number(data[1]) };
+    }
+  }
+  return undefined;
 }
 
 /** @internal */

@@ -147,13 +147,14 @@ export class StrategyClient {
       this.get(id),
       this.bags.read<bigint[]>(this.address, "split", arg.u32(id), arg.i128(amountIn)),
     ]);
-    const arms = await Promise.all(strategy.arms.map(async (arm, i) => ({
-      ...arm,
-      amountIn: parts[i]!,
-      bag: arm.kind === "bag"
-        ? await this.bags.quoteBag(arm.bagId, strategy.base, parts[i]!, { ...DEFAULTS, ...options })
-        : null,
-    })));
+    // All bags are bought in one transaction, so they are priced together.
+    const quotes = await this.bags.quoteBags(
+      strategy.arms.flatMap((arm, i) => (arm.kind === "bag" ? [{ bagId: arm.bagId, amountIn: parts[i]! }] : [])),
+      strategy.base, { ...DEFAULTS, ...options },
+    );
+    const arms = strategy.arms.map((arm, i) => ({
+      ...arm, amountIn: parts[i]!, bag: arm.kind === "bag" ? quotes.shift()! : null,
+    }));
     return { strategyId: id, base: strategy.base, amountIn, arms, deadline: now() + QUOTE_LIFETIME };
   }
 
@@ -171,6 +172,12 @@ export class StrategyClient {
 
     const released = raw.holdings.map((held, i) => held.map((h) => (h * BigInt(list[i]!)) / BigInt(TOTAL_BPS)));
     const available = await this.available(user, strategy, released);
+    // All sales run in one transaction, arm after arm, so they are priced together.
+    const sales = strategy.arms.flatMap((arm, i) => (arm.kind === "lend" || released[i]!.every((p) => p === 0n) ? [] : available[i]!));
+    const sold = new Map((await this.bags.quoteSwaps(
+      sales.map(({ token, amount }) => (token === strategy.base || amount === 0n ? null : { tokenIn: token, tokenOut: strategy.base, amountIn: amount })),
+      { ...DEFAULTS, ...options },
+    )).map((leg, i) => [sales[i]!, leg]));
     const arms = await Promise.all(strategy.arms.map(async (arm, i) => {
       const portions = released[i]!;
       const none = { ...arm, legs: [], withdraw: 0n, expectedOut: 0n, minOut: 0n };
@@ -183,14 +190,10 @@ export class StrategyClient {
       }
       if (portions.every((p) => p === 0n)) return { ...none, shareBps: 0 };
       let kept = 0n;
-      const legs = await Promise.all(available[i]!.map(async ({ token, amount: amountIn }) => {
-        if (token === strategy.base) {
-          kept += amountIn;
-          return null;
-        }
-        if (amountIn === 0n) return null;
-        return this.bags.quoteSwap({ tokenIn: token, tokenOut: strategy.base, amountIn }, { ...DEFAULTS, ...options });
-      }));
+      const legs = available[i]!.map((sale) => {
+        if (sale.token === strategy.base) kept += sale.amount;
+        return sold.get(sale) ?? null;
+      });
       return {
         ...none, shareBps: list[i]!, legs,
         expectedOut: legs.reduce((t, l) => t + (l?.expectedOut ?? 0n), kept),

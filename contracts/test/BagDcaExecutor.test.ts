@@ -638,6 +638,65 @@ describe('BagDcaExecutor — the executor does not trust the adapter', () => {
   });
 });
 
+describe('BagDcaExecutor: buying at a price', () => {
+  // Ceilings 210 and 420, market 200 and 400: a run is worth 105% at the ceilings. "10% cheaper" asks for 105 / 0.9.
+  const CHEAPER_10 = 11_667;
+
+  it('nothing is bought or counted until the basket is as cheap as signed; then it buys, once per period', async () => {
+    const c = await setup();
+    const a = clone(c.auth);
+    a.schedule.minValueBps = CHEAPER_10;
+    a.schedule.expiresAt = a.schedule.startsAt + 90n * DAY; // many windows, still at most maxRuns purchases
+    const sig = await c.sign(a);
+    const before = await snapshot(c, a);
+    await c.at(a.schedule.startsAt + 10n);
+    await assert.rejects(c.execute(a, sig), /PriceNotReached/);
+    await c.router.write.setRate([c.tsla.address, E18, USDG(361)]);
+    await c.router.write.setRate([c.nvda.address, E18, USDG(181)]);
+    await c.at(a.schedule.startsAt + 40n * DAY);
+    await assert.rejects(c.execute(a, sig), /PriceNotReached/); // 9.6% cheaper is not enough
+    await assertNothingMoved(c, a, before);
+    await c.router.write.setRate([c.tsla.address, E18, USDG(359)]);
+    await c.router.write.setRate([c.nvda.address, E18, USDG(179)]);
+    await c.at(a.schedule.startsAt + 41n * DAY);
+    await c.execute(a, sig);
+    assert.equal((await c.state(a)).runs, 1);
+    await c.at(a.schedule.startsAt + 41n * DAY + 60n);
+    await assert.rejects(c.execute(a, sig), /NotDue/);
+    // the price went back up: the owner's own call cannot buy above it either
+    await c.router.write.setRate([c.tsla.address, E18, USDG(400)]);
+    await c.at(a.schedule.startsAt + 43n * DAY);
+    await assert.rejects(c.execute(a, sig), /PriceNotReached/);
+    assert.equal((await c.state(a)).runs, 1);
+  });
+
+  it('judges the basket as a whole: one asset may be dearer when the others make up for it, never above its ceiling', async () => {
+    const c = await setup();
+    const a = clone(c.auth);
+    a.schedule.minValueBps = CHEAPER_10;
+    const sig = await c.sign(a);
+    await c.router.write.setRate([c.tsla.address, E18, USDG(410)]);
+    await c.router.write.setRate([c.nvda.address, E18, USDG(150)]);
+    await c.at(a.schedule.startsAt + 10n);
+    await c.execute(a, sig);
+    await c.router.write.setRate([c.tsla.address, E18, USDG(421)]);
+    await c.router.write.setRate([c.nvda.address, E18, USDG(50)]);
+    await c.at(a.schedule.startsAt + DAY + 20n);
+    await assert.rejects(c.execute(a, sig), /DeliveryBelowMinimum|OutputBelowMinimum|InsufficientOutput|Too little/i);
+    assert.equal((await c.state(a)).runs, 1);
+  });
+
+  it('refuses a condition the ceilings already imply, and one out of range', async () => {
+    const c = await setup();
+    await c.at(c.auth.schedule.startsAt + 10n);
+    for (const bps of [1, 10_000, 1_000_001]) {
+      const a = clone(c.auth);
+      a.schedule.minValueBps = bps;
+      await assert.rejects(c.execute(a, await c.sign(a)), /InvalidTerms/);
+    }
+  });
+});
+
 describe('UniswapV3ExactInAdapter', () => {
   it('constructor pins router and factory and refuses a router whose factory() differs', async () => {
     const c = await setup();

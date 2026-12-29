@@ -30,7 +30,21 @@ export interface QuotedRoute {
 }
 
 /** Finds the best route for one leg. One per venue: `v3RouteFinder`, or BAG's own composer engine. */
-export type RouteFinder = (tokenIn: Hex, tokenOut: Hex, amountIn: bigint) => Promise<QuotedRoute | null>;
+export interface RouteFinder {
+  (tokenIn: Hex, tokenOut: Hex, amountIn: bigint): Promise<QuotedRoute | null>;
+  /** Several swaps of one transaction, priced in the order they execute. Without it each is priced alone. */
+  basket?: (swaps: RouteSwap[]) => Promise<(QuotedRoute | null)[]>;
+}
+
+export interface RouteSwap {
+  tokenIn: Hex;
+  tokenOut: Hex;
+  amountIn: bigint;
+}
+
+/** Routes for swaps that execute one after the other in the same transaction. */
+export const routeBasket = (routes: RouteFinder, swaps: RouteSwap[]): Promise<(QuotedRoute | null)[]> =>
+  routes.basket ? routes.basket(swaps) : Promise.all(swaps.map((s) => routes(s.tokenIn, s.tokenOut, s.amountIn)));
 
 /** Everything the keeper reads from or sends to the chain. One implementation per transport; tests can fake it. */
 export interface KeeperChain {
@@ -57,7 +71,7 @@ export interface KeeperChain {
   /** keccak256 of the runtime code at `address` ('0x' hashed when there is none). */
   codeHash(address: Hex): Promise<Hex>;
   /** The best route for one leg on the executor's venue, as the adapter's `routeData`; null when nothing can take it. */
-  bestRoute(tokenIn: Hex, tokenOut: Hex, amountIn: bigint): Promise<QuotedRoute | null>;
+  bestRoutes(swaps: RouteSwap[]): Promise<(QuotedRoute | null)[]>;
   /**
    * The minimum per asset the executor would enforce now (price ceilings and price feeds). `ok: false` when it would
    * refuse to price the run, e.g. a stale feed.
@@ -106,6 +120,11 @@ const isRevert = (e: unknown) => {
   for (let x: any = e; x; x = x.cause) if (x?.name === 'ContractFunctionRevertedError' || x?.name === 'ExecutionRevertedError') return true;
   return false;
 };
+
+/** The network's gas price plus a quarter: a node may quote the bare base fee, and a transaction is refused once that rises. */
+export const sendGasPrice = async (pc: Pick<PublicClient, 'getGasPrice'>): Promise<bigint> => ((await pc.getGasPrice()) * BigInt(125)) / BigInt(100);
+/** What the network was asking when `sendGasPrice` was read: the price a transaction is expected to pay. */
+export const networkGasPrice = (sendPrice: bigint): bigint => (sendPrice * BigInt(100)) / BigInt(125);
 
 /** Best single Uniswap v3 pool by QuoterV2, for an executor whose adapter is UniswapV3ExactInAdapter. */
 export function v3RouteFinder(pc: PublicClient<Transport, Chain | undefined>, venue: { quoter: Hex; v3Factory: Hex }): RouteFinder {
@@ -190,7 +209,7 @@ export function createViemKeeperChain(params: {
           pending: await pc.getTransactionCount({ address: account.address, blockTag: 'pending' }),
         };
       }),
-    gasPrice: () => read('getGasPrice', () => pc.getGasPrice()),
+    gasPrice: () => read('getGasPrice', () => sendGasPrice(pc)),
     purchases: (executor, owner, id, fromBlock) =>
       read('getLogs', async () => {
         const head = await pc.getBlockNumber({ cacheTime: 0 }); // never a cached head: a just-mined purchase must be found
@@ -238,7 +257,7 @@ export function createViemKeeperChain(params: {
       }
     },
     codeHash: (address) => read('getCode', async () => keccak256((await pc.getCode({ address })) ?? '0x')),
-    bestRoute: params.routes,
+    bestRoutes: (swaps) => routeBasket(params.routes, swaps),
     currentMinimums: async (executor, auth) => {
       try {
         return { ok: true, minimums: [...((await pc.readContract({ address: executor, abi: DCA_EXECUTOR_ABI, functionName: 'currentMinimums', args: [auth as any] })) as readonly bigint[])] };

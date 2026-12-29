@@ -1,9 +1,11 @@
 import type { Hex } from 'viem';
+import type { ComposeDeps } from '@/lib/bag-composer/compose';
 import type { BagChain } from '@/lib/config/chains';
 import type { WeightedArm } from './catalog';
 import { sendCalls, strategyDeps } from './client';
 import { applyKept, applyReceipt, dropEmptied, isEmpty, type PayWith, type Position } from './ledger';
-import { planClose, planOpen } from './plan';
+import { applyOnce, planOpenOnce, type Once } from './once';
+import { planClose, planOpen, type OpenPlan } from './plan';
 import { readHoldings } from './reads';
 
 // Opening and closing a position with the wallet, keeping the record after every confirmed transaction. Shared by the
@@ -22,12 +24,20 @@ export interface PositionBook {
 
 export type OnStep = (label: string, index: number, total: number) => void;
 
+export type OpeningPlan = OpenPlan & { once?: Once };
+
+/** The way in with the fewest confirmations: one transaction when BagSteps can hold these arms. */
+export async function planOpening(deps: ComposeDeps & { steps: Hex | null }, input: Parameters<typeof planOpen>[1]): Promise<OpeningPlan> {
+  const { steps } = deps;
+  return (steps && (await planOpenOnce({ ...deps, steps }, input))) || planOpen(deps, input);
+}
+
 export async function openPosition(input: {
   chain: BagChain; owner: Hex; pay: PayWith; amount: bigint; arms: WeightedArm[]; name: string; maxImpactBps?: number; book: PositionBook; onStep: OnStep;
 }): Promise<{ hash: Hex; position: Position; saved: boolean }> {
   const { chain, owner, pay, amount, arms, name, book } = input;
   const deps = strategyDeps(chain);
-  const plan = await planOpen(deps, { chain, owner, pay, amount, arms, maxImpactBps: input.maxImpactBps });
+  const plan = await planOpening(deps, { chain, owner, pay, amount, arms, maxImpactBps: input.maxImpactBps });
   const createdAt = Date.now();
   const id = `${createdAt}`;
   const find = () => book.get().find((p) => p.id === id);
@@ -36,7 +46,7 @@ export async function openPosition(input: {
   const hash = await sendCalls(chain, owner, plan.calls, {
     onStep: input.onStep,
     onReceipt: (r) => {
-      const next = applyReceipt(current(), deps.composer, plan.flow, r);
+      const next = plan.once ? applyOnce(current(), plan.once, r) : applyReceipt(current(), deps.composer, plan.flow, r);
       if (!isEmpty(next)) put(next);
     },
   });

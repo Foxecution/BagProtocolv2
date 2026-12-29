@@ -32,10 +32,11 @@ buy_bag (Registry)      splits the payment by the bag's weights
 | `contracts/registry` | Publishes immutable bags and turns a purchase into legs |
 | `contracts/composer` | BAG Composer: runs up to 8 swaps atomically and holds no funds |
 | `contracts/strategy` | Splits one payment over bags and lending, and brings it back |
+| `contracts/autopilot` | Buys and rebalances a bag automatically, within limits signed once |
 | `contracts/arrival` | Buys a bag with money that arrives from another chain |
 | `packages/sdk` | Route search, quotes, price-impact limit, authorization guard, execution |
 | `app` | Web app for the Varial wallet (formerly Freighter) |
-| `contracts/demo-token`, `contracts/demo-amm` | Testnet and test helpers only |
+| `contracts/demo-token`, `contracts/demo-amm`, `contracts/demo-oracle` | Testnet and test helpers only |
 
 ## How to run
 
@@ -108,6 +109,49 @@ const { value, profit } = await strategies.position(signer.address, 2);
 await strategies.close(await strategies.quoteClose(signer.address, 2), signer);
 ```
 
+## Automatic buying and rebalancing
+
+`contracts/autopilot` runs a plan its owner signs once. The money stays in the owner's wallet between runs.
+
+```
+buy (Autopilot)              checks the plan, takes one portion from the owner's allowance
+  ├─ compose (Composer)      swaps it into the bag's assets
+  └─ transfer                sends every asset to the owner, in the same transaction
+```
+
+- **Buying by time**: an amount, how often (at least an hour apart), how many times, until when. Missed periods are not made up.
+- **Buying by price**: the same, but only while the whole bag is at least the signed percentage cheaper than on the day of
+  signing. The contract judges by what was received, fees included.
+- **Rebalancing**: sells what is above its weight and buys what is below. It needs a drift, and it reverts when the value
+  lost to fees and price impact exceeds the signed share of the value it put back in place. That compares a cost with a
+  correction; it does not predict a profit.
+
+Signing a plan sets a SEP-41 allowance for its whole budget and no more, with an end date; plans that spend the same
+token share one allowance. The SDK refuses to sign if the call asks for anything else. Cancelling takes the rest back.
+
+Only the bot named in the plan (the keeper) or the owner can start a run. The keeper picks the route and the moment. It
+cannot change the amount, the pace, the limits or the receiver, so a stolen keeper key can at worst cost what the signed
+price limit or cost limit allows per run. If the keeper stops, nothing is bought and nothing moves. The contract has no
+admin, no fee and no upgrade. A plan lasts at most 170 days, because Stellar does not keep an allowance longer than that.
+
+Rebalancing needs prices from a SEP-40 oracle. No oracle knows the test stocks, so testnet uses `contracts/demo-oracle`,
+which reads the pools themselves. A pool's price can be moved within one transaction, so this must not guard real money,
+and the contract refuses the public network.
+
+```ts
+const autopilot = new AutopilotClient(bag, deployment.autopilot.address);
+const terms = await autopilot.prepareDca({
+  bagId: 0, tokenIn: usd, amount: parseUnits("50"), runs: 12, period: 7 * 86_400, keeper: deployment.autopilot.keeper,
+  dropBps: 0, // 500 waits until the bag is 5% cheaper than today
+});
+const { value: id } = await autopilot.createDca(terms, signer);
+```
+
+`plansOf(owner)`, `waitingFor(plan, time)` and `nextRunAt(plan)` are for screens, `defaultRebalanceTerms` and
+`createRebalance` for rebalancing, `cancel(id)` stops a plan, and `runDue(signer)` is one pass of the bot. It reads every
+plan in turn, which is fine for a testnet and would need an index with thousands of plans.
+`npm run autopilot:testnet` deploys only this part and tries it with real transactions.
+
 ## Paying from another chain
 
 Every order has its own Stellar address, computed from its contents: owner, bag,
@@ -131,8 +175,9 @@ which sends the money to the owner; the owner can do that at any time.
   With `SOURCE=arbitrum` it did the same from Arbitrum Sepolia:
   [burn](https://sepolia.arbiscan.io/tx/0xe1f0ea883cdce82d03ced6c3e64332b4aea7bc67cf9e9c6fd6bf90e5167871da),
   [purchase](https://stellar.expert/explorer/testnet/tx/3b3229f27402d374ca8a0ff2755bc9dc55ce58cf1af415deb34b8d2998fba3c5).
-- `quoteBag` prices each asset on its own. If several of them go through one shallow pool, the
-  purchase can miss a minimum. It then fails without moving money.
+- `quoteBag`, `quoteSwaps` and the strategy quotes price swaps in the order they run, so assets that share a
+  shallow pool get the price the earlier ones leave behind. [This purchase](https://stellar.expert/explorer/testnet/tx/3b708e61c68d22edb6074749704282b309627ef9d858c46f1d1b8334b9ba7913) would have missed two minimums before.
+  The price impact of very small purchases (under 0.1 of a token with 7 decimals) is still reported as zero.
 - The app offers **USDC on Base Sepolia and Arbitrum Sepolia** under *Pay with*. It needs no server: after the burn, the
   user's own Stellar wallet delivers the USDC and executes the order. Payments that are not
   collected yet are listed in the app, kept in the browser, and can be refunded. Tested in a
@@ -163,7 +208,7 @@ Aggregators keep failing in the same few ways. What we took from each:
 
 | Incident | Cause | Here |
 | --- | --- | --- |
-| [LI.FI, July 2024, about $11.6M](https://li.fi/knowledge-hub/incident-report-16th-july) and [Socket, January 2024, about $3.3M](https://www.certik.com/blog/socket-tech-incident-analysis) | User-supplied calldata executed by a contract that held unlimited token approvals | No approvals exist. The composer can call only one fixed swap function |
+| [LI.FI, July 2024, about $11.6M](https://li.fi/knowledge-hub/incident-report-16th-july) and [Socket, January 2024, about $3.3M](https://www.certik.com/blog/socket-tech-incident-analysis) | User-supplied calldata executed by a contract that held unlimited token approvals | The composer has no approvals and can call only one fixed swap function. Automatic plans use allowances with an amount and an end date, to a contract whose rules are fixed |
 | [SwapNet, January 2026](https://www.cryptopolitan.com/arbitrary-call-blamed-swapnet-aperture-hack/) | The same, in a third-party router | Same as above, plus a venue allowlist |
 | [SushiSwap, April 2023, about $3.3M](https://blocksec.com/blog/8-sushi-swap-incident-a-clumsy-rescue-attempt-leads-to-a-series-of-copycat-attacks) | The caller could name a malicious pool | Venues must be allowlisted, and output is measured from the wallet's balance, not from what the venue reports |
 | LI.FI and Socket | The faulty code had been live for only days | Contracts are not upgradeable. A new venue waits 24 hours in public; removal is immediate |
@@ -180,7 +225,7 @@ Known limits:
 - The admin can propose and remove venues. It cannot move funds.
 - An RPC server that lies about prices could still cause a poor quote. The
   minimum output is set from that quote.
-- Bag weights are fixed at purchase and do not rebalance.
+- Bag weights are fixed at purchase. Only a rebalancing plan brings a bag back to them.
 
 ## What is real and what is not
 
@@ -188,7 +233,7 @@ Known limits:
 - The deploy script uses Soroswap's testnet router. If that is unavailable it
   deploys `demo-amm`, and `DEPLOYMENT.md` says which one was used.
 - Strategies lend in Blend's own public testnet pool. Its rates are far above real ones.
-- **Not built yet:** a sell screen for a bag bought on its own, rebalancing, creator
+- **Not built yet:** a sell screen for a bag bought on its own, screens for automatic plans, creator
   fees and mainnet. The composer can already run sell swaps, and strategies use it.
 
 ## Earlier work
