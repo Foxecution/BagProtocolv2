@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatDecimalStringUsd } from '@/lib/format';
 import { useWallet } from '@/lib/wallet-context';
 import { WalletAssetsPanel } from '@/components/portfolio/WalletAssetsPanel';
+import { IdleYieldPanel } from '@/components/yield/IdleYieldPanel';
 
 // -----------------------------------------------------------------------------
 // Portfolio — the signed-in user's real Bag positions (GET
@@ -209,6 +210,7 @@ export default function PortfolioPage() {
       </div>
 
       <WalletAssetsPanel walletAddress={authUser.walletAddress} />
+      <IdleYieldPanel walletAddress={authUser.walletAddress} />
     </main>
   );
 }
