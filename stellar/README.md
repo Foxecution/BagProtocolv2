@@ -128,13 +128,16 @@ which sends the money to the owner; the owner can do that at any time.
 - `scripts/cross-chain.mjs` runs the whole path from Base Sepolia. On 2026-12-29 a real CCTP transfer
   bought a bag: [burn on Base](https://sepolia.basescan.org/tx/0xf527722c0c28120ad9fbe9fcb1bb19412f3a42187569c7f0dc7678e35b87af02),
   [purchase on Stellar](https://stellar.expert/explorer/testnet/tx/a2b52bbd280ee05bafd7aea08c9c4902c8e40e5bb22faf88d961709b08c69b11). Circle's fee was 0.013%.
+  With `SOURCE=arbitrum` it did the same from Arbitrum Sepolia:
+  [burn](https://sepolia.arbiscan.io/tx/0xe1f0ea883cdce82d03ced6c3e64332b4aea7bc67cf9e9c6fd6bf90e5167871da),
+  [purchase](https://stellar.expert/explorer/testnet/tx/3b3229f27402d374ca8a0ff2755bc9dc55ce58cf1af415deb34b8d2998fba3c5).
 - `quoteBag` prices each asset on its own. If several of them go through one shallow pool, the
   purchase can miss a minimum. It then fails without moving money.
 - The app offers **USDC on Base Sepolia and Arbitrum Sepolia** under *Pay with*. It needs no server: after the burn, the
   user's own Stellar wallet delivers the USDC and executes the order. Payments that are not
   collected yet are listed in the app, kept in the browser, and can be refunded. Tested in a
   browser with real transfers from Base Sepolia, signed by test keys instead of wallet extensions.
-  Arbitrum Sepolia uses the same code and has only been tried with a stand-in for the transfer.
+  From the screen, Arbitrum Sepolia has only been tried with a stand-in for the transfer.
 
 ## SDK
 
