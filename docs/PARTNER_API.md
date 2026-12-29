@@ -169,20 +169,7 @@ because anything shipped to a browser is public. BAG stores only its hash (`BAG_
 
 ## Hosting cost
 
-No new service, database table or subscription: it runs inside the existing app. It uses Netlify credits
-([rates](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/how-credits-work/), read 2026-12-29:
-2 credits per 10,000 requests, 10 per GB-hour of compute, 20 per GB of traffic).
-
-Estimate, not a measurement (1 GB of memory, 20 KB per answer; 0.5 s per list, 3 s per quote, 6 s per buy or sell,
-1 s per order check):
-
-| 10,000 calls | Credits |
-|---|---|
-| Lists and basket details | about 20 |
-| Quotes | about 90 |
-| Buys and sells | about 175 |
-| Order checks (expect several per trade) | about 35 |
-
-When a Netlify account runs out of credits, all its sites pause. Heavy use of this API could therefore take the BAG
-site down on a plan without auto recharge. Check the plan and its credit balance before enabling the API.
+No new service, database table or subscription: it runs inside the existing app and shares its allowance. The free
+Vercel plan includes 1,000,000 calls and 4 CPU-hours a month ([limits](https://vercel.com/docs/limits/fair-use-guidelines),
+read 2026-12-29). Past that Vercel can pause the whole site, BAG's own pages included, so watch usage before giving out keys.
 Refused calls (429) still count as requests.

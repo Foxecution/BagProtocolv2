@@ -7,7 +7,7 @@ import { settleOpenRebalances } from '@/lib/server/rebalance-execution';
 import { verifyRedeemExecution } from '@/lib/server/redeem-execution';
 
 // -----------------------------------------------------------------------------
-// Scheduled reconciler (netlify/functions/settle-pending-executions.mts →
+// Scheduled reconciler (supabase/cron.sql →
 // /api/cron/settle-pending-executions). Purchases and redemptions are settled
 // when the user's browser calls verify; if the user leaves first, the intent
 // stays SUBMITTED/CONFIRMING and its shares, holdings and fees are never

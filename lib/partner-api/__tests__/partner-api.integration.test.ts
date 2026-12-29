@@ -112,7 +112,7 @@ const routes = {
 let bearer = '';
 async function call(route: (typeof routes)[keyof typeof routes], body?: object, id = '') {
   const res = await route(
-    new Request('https://bag.test/api/v1/x', { method: body ? 'POST' : 'GET', headers: { 'x-nf-client-connection-ip': '9.9.9.9', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }),
+    new Request('https://bag.test/api/v1/x', { method: body ? 'POST' : 'GET', headers: { 'x-real-ip': '9.9.9.9', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }),
     { params: Promise.resolve({ id }) }
   );
   const json = await res.json();
