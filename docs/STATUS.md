@@ -27,6 +27,7 @@ evidence and are never counted as each other. **No contract in this repository h
 | `@bagprotocol/sdk` 0.4.0 (delivery proof, `DELIVERY_LOG`) | MERGED (#143) · **candidate, NOT published** (`publicationApproved: false`) · LIVE VERIFIED purchase from the candidate tarball (2026-11-02) | `packages/bag-sdk/release-gates.json`; source version 0.4.0 ≠ published 0.3.0 |
 | LI.FI Composer integration | MERGED · LIVE (Robinhood purchases and sales); package `@lifi/composer-sdk` 0.11.3; production factory = VM 1.2 (pinned) | `docs/SDK_COMPOSER_TRUST.md`, `docs/SDK_DEPLOYMENT_PIN_ROBINHOOD.md`; Composer's own VM is not audited by BAG |
 | BAG's own composer and route search (Robinhood Chain, Base) | IMPLEMENTED · **not deployed, not audited, no real transaction yet**. Off until `BAG_COMPOSER_ADDRESS_<CHAIN>` is set; LI.FI Composer stays in use until then | `docs/BAG_COMPOSER.md` |
+| `BagArrival` (basket on Base or Robinhood Chain, paid from another chain) | IMPLEMENTED · **not deployed, not audited, no real transaction yet**. Needs `BagComposer` deployed first; no app or SDK support yet | `contracts/arrival/BagArrival.sol`, `packages/stellar-bridge/README.md` |
 | `BagFactory` / `Bag` (Robinhood) | DEPLOYED · LIVE VERIFIED (user-signed `createBag`) · NOT AUDITED | §0; the address lives in `FACTORY_ADDRESS_ROBINHOOD` (no deployment record on `main`) |
 | `StrategyRegistry` (Robinhood) | DEPLOYED (`0x907c…09a8`) · LIVE VERIFIED registration · NOT AUDITED | `docs/STRATEGY_REGISTRY_DESIGN.md` §0 |
 | `RedeemSettlement` v2 (Robinhood, `0x3eCD…F8A3`) | DEPLOYED and configured · **no live settlement through v2 is recorded in this repository** · **fee > 0 NOT VERIFIED** (on any version) · fork royalty NOT VERIFIED · NOT AUDITED. The one recorded live settlement (2026-10-06, fee 0) went through **v1** `0x934a…70a0`, now superseded | `docs/REDEEM_SETTLEMENT_DEPLOYMENT.md` §0, §5a |
@@ -139,6 +140,7 @@ prove behavior against a local chain, never against Robinhood Chain.
 | `docs/STRATEGY_API_SEMANTICS.md` | CURRENT | Strategy API, passport, execution receipts |
 | `docs/STRATEGY_REGISTRY_DESIGN.md` | CURRENT | Contract + verifier + registration flow; not deployed |
 | `docs/MCP.md` | CURRENT | Read-only MCP server |
+| `docs/PARTNER_API.md` | CURRENT | Partner API v1 for other wallets: buys and sells recorded in BAG, off by default, no live trade through it yet |
 | `docs/USER_SIGNED_DEPLOYMENT.md` | CURRENT | The only production deployment path |
 | `docs/PRICE_AND_DATA_LAYER.md` | CURRENT | Chains, RPC, assets, prices |
 | `docs/ROBINHOOD_PRICE_AUTHORITY.md` | CURRENT | Live verification still open |
