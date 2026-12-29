@@ -8,6 +8,8 @@ These tables are built from the files the app itself uses. All of them are on te
 
 <!-- table: contracts -->
 
+Automatic buying, combined steps and arrivals from another network still use the earlier `BagComposer` they were deployed with. They pay no creator fee.
+
 ## Stellar Testnet
 
 <!-- table: stellar-contracts -->
