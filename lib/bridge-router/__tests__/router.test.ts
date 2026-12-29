@@ -112,7 +112,7 @@ describe('bridge router', () => {
     const order: ArrivalOrder = { owner: ME, tokenIn: ME, minAmountIn: N(1), deadline: N(1), nonce: `0x${'11'.repeat(32)}`, shares: [{ bps: N(10_000), tokenOut: ME, minOut: N(1), hops: [hop, hop] }] };
     const hooks = landingHooks(encodeOrder(order));
     expect(hooks.slice(2, 26)).toBe(Buffer.from('cctp-forward').toString('hex'));
-    expect(parseInt(hooks.slice(130, 138), 16)).toBe(1_710_000);
+    expect(parseInt(hooks.slice(130, 138), 16)).toBe(1_850_000);
     expect(orderInHooks(hooks)).toBe(encodeOrder(order));
     for (const other of ['0x', '0x1234', encodeOrder(order), hooks.slice(0, -2) as `0x${string}`] as const) expect(orderInHooks(other)).toBe('0x');
   });

@@ -1,7 +1,7 @@
 # Buying a basket with money from another network
 
 `contracts/arrival/BagArrival.sol` buys a basket with money that arrives from another network. Its Stellar twin is
-`stellar/contracts/arrival`. Test networks only, not audited, and the main app has no screen for it yet.
+`stellar/contracts/arrival`. Test networks only, not audited.
 
 1. `planShares` (`lib/bag-arrival/order.ts`) finds the routes and minimums with BAG's own route engine.
 2. The order gets its own address from `BagArrival.addressOf`. The payer sends the money there over a route from
@@ -26,7 +26,7 @@ with the payment itself. Set `basket: true` in the quote; the route is called `c
 - Circle's price holds for two minutes. Quote again after the approval, and stop if it rose.
 - If the basket cannot be bought, the USDC still arrives at the order's address: call `execute` again or take a refund.
 - If Circle gives up on the delivery, `status` returns the transaction for anyone to send.
-- Circle stops pricing at about 3 million gas, which is roughly eight swaps. Larger baskets need the ordinary route.
+- Circle stops pricing at about 3 million gas, which is roughly seven swaps. Larger baskets need the ordinary route.
 
 ## On test networks (2026-12-29)
 
@@ -66,3 +66,27 @@ For baskets on Stellar see `stellar/README.md`. Two purchases that could not hap
 
 Without `BagLanding`, one wallet paid, delivered and executed each time. That a stranger can do the last two steps is covered by the contract
 tests (`contracts/test/BagArrival.test.ts`), not by these runs.
+
+## In the app
+
+When the Bag's network has too little USDC and the other of Base and Arbitrum has enough, the purchase window offers
+to buy from there in one go, next to bringing the missing part over first (`components/app/BringMoney.tsx`). It shows
+the one-go purchase first unless it costs over 1% of the purchase more, or there is no ETH on the Bag's network.
+
+- `POST /api/bags/:id/arrival/plan` runs the checks of a normal purchase and returns the order. Nothing is stored. The
+  order's nonce holds the Bag's version and a keyed hash over the rest, so BAG recognises its own orders later.
+- The price is read again before the first signature and again before the payment. If it rose by more than 0.5% of the
+  amount, nothing is sent.
+- `POST /api/bags/:id/arrival/book` reads the finished transaction from the chain and adds it to the buyer's position,
+  through the same accounting as any purchase. Only orders BAG planned for that Bag and version count, once each.
+- The payment is remembered in the browser. If the page is closed, it continues under Swap, Move money. From another
+  browser the assets are still in the wallet, but the purchase is not added to the portfolio.
+- If the basket was not bought, the window offers to try again or to take the money back. Both are signed on the Bag's
+  network.
+
+Tried through the window with test money on 2026-12-29, by a scripted wallet rather than a wallet extension:
+- [Base to Arbitrum](https://sepolia.arbiscan.io/tx/0x9a22adbdfd531bcf54cb1779dc87c43c39ffbfd764f25f6ae46fef90bc60070f), and
+  [again](https://sepolia.arbiscan.io/tx/0xd0432eb727ba66a608db248d3c8e6e4b77ef85992c46d79a507bd6da52baa60b) with the page left midway.
+- [Arbitrum to Base](https://sepolia.basescan.org/tx/0x0a60128556131244f07b53d149a6817047116c96a8ef1f483d13d11c86a316d3).
+- Arbitrum to Base with too little gas for the purchase, then [Try again](https://sepolia.basescan.org/tx/0x8e336dcdf5f017014bf972409d621ce67ad85618f494a39dc7616cedeb232277). The gas was raised after this.
+- A purchase made to fail, then [Take the money back](https://sepolia.arbiscan.io/tx/0x25d7addf68de916e61f0474e6df56272f2748099627e5c85215b5d6ec0b47b5f).

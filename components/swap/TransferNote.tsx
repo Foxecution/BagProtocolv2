@@ -32,7 +32,7 @@ export function TransferNote({ transfer }: { transfer: ReturnType<typeof useTran
           <b>{held ? `Your money is on ${nameOf(saved.to.network)}, but the basket was not bought.` : `You have a ${saved.basket ? 'purchase' : 'transfer'} on ${nameOf(saved.to.network)} that is not finished.`}</b>
           <p>
             {held
-              ? 'The prices got worse than what you agreed to while the money was on its way. Try once more, or take the money to your own address there. Either needs a little ETH on that network.'
+              ? 'Usually the prices moved while the money was on its way. Try once more, or take the money to your own address there. Either needs a little ETH on that network.'
               : saved.basket
                 ? 'The payment was sent, and the basket is bought when it arrives. Continue to see it through.'
                 : rest ? `${showAsset(rest.network, rest.asset, rest.amountRaw)} is at your own address on ${nameOf(rest.network)}.` : 'The payment was sent. Continue to receive the money.'}{' '}

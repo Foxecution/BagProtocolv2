@@ -744,7 +744,7 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
           </div>
         )}
 
-        {balanceOwner && selectedAsset && isBagChain(selectedAsset.chain) && bringAsset && (insufficientBalance || bringing || boughtFromAfar) && !isExecuting && amountRaw !== null && usableRaw !== null && (
+        {balanceOwner && selectedAsset && isBagChain(selectedAsset.chain) && bringAsset && (insufficientBalance || bringing || boughtFromAfar) && !isExecuting && amountRaw !== null && (usableRaw !== null || bringing || boughtFromAfar) && (
           <BringMoney
             key={`${selectedAsset.chain}:${bringAsset}`}
             bagId={bagId}
@@ -752,13 +752,11 @@ export function PurchasePreviewModal({ bagId, bagName, initialAmount, preferNati
             signedIn={!!wallet.authUser}
             onBought={() => {
               setBoughtFromAfar(true);
-              refetchPayment();
-              refetchNative();
               onCompleted?.();
             }}
             chain={selectedAsset.chain}
             asset={bringAsset}
-            missingRaw={BigInt(amountRaw) > usableRaw ? BigInt(amountRaw) - usableRaw : BigInt(0)}
+            missingRaw={usableRaw !== null && BigInt(amountRaw) > usableRaw ? BigInt(amountRaw) - usableRaw : BigInt(0)}
             evmAddress={balanceOwner}
             onBusy={setBringing}
             onArrived={() => {
