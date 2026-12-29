@@ -14,6 +14,7 @@ import { MAX_PERFORMANCE_FEE_BPS, MAX_UNROUTABLE_WEIGHT_BPS, performanceFeeAllow
 import { Save, Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { AssetIcon } from '@/components/create/AssetIcon';
 import { DeployBagPanel } from '@/components/bags/DeployBagPanel';
@@ -77,7 +78,19 @@ function rebalance(
   return next;
 }
 
+const StellarCreate = dynamic(() => import('@/components/stellar/StellarCreate').then((m) => m.StellarCreate), { ssr: false });
+
+/** Bags on Stellar are published by the creator's Stellar wallet, without a draft or a sign-in, so they have their own form. */
 export default function CreatePage() {
+  const [network, setNetwork] = useState('robinhood');
+  // Opened from a Stellar Bag's Fork button.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('fork')?.startsWith('stellar-')) setNetwork('stellar');
+  }, []);
+  return network === 'stellar' ? <StellarCreate onNetworkChange={setNetwork} /> : <EvmCreate initialNetwork={network} onStellar={() => setNetwork('stellar')} />;
+}
+
+function EvmCreate({ initialNetwork, onStellar }: { initialNetwork: string; onStellar: () => void }) {
   const router = useRouter();
   const { addActivity } = useActivity();
   const { addNotification } = useNotifications();
@@ -108,7 +121,7 @@ export default function CreatePage() {
   // multi-chain on the Review step. Now a single value, matching what
   // `NetworkSelector`/`handlePublish` actually do with it.
   // Robinhood Chain is where BAG's contracts live; other networks open up once a BagFactory is configured for them.
-  const [selectedNetworkId, setSelectedNetworkId] = useState<string>('robinhood');
+  const [selectedNetworkId, setSelectedNetworkId] = useState<string>(initialNetwork);
   const [deployableChains, setDeployableChains] = useState<string[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -218,6 +231,7 @@ export default function CreatePage() {
   // rather than discarding their work with no explanation.
   const handleNetworkChange = (networkId: string) => {
     if (networkId === selectedNetworkId) return;
+    if (networkId === 'stellar') return onStellar();
     setRegistryAssets([]);
     setRegistryAssetsLoading(true);
     setSelectedNetworkId(networkId);

@@ -891,3 +891,4 @@ header .brand { flex-shrink: 0; white-space: nowrap; }
 .oct-weight { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink); }
 .oct-weight > span:first-child { flex: 1; min-width: 0; }
 .oct-weight .alloc-num { width: 84px; }
+.oct-money { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 999px; color: var(--ink); font-weight: 600; font-size: 14px; padding: 8px 12px; }

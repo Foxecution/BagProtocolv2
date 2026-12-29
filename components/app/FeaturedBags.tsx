@@ -5,6 +5,8 @@ import { Search } from 'lucide-react';
 import { mockBags } from '@/lib/mock-data';
 import { isDemoModeEnabled } from '@/lib/config/demo-mode';
 import { usePublicBags } from '@/hooks/usePublicBags';
+import { useStellarBags } from '@/hooks/useStellarBags';
+import { APP_NETWORKS_LIST, networkName, type AppNetwork } from '@/lib/config/networks';
 import { useWatchlist } from '@/lib/watchlist-store';
 import {
   availableCategories,
@@ -49,9 +51,17 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
   const [sort, setSort] = useState<BagSort>('newest');
   const demoMode = isDemoModeEnabled();
   const { bags: apiBags, isLoading, isError, error, refresh } = usePublicBags();
+  // Stellar bags come from the chain itself, so they are listed even when BAG's database is not available.
+  const stellar = useStellarBags();
+  const [network, setNetwork] = useState<'all' | AppNetwork>('all');
   const { watchlist } = useWatchlist();
 
-  const sourceBags = useMemo(() => (demoMode ? [...apiBags, ...mockBags] : apiBags), [demoMode, apiBags]);
+  const allBags = useMemo(() => [...apiBags, ...stellar.bags, ...(demoMode ? mockBags : [])], [demoMode, apiBags, stellar.bags]);
+  const sourceBags = useMemo(() => (network === 'all' ? allBags : allBags.filter((b) => b.chains.includes(network))), [allBags, network]);
+  // Only the sources the chosen network needs can hold up or fail its list.
+  const usesApi = network !== 'stellar';
+  const usesStellar = network === 'all' || network === 'stellar';
+  const loading = (usesApi && isLoading) || (usesStellar && stellar.isLoading);
   const categories = useMemo(() => availableCategories(sourceBags), [sourceBags]);
   const bags = useMemo(() => discoverBags(sourceBags, { query, category, risk, sort, watchlist }), [sourceBags, query, category, risk, sort, watchlist]);
   const filtered = query.trim() !== '' || category !== 'All' || risk !== 'Any';
@@ -77,6 +87,14 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
             className="search-input"
             aria-label="Search Bags"
           />
+        </div>
+
+        <div className="chip-row" role="group" aria-label="Network">
+          {(['all', ...APP_NETWORKS_LIST] as const).map((id) => (
+            <button key={id} type="button" aria-pressed={network === id} onClick={() => setNetwork(id)} className={`chip ${network === id ? 'active' : ''}`}>
+              {id === 'all' ? 'All networks' : networkName(id)}
+            </button>
+          ))}
         </div>
 
         <div className="chip-row" aria-label="Category">
@@ -111,11 +129,11 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
         </div>
       </div>
 
-      {isLoading && bags.length === 0 && (
+      {loading && bags.length === 0 && (
         <p style={{ color: 'var(--ink-soft)', fontSize: 13.5, marginTop: 24 }}>Loading bags…</p>
       )}
 
-      {isError && (
+      {usesApi && isError && (
         <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 10 }}>
           <p style={{ color: '#E0847A', fontSize: 13.5 }}>{error ?? 'Could not load bags.'}</p>
           <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 12.5 }} onClick={() => refresh()}>
@@ -123,8 +141,16 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
           </button>
         </div>
       )}
+      {usesStellar && stellar.error && (
+        <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <p style={{ color: '#E0847A', fontSize: 13.5 }}>{stellar.error}</p>
+          <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: 12.5 }} onClick={stellar.refresh}>
+            Retry
+          </button>
+        </div>
+      )}
 
-      {!isLoading && !isError && bags.length > 0 && (
+      {bags.length > 0 && (
         <div className="bag-grid">
           {bags.map((bag) => (
             <BagCard key={bag.id} bag={bag} />
@@ -132,10 +158,10 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
         </div>
       )}
 
-      {!isLoading && !isError && bags.length === 0 && (
+      {!loading && !(usesApi && isError) && !(usesStellar && stellar.error) && bags.length === 0 && (
         <p style={{ color: 'var(--ink-soft)', fontSize: 13.5, marginTop: 24 }}>
           {sourceBags.length === 0
-            ? 'No bags have been published yet — be the first to create one.'
+            ? `No bags have been published ${network === 'all' ? '' : `on ${networkName(network)} `}yet. Be the first to create one.`
             : category === 'Watchlist' && watchlist.size === 0
               ? 'Your watchlist is empty. Tap the star on a Bag to watch it; the list is kept in this browser.'
               : filtered

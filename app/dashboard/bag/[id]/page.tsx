@@ -42,6 +42,7 @@ import { ForkPanel } from '@/components/bags/ForkPanel';
 import { StockQuote } from '@/components/bags/StockQuote';
 import { useStockQuotes } from '@/hooks/useStockQuotes';
 import { visibleAssets } from '@/lib/visible-assets';
+import { parseStellarBagId } from '@/lib/config/stellar';
 import { allocationColor, allocationGradient } from '@/lib/allocation-colors';
 
 function unroutableLabel(policy: string | undefined): { title: string; detail: string } {
@@ -83,6 +84,8 @@ const PurchasePreviewModal = dynamic(() => import('@/components/app/PurchasePrev
 const TRADE_REFRESH_RETRY_MS = 6000;
 const RedeemPreviewModal = dynamic(() => import('@/components/app/RedeemPreviewModal').then((m) => m.RedeemPreviewModal), { ssr: false });
 
+const StellarBagPage = dynamic(() => import('@/components/stellar/StellarBagPage').then((m) => m.StellarBagPage), { ssr: false });
+
 interface BagDetailPageProps {
   params: Promise<{ id: string }>;
 }
@@ -113,6 +116,11 @@ function buildViewState(
 
 export default function BagDetailPage({ params }: BagDetailPageProps) {
   const { id } = use(params);
+  const stellarId = parseStellarBagId(id);
+  return stellarId === null ? <EvmBagPage id={id} /> : <StellarBagPage id={stellarId} />;
+}
+
+function EvmBagPage({ id }: { id: string }) {
   const { userBags } = useUserBags();
   const { following, toggleFollow } = usePortfolio();
   const { addActivity } = useActivity();

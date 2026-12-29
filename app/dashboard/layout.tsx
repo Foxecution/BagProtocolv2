@@ -7,14 +7,15 @@ export default function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <WalletProvider>
-      {/* The app's screen density (components/ui/DensityControl.tsx) scales everything inside this box. */}
-      <StellarWalletProvider>
+    // The Stellar wallet is outside, because the wallet picker of WalletProvider offers it too.
+    <StellarWalletProvider>
+      <WalletProvider>
+        {/* The app's screen density (components/ui/DensityControl.tsx) scales everything inside this box. */}
         <div className="app-density">
           <AppHeader />
           {children}
         </div>
-      </StellarWalletProvider>
-    </WalletProvider>
+      </WalletProvider>
+    </StellarWalletProvider>
   );
 }

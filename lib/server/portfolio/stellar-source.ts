@@ -1,7 +1,7 @@
 import { Account, Address, BASE_FEE, Contract, Networks, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
-import { STELLAR_TESTNET, type StellarDeployment } from '@/lib/config/stellar';
+import { STELLAR_TESTNET, stellarBagId, type StellarDeployment } from '@/lib/config/stellar';
 import { formatDec, mulDiv, parseDec, rawToDecimalString } from '@/lib/domain/basket-protocol/accounting/decimal';
-import { valuePosition } from '@/lib/domain/basket-protocol/accounting/position-value';
+import { effectiveQuantityRaw, valuePosition } from '@/lib/domain/basket-protocol/accounting/position-value';
 import type { PortfolioNetwork, PortfolioPart, PortfolioPosition } from '@/lib/portfolio/types';
 
 // -----------------------------------------------------------------------------
@@ -9,8 +9,12 @@ import type { PortfolioNetwork, PortfolioPart, PortfolioPosition } from '@/lib/p
 // address. Stellar has no ledger in BAG's database, so a position is built from
 // the registry's BagBought events (what was paid, what was received) and valued
 // with the same holdings-based rules as the EVM chains (accounting/
-// position-value.ts). A basket cannot be sold through BAG on Stellar yet, so
-// tokens that left the wallet show as drift, never as a realized result.
+// position-value.ts).
+//
+// A sale goes through the composer, whose events do not say which basket the
+// tokens came from. So a basket counts only what of its tokens is still in the
+// wallet (its pro-rata share, like everywhere in BAG), with the same share of
+// its cost, and what was made on the part that is gone is unknown, never zero.
 //
 // Stellar RPC servers keep events for about seven days. Older purchases cannot
 // be read back, and the network's note says so.
@@ -116,15 +120,26 @@ export async function loadStellarPortfolio(
       const cashDecimals = info.get(d.cash)?.decimals ?? 7;
       // What each asset cost is known only for purchases paid in the cash token.
       const paid = buys.every((p) => p.tokenIn === d.cash) ? buys.map((p) => splitPayment(p.amountIn, bag)) : null;
-      const costs = bag.assets.map((_, i) => (paid ? rawToDecimalString(paid.reduce((s, parts) => s + parts[i], ZERO), cashDecimals) : null));
+      const bought = bag.assets.map((_, i) => buys.reduce((s, p) => s + p.received[i], ZERO));
+      const kept = bag.assets.map((a, i) => {
+        const inWallet = observed.get(a.token);
+        return inWallet == null ? bought[i] : effectiveQuantityRaw(bought[i], trackedAll.get(a.token)!, inWallet);
+      });
+      const someLeft = kept.some((k, i) => k < bought[i]);
+      const closed = kept.every((k) => k === ZERO);
+      const costs = bag.assets.map((_, i) => {
+        if (!paid) return null;
+        const cost = paid.reduce((s, parts) => s + parts[i], ZERO);
+        return rawToDecimalString(bought[i] === ZERO ? cost : mulDiv(cost, kept[i], bought[i]), cashDecimals);
+      });
       const v = valuePosition(
         bag.assets.map((a, i) => ({
           chain: NETWORK_ID,
           address: a.token,
           decimals: decimalsOf.get(a.token)!,
           symbol: info.get(a.token)?.symbol,
-          trackedRaw: buys.reduce((s, p) => s + p.received[i], ZERO).toString(),
-          trackedAllStrategiesRaw: trackedAll.get(a.token)!.toString(),
+          trackedRaw: kept[i].toString(),
+          trackedAllStrategiesRaw: kept[i].toString(),
           observedRaw: observed.get(a.token)?.toString() ?? null,
           price: prices.get(a.token) ?? null,
         }))
@@ -134,10 +149,10 @@ export async function loadStellarPortfolio(
         id: `${NETWORK_ID}:${id}`,
         name: bag.name,
         symbol: null,
-        href: null,
+        href: `/dashboard/bag/${stellarBagId(id)}`,
         networks: [NETWORK_ID],
         testnet: true,
-        closed: false,
+        closed,
         assets: v.assets.map((a) => ({
           network: NETWORK_ID,
           address: a.address,
@@ -152,7 +167,7 @@ export async function loadStellarPortfolio(
         exposure: v.strategyExposureQuote,
         value: v.effectivePositionQuote,
         costBasis: paid ? formatDec(costs.reduce((s, c) => s + parseDec(c!), ZERO)) : null,
-        realizedPnl: '0',
+        realizedPnl: someLeft ? null : '0',
         interest: '0',
       };
     });
