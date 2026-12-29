@@ -16,6 +16,11 @@ export interface BurnRequest {
   /** Most the transfer may cost, in 6 decimals. Read the current fee from Circle first. */
   maxFee: bigint;
   speed?: "fast" | "standard";
+  /**
+   * Travels inside the burn, for example the order the money is for. It stays
+   * readable from the burn transaction, so nothing has to be stored elsewhere.
+   */
+  payload?: Uint8Array;
 }
 
 /** The burn's arguments, in one form for both kinds of source chain. */
@@ -39,7 +44,7 @@ export function forwarderHook(recipient: string): Uint8Array {
   return concat(new Uint8Array(24), uint(0, 4), uint(text.length, 4), text);
 }
 
-export function planBurn({ from, to, recipient, amount, maxFee, speed = "standard" }: BurnRequest): Burn {
+export function planBurn({ from, to, recipient, amount, maxFee, speed = "standard", payload = new Uint8Array() }: BurnRequest): Burn {
   if (from.domain === to.domain) throw new BridgeError("INVALID_INPUT", "Source and destination are the same chain.");
   if (amount <= BigInt(0)) throw new BridgeError("INVALID_INPUT", "Amount must be positive.");
   if (maxFee < BigInt(0) || maxFee >= amount) throw new BridgeError("INVALID_INPUT", "The fee limit must be below the amount.");
@@ -53,13 +58,13 @@ export function planBurn({ from, to, recipient, amount, maxFee, speed = "standar
     }
     // Both must be the forwarder. Anything else locks the USDC permanently.
     const forwarder = addressBytes(to.forwarder);
-    return { ...base, mintRecipient: forwarder, destinationCaller: forwarder, hookData: forwarderHook(recipient) };
+    return { ...base, mintRecipient: forwarder, destinationCaller: forwarder, hookData: concat(forwarderHook(recipient), payload) };
   }
   if (!/^0x[0-9a-f]{40}$/i.test(recipient) || /^0x0{40}$/.test(recipient)) {
     throw new BridgeError("INVALID_INPUT", "The recipient must be an EVM address.");
   }
   // Zero caller: anyone may deliver the message, so nobody can block it.
-  return { ...base, mintRecipient: addressBytes(recipient), destinationCaller: new Uint8Array(32), hookData: new Uint8Array() };
+  return { ...base, mintRecipient: addressBytes(recipient), destinationCaller: new Uint8Array(32), hookData: payload };
 }
 
 export interface CctpMessage {
@@ -76,6 +81,12 @@ export interface CctpMessage {
   maxFee: bigint;
   feeExecuted: bigint;
   hookData: Uint8Array;
+}
+
+/** The `payload` of a burn, read back from its message. */
+export function readPayload(message: CctpMessage, to: Chain): Uint8Array {
+  if (to.kind !== "stellar") return message.hookData;
+  return message.hookData.slice(32 + Number(readUint(message.hookData.slice(28, 32))));
 }
 
 const BODY = 148;
