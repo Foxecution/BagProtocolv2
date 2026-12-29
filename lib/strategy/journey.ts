@@ -1,3 +1,4 @@
+import type { CarrierId } from '@/lib/bridge-router/types';
 import type { AppNetwork } from '@/lib/config/networks';
 
 // -----------------------------------------------------------------------------
@@ -12,17 +13,21 @@ import type { AppNetwork } from '@/lib/config/networks';
 // Pure: no chain, no storage, no wallet.
 // -----------------------------------------------------------------------------
 
+/** The network's dollar (USDC, or USDG on Robinhood Chain), ETH, or XLM, which strategies on Stellar are paid in. */
+export type Asset = 'stable' | 'eth' | 'xlm';
+
 export interface Money {
   network: AppNetwork;
-  token: { address: string; symbol: string; decimals: number };
+  asset: Asset;
   amount: bigint;
 }
 
 export interface Transfer {
+  carrier: CarrierId;
   bridge: string;
   from: AppNetwork;
   to: AppNetwork;
-  sourceHash: string;
+  sourceTxHash: string;
   sent: Money;
   startedAt: number;
   /** The money is there but someone still has to send one transaction to hand it over. */
@@ -35,13 +40,15 @@ export type Goal = 'INVEST' | 'RETURN' | 'KEEP';
 export interface Branch {
   network: AppNetwork;
   shareBps: number;
-  /** Name of the mix and its arms, for the network's own planner. */
+  /** A ready-made mix (EVM) or a published strategy (Stellar). */
   strategy: { id: string; name: string };
   goal: Goal;
   money: Money | null;
   transfer: Transfer | null;
-  /** Id of the open position in that network's own list. */
-  position: string | null;
+  /** The open position on the branch's network, and how much of it is this branch's: on Stellar a strategy has one position per wallet. */
+  position: { id: string; shareBps: number } | null;
+  /** The most a transfer may lose before the user is asked again. */
+  maxCostBps: number;
   /** Every confirmed transaction, oldest first. */
   log: { text: string; network: AppNetwork; hash: string }[];
 }
@@ -54,6 +61,8 @@ export interface Journey {
   paid: Money;
   /** Where the money goes when it is taken back. */
   returnTo: AppNetwork;
+  /** The user's address on each side. A Stellar branch needs both. */
+  owner: { evm: string | null; stellar: string | null };
   branches: Branch[];
 }
 
@@ -61,8 +70,9 @@ export type Step =
   | { kind: 'SEND'; from: AppNetwork; to: AppNetwork; money: Money }
   | { kind: 'WAIT'; transfer: Transfer }
   | { kind: 'CLAIM'; transfer: Transfer }
+  | { kind: 'SWAP'; network: AppNetwork; money: Money; to: Asset }
   | { kind: 'OPEN'; network: AppNetwork; money: Money }
-  | { kind: 'CLOSE'; network: AppNetwork; position: string }
+  | { kind: 'CLOSE'; network: AppNetwork; position: { id: string; shareBps: number } }
   | { kind: 'NONE' };
 
 const NONE: Step = { kind: 'NONE' };
@@ -73,6 +83,11 @@ export function nextStep(j: Journey, b: Branch): Step {
   if (b.position !== null) return b.goal === 'RETURN' ? { kind: 'CLOSE', network: b.network, position: b.position } : NONE;
   if (!b.money || b.money.amount <= BigInt(0)) return NONE;
   const target = b.goal === 'INVEST' ? b.network : j.returnTo;
+  // Strategies on Stellar take XLM, bridges take the dollar.
+  if (b.money.network === 'stellar') {
+    const wanted: Asset = target === 'stellar' && b.goal === 'INVEST' ? 'xlm' : 'stable';
+    if (b.money.asset !== wanted && !(target === 'stellar' && b.goal === 'RETURN')) return { kind: 'SWAP', network: 'stellar', money: b.money, to: wanted };
+  }
   if (b.money.network !== target) return { kind: 'SEND', from: b.money.network, to: target, money: b.money };
   return b.goal === 'INVEST' ? { kind: 'OPEN', network: b.network, money: b.money } : NONE;
 }
@@ -84,7 +99,7 @@ export function statusOf(j: Journey, b: Branch): BranchStatus {
     case 'SEND': return 'READY_TO_SEND';
     case 'WAIT': return 'MOVING';
     case 'CLAIM': return 'NEEDS_CLAIM';
-    case 'OPEN': return 'READY_TO_OPEN';
+    case 'SWAP': case 'OPEN': return b.goal === 'INVEST' ? 'READY_TO_OPEN' : 'READY_TO_SEND';
     case 'CLOSE': return 'READY_TO_CLOSE';
     default: return b.position !== null ? 'INVESTED' : b.money && b.money.amount > BigInt(0) ? 'IN_WALLET' : 'EMPTY';
   }
@@ -95,9 +110,12 @@ export type Event =
   | { kind: 'CLAIMABLE' }
   | { kind: 'ARRIVED'; money: Money; hash: string | null }
   | { kind: 'REFUNDED'; hash: string | null }
-  | { kind: 'OPENED'; position: string; hash: string }
+  | { kind: 'REVERTED' }
+  | { kind: 'SWAPPED'; money: Money; hash: string }
+  | { kind: 'OPENED'; position: { id: string; shareBps: number }; hash: string }
   | { kind: 'CLOSED'; money: Money; hash: string }
-  | { kind: 'GOAL'; goal: Goal };
+  | { kind: 'GOAL'; goal: Goal }
+  | { kind: 'ACCEPT_COST'; maxCostBps: number };
 
 export class JourneyError extends Error {}
 
@@ -126,6 +144,16 @@ export function advance(b: Branch, e: Event): Branch {
       // Trying the same transfer again by itself would loop; the user decides.
       return { ...b, transfer: null, money: t.sent, goal: 'KEEP', log: log('Sent back', t.from, e.hash) };
     }
+    case 'REVERTED': {
+      // The sending transaction failed, so nothing ever left.
+      const t = need(b.transfer, 'transfer');
+      return { ...b, transfer: null, money: t.sent, log: b.log.filter((l) => l.hash !== t.sourceTxHash) };
+    }
+    case 'SWAPPED': {
+      const money = need(b.money, 'money to swap');
+      if (money.network !== e.money.network) throw new JourneyError('The money is on another network.');
+      return { ...b, money: e.money, log: log('Swapped', money.network, e.hash) };
+    }
     case 'OPENED':
       need(b.money, 'money to invest');
       return { ...b, money: null, position: e.position, log: log('Invested', b.network, e.hash) };
@@ -134,6 +162,8 @@ export function advance(b: Branch, e: Event): Branch {
       return { ...b, position: null, money: e.money, log: log('Taken back', b.network, e.hash) };
     case 'GOAL':
       return { ...b, goal: e.goal };
+    case 'ACCEPT_COST':
+      return { ...b, maxCostBps: e.maxCostBps };
   }
 }
 
