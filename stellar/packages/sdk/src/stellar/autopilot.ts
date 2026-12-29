@@ -143,14 +143,14 @@ export class AutopilotClient {
     const [bag, parts] = await Promise.all([this.bags.getBag(terms.bagId), this.split(terms.bagId, terms.amount)]);
     const own = parts.filter((_, i) => bag.assets[i]!.token === terms.tokenIn).reduce((a, b) => a + b, 0n);
     const budgets = new Map([[terms.tokenIn, (terms.amount - own) * BigInt(terms.runs)]]);
-    return this.create("create_dca", encodeDca(terms), budgets, signer);
+    return this.create("create_dca", encodeDca(terms), terms.expiresAt, budgets, signer);
   }
 
   /** The same for rebalancing, with one allowance per asset. */
   async createRebalance(terms: RebalanceTerms, signer: Signer): Promise<TxResult<number>> {
     const bag = await this.bags.getBag(terms.bagId);
     const budgets = new Map(bag.assets.map((a, i) => [a.token, terms.budgets[i] ?? 0n] as const).filter(([, b]) => b > 0n));
-    return this.create("create_rebalance", encodeRebalance(terms), budgets, signer);
+    return this.create("create_rebalance", encodeRebalance(terms), terms.expiresAt, budgets, signer);
   }
 
   /** Ends a plan for good and takes back what is left of its allowance. */
@@ -239,11 +239,14 @@ export class AutopilotClient {
       [t, await this.bags.read<bigint>(t, "allowance", arg.address(owner), arg.address(this.address))] as const)));
   }
 
-  private async create(method: string, terms: xdr.ScVal, budgets: Map<string, bigint>, signer: Signer): Promise<TxResult<number>> {
+  private async create(method: string, terms: xdr.ScVal, expiresAt: number, budgets: Map<string, bigint>, signer: Signer): Promise<TxResult<number>> {
     // Plans that spend the same token share one allowance, so this plan's budget comes on top.
     const approvals = await this.allowances(signer.address, [...budgets.keys()]);
     for (const [token, budget] of budgets) approvals.set(token, approvals.get(token)! + budget);
-    const { hash, value } = await this.bags.invoke<bigint>(signer, this.address, method, [arg.address(signer.address), terms], (roots) =>
+    // Fixed before signing, because the signature covers it and a wallet can stay open for many ledgers.
+    const until = await this.bags.read<number>(this.address, "allowance_end", arg.u64(expiresAt));
+    const args = [arg.address(signer.address), terms, arg.u32(until)];
+    const { hash, value } = await this.bags.invoke<bigint>(signer, this.address, method, args, (roots) =>
       assertOnlyExpectedApprovals(roots, { user: signer.address, contract: this.address, method, first: signer.address, approvals }));
     return { hash, value: Number(value) };
   }

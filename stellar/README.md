@@ -127,7 +127,8 @@ buy (Autopilot)              checks the plan, takes one portion from the owner's
   correction; it does not predict a profit.
 
 Signing a plan sets a SEP-41 allowance for its whole budget and no more, with an end date; plans that spend the same
-token share one allowance. The SDK refuses to sign if the call asks for anything else. Cancelling takes the rest back.
+token share one allowance. The SDK refuses to sign if the call asks for anything else. Cancelling takes the rest back. The allowance's
+end is an argument the owner signs (`allowance_end` suggests it), so a wallet may take its time.
 
 Only the bot named in the plan (the keeper) or the owner can start a run. The keeper picks the route and the moment. It
 cannot change the amount, the pace, the limits or the receiver, so a stolen keeper key can at worst cost what the signed
