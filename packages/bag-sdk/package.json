@@ -26,6 +26,10 @@
       "types": "./dist/dca.d.ts",
       "import": "./dist/dca.js"
     },
+    "./rebalance": {
+      "types": "./dist/rebalance.d.ts",
+      "import": "./dist/rebalance.js"
+    },
     "./schema": "./schema/bag.v1.schema.json"
   },
   "files": [
