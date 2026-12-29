@@ -46,7 +46,7 @@ import { ChainId } from '../types/basket-protocol';
 // `owner` role) access.
 //
 // USAGE
-//   npx tsx scripts/sync-router-token-allowlist.ts <robinhood|ethereum|base|arbitrum> \
+//   npx tsx scripts/sync-router-token-allowlist.ts <robinhood|base|arbitrum> \
 //     <bag-execution-router|redeem-fee-router> <routerAddress> [--apply] [--from-block=N]
 //
 //   RPC: <CHAIN>_RPC_URL, else ALCHEMY_API_KEY, else the public RPC (same
@@ -55,7 +55,7 @@ import { ChainId } from '../types/basket-protocol';
 //   history on every run.
 // -----------------------------------------------------------------------------
 
-const SUPPORTED_CHAINS = ['robinhood', 'ethereum', 'base', 'arbitrum'] as const;
+const SUPPORTED_CHAINS = ['robinhood', 'base', 'arbitrum'] as const;
 type SupportedChain = (typeof SUPPORTED_CHAINS)[number];
 const ROUTER_TYPES = ['bag-execution-router', 'redeem-fee-router'] as const;
 type RouterType = (typeof ROUTER_TYPES)[number];

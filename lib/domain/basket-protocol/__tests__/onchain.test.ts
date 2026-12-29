@@ -4,7 +4,7 @@ import { computeOnChainBagId, computeOnChainCompositionHash, decodeOnChainBagId,
 
 function asset(overrides: Partial<RecipeAsset>): RecipeAsset {
   return {
-    chain: 'ethereum',
+    chain: 'arbitrum',
     address: '0x1111111111111111111111111111111111111a',
     symbol: 'BTC',
     decimals: 18,
@@ -31,7 +31,7 @@ describe('computeOnChainCompositionHash', () => {
 
   it('is independent of object key order within each asset (JSONB round-trip simulation)', () => {
     const a: RecipeAsset = {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111a',
       symbol: 'BTC',
       decimals: 18,
@@ -42,7 +42,7 @@ describe('computeOnChainCompositionHash', () => {
     // can do to key order (Postgres JSONB does not preserve insertion
     // order across a read).
     const reordered: RecipeAsset = JSON.parse(
-      `{"weightBps":6000,"decimals":18,"symbol":"BTC","address":"0x1111111111111111111111111111111111111a","chain":"ethereum"}`
+      `{"weightBps":6000,"decimals":18,"symbol":"BTC","address":"0x1111111111111111111111111111111111111a","chain":"arbitrum"}`
     );
 
     expect(computeOnChainCompositionHash([a])).toBe(computeOnChainCompositionHash([reordered]));

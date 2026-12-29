@@ -25,7 +25,7 @@ import { loadRuntimeArtifact } from '../lib/blockchain/chain-readiness-artifacts
 
 async function main() {
   const chain = process.argv[2];
-  if (!chain || !isBagChain(chain)) throw new Error('Usage: npx tsx scripts/verify-chain-readiness.ts <ethereum|base|arbitrum|robinhood>');
+  if (!chain || !isBagChain(chain)) throw new Error('Usage: npx tsx scripts/verify-chain-readiness.ts <base|arbitrum|robinhood>');
   const client = createPublicClient({ transport: http(scriptRpcUrl(chain), { retryCount: 1, timeout: 20_000 }) }) as unknown as ReadinessClient;
   const checks = await checkChainReadiness({
     chain,

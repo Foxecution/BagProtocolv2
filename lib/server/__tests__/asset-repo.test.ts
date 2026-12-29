@@ -172,7 +172,7 @@ describe('registerAsset', () => {
 
   it('registers a new asset, defaulting to VERIFIED status', async () => {
     const result = await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111a',
       symbol: 'BTC',
       decimals: 18,
@@ -188,7 +188,7 @@ describe('registerAsset', () => {
 
   it('normalizes the address before storing (mixed-case EVM address is lowercased)', async () => {
     const result = await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0xAbCdEf1111111111111111111111111111111111',
       symbol: 'BTC',
       decimals: 18,
@@ -203,7 +203,7 @@ describe('registerAsset', () => {
 
   it('same asset → cannot register twice', async () => {
     await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111a',
       symbol: 'BTC',
       decimals: 18,
@@ -211,7 +211,7 @@ describe('registerAsset', () => {
       assetType: 'crypto',
     });
     const second = await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111a',
       symbol: 'BTC',
       decimals: 18,
@@ -224,7 +224,7 @@ describe('registerAsset', () => {
 
   it('registering the same address on a different chain is allowed', async () => {
     const address = '0x1111111111111111111111111111111111111a';
-    const first = await registerAsset(admin, { chain: 'ethereum', address, symbol: 'BTC', decimals: 18, name: 'BTC', assetType: 'crypto' });
+    const first = await registerAsset(admin, { chain: 'arbitrum', address, symbol: 'BTC', decimals: 18, name: 'BTC', assetType: 'crypto' });
     const second = await registerAsset(admin, { chain: 'base', address, symbol: 'BTC', decimals: 18, name: 'BTC', assetType: 'crypto' });
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(true);
@@ -232,7 +232,7 @@ describe('registerAsset', () => {
 
   it('duplicate protection catches casing-only collisions', async () => {
     await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0xabcdef1111111111111111111111111111111111',
       symbol: 'BTC',
       decimals: 18,
@@ -240,7 +240,7 @@ describe('registerAsset', () => {
       assetType: 'crypto',
     });
     const dup = await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0xAbCdEf1111111111111111111111111111111111',
       symbol: 'BTC',
       decimals: 18,
@@ -255,7 +255,7 @@ describe('getAssetByIdentity', () => {
   it('finds a registered asset regardless of address casing', async () => {
     const admin = fakeAdmin();
     await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111a',
       symbol: 'BTC',
       decimals: 18,
@@ -263,7 +263,7 @@ describe('getAssetByIdentity', () => {
       assetType: 'crypto',
     });
     const found = await getAssetByIdentity(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111A'.toUpperCase(),
     });
     expect(found?.symbol).toBe('BTC');
@@ -271,7 +271,7 @@ describe('getAssetByIdentity', () => {
 
   it('returns null for an unregistered identity', async () => {
     const admin = fakeAdmin();
-    const found = await getAssetByIdentity(admin, { chain: 'ethereum', address: '0xdead' });
+    const found = await getAssetByIdentity(admin, { chain: 'arbitrum', address: '0xdead' });
     expect(found).toBeNull();
   });
 });
@@ -280,7 +280,7 @@ describe('listAssets', () => {
   it('filters by status', async () => {
     const admin = fakeAdmin();
     await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111a',
       symbol: 'BTC',
       decimals: 18,
@@ -289,7 +289,7 @@ describe('listAssets', () => {
       status: 'VERIFIED',
     });
     await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x2222222222222222222222222222222222222b',
       symbol: 'SCAM',
       decimals: 18,
@@ -309,7 +309,7 @@ describe('setAssetStatus', () => {
   it('transitions VERIFIED -> DEPRECATED', async () => {
     const admin = fakeAdmin();
     const registered = await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111a',
       symbol: 'BTC',
       decimals: 18,
@@ -368,7 +368,7 @@ describe('getVerifiedIdentityKeys', () => {
   it('includes only VERIFIED assets among the requested identities', async () => {
     const admin = fakeAdmin();
     await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x1111111111111111111111111111111111111a',
       symbol: 'BTC',
       decimals: 18,
@@ -377,7 +377,7 @@ describe('getVerifiedIdentityKeys', () => {
       status: 'VERIFIED',
     });
     await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: '0x2222222222222222222222222222222222222b',
       symbol: 'SCAM',
       decimals: 18,
@@ -387,14 +387,14 @@ describe('getVerifiedIdentityKeys', () => {
     });
 
     const keys = await getVerifiedIdentityKeys(admin, [
-      { chain: 'ethereum', address: '0x1111111111111111111111111111111111111a' },
-      { chain: 'ethereum', address: '0x2222222222222222222222222222222222222b' },
-      { chain: 'ethereum', address: '0x3333333333333333333333333333333333333c' }, // never registered
+      { chain: 'arbitrum', address: '0x1111111111111111111111111111111111111a' },
+      { chain: 'arbitrum', address: '0x2222222222222222222222222222222222222b' },
+      { chain: 'arbitrum', address: '0x3333333333333333333333333333333333333c' }, // never registered
     ]);
 
-    expect(keys.has('ethereum:0x1111111111111111111111111111111111111a')).toBe(true);
-    expect(keys.has('ethereum:0x2222222222222222222222222222222222222b')).toBe(false);
-    expect(keys.has('ethereum:0x3333333333333333333333333333333333333c')).toBe(false);
+    expect(keys.has('arbitrum:0x1111111111111111111111111111111111111a')).toBe(true);
+    expect(keys.has('arbitrum:0x2222222222222222222222222222222222222b')).toBe(false);
+    expect(keys.has('arbitrum:0x3333333333333333333333333333333333333c')).toBe(false);
   });
 
   it('returns an empty set for an empty identity list without querying', async () => {
@@ -410,18 +410,18 @@ describe('getVerifiedIdentityKeys', () => {
 
     // Registry has the CROSSED pairs, not the requested ones.
     await registerAsset(admin, { chain: 'base', address: addressB, symbol: 'X', decimals: 18, name: 'X', assetType: 'crypto', status: 'VERIFIED' });
-    await registerAsset(admin, { chain: 'ethereum', address: addressA, symbol: 'Y', decimals: 18, name: 'Y', assetType: 'crypto', status: 'VERIFIED' });
+    await registerAsset(admin, { chain: 'arbitrum', address: addressA, symbol: 'Y', decimals: 18, name: 'Y', assetType: 'crypto', status: 'VERIFIED' });
 
     const keys = await getVerifiedIdentityKeys(admin, [
       { chain: 'base', address: addressA },
-      { chain: 'ethereum', address: addressB },
+      { chain: 'arbitrum', address: addressB },
     ]);
 
     // Neither requested (chain, address) PAIR was actually registered —
     // an independent chain-in/address-in filter would incorrectly report
     // both as verified here.
     expect(keys.has('base:' + addressA)).toBe(false);
-    expect(keys.has('ethereum:' + addressB)).toBe(false);
+    expect(keys.has('arbitrum:' + addressB)).toBe(false);
     expect(keys.size).toBe(0);
   });
 
@@ -431,15 +431,15 @@ describe('getVerifiedIdentityKeys', () => {
     const addressB = '0x2222222222222222222222222222222222222b';
 
     await registerAsset(admin, { chain: 'base', address: addressA, symbol: 'X', decimals: 18, name: 'X', assetType: 'crypto', status: 'VERIFIED' });
-    await registerAsset(admin, { chain: 'ethereum', address: addressB, symbol: 'Y', decimals: 18, name: 'Y', assetType: 'crypto', status: 'VERIFIED' });
+    await registerAsset(admin, { chain: 'arbitrum', address: addressB, symbol: 'Y', decimals: 18, name: 'Y', assetType: 'crypto', status: 'VERIFIED' });
 
     const keys = await getVerifiedIdentityKeys(admin, [
       { chain: 'base', address: addressA },
-      { chain: 'ethereum', address: addressB },
+      { chain: 'arbitrum', address: addressB },
     ]);
 
     expect(keys.has('base:' + addressA)).toBe(true);
-    expect(keys.has('ethereum:' + addressB)).toBe(true);
+    expect(keys.has('arbitrum:' + addressB)).toBe(true);
     expect(keys.size).toBe(2);
   });
 
@@ -447,9 +447,9 @@ describe('getVerifiedIdentityKeys', () => {
     const admin = fakeAdmin();
     const sharedAddress = '0x1111111111111111111111111111111111111a';
 
-    // Only the ethereum deployment is verified; base's is not registered at all.
+    // Only the Arbitrum deployment is verified; base's is not registered at all.
     await registerAsset(admin, {
-      chain: 'ethereum',
+      chain: 'arbitrum',
       address: sharedAddress,
       symbol: 'X',
       decimals: 18,
@@ -459,11 +459,11 @@ describe('getVerifiedIdentityKeys', () => {
     });
 
     const keys = await getVerifiedIdentityKeys(admin, [
-      { chain: 'ethereum', address: sharedAddress },
+      { chain: 'arbitrum', address: sharedAddress },
       { chain: 'base', address: sharedAddress },
     ]);
 
-    expect(keys.has('ethereum:' + sharedAddress)).toBe(true);
+    expect(keys.has('arbitrum:' + sharedAddress)).toBe(true);
     expect(keys.has('base:' + sharedAddress)).toBe(false);
     expect(keys.size).toBe(1);
   });

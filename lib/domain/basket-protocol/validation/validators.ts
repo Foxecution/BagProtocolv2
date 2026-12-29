@@ -119,7 +119,7 @@ const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 // Deliberately loose — this is a shape check, not a curve-point check.
 const SOLANA_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
-const EVM_CHAINS: ChainId[] = ['ethereum', 'base', 'arbitrum', 'robinhood'];
+const EVM_CHAINS: ChainId[] = ['base', 'arbitrum', 'robinhood'];
 
 function isValidAddressForChain(address: string, chain: ChainId): boolean {
   if (EVM_CHAINS.includes(chain)) return EVM_ADDRESS_RE.test(address);

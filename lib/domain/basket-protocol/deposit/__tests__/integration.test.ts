@@ -16,10 +16,10 @@ import { mockExecutionAdapter } from '@/lib/blockchain/mock-execution-adapter';
 // is the only adapter exercised (spec section 21).
 // -----------------------------------------------------------------------------
 
-const USDC: AssetIdentity = { chain: 'ethereum', address: '0x1000000000000000000000000000000000000c' };
+const USDC: AssetIdentity = { chain: 'arbitrum', address: '0x1000000000000000000000000000000000000c' };
 
 function asset(symbol: string, address: string, weightBps: number, decimals = 18): RecipeAsset {
-  return { chain: 'ethereum', address, symbol, decimals, weightBps };
+  return { chain: 'arbitrum', address, symbol, decimals, weightBps };
 }
 
 function recipe(assets: RecipeAsset[]): BasketRecipe {
@@ -29,7 +29,7 @@ function recipe(assets: RecipeAsset[]): BasketRecipe {
     name: 'AI Tech',
     symbol: 'AITECH',
     description: 'Integration test fixture.',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets,
     rebalanceRule: DEFAULT_REBALANCE_RULE,

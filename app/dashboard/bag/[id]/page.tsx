@@ -474,9 +474,9 @@ function EvmBagPage({ id }: { id: string }) {
                                 )}
                               </span>
                             </span>
-                          ) : isRobinhood ? (
+                          ) : isRobinhood && stockQuotes.quotes[pos.symbol.toUpperCase()] ? (
                             // Nothing held yet: only the per-token market price is meaningful.
-                            <StockQuote quote={stockQuotes.quotes[pos.symbol.toUpperCase()]} error={stockQuotes.errors[pos.symbol.toUpperCase()]} />
+                            <StockQuote quote={stockQuotes.quotes[pos.symbol.toUpperCase()]} />
                           ) : (
                             <span className="text-xs text-white/40">Not held yet</span>
                           )}
@@ -494,10 +494,8 @@ function EvmBagPage({ id }: { id: string }) {
                   <p className="mt-3 text-xs text-white/40">
                     {anyHeld
                       ? 'Value = what this Bag holds of each asset × its current price — the same prices as the total beside it. "Per token" is the price of one token.'
-                      : isRobinhood
-                        ? stockQuotes.failed
-                          ? 'Robinhood quotes unavailable right now.'
-                          : 'Nothing bought into this Bag yet. Prices shown are per token (bid / ask from Robinhood, refreshed every 15 s).'
+                      : isRobinhood && Object.keys(stockQuotes.quotes).length > 0
+                        ? 'Nothing bought into this Bag yet. Prices shown are per token (bid / ask from Robinhood, refreshed every 15 s).'
                         : 'Nothing bought into this Bag yet.'}
                   </p>
             </div>
@@ -623,7 +621,7 @@ function EvmBagPage({ id }: { id: string }) {
                 </p>
                 <p className="text-2xl font-bold text-white mt-2">{rebalanceLabel(bag.rules.rebalanceFrequency)}</p>
                 {bag.rules.rebalanceFrequency !== 'MANUAL' && (
-                  <p className="text-xs text-white/50 mt-2">Target schedule — automatic rebalancing isn&apos;t live yet.</p>
+                  <p className="text-xs text-white/50 mt-2">Target schedule. To follow it without signing each time, turn on automatic rebalancing.</p>
                 )}
               </div>
               <div className="rounded-xl border border-white/10 bg-white/5 p-6">

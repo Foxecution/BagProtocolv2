@@ -21,7 +21,7 @@ const stockWeth = (held = e(17)): Pool => ({ a: WETH, b: STOCK, fee: 3000, sqrt:
 // STOCK at 400 dollars: 400e6/1e18 = 20²/(1e6)².
 const stockDollar = (held: bigint, fee = 500, liquidity?: bigint): Pool => ({ a: STOCK, b: STABLE, fee, sqrt: sqrt(BigInt(20), e(6)), held: { [STABLE]: held }, liquidity });
 
-function provider(pools: Pool[], o: { fails?: boolean; chainId?: number } = {}) {
+function provider(pools: Pool[], o: { fails?: boolean; chainId?: number; ethUsd?: () => Promise<{ price: string; source: string }> } = {}) {
   const at = (i: number) => getAddress(`0x${(0xb00 + i).toString(16).padStart(40, '0')}`);
   const readContract = async ({ address, functionName, args }: { address: Hex; functionName: string; args?: unknown[] }) => {
     if (o.fails) throw new Error('node down');
@@ -35,7 +35,7 @@ function provider(pools: Pool[], o: { fails?: boolean; chainId?: number } = {}) 
     if (functionName === 'liquidity') return pool.liquidity ?? BigInt(1);
     return [pool.sqrt, 0, 0, 0, 0, 0, true];
   };
-  return new PoolSpotPriceProvider({ chain: 'base', chainId: o.chainId ?? 84532, client: { readContract } as never, factory: STABLE, weth: WETH, stable: { address: STABLE, symbol: 'USDC', decimals: 6 }, now: () => 1_800_000_000_000 });
+  return new PoolSpotPriceProvider({ chain: 'base', chainId: o.chainId ?? 84532, client: { readContract } as never, factory: STABLE, weth: WETH, stable: { address: STABLE, symbol: 'USDC', decimals: 6 }, now: () => 1_800_000_000_000, ethUsd: o.ethUsd });
 }
 const at = (address: string) => ({ chain: 'base', address }) as AssetIdentity;
 const price = async (p: PoolSpotPriceProvider, address: string) => Number((await p.getPrice(at(address))).price);
@@ -58,11 +58,18 @@ describe('PoolSpotPriceProvider', () => {
     expect((await p.getPrice(at(STOCK))).source).toMatch(/:WETH\|uniswap-v3-spot:.*:USDC$/);
   });
 
-  it('takes the pool that holds the most dollars, whatever it is quoted in, and skips an empty one', async () => {
-    // 0.1 WETH is 250 dollars.
-    expect(await price(provider([wethDollar(), stockWeth(), stockDollar(BigInt(249) * e(6))]), STOCK)).toBeCloseTo(100, 6);
-    expect(await price(provider([wethDollar(), stockWeth(), stockDollar(BigInt(251) * e(6))]), STOCK)).toBeCloseTo(400, 6);
+  it('prefers a usable dollar pool, else the pool that holds the most dollars, and skips an empty one', async () => {
+    // 0.1 WETH is 250 dollars, and the price through it still loses to a direct pool with a few dollars in it.
+    expect(await price(provider([wethDollar(), stockWeth(), stockDollar(BigInt(4) * e(6))]), STOCK)).toBeCloseTo(100, 6);
+    expect(await price(provider([wethDollar(), stockWeth(), stockDollar(BigInt(5) * e(6))]), STOCK)).toBeCloseTo(400, 6);
     expect(await price(provider([wethDollar(), stockWeth(), stockDollar(e(12), 500, BigInt(0))]), STOCK)).toBeCloseTo(100, 6);
+  });
+
+  it('takes the ETH price from the feed over the pool, and from the pool when the feed does not answer', async () => {
+    const ethUsd = async () => ({ price: '1500', source: 'chainlink:0xfeed' });
+    expect(await price(provider([wethDollar(), stockWeth()], { ethUsd }), WETH)).toBe(1500);
+    expect(await price(provider([stockWeth()], { ethUsd }), STOCK)).toBeCloseTo(60, 6);
+    expect(await price(provider([wethDollar()], { ethUsd: async () => Promise.reject(new Error('down')) }), WETH)).toBeCloseTo(2500, 6);
   });
 
   it('calls a missing pool a gap and an unreadable node an outage', async () => {

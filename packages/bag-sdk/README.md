@@ -21,12 +21,12 @@ It needs no BAG frontend, server or database.
 
 ## Chain support
 
-| Capability | Ethereum | Base | Arbitrum | Robinhood Chain |
-|---|---|---|---|---|
-| bag.json parse, validate, normalize, hash | ✅ | ✅ | ✅ | ✅ |
-| StrategyRegistry verification | No registry deployment | ✅ registry deployed (2026-11-04, code matched); no strategy registered on Base yet | No registry deployment | ✅ |
-| Purchase compile (LI.FI Composer) | Not tested; needs a reviewed deployment pin | ✅ live 2026-11-04 (0.4.0 candidate); pin approved 2026-11-04 (`docs/SDK_DEPLOYMENT_PIN_BASE.md`) | Not tested; needs a reviewed deployment pin | ✅ live (pin: `docs/SDK_DEPLOYMENT_PIN_ROBINHOOD.md`) |
-| Purchase receipt `VERIFIED` | Not qualified | ✅ live 2026-11-04 with `DELIVERY_LOG` (0.4.0 candidate); no indexed reader qualified | Not qualified | ✅ live, with a tracing RPC on the qualified Nitro build |
+| Capability | Base | Arbitrum | Robinhood Chain |
+|---|---|---|---|
+| bag.json parse, validate, normalize, hash | ✅ | ✅ | ✅ |
+| StrategyRegistry verification | ✅ registry deployed (2026-11-04, code matched); no strategy registered on Base yet | No registry deployment | ✅ |
+| Purchase compile (LI.FI Composer) | ✅ live 2026-11-04 (0.4.0 candidate); pin approved 2026-11-04 (`docs/SDK_DEPLOYMENT_PIN_BASE.md`) | Not tested; needs a reviewed deployment pin | ✅ live (pin: `docs/SDK_DEPLOYMENT_PIN_ROBINHOOD.md`) |
+| Purchase receipt `VERIFIED` | ✅ live 2026-11-04 with `DELIVERY_LOG` (0.4.0 candidate); no indexed reader qualified | Not qualified | ✅ live, with a tracing RPC on the qualified Nitro build |
 
 The core is chain-agnostic across these EVM chains. Execution and receipt evidence are added chain by chain:
 1. A reviewed Composer deployment pin.
@@ -62,17 +62,17 @@ Create a `bag.json` file. This is a **validation-only example**: the two address
   "bagJson": 1,
   "definition": {
     "kind": "STATIC_BASKET",
-    "chain": "ethereum",
+    "chain": "arbitrum",
     "mutability": "MUTABLE",
     "assets": [
       {
-        "chain": "ethereum",
+        "chain": "arbitrum",
         "address": "0x0000000000000000000000000000000000000001",
         "decimals": 18,
         "weightBps": 5000
       },
       {
-        "chain": "ethereum",
+        "chain": "arbitrum",
         "address": "0x0000000000000000000000000000000000000002",
         "decimals": 18,
         "weightBps": 5000
@@ -231,7 +231,6 @@ Consequences:
 
 | Slug | EIP-155 chain id |
 |---|---|
-| `ethereum` | 1 |
 | `base` | 84532 |
 | `arbitrum` | 421614 |
 | `robinhood` | 46630 |

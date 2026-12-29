@@ -45,7 +45,7 @@ async function buildWalletClient(walletAddress: string, preferredNumericChainId?
 /**
  * EIP-3085 parameters to add `numericChainId` to a wallet that does not know it (Rabby and others do not ship
  * Robinhood Chain): the chain's PUBLIC RPC and explorer from lib/config, never a keyed server RPC. Null for a
- * chain BAG has no public RPC for (Ethereum mainnet: every wallet already knows it).
+ * chain BAG does not run on.
  */
 export function addEthereumChainParams(numericChainId: number) {
   const c = bagChainByChainId(numericChainId);

@@ -151,7 +151,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'You do not have permission to edit this bag.' }, { status: 403 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as { name?: unknown; symbol?: unknown; description?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { name?: unknown; symbol?: unknown; description?: unknown; thesis?: unknown };
   const textIssue = validateBagText(body);
   if (textIssue) return NextResponse.json({ error: textIssue }, { status: 400 });
   if (body.symbol !== undefined && (typeof body.symbol !== 'string' || !/^[A-Z0-9]{1,8}$/.test(body.symbol))) {
@@ -161,6 +161,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     name: typeof body.name === 'string' ? body.name.trim() : undefined,
     symbol: body.symbol as string | undefined,
     description: typeof body.description === 'string' ? body.description.trim() : undefined,
+    thesis: typeof body.thesis === 'string' ? body.thesis.trim() : undefined,
   });
 
   const version = await getCurrentBagVersion(admin, updated.id);

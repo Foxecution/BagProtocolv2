@@ -23,7 +23,7 @@ export const mockBags: Bag[] = [
     performance7d: 12.5,
     performance30d: 28.4,
     performanceYtd: 45.2,
-    chains: ['Ethereum', 'Base', 'Arbitrum'],
+    chains: ['Base', 'Arbitrum'],
     composition: [
       { symbol: 'NVIDIA', weight: 40 },
       { symbol: 'MSFT', weight: 30 },
@@ -72,7 +72,7 @@ export const mockBags: Bag[] = [
     performance7d: 8.3,
     performance30d: 15.7,
     performanceYtd: 32.1,
-    chains: ['Ethereum', 'Arbitrum'],
+    chains: ['Arbitrum'],
     composition: [
       { symbol: 'ARB', weight: 35 },
       { symbol: 'OP', weight: 30 },
@@ -114,7 +114,7 @@ export const mockBags: Bag[] = [
     performance7d: 5.2,
     performance30d: 12.3,
     performanceYtd: 28.5,
-    chains: ['Ethereum', 'Base'],
+    chains: ['Base'],
     composition: [
       { symbol: 'ONDO', weight: 40 },
       { symbol: 'MKR', weight: 30 },

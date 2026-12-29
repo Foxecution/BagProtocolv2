@@ -17,7 +17,6 @@
       "properties": {
         "chain": {
           "enum": [
-            "ethereum",
             "base",
             "arbitrum",
             "solana",
@@ -65,7 +64,6 @@
         },
         "chain": {
           "enum": [
-            "ethereum",
             "base",
             "arbitrum",
             "solana",
