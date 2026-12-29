@@ -197,3 +197,21 @@ describe('trackStepStatus — a native-ETH payment step', () => {
     expect(await trackStepStatus(ethInput)).toMatchObject({ kind: 'FAILED', failureCode: 'VERIFICATION_FAILED' });
   });
 });
+
+describe('trackStepStatus — a chain on BAG’s own engine', () => {
+  it('asks the chain and never LI.FI; a transaction not mined yet stays pending', async () => {
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_BASE', '0x00000000000000000000000000000000000c0de0');
+    rpcConfigured = true;
+    const onBase = { ...input, sourceChain: 'base' as const, destinationChain: 'base' as const };
+    try {
+      getTransactionReceiptMock.mockRejectedValueOnce(new Error('not found'));
+      expect(await trackStepStatus(onBase)).toEqual({ kind: 'PENDING', substatus: null });
+      getTransactionReceiptMock.mockResolvedValue({ status: 'reverted', logs: [] });
+      getTransactionMock.mockResolvedValue({ from: WALLET });
+      expect(await trackStepStatus(onBase)).toMatchObject({ kind: 'FAILED', failureCode: 'TRANSACTION_REVERTED' });
+      expect(getStatusMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

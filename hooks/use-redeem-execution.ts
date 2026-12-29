@@ -454,7 +454,7 @@ export function useRedeemExecution() {
           // The attestation's deadline: until then a declined signature can be given again (ResumableSale).
           deadline = (await getIntent(created.id))?.settlementPlan?.deadline;
         }
-        setState((s) => ({ ...s, intent: prepared }));
+        setState((s) => ({ ...s, intent: { ...prepared, leftInWallet: created.leftInWallet } }));
 
         const swapSteps = prepared.steps.filter((s) => s.action === 'SWAP');
         if (prepared.composerTransaction) {

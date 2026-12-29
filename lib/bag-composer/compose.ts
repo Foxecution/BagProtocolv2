@@ -323,6 +323,41 @@ export async function composeSettlementRedeem(request: ComposerSettlementRedeemR
   });
 }
 
+export interface UnsellableToken {
+  index: number;
+  symbol: string;
+  reason: string;
+}
+
+/** Above any slippage BAG uses: an output that rounds to nothing here cannot carry an on-chain minimum. */
+const SLIPPAGE_CHECK_BPS = 1000;
+/** Kept clear of the limit, so a small move before the sale is built does not turn a sellable token into a refusal. */
+const LIMIT_MARGIN_BPS = 50;
+
+/**
+ * Which of these tokens cannot be sold into `output` now within `maxPriceImpactBps`. A sale is one transaction, so
+ * one dead token would otherwise keep its owner from selling all the others: the caller leaves these out instead.
+ */
+export async function findUnsellable(
+  chain: string,
+  inputs: readonly ComposerSweepInput[],
+  output: string,
+  maxPriceImpactBps: number,
+  deps: ComposeDeps = depsFor(chain)
+): Promise<UnsellableToken[]> {
+  const { weth } = deps.search.venues;
+  const swaps = inputs.map((x) => ({ tokenIn: routed(x.address, weth), tokenOut: routed(output, weth), amountIn: BigInt(x.amountRaw) }));
+  const plans = await findRoutes(deps.search, swaps);
+  const references = await Promise.all(plans.map((p, i) => (p ? deps.referenceImpactBps(deps.client, deps.search.chain, swaps[i], p.amountOut) : null)));
+  return inputs.flatMap(({ symbol }, index) => {
+    const plan = plans[index];
+    if (!plan) return [{ index, symbol, reason: 'no pool can take it' }];
+    if (plan.parts.some((p) => withSlippage(p.amountOut, SLIPPAGE_CHECK_BPS) <= ZERO)) return [{ index, symbol, reason: 'the amount is too small to swap' }];
+    const cost = Math.max(plan.costBps, references[index] ?? 0);
+    return cost > maxPriceImpactBps - LIMIT_MARGIN_BPS ? [{ index, symbol, reason: `selling it now would lose about ${(cost / 100).toFixed(1)}%` }] : [];
+  });
+}
+
 /** A quote for one same-chain swap, for previews and the "can this be bought at all" check. Null when no pool can take it. */
 export async function quoteOwnSwap(
   chain: string,

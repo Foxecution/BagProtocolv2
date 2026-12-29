@@ -4,7 +4,7 @@ import { buildComposerPurchase } from '@/lib/blockchain/lifi-composer-adapter';
 import { quoteSwapStep } from '@/lib/blockchain/lifi-execution-adapter';
 import { composerFallbackFrom } from '@/lib/blockchain/lifi-purchase-quote';
 import { BAG_COMPOSER_ABI } from '../abi';
-import { composePurchase, composeRebalance, composeSweep, splitByBps, type ComposeDeps } from '../compose';
+import { composePurchase, composeRebalance, composeSweep, findUnsellable, splitByBps, type ComposeDeps } from '../compose';
 import { COMPOSER_VENUES, composerApiKey, ownComposerAddress } from '../config';
 import { BagComposerPriceImpactError } from '../errors';
 import type { QuoteRoutes } from '../quoter';
@@ -80,6 +80,15 @@ describe('compose', () => {
     const built = await composeSweep({ ...sale, skipUnroutable: true }, deps(quote));
     expect(built.kept.map((k) => k.symbol)).toEqual(['B']);
     expect(built.skipped).toMatchObject([{ index: 0, symbol: 'A' }]);
+  });
+
+  it('names the tokens that would block a sale: no pool, too costly, or too small', async () => {
+    const quote: QuoteRoutes = async (qs) => (await flat(30, [A])(qs)).map((out, i) => ([qs[i].tokenIn, ...qs[i].hops.map((h) => h.tokenOut)].includes(B) ? out / BigInt(2) : out));
+    const inputs = [A, B, C, t(0xd4)].map((address, i) => ({ address, symbol: 'ABCD'[i], amountRaw: i === 3 ? '2' : '1000000' }));
+    const found = await findUnsellable('robinhood', inputs, venues.stable, 1500, deps(quote));
+    expect(found.map((f) => f.symbol)).toEqual(['A', 'B', 'D']);
+    expect(found[0].reason).toMatch(/no pool/);
+    expect(found[1].reason).toMatch(/lose about/);
   });
 
   it('gives rebalance buys room for the sales’ slippage as well as their own', async () => {
