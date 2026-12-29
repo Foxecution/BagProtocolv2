@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { Loader2, Wallet, X } from 'lucide-react';
+import { StellarWalletItem } from './StellarWalletItem';
 import type { WalletOption } from '@/lib/wallet/eth-provider';
 
 interface WalletPickerProps {
@@ -80,6 +81,7 @@ export function WalletPicker({ open, wallets, connecting, error, onPick, onClose
           </div>
         )}
 
+        <StellarWalletItem onConnected={onClose} />
         {error && <p className="wallet-picker-error">{error}</p>}
         <p className="wallet-picker-note">Connecting only shares your address. Nothing is signed or sent until you confirm it in your wallet.</p>
       </div>

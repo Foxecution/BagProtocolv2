@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, LogOut, RefreshCw } from 'lucide-react';
 import { useWallet, shortenAddress } from '@/lib/wallet-context';
+import { StellarWalletItem } from './StellarWalletItem';
 
 /**
  * The connected-wallet pill and its menu: the full address, "Switch account" and "Disconnect".
@@ -76,6 +77,7 @@ export function WalletMenu() {
           >
             <LogOut size={14} /> Disconnect
           </button>
+          <StellarWalletItem />
           <p className="wallet-menu-hint">
             Picked another account in your wallet and this site still shows the old one? Wallets only share accounts you
             connected: use Switch account, or Disconnect and connect again, and the wallet asks which account to use.

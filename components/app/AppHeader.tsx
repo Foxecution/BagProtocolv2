@@ -6,6 +6,10 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Wallet, Loader2, Search } from 'lucide-react';
 import { useWallet } from '@/lib/wallet-context';
+import { useStellarWallet } from '@/lib/stellar/wallet-context';
+import { networkName } from '@/lib/config/networks';
+import { octopusNetwork } from '@/components/octopus/networks';
+import { useAppNetwork } from '@/lib/network-store';
 import { NotificationBell } from './NotificationBell';
 import { WalletMenu } from './WalletMenu';
 import { APP_NAV, isActiveLink } from './app-nav';
@@ -20,11 +24,20 @@ const PANEL_ID = 'app-mobile-nav';
 
 export function AppHeader() {
   const { isConnected, isConnecting, hasProvider, chainName, error, connect } = useWallet();
+  const { signer: stellar } = useStellarWallet();
+  const [network] = useAppNetwork();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
   const toggleRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const pathname = usePathname();
+
+  // The badge names the network on screen: Stellar's pages, otherwise the EVM wallet's network.
+  const onStellar =
+    pathname?.startsWith('/dashboard/bag/stellar-') ||
+    (pathname === '/dashboard/octopus' && octopusNetwork(network).id === 'stellar') ||
+    (network === 'stellar' && (pathname === '/dashboard/swap' || pathname === '/dashboard/create'));
+  const badge = onStellar || (!isConnected && stellar) ? networkName('stellar') : (chainName ?? networkName('robinhood'));
 
   // Search runs on Explore, which filters by name, creator or asset.
   const onSearch = (e: FormEvent<HTMLFormElement>) => {
@@ -78,14 +91,20 @@ export function AppHeader() {
         <div className="app-nav-actions">
           <span className="chain-badge">
             <span className="dot" />
-            {chainName ?? 'Robinhood Chain'}
+            {badge}
           </span>
 
           <DensityControl />
           <ThemeToggle />
           <NotificationBell />
 
-          {!isConnected ? (
+          {!isConnected && stellar ? (
+            // Only a Stellar wallet is connected: the pill opens the picker, which can add the other one or disconnect.
+            <button type="button" className="wallet-pill" aria-label="Wallets" onClick={connect}>
+              <span className="dot" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--emerald)' }} />
+              {stellar.address.slice(0, 4)}…{stellar.address.slice(-4)}
+            </button>
+          ) : !isConnected ? (
             <button onClick={connect} disabled={isConnecting} className="btn btn-primary">
               {isConnecting ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />}
               {isConnecting ? 'Connecting…' : hasProvider ? 'Connect Wallet' : 'Install Wallet'}
@@ -132,7 +151,7 @@ export function AppHeader() {
             <li className="app-mobile-chain">
               <span className="chain-badge">
                 <span className="dot" />
-                {chainName ?? 'Robinhood Chain'}
+                {badge}
               </span>
             </li>
           </ul>

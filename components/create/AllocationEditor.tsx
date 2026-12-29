@@ -63,7 +63,7 @@ export function AllocationEditor({
                   </div>
                 </div>
                 <div className="alloc-row-vals">
-                  <span className="alloc-usd">{investmentCurrency === 'ETH' ? `${allocated.toFixed(6).replace(/\.?0+$/, '')} ETH` : formatUSD(allocated)}</span>
+                  {investmentAmount > 0 && <span className="alloc-usd">{investmentCurrency === 'ETH' ? `${allocated.toFixed(6).replace(/\.?0+$/, '')} ETH` : formatUSD(allocated)}</span>}
                   <span className="alloc-pct">{pct}%</span>
                 </div>
               </div>

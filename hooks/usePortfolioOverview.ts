@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { STELLAR_ADDRESS_KEY, STELLAR_TESTNET, looksLikeStellarAddress } from '@/lib/config/stellar';
+import { STELLAR_ADDRESS_EVENT, STELLAR_ADDRESS_KEY, STELLAR_TESTNET, looksLikeStellarAddress } from '@/lib/config/stellar';
 import type { PortfolioOverview } from '@/lib/portfolio/types';
 
 function savedStellarAddress(): string | null {
@@ -47,6 +47,14 @@ export function usePortfolioOverview(userId: string | null) {
     setError(null);
     setLoading(false);
     if (userId) void load();
+  }, [userId, load]);
+
+  // A Stellar wallet was connected or disconnected in the header.
+  useEffect(() => {
+    if (!userId) return;
+    const onAddress = () => void load();
+    window.addEventListener(STELLAR_ADDRESS_EVENT, onAddress);
+    return () => window.removeEventListener(STELLAR_ADDRESS_EVENT, onAddress);
   }, [userId, load]);
 
   /** Remembers the address in this browser only (null forgets it) and reloads. */
