@@ -40,6 +40,15 @@ describe('PortfolioOverviewView', () => {
     expect(within(screen.getByText('USDC vault').closest('tr')!).getByText('—')).toBeTruthy();
   });
 
+  it('says when the prices were read and names the assets that have none', () => {
+    const noPrice = pos('N', 'base', { value: null, exposure: null, assets: [{ ...pos('N', 'base').assets[0], symbol: 'LINK', price: null, value: null, exposure: null }] });
+    const { rerender } = render(<PortfolioOverviewView data={buildOverview([{ networks: [{ id: 'base', name: 'Base', status: 'OK' }], positions: [noPrice], yields: [] }], '2026-12-29T10:00:00Z')} loading={false} onReload={() => {}} />);
+    expect(screen.getByTestId('unpriced').textContent).toBe('No price right now for LINK. The totals leave it out.');
+    expect(screen.getByText(/Prices from 29 Dec 2026/)).toBeTruthy();
+    rerender(<PortfolioOverviewView data={data} loading={false} onReload={() => {}} />);
+    expect(screen.queryByTestId('unpriced')).toBeNull();
+  });
+
   it('choosing a network narrows the numbers and the lists to it', () => {
     show();
     fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'robinhood' } });

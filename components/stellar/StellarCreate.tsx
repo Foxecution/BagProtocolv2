@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AllocationEditor } from '@/components/create/AllocationEditor';
 import { AssetIcon } from '@/components/create/AssetIcon';
 import { AssetSelector } from '@/components/create/AssetSelector';
+import { CreateSteps } from '@/components/create/CreateSteps';
 import { NetworkSelector } from '@/components/create/NetworkSelector';
 import { allocationColor, allocationGradient } from '@/lib/allocation-colors';
 import { networkName } from '@/lib/config/networks';
@@ -66,11 +67,12 @@ export function StellarCreate({ onNetworkChange }: { onNetworkChange: (network: 
     setWeights(equalWeightsBps(next.length));
   };
   const total = weights.reduce((s, w) => s + w, 0);
+  const badWeights = total !== 10_000 || weights.some((w) => w <= 0);
   const blocker = !name.trim()
     ? 'Name your Bag'
     : picked.length < MIN_ASSETS
       ? 'Pick at least two assets'
-      : total !== 10_000 || weights.some((w) => w <= 0)
+      : badWeights
         ? 'Weights must total 100%'
         : null;
   const symbolOf = (id: string) => ASSETS.find((a) => a.id === id)!.symbol;
@@ -90,32 +92,19 @@ export function StellarCreate({ onNetworkChange }: { onNetworkChange: (network: 
       <div className="create3-head">
         <span className="create3-eyebrow">Create</span>
         <h1>Pick the assets. Watch your Bag fill.</h1>
-        <p className="lead">Set the weights, then publish from your own wallet.</p>
+        <p className="lead">Three short steps. Nothing is published before the last one.</p>
       </div>
-      <div className="create3-grid">
-        <section className="create3-card" aria-label="Assets">
-          <div className="create3-card-head">
-            <h2>Assets</h2>
-            <span className="create3-count">{picked.length} selected</span>
-          </div>
+      <CreateSteps
+        locked={busy}
+        steps={[
+          { title: 'Network and assets', missing: picked.length < MIN_ASSETS ? 'Pick at least two assets' : null, body: <>
           <div className="field">
             <label>Deploy on</label>
             <NetworkSelector selected="stellar" onChange={onNetworkChange} deployable={deployable} />
           </div>
           <AssetSelector assets={ASSETS} selectedIds={picked} onSelect={(id) => pick([...picked, id])} onDeselect={(id) => pick(picked.filter((x) => x !== id))} />
-        </section>
-
-        <section className="create3-card create3-card-hot" aria-label="Your Bag">
-          <div className="create3-card-head">
-            <h2>Your Bag</h2>
-            <span className={`create3-ready ${blocker ? '' : 'ok'}`}>{blocker ? 'DRAFT' : 'READY'}</span>
-          </div>
-          <div className="create3-bag" aria-hidden="true">
-            <div className="create3-bag-handle" />
-            <div className="create3-bag-body">
-              {picked.length === 0 ? <span className="create3-bag-empty">Pick assets to drop them in</span> : picked.map((id) => <AssetIcon key={id} asset={{ symbol: symbolOf(id) }} />)}
-            </div>
-          </div>
+          </> },
+          { title: 'Name and weights', missing: !name.trim() ? 'Name your Bag' : badWeights ? 'Weights must total 100%' : null, body: <>
           <div className="field">
             <label htmlFor="stellar-bag-name">Bag name *</label>
             <input id="stellar-bag-name" type="text" maxLength={48} placeholder="e.g., Tech & Gold" value={name} onChange={(e) => setName(e.target.value)} />
@@ -133,14 +122,36 @@ export function StellarCreate({ onNetworkChange }: { onNetworkChange: (network: 
             <p className="create3-note">Weights appear here once you pick assets. Moving one slider moves the others, so the total stays at 100%.</p>
           )}
           {forkError && <p role="alert" className="pf-note pf-down">The bag to fork could not be loaded: {forkError}</p>}
-        </section>
-
-        <section className="create3-card" aria-label="Summary">
+          </> },
+          { title: 'Review and publish', missing: null, body: <>
+          <div className="summary-row"><span className="l">Network</span><span className="v">{networkName('stellar')}</span></div>
+          <div className="summary-row"><span className="l">Weights</span><span className="v">Fixed once published</span></div>
+          <div className="summary-row"><span className="l">Creator fee</span><span className="v">None</span></div>
+          <div className="summary-row"><span className="l">Creation fee</span><span className="v">Network fee only</span></div>
+          <button type="button" className="btn btn-primary create3-cta" disabled={blocker !== null || busy || isConnecting} onClick={() => void publish()}>
+            {blocker ?? (signer ? 'Publish Bag' : 'Connect wallet and publish')}
+          </button>
+          {walletError && !signer && <p role="alert" className="pf-note pf-down">{walletError}</p>}
+          <ActionNote status={status} />
+          <p className="create3-note">One signature publishes the Bag. Rebalancing and creator fees are not available on Stellar.</p>
+          </> },
+        ]}
+        aside={<>
           <div className="create3-card-head">
-            <h2>Summary</h2>
+            <h2>Your Bag</h2>
             <span className="bag-chain-tag">{networkName('stellar')}</span>
           </div>
-          <div className="create3-donut-row">
+          <div className="plan-head">
+            <b>{name.trim() || 'No name yet'}</b>
+            <span className={`create3-ready ${blocker ? '' : 'ok'}`}>{blocker ? 'DRAFT' : 'READY'}</span>
+          </div>
+          <div className="create3-bag" aria-hidden="true">
+            <div className="create3-bag-handle" />
+            <div className="create3-bag-body">
+              {picked.length === 0 ? <span className="create3-bag-empty">Pick assets to drop them in</span> : picked.map((id) => <AssetIcon key={id} asset={{ symbol: symbolOf(id) }} />)}
+            </div>
+          </div>
+          <div className="create3-donut-row" hidden={picked.length === 0}>
             <div className="bag-donut" style={{ background: allocationGradient(weights.map((w) => ({ weight: w / 100 }))), width: 120, height: 120 }}>
               <div className="bag-donut-hole" style={{ width: 76, height: 76 }}>
                 <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)' }}>{picked.length}</span>
@@ -157,17 +168,8 @@ export function StellarCreate({ onNetworkChange }: { onNetworkChange: (network: 
               ))}
             </ul>
           </div>
-          <div className="summary-row"><span className="l">Weights</span><span className="v">Fixed once published</span></div>
-          <div className="summary-row"><span className="l">Creator fee</span><span className="v">None</span></div>
-          <div className="summary-row"><span className="l">Creation fee</span><span className="v">Network fee only</span></div>
-          <button type="button" className="btn btn-primary create3-cta" disabled={blocker !== null || busy || isConnecting} onClick={() => void publish()}>
-            {blocker ?? (signer ? 'Publish Bag' : 'Connect wallet and publish')}
-          </button>
-          {walletError && !signer && <p role="alert" className="pf-note pf-down">{walletError}</p>}
-          <ActionNote status={status} />
-          <p className="create3-note">One signature publishes the Bag. Rebalancing and creator fees are not available on Stellar.</p>
-        </section>
-      </div>
+        </>}
+      />
     </main>
   );
 }
