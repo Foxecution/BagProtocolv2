@@ -15,6 +15,7 @@ const composeRebalance = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/bag-composer/compose', () => ({ composeRebalance }));
 
 import { out, withComposerOn } from '@/lib/blockchain/__tests__/composer-fixtures';
+import { BAG_CHAINS } from '@/lib/config/chains';
 import { quoteRebalance, weightsFromValues } from '../rebalance-quote';
 
 const order = (address: string, side: 'BUY' | 'SELL', value: string, quantityRaw: string | null) => ({ asset: { chain: 'robinhood', address }, symbol: address, side, value, quantityRaw, decimals: 18 });
@@ -62,9 +63,27 @@ describe('weightsFromValues', () => {
 });
 
 describe('quoteRebalance', () => {
-  it.each(['base', 'arbitrum'])('keeps %s execution unavailable even when its allocation is readable', async (chain) => {
-    load.mockResolvedValue(loaded([], { bag: { id: 'b', chain } }));
-    expect(await run()).toMatchObject({ ok: false, status: 422, error: 'Rebalancing runs on Robinhood Chain only for now.' });
+  it.each(['base', 'arbitrum'] as const)('runs on %s with that network\'s own stablecoin between sales and purchases', async (chain) => {
+    withComposerOn(chain);
+    const trade = [order(TSLA, 'SELL', '10', (BigInt(10) * E18).toString()), order(NVDA, 'BUY', '10', (BigInt(10) * E18).toString())];
+    load.mockResolvedValue(loaded(trade, { bag: { id: 'b', chain } }));
+    composer({ 'rb_buy_0.amountOut': { amountOut: '9900000000000000000', amountOutMin: '9801000000000000000' } });
+    expect(await run()).toMatchObject({ ok: true });
+    expect(composeRebalance.mock.calls[0][0]).toMatchObject({ chain, hubTokenAddress: BAG_CHAINS[chain].sweepOutputToken.address });
+  });
+
+  it('goes through WETH when the strategy trades the stablecoin itself', async () => {
+    withComposerOn('base');
+    const { sweepOutputToken, wrappedNativeAddress } = BAG_CHAINS.base;
+    load.mockResolvedValue(loaded([order(TSLA, 'SELL', '10', (BigInt(10) * E18).toString()), order(sweepOutputToken.address, 'BUY', '10', '10000000')], { bag: { id: 'b', chain: 'base' } }));
+    composer({ 'rb_buy_0.amountOut': { amountOut: '9900000', amountOutMin: '9801000' } });
+    await run();
+    expect(composeRebalance.mock.calls[0][0]).toMatchObject({ hubTokenAddress: wrappedNativeAddress });
+  });
+
+  it('refuses a network without a composer', async () => {
+    load.mockResolvedValue(loaded([], { bag: { id: 'b', chain: 'stellar' } }));
+    expect(await run()).toMatchObject({ ok: false, status: 503 });
     expect(composeRebalance).not.toHaveBeenCalled();
   });
 

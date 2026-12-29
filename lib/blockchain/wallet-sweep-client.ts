@@ -32,7 +32,7 @@ export interface SweepTransactionPlan {
 export type SweepProgress = 'approving' | 'batching' | 'simulating' | 'signing' | 'confirming';
 
 type Hex = `0x${string}`;
-type Call = { to: Hex; data: Hex; value: Hex };
+export type WalletCall = { to: Hex; data: Hex; value: Hex };
 type CallsStatus = { status?: number | string; atomic?: boolean; receipts?: { transactionHash?: string; status?: string }[] };
 
 /** EIP-5792 / EIP-1193 codes meaning "this wallet cannot batch", not "the user said no". */
@@ -71,7 +71,7 @@ async function shortApprovals(provider: Eip1193Provider, walletAddress: string, 
 const nothingMoved = (what: string) => (what === 'sale' ? 'Nothing was sold' : 'Nothing moved');
 
 /** Thrown when the wallet turned the batch down for lack of support: the caller falls back to the sequential flow. */
-class BatchUnsupportedError extends Error {}
+export class BatchUnsupportedError extends Error {}
 
 /** Sends approvals + sale as one atomic EIP-5792 batch and returns the sale's transaction hash. */
 export async function sendSweepBatch(
@@ -83,7 +83,7 @@ export async function sendSweepBatch(
   what = 'sale'
 ): Promise<Hex> {
   const { transaction } = plan;
-  const calls: Call[] = [
+  const calls: WalletCall[] = [
     ...approvals.map((a) => ({
       to: a.token as Hex,
       data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [a.spender as Hex, BigInt(a.amountRaw)] }),
@@ -91,12 +91,23 @@ export async function sendSweepBatch(
     })),
     { to: transaction.to as Hex, data: transaction.data as Hex, value: `0x${BigInt(transaction.value).toString(16)}` as Hex },
   ];
+  return sendAtomicCalls(provider, walletAddress, transaction.chainId, calls, what, sleep);
+}
 
+/** Sends `calls` as one all-or-nothing EIP-5792 batch, waits for it, and returns its transaction hash. */
+export async function sendAtomicCalls(
+  provider: Eip1193Provider,
+  walletAddress: string,
+  chainId: number,
+  calls: WalletCall[],
+  what: string,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+): Promise<Hex> {
   let sent: unknown;
   try {
     sent = await provider.request({
       method: 'wallet_sendCalls',
-      params: [{ version: '2.0.0', chainId: toHexChain(transaction.chainId), from: walletAddress, atomicRequired: true, calls }],
+      params: [{ version: '2.0.0', chainId: toHexChain(chainId), from: walletAddress, atomicRequired: true, calls }],
     });
   } catch (err) {
     const { code, rejected } = describeWalletError(err);

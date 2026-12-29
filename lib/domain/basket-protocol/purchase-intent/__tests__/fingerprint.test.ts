@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { computeExecutionPlanFingerprint } from '../fingerprint';
 import { ExecutionPlan } from '@/types/basket-protocol';
 
-const USDC = { chain: 'ethereum' as const, address: '0xusdc' };
-const NVDA = { chain: 'ethereum' as const, address: '0xnvda' };
+const USDC = { chain: 'arbitrum' as const, address: '0xusdc' };
+const NVDA = { chain: 'arbitrum' as const, address: '0xnvda' };
 
 function plan(overrides: Partial<ExecutionPlan> = {}): ExecutionPlan {
   return {
@@ -20,8 +20,8 @@ function plan(overrides: Partial<ExecutionPlan> = {}): ExecutionPlan {
           inputAmountRaw: '100000000',
           outputAsset: NVDA,
           targetValueRaw: '100000000',
-          sourceChain: 'ethereum',
-          destinationChain: 'ethereum',
+          sourceChain: 'arbitrum',
+          destinationChain: 'arbitrum',
         },
       },
     ],
@@ -53,8 +53,8 @@ describe('computeExecutionPlanFingerprint', () => {
             inputAmountRaw: '0',
             outputAsset: USDC,
             targetValueRaw: '0',
-            sourceChain: 'ethereum',
-            destinationChain: 'ethereum',
+            sourceChain: 'arbitrum',
+            destinationChain: 'arbitrum',
           },
         },
       ],
@@ -74,10 +74,10 @@ describe('computeExecutionPlanFingerprint', () => {
             route: {
               inputAsset: USDC,
               inputAmountRaw: '100000000',
-              outputAsset: { chain: 'ethereum', address: '0xdifferent' },
+              outputAsset: { chain: 'arbitrum', address: '0xdifferent' },
               targetValueRaw: '100000000',
-              sourceChain: 'ethereum',
-              destinationChain: 'ethereum',
+              sourceChain: 'arbitrum',
+              destinationChain: 'arbitrum',
             },
           },
         ],

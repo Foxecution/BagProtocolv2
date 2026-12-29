@@ -54,9 +54,9 @@ Expected output (the hash is fixed: bag.json v1 hash rules are frozen):
 ```json
 {
   "status": "VALID",
-  "chain": "ethereum",
+  "chain": "arbitrum",
   "assets": 2,
-  "definitionHash": "0xe20192732fcf93465060bbcd43512fcb06cd486f37a939c2ff4801c88eebdad3",
+  "definitionHash": "0xd0899afc0973e21e8c62c3b4d6f55c99e0c7d2aaacc35153637f255bf25e20af",
   "hashMatchesValidation": true,
   "swapSlippageBps": 100,
   "warnings": [
@@ -171,12 +171,12 @@ text. Detailed issues (`parsed.issues`, `validation.errors`, plan issues) are se
 
 ## Chain support
 
-| Capability | Ethereum | Base | Arbitrum | Robinhood Chain (46630) |
-|---|---|---|---|---|
-| Parse, validate, normalize, hash | ✅ | ✅ | ✅ | ✅ |
-| StrategyRegistry provenance | — no registry | Registry deployed (SDK 0.4.0 candidate lists it); no strategy registered yet | — no registry | ✅ |
-| Purchase compile (LI.FI Composer) | Not tested; no reviewed pin | ✅ live 2026-11-04 (0.4.0 tarball); pin approved 2026-11-04 | Not tested; no reviewed pin | ✅ live (pin reviewed 2026-10-30) |
-| Receipt `VERIFIED` | Not qualified | ✅ live 2026-11-04 with `DELIVERY_LOG` (0.4.0) | Not qualified | ✅ live (tracing RPC on the qualified Nitro build; or `DELIVERY_LOG` with 0.4) |
+| Capability | Base | Arbitrum | Robinhood Chain (46630) |
+|---|---|---|---|
+| Parse, validate, normalize, hash | ✅ | ✅ | ✅ |
+| StrategyRegistry provenance | Registry deployed (SDK 0.4.0 candidate lists it); no strategy registered yet | — no registry | ✅ |
+| Purchase compile (LI.FI Composer) | ✅ live 2026-11-04 (0.4.0 tarball); pin approved 2026-11-04 | Not tested; no reviewed pin | ✅ live (pin reviewed 2026-10-30) |
+| Receipt `VERIFIED` | ✅ live 2026-11-04 with `DELIVERY_LOG` (0.4.0) | Not qualified | ✅ live (tracing RPC on the qualified Nitro build; or `DELIVERY_LOG` with 0.4) |
 
 Notes:
 - A BAG v1 strategy is single-chain.
@@ -210,7 +210,7 @@ following the quickstart above verbatim, with output identical to the expected J
 | Quickstart against the published 0.3.0 (npm) and the 0.4.0 tarball; same frozen hash | That 0.4.0 installs from npm (not published) |
 | Offline demo: snapshot integrity, minima, receipts (synthetic), HTTP deadlines | Any live compile, purchase or receipt from **this run**. The live Robinhood purchases (2026-10-30, 2026-11-02) were made by the maintainer, not by these smokes |
 | Strict NodeNext types (`strict`, `skipLibCheck: false`) against the packed tarball, on Node 24 | Browser bundlers; Node < 24 |
-| No network in the demo; npm registry only in the published smoke | Base, Arbitrum and Ethereum execution (no pin, no registry, no receipt qualification) |
+| No network in the demo; npm registry only in the published smoke | Base and Arbitrum execution (no pin, no registry, no receipt qualification) |
 | — | Use by an independent external developer (none yet) |
 
 ## Prepare a live unsigned intent

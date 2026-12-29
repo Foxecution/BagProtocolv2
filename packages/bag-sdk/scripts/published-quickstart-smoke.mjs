@@ -10,7 +10,7 @@ import { basename, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Same frozen value as starter-smoke.mjs: bag.json v1 hash rules do not change between SDK versions.
-const QUICKSTART_HASH = '0xe20192732fcf93465060bbcd43512fcb06cd486f37a939c2ff4801c88eebdad3';
+const QUICKSTART_HASH = '0xd0899afc0973e21e8c62c3b4d6f55c99e0c7d2aaacc35153637f255bf25e20af';
 const version = process.env.SDK_PUBLISHED_VERSION ?? '0.3.0';
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('SDK_PUBLISHED_VERSION must be an exact version.');
 const starter = fileURLToPath(new URL('../../../examples/sdk-consumer/', import.meta.url));

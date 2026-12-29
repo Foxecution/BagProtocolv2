@@ -1,5 +1,6 @@
 'use client';
 
+import { InvestTabs } from '@/components/app/InvestTabs';
 import { NetworkTabs } from '@/components/ui/NetworkTabs';
 import { OCTOPUS_NETWORKS, octopusNetwork } from '@/components/octopus/networks';
 import { useAppNetwork } from '@/lib/network-store';
@@ -14,8 +15,8 @@ export default function OctopusPage() {
 
   return (
     <main className="create3" style={{ paddingBottom: 80 }}>
+      <InvestTabs active="octopus" />
       <div className="create3-head">
-        <span className="create3-eyebrow">Octopus</span>
         <h1>One payment, many places.</h1>
         <p className="create3-note">Spread your money over baskets and lending in one go, and take it back the same way. Everything stays in your own name.</p>
       </div>

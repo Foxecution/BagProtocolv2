@@ -49,9 +49,9 @@ function depsFor(chain: string): ComposeDeps & { chain: OwnComposerChain } {
   return { chain, client, composer, search: routeSearch(chain, client), now: Date.now, referenceImpactBps };
 }
 
-export function routeSearch(chain: OwnComposerChain, client: Pick<PublicClient, 'call'>): RouteSearch {
+export function routeSearch(chain: OwnComposerChain, client: Pick<PublicClient, 'call' | 'getGasPrice'>): RouteSearch {
   const venues = COMPOSER_VENUES[chain];
-  return { chain, venues, quote: createRouteQuoter(client, venues), extraPools: (extraPools as Record<OwnComposerChain, ExtraPool[]>)[chain] };
+  return { chain, venues, quote: createRouteQuoter(client, venues), gasPrice: async () => client.getGasPrice(), extraPools: (extraPools as Record<OwnComposerChain, ExtraPool[]>)[chain] };
 }
 
 interface PlannedSwap extends SwapRequest {

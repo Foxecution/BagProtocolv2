@@ -10,13 +10,13 @@ import { bagReturns, formatCompact, formatUsdCompact, formatDecimalStringUsd, fo
 import { Bag } from '@/types';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  TrendingUp,
   ArrowDownLeft,
   Users,
   GitFork,
   Share2,
   Copy,
   Check,
+  ChevronDown,
   AlertTriangle,
   Pencil,
 } from 'lucide-react';
@@ -35,11 +35,13 @@ import { AaveZapCard } from '@/components/bags/AaveZapCard';
 import { MyBagPosition } from '@/components/bags/MyBagPosition';
 import { DeployBagPanel } from '@/components/bags/DeployBagPanel';
 import { StrategyRegistryPanel } from '@/components/bags/StrategyRegistryPanel';
-import { AutomationPanel } from '@/components/bags/AutomationPanel';
+import { AutomationPanel, type AutomationState } from '@/components/bags/AutomationPanel';
 import { RebalancePreviewCard } from '@/components/bags/RebalancePreviewCard';
 import { EditStrategyPanel } from '@/components/bags/EditStrategyPanel';
 import { ForkPanel } from '@/components/bags/ForkPanel';
 import { StockQuote } from '@/components/bags/StockQuote';
+import { MoreMenu } from '@/components/ui/MoreMenu';
+import { useBagPosition } from '@/hooks/useBagPosition';
 import { useStockQuotes } from '@/hooks/useStockQuotes';
 import { visibleAssets } from '@/lib/visible-assets';
 import { parseStellarBagId } from '@/lib/config/stellar';
@@ -142,10 +144,17 @@ function EvmBagPage({ id }: { id: string }) {
     (isDemoModeEnabled() ? (mockUserBags.find((b) => b.id === id) ?? mockBags.find((b) => b.id === id)) : undefined);
   const { bag, view } = buildViewState(id, localBag, api);
 
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('performance');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  // Automatic buying works before the first purchase too: someone who holds nothing opens it from the Invest box.
+  const [automation, setAutomation] = useState<AutomationState>({ canBuy: false, active: false });
+  const [automationAsked, setAutomationAsked] = useState(false);
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [showInvest, setShowInvest] = useState(false);
+  const [buyAmount, setBuyAmount] = useState('');
+  // Only the launch buy right after a deploy starts by itself; an amount typed here is a prefill.
+  const [launchBuy, setLaunchBuy] = useState(false);
   const [investInitialAmount, setInvestInitialAmount] = useState<string | undefined>(undefined);
   // The launch buy is paid in ETH (chosen in the Fork panel): the purchase opens with ETH selected.
   const [investPreferNative, setInvestPreferNative] = useState(false);
@@ -176,10 +185,12 @@ function EvmBagPage({ id }: { id: string }) {
   useEffect(() => {
     if (savedVersion) positionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [savedVersion]);
+  // Refetched when the TVL changes after a purchase or redemption.
+  const myPosition = useBagPosition(id, `${bag?.tvl}:${tradeRefresh}`);
   const isFollowing = bag ? following.includes(bag.id) : false;
   const isOwnBag = useIsSelf(bag?.creator.address);
   const isRobinhood = bag?.chains.includes('robinhood') ?? false;
-  const stockQuotes = useStockQuotes(bag ? bag.composition.map((c) => c.symbol) : [], isRobinhood && activeTab === 'overview');
+  const stockQuotes = useStockQuotes(bag ? bag.composition.map((c) => c.symbol) : [], isRobinhood);
 
   if (!bag) {
     if (view === 'not_found') {
@@ -192,7 +203,7 @@ function EvmBagPage({ id }: { id: string }) {
               This bag doesn&apos;t exist, was archived, or you don&apos;t have permission to view it.
             </p>
             <Link href="/dashboard/explore" className="text-emerald-400 hover:text-emerald-300 font-medium">
-              ← Back to Explore
+              ← All bags
             </Link>
           </div>
         </main>
@@ -225,10 +236,8 @@ function EvmBagPage({ id }: { id: string }) {
 
 
 
-  // Tabs: what the strategy is (Overview), how it did (Performance & risk), how it changed (Versions),
-  // whether it checks out (Passport & verification), what was executed, its rules and raw data.
+  // Advanced: how it did, how it changed, whether it checks out, what was executed, its rules and raw data.
   const tabs: { id: string; label: string }[] = [
-    { id: 'overview', label: 'Overview' },
     { id: 'performance', label: 'Performance & risk' },
     { id: 'history', label: 'Versions' },
     { id: 'passport', label: 'Passport & verification' },
@@ -241,6 +250,11 @@ function EvmBagPage({ id }: { id: string }) {
   const canEdit = bag.status === 'ACTIVE' && isOwnBag && bag.mutability === 'MUTABLE';
   const anyHeld = !!bag.holdings?.some((h) => BigInt(h.quantityRaw) > BigInt(0));
   const { allocation, breakdown, hidden: hiddenInBreakdown, heldOf } = visibleAssets(bag.composition, bag.holdings);
+  // The list can leave out assets the donut shows, so a row takes its colour from the donut.
+  const colorOf = (symbol: string, i: number) => {
+    const at = allocation.findIndex((a) => a.symbol === symbol);
+    return allocationColor(at < 0 ? i : at);
+  };
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(JSON.stringify(bag, null, 2));
@@ -259,24 +273,25 @@ function EvmBagPage({ id }: { id: string }) {
     addActivity(nowFollowing ? `Started following ${bag.name}` : `Unfollowed ${bag.name}`);
   };
 
-  const handleFork = () => setShowFork(true);
+  const showWork = myPosition.holds || automation.active || automationAsked;
 
   return (
     <>
     <main className="min-h-screen bg-black pb-20">
       <div className="mx-auto max-w-7xl px-4 pt-8">
         <Link href="/dashboard/explore" className="text-sm text-white/60 hover:text-white transition-colors mb-6 inline-flex">
-          ← Back to Explore
+          ← All bags
         </Link>
 
         {/* Header: who and what first, then the actions. */}
-        <div className="flex flex-wrap items-start justify-between gap-6 mb-6">
+        <div className="flex items-start justify-between gap-4 mb-6">
           <div className="flex items-start gap-4 min-w-0">
             <div className="bag-hero-icon" aria-hidden="true">{bag.name.slice(0, 1).toUpperCase()}</div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-3xl md:text-4xl font-bold text-white">{bag.name}</h1>
-                <span className="bag-version-badge" data-testid="bag-version">v{bag.version ?? 1}</span>
+                {/* A first version says nothing to a newcomer; an edited Bag shows which one this is. */}
+                {(bag.version ?? 1) > 1 && <span className="bag-version-badge" data-testid="bag-version">v{bag.version}</span>}
                 {bag.status === 'DRAFT' && <span className="bag-draft-badge">Draft · not deployed</span>}
               </div>
               <p className="mt-2 text-white/60">
@@ -295,58 +310,22 @@ function EvmBagPage({ id }: { id: string }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-2">
             {canEdit && (
-              <button
-                onClick={() => setEditOpen(true)}
-                data-testid="bag-edit-strategy"
-                className="flex items-center gap-2 px-5 py-3 rounded-xl font-semibold border transition-all bag-edit-btn"
-              >
-                <Pencil className="w-5 h-5" />
-                Edit strategy
+              <button onClick={() => setEditOpen(true)} data-testid="bag-edit-strategy" aria-label="Edit strategy" className="btn btn-ghost">
+                <Pencil size={15} /> <span className="hidden sm:inline">Edit strategy</span>
               </button>
             )}
-            <button onClick={() => setShowInvest(true)} className="flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 text-black font-semibold transition-all hover:bg-emerald-400">
-              <TrendingUp className="w-5 h-5" />
-              Invest
-            </button>
-            <button
-              onClick={() => setShowRedeem(true)}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold border border-white/20 transition-all hover:bg-white/20"
-              title="Sell your own holdings in this Bag back to an asset of your choice"
-            >
-              <ArrowDownLeft className="w-5 h-5" />
-              Sell
-            </button>
-            <button
-              onClick={handleFork}
-              data-testid="fork-open"
-              className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 text-white font-semibold border border-white/20 transition-all hover:bg-white/20"
-            >
-              <GitFork className="w-5 h-5" />
-              Fork
-            </button>
-            {!isOwnBag && (
-              <button
-                onClick={handleFollow}
-                className={`flex items-center gap-2 px-5 py-3 rounded-xl font-semibold border transition-all ${
-                  isFollowing
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/30'
-                    : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
-                }`}
-              >
-                <Users className="w-5 h-5" />
-                {isFollowing ? 'Following' : 'Follow'}
-              </button>
-            )}
-            <button
-              onClick={handleShare}
-              aria-label="Copy link"
-              className="flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 text-white font-semibold border border-white/20 transition-all hover:bg-white/20"
-            >
-              {linkCopied ? <Check className="w-5 h-5" /> : <Share2 className="w-5 h-5" />}
-              {linkCopied ? 'Copied' : ''}
-            </button>
+            <MoreMenu
+              items={[
+                ...(isOwnBag ? [] : [{ label: isFollowing ? 'Unfollow' : 'Follow', icon: Users, onSelect: handleFollow }]),
+                { label: 'Fork: make your own version', icon: GitFork, onSelect: () => setShowFork(true), testId: 'fork-open' },
+                { label: 'Copy link', icon: Share2, onSelect: handleShare },
+                // Someone who holds the Bag has Sell next to their position; this one is for a wallet that is not signed in yet.
+                ...(myPosition.holds ? [] : [{ label: 'Sell', icon: ArrowDownLeft, onSelect: () => setShowRedeem(true) }]),
+              ]}
+            />
+            {linkCopied && <span role="status" className="text-sm text-white/60">Link copied</span>}
           </div>
         </div>
 
@@ -364,6 +343,7 @@ function EvmBagPage({ id }: { id: string }) {
                 void api.refresh();
                 if (launchBuyAmount) {
                   setInvestInitialAmount(launchBuyAmount);
+                  setLaunchBuy(true);
                   setInvestPreferNative(launchPayment === 'native');
                   setShowInvest(true);
                 }
@@ -384,113 +364,83 @@ function EvmBagPage({ id }: { id: string }) {
           </div>
         )}
 
-        {/* Key numbers in one strip. */}
-        <div className="bag-page-stats mb-8" data-testid="bag-stats">
-          <div className="bag-page-stat">
-            <p className="k">TVL</p>
-            <p className="v">${formatUsdCompact(bag.tvl)}</p>
-          </div>
-          {(
-            [
-              ['7D', returns.d7],
-              ['30D', returns.d30],
-              ['YTD', returns.ytd],
-            ] as const
-          ).map(([label, pct]) => (
-            <div key={label} className="bag-page-stat">
-              <p className="k">{label} return</p>
-              {pct === null ? (
-                // Live Bag whose recorded history does not reach back this far yet.
-                <p className="v text-white/40" title="Not enough recorded history yet">—</p>
-              ) : (
-                <p className={`v ${pct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {pct > 0 ? '+' : ''}
-                  {pct.toFixed(1)}%
-                </p>
-              )}
+        <div className="bag-layout">
+          {/* First on a phone, beside the content on a computer: how it did, what it is worth, and one button. */}
+          <aside className="bag-buy" data-testid="bag-stats">
+            <div className="bag-buy-returns">
+              {(
+                [
+                  ['7 days', returns.d7],
+                  ['30 days', returns.d30],
+                  ['This year', returns.ytd],
+                ] as const
+              ).map(([label, pct]) => (
+                <div key={label}>
+                  <p className="k">{label}</p>
+                  {pct === null ? (
+                    // Live Bag whose recorded history does not reach back this far yet.
+                    <p className="v text-white/40" title="Not enough recorded history yet">—</p>
+                  ) : (
+                    <p className={`v ${pct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {pct > 0 ? '+' : ''}
+                      {pct.toFixed(1)}%
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
-          ))}
-          <div className="bag-page-stat">
-            <p className="k">Followers</p>
-            <p className="v">{formatCompact(bag.followers)}</p>
-          </div>
-          <div className="bag-page-stat">
-            <p className="k">Forks</p>
-            <p className="v">{bag.forks}</p>
-          </div>
-        </div>
-
-        {/* Your side of this Bag: position, then what it takes to get back on target. */}
-        <div ref={positionRef} className="space-y-6 mb-10" style={{ scrollMarginTop: 90 }}>
-          {savedVersion && (
-            <div role="status" data-testid="version-saved-rebalance" className="rounded-xl border p-4 text-sm" style={{ borderColor: 'var(--gold, #D9B98B)', background: 'rgba(217,185,139,0.08)' }}>
-              <p className="text-white/80">
-                New version saved on chain. If you hold this Bag and it now differs from the new weights, your rebalance starts below:
-                your wallet asks you to confirm it. Nothing is sent without your signature.
-              </p>
-            </div>
-          )}
-          {/* Real position (bag_investor_positions + live NAV); refetched when the TVL changes after a purchase or redemption. */}
-          <MyBagPosition bagId={bag.id} refreshKey={`${bag.tvl}:${tradeRefresh}`} />
-          <AaveZapCard bagId={bag.id} chain={bag.chains[0]} refreshKey={tradeRefresh} onMoved={refreshAfterTrade} />
-          {bag.status === 'ACTIVE' && <RebalancePreviewCard
-              bagId={bag.id}
-              refreshKey={tradeRefresh}
-              onRebalanced={refreshAfterTrade}
-              autoRunVersion={typeof savedVersion === 'number' ? savedVersion : undefined}
-            />}
-          {bag.status === 'ACTIVE' && <AutomationPanel bagId={bag.id} refreshKey={tradeRefresh} />}
-        </div>
-
-        {/* Tabs */}
-        <div className="border-b border-white/10 mb-8">
-          <div className="flex overflow-x-auto gap-8 -mb-px" role="tablist">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-1 py-4 font-medium whitespace-nowrap transition-colors border-b-2 ${
-                  activeTab === tab.id ? 'text-emerald-400 border-emerald-400' : 'text-white/60 border-transparent hover:text-white'
-                }`}
-              >
-                {tab.label}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setInvestInitialAmount(buyAmount.trim() || undefined);
+                setShowInvest(true);
+              }}
+            >
+              <label className="amount-box">
+                <span className="k">You invest</span>
+                <span className="amount-row">
+                  <span aria-hidden="true">$</span>
+                  <input inputMode="decimal" value={buyAmount} onChange={(e) => setBuyAmount(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="0" aria-label="Amount to invest in dollars" />
+                </span>
+              </label>
+              <button type="submit" className="btn btn-primary bag-buy-cta">Invest</button>
+            </form>
+            <p className="bag-buy-note">You see the full cost before you confirm. The assets go to your own wallet.</p>
+            {automation.canBuy && !showWork && (
+              <button type="button" className="pf-link" onClick={() => setAutomationAsked(true)}>
+                Or buy a little at a time, automatically
               </button>
-            ))}
-          </div>
-        </div>
+            )}
+            <p className="bag-buy-facts">
+              ${formatUsdCompact(bag.tvl)} invested
+              {bag.holders !== undefined && <> · {formatCompact(bag.holders)} {bag.holders === 1 ? 'holder' : 'holders'}</>} · {formatCompact(bag.followers)} {bag.followers === 1 ? 'follower' : 'followers'} · {bag.forks} {bag.forks === 1 ? 'fork' : 'forks'}
+            </p>
+          </aside>
 
-        {/* Tab Content */}
-        <div className="mb-12">
-          {activeTab === 'overview' && (
-            <div className="space-y-8">
-              <div className="grid lg:grid-cols-2 gap-8">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-6">
-                  <h3 className="text-lg font-bold text-white mb-4">Allocation</h3>
-                  <div className="flex flex-wrap items-center gap-8">
-                    <div className="bag-donut" style={{ background: allocationGradient(allocation) }} aria-hidden="true">
-                      <div className="bag-donut-hole">
-                        <span className="text-2xl font-bold text-white">{allocation.length}</span>
-                        <span className="text-xs text-white/50">assets</span>
-                      </div>
-                    </div>
-                    <ul className="flex-1 min-w-[160px] space-y-2" aria-label="Target weights">
-                      {allocation.map((pos, i) => (
-                        <li key={pos.symbol} className="flex items-center gap-3">
-                          <span className="bag-swatch" style={{ background: allocationColor(i) }} aria-hidden="true" />
-                          <span className="flex-1 font-medium text-white">{pos.symbol}</span>
-                          <span className="text-emerald-400 font-semibold">{pos.weight}%</span>
-                        </li>
-                      ))}
-                    </ul>
+          <div className="bag-main">
+            <div ref={positionRef} className="space-y-6" style={{ scrollMarginTop: 90 }}>
+              {savedVersion && (
+                <div role="status" data-testid="version-saved-rebalance" className="rounded-xl border p-4 text-sm" style={{ borderColor: 'var(--gold, #D9B98B)', background: 'rgba(217,185,139,0.08)' }}>
+                  <p className="text-white/80">
+                    New version saved on chain. If you hold this Bag and it now differs from the new weights, your rebalance starts below:
+                    your wallet asks you to confirm it. Nothing is sent without your signature.
+                  </p>
+                </div>
+              )}
+              <MyBagPosition state={myPosition} onSell={() => setShowRedeem(true)} />
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-white/5 p-6">
+              <h2 className="text-lg font-bold text-white mb-4">What&apos;s inside</h2>
+              <div className="bag-inside">
+                <div className="bag-donut" style={{ background: allocationGradient(allocation) }} aria-hidden="true">
+                  <div className="bag-donut-hole">
+                    <span className="text-2xl font-bold text-white">{allocation.length}</span>
+                    <span className="text-xs text-white/50">assets</span>
                   </div>
                 </div>
-
-                <div className="rounded-xl border border-white/10 bg-white/5 p-6">
-                  <h3 className="text-lg font-bold text-white mb-4">Breakdown</h3>
-                  <div className="space-y-2">
-                    {breakdown.map((pos) => {
+                  <div className="flex-1 min-w-0 space-y-2" aria-label="Target weights">
+                    {breakdown.map((pos, i) => {
                       const held = heldOf(pos.symbol);
                       const hasQuantity = !!held && BigInt(held.quantityRaw) > BigInt(0);
                       return (
@@ -498,8 +448,10 @@ function EvmBagPage({ id }: { id: string }) {
                           key={pos.symbol}
                           className="flex justify-between items-start gap-4 text-white/70 py-2 border-b border-white/10 last:border-0"
                         >
-                          <span>
-                            {pos.symbol} <span className="font-medium">{pos.weight}%</span>
+                          <span className="flex items-center gap-3">
+                            <span className="bag-swatch" style={{ background: colorOf(pos.symbol, i) }} aria-hidden="true" />
+                            <span className="font-semibold text-white">{pos.symbol}</span>
+                            <span>{pos.weight}%</span>
                           </span>
                           {hasQuantity ? (
                             <span className="text-right">
@@ -522,9 +474,9 @@ function EvmBagPage({ id }: { id: string }) {
                                 )}
                               </span>
                             </span>
-                          ) : isRobinhood ? (
+                          ) : isRobinhood && stockQuotes.quotes[pos.symbol.toUpperCase()] ? (
                             // Nothing held yet: only the per-token market price is meaningful.
-                            <StockQuote quote={stockQuotes.quotes[pos.symbol.toUpperCase()]} error={stockQuotes.errors[pos.symbol.toUpperCase()]} />
+                            <StockQuote quote={stockQuotes.quotes[pos.symbol.toUpperCase()]} />
                           ) : (
                             <span className="text-xs text-white/40">Not held yet</span>
                           )}
@@ -532,6 +484,7 @@ function EvmBagPage({ id }: { id: string }) {
                       );
                     })}
                   </div>
+              </div>
                   {hiddenInBreakdown > 0 && (
                     <p className="mt-3 text-xs text-white/40" data-testid="breakdown-hidden">
                       {hiddenInBreakdown === 1 ? '1 target asset is' : `${hiddenInBreakdown} target assets are`} not held right now and
@@ -540,24 +493,40 @@ function EvmBagPage({ id }: { id: string }) {
                   )}
                   <p className="mt-3 text-xs text-white/40">
                     {anyHeld
-                      ? 'Value = what this Bag holds of each asset × its current price — the same prices as the TVL above. "Per token" is the price of one token.'
-                      : isRobinhood
-                        ? stockQuotes.failed
-                          ? 'Robinhood quotes unavailable right now.'
-                          : 'Nothing bought into this Bag yet. Prices shown are per token (bid / ask from Robinhood, refreshed every 15 s).'
+                      ? 'Value = what this Bag holds of each asset × its current price — the same prices as the total beside it. "Per token" is the price of one token.'
+                      : isRobinhood && Object.keys(stockQuotes.quotes).length > 0
+                        ? 'Nothing bought into this Bag yet. Prices shown are per token (bid / ask from Robinhood, refreshed every 15 s).'
                         : 'Nothing bought into this Bag yet.'}
                   </p>
-                </div>
-              </div>
+            </div>
 
-              <div className="grid lg:grid-cols-2 gap-8">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-6">
-                  <h3 className="text-lg font-bold text-white mb-3">Strategy logic</h3>
+            {/* What the money can do after the purchase. Someone who holds nothing sees it only when they ask for
+                automatic buying or already have a plan running, which must stay reachable to be stopped. */}
+            <div role="region" aria-label="Put your money to work" className="bag-work" hidden={!showWork} data-testid="put-to-work">
+              <div className="bag-section-head">
+                <h2>Put your money to work</h2>
+                <p>Optional. Everything here can be stopped or withdrawn by you.</p>
+              </div>
+              {myPosition.holds && bag.status === 'ACTIVE' && (
+                <RebalancePreviewCard
+                  bagId={bag.id}
+                  refreshKey={tradeRefresh}
+                  onRebalanced={refreshAfterTrade}
+                  autoRunVersion={typeof savedVersion === 'number' ? savedVersion : undefined}
+                />
+              )}
+              {myPosition.holds && <AaveZapCard bagId={bag.id} chain={bag.chains[0]} refreshKey={tradeRefresh} onMoved={refreshAfterTrade} />}
+              {bag.status === 'ACTIVE' && <AutomationPanel bagId={bag.id} refreshKey={tradeRefresh} onState={setAutomation} />}
+            </div>
+
+              <div className="grid lg:grid-cols-2 gap-6">
+                <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-6">
+                  <h3 className="text-lg font-bold text-white mb-3">About this bag</h3>
                   <p className="text-white/70 leading-relaxed">{bag.thesis || 'The creator has not written a thesis yet.'}</p>
                 </div>
 
                 {/* Creator */}
-                <div className="rounded-xl border border-white/10 bg-white/5 p-6">
+                <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-6">
                   <h3 className="text-lg font-bold text-white mb-4">Creator</h3>
                   <div className="flex items-center gap-4">
                     <Link href={`/dashboard/creator/${encodeURIComponent(bag.creator.address)}`} className="flex items-center gap-4 flex-1 min-w-0 group">
@@ -591,9 +560,40 @@ function EvmBagPage({ id }: { id: string }) {
                   </div>
                 </div>
               )}
-            </div>
-          )}
+          </div>
+        </div>
 
+        <details className="bag-advanced" onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}>
+          <summary>
+            <span>
+              Advanced
+              <small>Performance chart, versions, verification, transactions, rules and raw data</small>
+            </span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          {/* Loaded when opened, so these panels do not delay the page. */}
+          {advancedOpen && (
+            <>
+        <div className="border-b border-white/10 mb-8">
+          <div className="flex overflow-x-auto gap-8 -mb-px" role="tablist">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-1 py-4 font-medium whitespace-nowrap transition-colors border-b-2 ${
+                  activeTab === tab.id ? 'text-emerald-400 border-emerald-400' : 'text-white/60 border-transparent hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tab Content */}
+        <div className="mb-12">
           {activeTab === 'performance' && (
             <div className="space-y-8">
               <PerformanceTimeline bag={bag} />
@@ -621,7 +621,7 @@ function EvmBagPage({ id }: { id: string }) {
                 </p>
                 <p className="text-2xl font-bold text-white mt-2">{rebalanceLabel(bag.rules.rebalanceFrequency)}</p>
                 {bag.rules.rebalanceFrequency !== 'MANUAL' && (
-                  <p className="text-xs text-white/50 mt-2">Target schedule — automatic rebalancing isn&apos;t live yet.</p>
+                  <p className="text-xs text-white/50 mt-2">Target schedule. To follow it without signing each time, turn on automatic rebalancing.</p>
                 )}
               </div>
               <div className="rounded-xl border border-white/10 bg-white/5 p-6">
@@ -664,6 +664,9 @@ function EvmBagPage({ id }: { id: string }) {
             </div>
           )}
         </div>
+            </>
+          )}
+        </details>
       </div>
     </main>
 
@@ -673,12 +676,13 @@ function EvmBagPage({ id }: { id: string }) {
         bagName={bag.name}
         initialAmount={investInitialAmount}
         preferNativeInput={investPreferNative}
-        autoStart={investInitialAmount !== undefined}
+        autoStart={launchBuy}
         // Holdings (and so TVL) change once the purchase is accounted for.
         onCompleted={refreshAfterTrade}
         onClose={() => {
           setShowInvest(false);
           setInvestInitialAmount(undefined);
+          setLaunchBuy(false);
           setInvestPreferNative(false);
         }}
       />

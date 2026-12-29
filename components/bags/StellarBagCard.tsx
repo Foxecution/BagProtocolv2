@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { Star } from 'lucide-react';
 import type { Bag } from '@/types';
 import { allocationColor } from '@/lib/allocation-colors';
-import { getDiversificationScore } from '@/lib/categorize';
 import { networkName } from '@/lib/config/networks';
 import { assessRisk } from '@/lib/domain/discovery/bag-discovery';
 import { useWatchlist } from '@/lib/watchlist-store';
@@ -47,28 +46,23 @@ export function StellarBagCard({ bag }: { bag: Bag }) {
           </span>
         ))}
       </div>
+      <div className="bcv-numbers">
+        <div>
+          <div className="bcv-ret mono">—</div>
+          <span className="l">No return yet</span>
+        </div>
+        {risk && (
+          <span className={`bag-risk-chip risk-${risk.level.toLowerCase()}`} title={risk.reasons.join(' · ')}>
+            {risk.level} risk
+          </span>
+        )}
+      </div>
       <div className="bcv-meta">
         <span className="bcv-chain">{networkName('stellar')}</span>
-      </div>
-      <div className="bcv-mini">
-        <div>
-          <span className="l">Risk</span>
-          <span className={risk ? `bag-risk-chip risk-${risk.level.toLowerCase()}` : 'v'} title={risk?.reasons.join(' · ')}>
-            {risk ? `${risk.level} risk` : '—'}
-          </span>
-        </div>
-        <div>
-          <span className="l">Bought</span>
-          <span className="v">{bag.buys === 1 ? 'Once' : `${bag.buys ?? 0} times`}</span>
-        </div>
-        <div>
-          <span className="l" title="Diversification score">Spread</span>
-          <span className="v">{getDiversificationScore(bag.composition)}/100</span>
-        </div>
+        <span>Bought {bag.buys === 1 ? 'once' : `${bag.buys ?? 0} times`}</span>
       </div>
       <div className="bag-actions">
         <Link href={href} className="btn btn-primary">Invest</Link>
-        <Link href={`/dashboard/create?fork=${bag.id}`} className="btn btn-ghost">Fork</Link>
       </div>
     </article>
   );

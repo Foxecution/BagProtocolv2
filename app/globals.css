@@ -621,7 +621,6 @@ pre.code {
 }
 :root[data-theme='light'] header { background: rgba(246, 243, 236, 0.82); }
 :root[data-theme='light'] .mobile-nav,
-:root[data-theme='light'] .app-mobile-nav { background: rgba(246, 243, 236, 0.98); }
 :root[data-theme='light'] body::before {
   background:
     radial-gradient(900px 500px at 15% -10%, rgba(160, 124, 69, 0.10), transparent 60%),

@@ -335,7 +335,6 @@
     },
     "chain": {
       "enum": [
-        "ethereum",
         "base",
         "arbitrum",
         "solana",

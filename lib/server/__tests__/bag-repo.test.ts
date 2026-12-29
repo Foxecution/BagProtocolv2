@@ -226,7 +226,7 @@ class FakeSupabase {
 
 function asset(overrides: Partial<RecipeAsset>): RecipeAsset {
   return {
-    chain: 'ethereum',
+    chain: 'arbitrum',
     address: '0x111111111111111111111111111111111111111a',
     symbol: 'BTC',
     decimals: 18,
@@ -240,7 +240,7 @@ function validRecipeInput(): Omit<BasketRecipe, 'id' | 'bagId' | 'version' | 'cr
     name: 'Majors Basket',
     symbol: 'MAJORS',
     description: 'BTC + ETH',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets: [
       asset({ symbol: 'BTC', address: '0x11111111111111111111111111111111111111aa', weightBps: 6000 }),

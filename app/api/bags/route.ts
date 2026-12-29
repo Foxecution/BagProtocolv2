@@ -4,7 +4,7 @@ import { getBagSocialCounts } from '@/lib/server/bag-social-counts';
 import { getBagVerification } from '@/lib/server/bag-verification';
 import { requireSession } from '@/lib/auth/require-session';
 import { isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase/server';
-import { countRecentDraftBags, createBag, DRAFT_WINDOW_MS, getCurrentBagVersion, listBags, MAX_RECENT_DRAFTS } from '@/lib/server/bag-repo';
+import { countRecentDraftBags, createBag, updateBagMetadata, DRAFT_WINDOW_MS, getCurrentBagVersion, listBags, MAX_RECENT_DRAFTS } from '@/lib/server/bag-repo';
 import { listAssets } from '@/lib/server/asset-repo';
 import { loadRecipeAssets } from '@/lib/server/bag-asset-context';
 import { validateBagText } from '@/lib/server/bag-text';
@@ -193,6 +193,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: result.message }, { status: 502 });
     }
   }
+
+  // Display text only: the Bag exists either way, so a failure here must not make the creator create it twice.
+  const thesis = typeof body.thesis === 'string' ? body.thesis.trim() : '';
+  if (thesis) result.bag = await updateBagMetadata(admin, result.bag.id, { thesis }).catch(() => result.bag);
 
   const [assetsByKey, creators] = await Promise.all([
     loadRecipeAssets(admin, [result.version]),

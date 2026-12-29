@@ -8,7 +8,7 @@ import { getViemChainFor } from '../lib/blockchain/evm/config';
 // -----------------------------------------------------------------------------
 // scripts/deploy-bag-factory.ts — deploys contracts/BagFactory.sol to ONE of
 // the four EVM chains lib/blockchain/evm/config.ts knows how to talk to
-// (ethereum | base | arbitrum | robinhood).
+// (base | arbitrum | robinhood).
 //
 // USER-SIGNED MODEL: `createBag()` is permissionless and binds each Bag to
 // whichever wallet signs it. The factory's OWNER can only change the protocol

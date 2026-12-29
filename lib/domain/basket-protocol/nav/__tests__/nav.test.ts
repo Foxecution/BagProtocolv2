@@ -20,8 +20,8 @@ import {
 // provider-driven, recipe-vs-holdings end-to-end scenario (spec section 18).
 // -----------------------------------------------------------------------------
 
-const BTC: AssetIdentity = { chain: 'ethereum', address: '0x11111111111111111111111111111111111111' };
-const ETH: AssetIdentity = { chain: 'ethereum', address: '0x22222222222222222222222222222222222222' };
+const BTC: AssetIdentity = { chain: 'arbitrum', address: '0x11111111111111111111111111111111111111' };
+const ETH: AssetIdentity = { chain: 'arbitrum', address: '0x22222222222222222222222222222222222222' };
 const SOL: AssetIdentity = { chain: 'solana', address: 'So11111111111111111111111111111111111111112' };
 
 function price(asset: AssetIdentity, value: string, overrides: Partial<AssetPrice> = {}): AssetPrice {

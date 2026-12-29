@@ -19,11 +19,11 @@ import { formatNavValue, NAV_VALUE_DECIMALS } from '../../nav/nav';
 // nav.test.ts.
 // -----------------------------------------------------------------------------
 
-const BTC: AssetIdentity = { chain: 'ethereum', address: '0x11111111111111111111111111111111111111' };
-const ETH: AssetIdentity = { chain: 'ethereum', address: '0x22222222222222222222222222222222222222' };
-const USDC: AssetIdentity = { chain: 'ethereum', address: '0x33333333333333333333333333333333333333' };
+const BTC: AssetIdentity = { chain: 'arbitrum', address: '0x11111111111111111111111111111111111111' };
+const ETH: AssetIdentity = { chain: 'arbitrum', address: '0x22222222222222222222222222222222222222' };
+const USDC: AssetIdentity = { chain: 'arbitrum', address: '0x33333333333333333333333333333333333333' };
 const SOL: AssetIdentity = { chain: 'solana', address: 'So11111111111111111111111111111111111111112' };
-const DOGE: AssetIdentity = { chain: 'ethereum', address: '0x44444444444444444444444444444444444444' };
+const DOGE: AssetIdentity = { chain: 'arbitrum', address: '0x44444444444444444444444444444444444444' };
 
 const NOW = new Date('2026-01-01T12:00:00.000Z').toISOString();
 const SCALE = BigInt(10) ** BigInt(NAV_VALUE_DECIMALS);
@@ -34,7 +34,7 @@ function nav(value: number | string): string {
 
 function recipeAsset(overrides: Partial<RecipeAsset> & { symbol: string; address: string; weightBps: number }): RecipeAsset {
   return {
-    chain: 'ethereum',
+    chain: 'arbitrum',
     decimals: 8,
     ...overrides,
   };
@@ -47,7 +47,7 @@ function basketRecipe(assets: RecipeAsset[], rebalanceRule: RebalanceRule = DEFA
     name: 'Test Bag',
     symbol: 'TEST',
     description: 'Rebalance planning test fixture.',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets,
     rebalanceRule,
@@ -179,7 +179,7 @@ describe('calculateRebalancePlan — overweight / underweight', () => {
 describe('calculateRebalancePlan — new / missing target holding', () => {
   it('target SOL 10%, never held -> BUY SOL, quantityRaw is null (no price ever observed for it)', () => {
     const recipe = basketRecipe([
-      recipeAsset({ symbol: 'BTC', address: BTC.address, weightBps: 9000, chain: 'ethereum' }),
+      recipeAsset({ symbol: 'BTC', address: BTC.address, weightBps: 9000, chain: 'arbitrum' }),
       recipeAsset({ symbol: 'SOL', address: SOL.address, weightBps: 1000, chain: 'solana', decimals: 9 }),
     ]);
     // SOL has no NavComponent at all — it has never been held.

@@ -66,7 +66,7 @@ export class TransactionBroadcastUnknownError extends Error {
 
 /** JSON-RPC errors that mean "this node cannot answer now", not "the answer is an error". */
 const RETRYABLE_RPC_CODES = new Set([-32005, -32603, 429]);
-const RETRYABLE_RPC_MESSAGE = /rate limit|too many requests|timeout|timed out|header not found|missing trie node|unknown block|capacity|try again/i;
+const RETRYABLE_RPC_MESSAGE = /rate limit|too many requests|timeout|timed out|header not found|missing trie node|unknown block|unsupported block number|capacity|try again/i;
 /** A node that already has this transaction. */
 const ALREADY_KNOWN = /already known|known transaction|already imported|alreadyknown/i;
 /** Deterministic rejections that may also mean our own tx was already mined. */

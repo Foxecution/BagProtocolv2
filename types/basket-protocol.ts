@@ -21,7 +21,7 @@
 // Robinhood's tokenized Stock Tokens as canonical assets. See
 // scripts/import-robinhood-assets.ts and
 // docs.robinhood.com/chain/contracts for the registry this maps to.
-export const SUPPORTED_CHAINS = ['ethereum', 'base', 'arbitrum', 'solana', 'robinhood'] as const;
+export const SUPPORTED_CHAINS = ['base', 'arbitrum', 'solana', 'robinhood'] as const;
 export type ChainId = (typeof SUPPORTED_CHAINS)[number];
 
 // ----------------------------- Asset metadata ---------------------------------
@@ -699,6 +699,8 @@ export interface BagRecord {
   name: string;
   symbol: string;
   description: string;
+  /** Why the Bag is built this way, in its creator's words. Display text, outside the recipe and its hashes. */
+  thesis?: string;
   creatorId: string;
   chain: ChainId;
   /**

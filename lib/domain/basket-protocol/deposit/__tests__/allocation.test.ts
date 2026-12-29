@@ -8,18 +8,18 @@ import { calculateDepositAllocation, InvalidDepositAmountRawError, InvalidRecipe
 // rebalance.test.ts.
 // -----------------------------------------------------------------------------
 
-const USDC: AssetIdentity = { chain: 'ethereum', address: '0x1000000000000000000000000000000000000c' };
-const XNVDA: AssetIdentity = { chain: 'ethereum', address: '0x20000000000000000000000000000000000001' };
-const XMSFT: AssetIdentity = { chain: 'ethereum', address: '0x20000000000000000000000000000000000002' };
-const XAAPL: AssetIdentity = { chain: 'ethereum', address: '0x20000000000000000000000000000000000003' };
-const ETH: AssetIdentity = { chain: 'ethereum', address: '0x0000000000000000000000000000000000000e' };
-const BTC: AssetIdentity = { chain: 'ethereum', address: '0x20000000000000000000000000000000000004' };
+const USDC: AssetIdentity = { chain: 'arbitrum', address: '0x1000000000000000000000000000000000000c' };
+const XNVDA: AssetIdentity = { chain: 'arbitrum', address: '0x20000000000000000000000000000000000001' };
+const XMSFT: AssetIdentity = { chain: 'arbitrum', address: '0x20000000000000000000000000000000000002' };
+const XAAPL: AssetIdentity = { chain: 'arbitrum', address: '0x20000000000000000000000000000000000003' };
+const ETH: AssetIdentity = { chain: 'arbitrum', address: '0x0000000000000000000000000000000000000e' };
+const BTC: AssetIdentity = { chain: 'arbitrum', address: '0x20000000000000000000000000000000000004' };
 const SOL_ETH_SAME_SYMBOL: AssetIdentity = { chain: 'solana', address: 'So11111111111111111111111111111111111112' };
 
 const NOW = new Date('2026-01-01T12:00:00.000Z').toISOString();
 
 function recipeAsset(overrides: Partial<RecipeAsset> & { symbol: string; address: string; weightBps: number }): RecipeAsset {
-  return { chain: 'ethereum', decimals: 18, ...overrides };
+  return { chain: 'arbitrum', decimals: 18, ...overrides };
 }
 
 function basketRecipe(assets: RecipeAsset[]): BasketRecipe {
@@ -29,7 +29,7 @@ function basketRecipe(assets: RecipeAsset[]): BasketRecipe {
     name: 'AI Tech',
     symbol: 'AITECH',
     description: 'Deposit allocation test fixture.',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets,
     rebalanceRule: DEFAULT_REBALANCE_RULE,
