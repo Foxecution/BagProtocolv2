@@ -7,24 +7,28 @@ import { SwapCard } from '@/components/swap/SwapCard';
 import { NetworkTabs } from '@/components/ui/NetworkTabs';
 import { APP_NETWORKS_LIST } from '@/lib/config/networks';
 import { loadTransfer } from '@/lib/bridge-router/saved';
+import { loadSavedFlow } from '@/lib/steps/saved';
 import { useAppNetwork } from '@/lib/network-store';
 
 const MoveMoney = dynamic(() => import('@/components/swap/MoveMoney').then((m) => m.MoveMoney), { ssr: false, loading: () => <p className="swap-empty">Loading…</p> });
+const ComposeSteps = dynamic(() => import('@/components/swap/ComposeSteps').then((m) => m.ComposeSteps), { ssr: false, loading: () => <p className="swap-empty">Loading…</p> });
 const StellarSwap = dynamic(() => import('@/components/stellar/StellarSwap').then((m) => m.StellarSwap), { ssr: false });
 
 // -----------------------------------------------------------------------------
 // Swap: exchange tokens on one network (components/swap/SwapCard.tsx on the EVM networks,
-// components/stellar/StellarSwap.tsx on Stellar), or move money between networks (components/swap/MoveMoney.tsx).
+// components/stellar/StellarSwap.tsx on Stellar), move money between networks (components/swap/MoveMoney.tsx),
+// or do several things with one amount (components/swap/ComposeSteps.tsx).
 // Tokens stay in the user's own wallet; the wallet signs every step.
 // -----------------------------------------------------------------------------
 
 export default function SwapPage() {
   const { isConnected, isConnecting, isSigningIn, authError, connect, signIn, authUser } = useWallet();
   const [network, setNetwork] = useAppNetwork();
-  const [task, setTask] = useState<'swap' | 'move'>('swap');
+  const [task, setTask] = useState<'swap' | 'move' | 'steps'>('swap');
   // Money that is still on its way comes first.
   useEffect(() => {
     if (loadTransfer()) setTask('move');
+    else if (loadSavedFlow()) setTask('steps');
   }, []);
 
   return (
@@ -41,12 +45,18 @@ export default function SwapPage() {
             Move money
             <small>Between networks</small>
           </button>
+          <button type="button" aria-pressed={task === 'steps'} onClick={() => setTask('steps')}>
+            Combine steps
+            <small>One amount, several actions</small>
+          </button>
         </div>
         {task === 'swap' && <NetworkTabs networks={APP_NETWORKS_LIST} value={network} onChange={setNetwork} />}
       </div>
 
       {task === 'move' ? (
         <MoveMoney />
+      ) : task === 'steps' ? (
+        <ComposeSteps />
       ) : network === 'stellar' ? (
         <StellarSwap />
       ) : authUser ? (

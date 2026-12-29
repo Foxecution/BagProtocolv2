@@ -11,7 +11,7 @@ import { scanTrackedWalletTransfers } from '@/lib/server/wallet-transfer-scan';
 // pass (Accounting V2 / A2): every holder through Transfer logs
 // (lib/server/wallet-transfer-scan.ts), wallets that moved re-read in full,
 // drift confirmed; then a few least recently checked wallets in full. Scheduled by
-// netlify/functions/reconcile-wallets.mts; CRON_SECRET auth (fails closed).
+// supabase/cron.sql; CRON_SECRET auth (fails closed).
 // -----------------------------------------------------------------------------
 
 const ROUND_ROBIN_BATCH = 5;

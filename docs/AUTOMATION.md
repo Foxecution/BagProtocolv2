@@ -53,15 +53,14 @@ The manual rebalance has the same idea (`rebalanceCost` in `lib/server/rebalance
 
 ## What starts a run, and what it costs
 
-Something has to call `POST /api/cron/run-automation` every 15 minutes with `Authorization: Bearer <CRON_SECRET>`; any
-scheduler will do (`netlify/functions/run-automation.mts` is one). One pass (`runAutomationPass`
+Supabase's scheduler (`supabase/cron.sql`) calls `/api/cron/run-automation` every 15 minutes. One pass (`runAutomationPass`
 in `lib/automation/runner.ts`) sends the due purchases, books finished runs into the investor's position once they are
 64 blocks deep, and sends the rebalances that are worth it.
 
 - **Network fees** of each run are paid by BAG's bot wallet, not the investor. A two-asset purchase used 540,000 to
   610,000 gas on a Robinhood Chain fork through Uniswap v3 (2026-11). `AUTOMATION_MAX_RUN_COST_WEI` caps what one run may
   cost; above it the run waits (`GAS_TOO_EXPENSIVE`). On Base the small L1 data fee is not part of that estimate.
-- **Hosting**: 2,880 scheduled calls in 30 days, each followed by one call of the route once automation is configured,
+- **Hosting**: 2,880 scheduled calls of the route in 30 days,
   and a small PostgreSQL database.
 - BAG takes no fee. The investor pays pool fees inside the price, and the network fee for approving and stopping.
 

@@ -67,14 +67,12 @@ export async function checkRateLimit(admin: SupabaseClient, bucketKey: string, c
 
 /**
  * Best-effort client IP for building a per-IP bucket key. A throttle, not an
- * auth decision. Prefers headers the hosting edge sets itself and a client
- * cannot supply: Netlify's `x-nf-client-connection-ip`, then `x-real-ip`.
+ * auth decision. Prefers the header the hosting edge sets itself and a client
+ * cannot supply: `x-real-ip`, which Vercel overwrites.
  * The first `x-forwarded-for` entry is a last resort — on hosts that APPEND
  * to a client-sent header it is attacker-chosen.
  */
 export function getClientIp(req: Request): string {
-  const netlify = req.headers.get('x-nf-client-connection-ip');
-  if (netlify) return netlify.trim();
   const realIp = req.headers.get('x-real-ip');
   if (realIp) return realIp.trim();
   const forwarded = req.headers.get('x-forwarded-for');
