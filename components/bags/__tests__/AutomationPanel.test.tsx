@@ -82,7 +82,7 @@ describe('AutomationPanel', () => {
     const box = await screen.findByTestId('automation-review');
     expect(posts[0].body.limits).toEqual({ amountPerRun: '50', runs: 12, period: 'WEEKLY', priceDropPercent: 10, days: 90 });
     expect(box.textContent).toMatch(/when what 50 USDC buys now costs 45 USDC or less \(10% cheaper/);
-    expect(box.textContent).toMatch(/one every 7 days/);
+    expect(box.textContent).toMatch(/at least 7 day\(s\) apart/);
   });
 
   it('a plan by price shows how far the price is from its target', async () => {

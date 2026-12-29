@@ -379,7 +379,7 @@ function DcaReview({ v }: { v: DcaSummaryView }) {
     return (
       <ul className="list-disc pl-5 space-y-1">
         <li>Buys {money(v.perRun, v.symbol)} of this Bag when what {money(v.perRun, v.symbol)} buys now costs {money(v.targetCost!, v.symbol)} or less ({pct(v.dropBps)} cheaper, pool fees included).</li>
-        <li>At most {v.runs} purchases, one every {v.periodSeconds / 86_400} days, {money(v.total, v.symbol)} in total, until {day(v.expiresAt)}. If the price is not reached, nothing is bought.</li>
+        <li>At most {v.runs} purchases, at least {v.periodSeconds / 86_400} day(s) apart, {money(v.total, v.symbol)} in total, until {day(v.expiresAt)}. If the price is not reached, nothing is bought.</li>
         <li>The price is looked at about every 15 minutes, so a shorter dip can be missed. The contract checks the price again on what was really bought.</li>
         <li>Whatever the Bag costs, no asset is bought above {ceilings}.</li>
       </ul>
