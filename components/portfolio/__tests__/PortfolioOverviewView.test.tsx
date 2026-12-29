@@ -8,7 +8,7 @@ import { PortfolioOverviewView } from '../PortfolioOverviewView';
 const pos = (id: string, network: string, over: Partial<PortfolioPosition> = {}): PortfolioPosition => ({
   id, name: `Bag ${id}`, symbol: id, href: `/dashboard/bag/${id}`, networks: [network], testnet: false, closed: false,
   assets: [{ network, address: '0xabcdef0123456789', symbol: null, quantity: '2', price: '55', exposure: '110', value: '110', costBasis: '100', state: 'IN_SYNC' }],
-  exposure: '110', value: '110', costBasis: '100', realizedPnl: '0', ...over,
+  exposure: '110', value: '110', costBasis: '100', realizedPnl: '0', interest: '0', ...over,
 });
 const data = buildOverview(
   [{
@@ -47,6 +47,13 @@ describe('PortfolioOverviewView', () => {
     expect(stat('Return on open bags').textContent).toContain('+10.00%');
     expect(screen.queryByText('Bag B')).toBeNull();
     expect(screen.queryByText('USDC vault')).toBeNull();
+  });
+
+  it('shows Aave interest only for bags that have some', () => {
+    const o = buildOverview([{ networks: [{ id: 'base', name: 'Base', testnet: false, status: 'OK' }], positions: [pos('A', 'base', { interest: '1.5' }), pos('N', 'base')], yields: [] }], 'x');
+    render(<PortfolioOverviewView data={o} loading={false} onReload={() => {}} />);
+    expect(screen.getAllByText(/Aave interest/).map((e) => e.textContent)).toEqual(['Aave interest +$1.50']);
+    expect(stat('Profit / loss').textContent).toContain('Interest +$1.50');
   });
 
   it('a bag opens to its assets', () => {

@@ -53,6 +53,8 @@ export interface PortfolioPosition {
   costBasis: string | null;
   /** After performance fees. */
   realizedPnl: string | null;
+  /** Interest its assets earned in Aave, withdrawn part included; not part of `value`. "0" when never deposited. */
+  interest: string | null;
 }
 
 /** Idle money earning interest in the user's own wallet (lending vault shares). */
@@ -87,7 +89,7 @@ export interface PortfolioTotals {
   unrealizedPnl: PartialSum;
   realizedPnl: PartialSum;
   yieldEarned: PartialSum;
-  /** unrealized + realized + interest. */
+  /** unrealized + realized + interest (yieldEarned: vaults and Aave). */
   totalPnl: PartialSum;
   /** Unrealized P&L ÷ cost basis, in basis points, over the baskets where both are known; null when there are none. */
   returnBps: number | null;
