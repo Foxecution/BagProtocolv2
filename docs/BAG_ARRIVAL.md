@@ -15,13 +15,26 @@ A changed order has a different address, so whoever executes it cannot change th
 Circle does not serve Robinhood Chain. `contracts/arrival/BagCourier.sol` has LayerZero deliver ETH there instead, for
 which it is paid in ETH or in a token it sells through `BagComposer`. An order for ETH names WETH as its token.
 
+## Signing on one network only
+
+Between Base and Arbitrum the payer can leave the last steps to Circle. `contracts/arrival/BagLanding.sol` receives the
+payment and buys the basket in one transaction, which Circle's delivery service sends and the payer pays for in USDC
+with the payment itself. Set `basket: true` in the quote; the route is called `cctp-delivered`.
+
+- The fee follows the gas on the other side. On test networks it was 0.1 USDC towards Base and 0.35 to 0.4 USDC
+  towards Arbitrum, whatever the amount. The router counts it, so for small baskets signing twice is often cheaper.
+- Circle's price holds for two minutes. Quote again after the approval, and stop if it rose.
+- If the basket cannot be bought, the USDC still arrives at the order's address: call `execute` again or take a refund.
+- If Circle gives up on the delivery, `status` returns the transaction for anyone to send.
+- Circle stops pricing at about 3 million gas, which is roughly eight swaps. Larger baskets need the ordinary route.
+
 ## On test networks (2026-12-29)
 
-| Network | BagArrival | BagCourier |
-|---|---|---|
-| Base Sepolia | `0x8f1ddec24737c6c2597def05974e8bc1331f60d0` | `0x70441461a3bc68f4c9dfb6b499a0f8aee4bbba5e` |
-| Arbitrum Sepolia | `0x0d058d7f386cca5ae2300f25946b95631d44a7c7` | `0x0ddbb51876aad8f489ddeeaf59784689e075f732` |
-| Robinhood Chain testnet | `0xfd65f9151b4e556988b52599de0b15c798ce7b1a` | `0x1f2be002dc5fb00d9e8a0efac7f75e3ce920a3fd` |
+| Network | BagArrival | BagCourier | BagLanding |
+|---|---|---|---|
+| Base Sepolia | `0x8f1ddec24737c6c2597def05974e8bc1331f60d0` | `0x70441461a3bc68f4c9dfb6b499a0f8aee4bbba5e` | `0x8e12ca92f39dbab25bc0f13aecc61c08f6cad0ef` |
+| Arbitrum Sepolia | `0x0d058d7f386cca5ae2300f25946b95631d44a7c7` | `0x0ddbb51876aad8f489ddeeaf59784689e075f732` | `0xf9360f3be34dc60d338bcec1b35314cdd54a9e52` |
+| Robinhood Chain testnet | `0xfd65f9151b4e556988b52599de0b15c798ce7b1a` | `0x1f2be002dc5fb00d9e8a0efac7f75e3ce920a3fd` | |
 
 `scripts/testnet-arrival.ts` deploys them and repeats everything below.
 
@@ -38,11 +51,18 @@ which it is paid in ETH or in a token it sells through `BagComposer`. An order f
 | Stellar | Base | USDC over Circle | [payment](https://stellar.expert/explorer/testnet/tx/af24d98f70caa654774d1c4094238ab0ace4b32c25fca7e41db0091f3690a42c) | [purchase](https://sepolia.basescan.org/tx/0xc829d9d2422e599968eba9a024ed93ab6a5eb66b02b434bf5f90509233668b63) |
 | Stellar | Arbitrum | USDC over Circle | [payment](https://stellar.expert/explorer/testnet/tx/41a77bd9e641d8972e00305e7eb4d13cb8325318c06abe9d79715a1a3d0eb7b3) | [purchase](https://sepolia.arbiscan.io/tx/0x238260fe51d9c55a4595bbcea876efb60436f4ec316b44df32faa6015e9b3dc9) |
 
+With `BagLanding`, nothing signed on the second network:
+
+- Base to Arbitrum: [payment](https://sepolia.basescan.org/tx/0x96c797a31aa2e9d297f0baca0c6ebd2839241c28e7c2c150065be5e9afd82be2)
+- Arbitrum to Base: [payment](https://sepolia.arbiscan.io/tx/0xde625f7c933f7a20dfc4f3531d0d1c6420dc4c6ac570be164533dcf6b45f9e70)
+- Base to Arbitrum with too little gas for the purchase: [payment](https://sepolia.basescan.org/tx/0x8d617f5ccf411eaa62d5a436ec98b1c05f404e3adb943e38f621bed967d1dd9b),
+  [money delivered](https://sepolia.arbiscan.io/tx/0x7328a126572e88763d5dff8ffc3dfb91590fc9d96b93d2923a8e4dcb8acff6e5), [bought at the second try](https://sepolia.arbiscan.io/tx/0xaf3cecf78f25a58446c08cc1ee7425bf137c48599d5c41a11afb461a70065f47)
+
 For baskets on Stellar see `stellar/README.md`. Two purchases that could not happen, both refunded in full to the owner:
 
 - Minimums set too high on purpose, Base to Arbitrum: [payment](https://sepolia.basescan.org/tx/0x94be637aeb67ae12fc37ca9bfd314630bbe6a88dbbd784e6510457723749c65d), [refund](https://sepolia.arbiscan.io/tx/0xe988aff125663c98f7e4fcfc8c6a37736c29877a2fca8919a07c3a5546fc235c)
 - A price that really fell by more than the allowed 3% before the money arrived, Robinhood to Arbitrum:
   [payment](https://explorer.testnet.chain.robinhood.com/tx/0x07f32e50ce8294d59a3c908f3e7e4f4a06f484fe08d9998a4fd1301674da5e94), [refund](https://sepolia.arbiscan.io/tx/0x0647f245cd94444711d23d825d94b53790cd095836738fe5e0e21b048daee1ae)
 
-One wallet paid, delivered and executed each time. That a stranger can do the last two steps is covered by the contract
+Without `BagLanding`, one wallet paid, delivered and executed each time. That a stranger can do the last two steps is covered by the contract
 tests (`contracts/test/BagArrival.test.ts`), not by these runs.

@@ -6,10 +6,12 @@
  *   npx tsx scripts/testnet-arrival.ts buy <from> <to>      # base, arbitrum or robinhood as <to>; Stellar has stellar/scripts/cross-chain.mjs
  *   npx tsx scripts/testnet-arrival.ts swap <network>       # turns ETH into its stablecoin, or back with --asset stable
  *   npx tsx scripts/testnet-arrival.ts deploy <network>     # after npx hardhat compile; prints addresses for lib/config/deployments.ts
+ *                                                         # --only BagArrival|BagCourier|BagLanding
  *
  * --asset stable|eth  what is paid (stable), --want stable|eth  what should arrive (the same), --amount 0.5
  * --via across        only this bridge, --payment <hash>  finish a transfer that was interrupted
  * --basket 0x…:6000,0x…:4000  instead of the three test stocks, --slippage 300  in 1/100 of a percent
+ * --delivered  between Base and Arbitrum: Circle delivers and the basket is bought on arrival, with nothing signed there
  * --fail  a purchase that cannot succeed, then its refund
  *
  * EVM_KEY_FILE: JSON with `key`. STELLAR_KEY_FILE: JSON with `secret`, needed for Stellar; made when missing. Wallets
@@ -25,7 +27,7 @@ import { BAG_COMPOSER_ABI } from '../lib/bag-composer/abi';
 import { findRoutes } from '../lib/bag-composer/router';
 import { COMPOSER_TESTNETS } from '../lib/bag-composer/testnets';
 import { quote, status, type Asset, type Call, type Leg, type NetworkId, type RouteOption, type TransferRef } from '../lib/bridge-router';
-import { evm, isEvm, type EvmId } from '../lib/bridge-router/networks';
+import { cctpChain, evm, isEvm, type EvmId } from '../lib/bridge-router/networks';
 import { DEPLOYMENTS, type BagContract } from '../lib/config/deployments';
 import { TEST_STOCKS } from '../lib/config/test-tokens';
 import { CHAINS } from '../packages/stellar-bridge/src/index';
@@ -141,9 +143,13 @@ async function finish(ref: TransferRef) {
   }
 }
 
-async function run(leg: Leg) {
+/** `again` quotes the leg once more, for prices that are only good for a minute or two. */
+async function run(leg: Leg, again?: () => Promise<Leg>) {
   let hash = '';
-  for (const call of leg.calls) hash = await send(call);
+  for (let i = 0; i < leg.calls.length; i++) {
+    if (again && leg.expiresAt && i === leg.calls.length - 1) leg = await again();
+    hash = await send(leg.calls[i]);
+  }
   return finish({ carrier: leg.carrier, from: leg.from, to: leg.to, sourceTxHash: hash });
 }
 
@@ -174,51 +180,71 @@ const orderAddress = (to: EvmId, order: ArrivalOrder) => evm(to).client.readCont
 async function buy(from: NetworkId, to: NetworkId) {
   if (!isEvm(to)) throw new Error('For Stellar use stellar/scripts/cross-chain.mjs.');
   const { client, stable, weth, search } = evm(to);
+  const balances = (tokens: readonly Hex[], owner: Hex) => Promise.all(tokens.map((address) => client.readContract({ address, abi: erc20Abi, functionName: 'balanceOf', args: [owner] })));
+  const holdings = (o: ArrivalOrder) => balances(o.shares.map((s) => s.tokenOut), o.owner);
+  let before: bigint[] | undefined;
+  let buysBasket = false;
   let arrived = await interrupted(from, to);
   if (!arrived) {
     const rest = await reachLast(wanted(from, to));
     const plan = (await choose(rest, true)).legs[0];
-    // What will surely be there decides the order. The order decides the address the money goes to.
-    const minAmountIn = (BigInt(plan.received.minimumRaw) * BigInt(95)) / BigInt(100);
+    const carrier = has('--delivered') ? 'cctp-delivered' : plan.carrier;
     const tokenIn = plan.received.asset === 'eth' ? weth : stable;
     const [a, b, c] = TEST_STOCKS.filter((s) => s.chain === to);
     const basket = (option('--basket') ?? `${a.address}:4000,${b.address}:3000,${c.address}:3000`).split(',').map((part) => ({ address: getAddress(part.split(':')[0]), weightBps: Number(part.split(':')[1]) }));
-    const shares = await planShares(search, tokenIn, minAmountIn, basket, SLIPPAGE_BPS);
-    const order: ArrivalOrder = {
-      owner: account.address, tokenIn, minAmountIn, nonce: toHex(randomBytes(32)), deadline: soon(),
-      shares: has('--fail') ? shares.map((s) => ({ ...s, minOut: s.minOut * BigInt(1_000) })) : shares,
+    // What will surely be there decides the order. The order decides the address the money goes to.
+    const planOrder = async (arriving: string): Promise<ArrivalOrder> => {
+      const minAmountIn = (BigInt(arriving) * BigInt(95)) / BigInt(100);
+      const shares = await planShares(search, tokenIn, minAmountIn, basket, SLIPPAGE_BPS);
+      return {
+        owner: account.address, tokenIn, minAmountIn, nonce: toHex(randomBytes(32)), deadline: soon(),
+        shares: has('--fail') ? shares.map((s) => ({ ...s, minOut: s.minOut * BigInt(1_000) })) : shares,
+      };
     };
-    const { options } = await quote({
-      from: { network: rest.from, asset: rest.pay, amountRaw: `${rest.amount}` }, to: { network: to, asset: rest.want },
-      sender: await holder(rest.from), recipient: await orderAddress(to, order), payload: encodeOrder(order), allowExpensive: true,
-    });
-    const leg = options.map((o) => o.legs[0]).find((l) => l.carrier === plan.carrier && l.received.asset === plan.received.asset);
-    if (!leg || BigInt(leg.received.minimumRaw) < minAmountIn) throw new Error('The price moved. Nothing was sent.');
-    arrived = await run(leg);
+    const price = async (order: ArrivalOrder): Promise<Leg> => {
+      const { options, unavailable } = await quote({
+        from: { network: rest.from, asset: rest.pay, amountRaw: `${rest.amount}` }, to: { network: to, asset: rest.want },
+        sender: await holder(rest.from), recipient: await orderAddress(to, order), payload: encodeOrder(order), basket: true, allowExpensive: true,
+      });
+      const leg = options.map((o) => o.legs[0]).find((l) => l.carrier === carrier && l.received.asset === plan.received.asset);
+      if (!leg) throw new Error(`This route is not available: ${unavailable.map((u) => `${u.bridge}: ${u.reason}`).join(' ')}`);
+      return leg;
+    };
+    let order = await planOrder(plan.received.minimumRaw);
+    let leg = await price(order);
+    // Delivery is paid from the same money, so less arrives than without it.
+    if (carrier !== plan.carrier) leg = await price((order = await planOrder(leg.received.minimumRaw)));
+    const checked = (l: Leg) => {
+      if (BigInt(l.received.minimumRaw) < order.minAmountIn) throw new Error('The price moved. Nothing was sent.');
+      return l;
+    };
+    before = await holdings(order);
+    buysBasket = leg.buysBasket;
+    arrived = await run(checked(leg), () => price(order).then(checked));
   }
   const order = decodeOrder(arrived.payload);
   const vault = await orderAddress(to, order);
   console.log(`     ${formatUnits(BigInt(arrived.amountRaw), decimals(to, arrived.asset))} ${arrived.asset} is at the order's address ${vault}`);
   const execute = { address: contract(to, 'arrival'), abi: BAG_ARRIVAL_ABI, functionName: 'execute', args: [order] } as const;
-  const balances = (tokens: readonly Hex[]) => Promise.all(tokens.map((address) => client.readContract({ address, abi: erc20Abi, functionName: 'balanceOf', args: [order.owner] })));
 
   if (has('--fail')) {
     const refused = await client.simulateContract({ ...execute, account }).then(() => null, (e: Error) => e);
     if (!refused) throw new Error('This purchase was meant to fail.');
     console.log(`OK   ${to}: the purchase is refused (${refused.message.split('\n')[0]})`);
-    const [before] = await balances([order.tokenIn]);
+    if (buysBasket && (await balances([order.tokenIn], vault))[0] < order.minAmountIn) throw new Error('The money did not reach the address.');
+    const [had] = await balances([order.tokenIn], order.owner);
     await mined(to, 'refund to the owner', walletOn(to).writeContract({ ...execute, functionName: 'refund', args: [order, order.tokenIn] } as never));
-    const [after] = await balances([order.tokenIn]);
-    if (after - before < order.minAmountIn) throw new Error(`Only ${after - before} came back.`);
-    console.log(`DONE ${after - before} of ${order.tokenIn} came back to the owner`);
+    const [has] = await balances([order.tokenIn], order.owner);
+    if (has - had < order.minAmountIn) throw new Error(`Only ${has - had} came back.`);
+    console.log(`DONE ${has - had} of ${order.tokenIn} came back to the owner`);
     return;
   }
-  const tokens = order.shares.map((s) => s.tokenOut);
-  const before = await balances(tokens);
-  await mined(to, 'buy the basket', walletOn(to).writeContract(execute as never));
-  const after = await balances(tokens);
+  const start = before ?? (await holdings(order));
+  if (buysBasket) await sleep(3_000);
+  else await mined(to, 'buy the basket', walletOn(to).writeContract(execute as never));
+  const after = await holdings(order);
   order.shares.forEach((s, i) => {
-    const got = after[i] - before[i];
+    const got = after[i] - start[i];
     if (got <= ZERO || got < s.minOut) throw new Error(`Too little of ${s.tokenOut} arrived.`);
     console.log(`DONE ${got} of ${s.tokenOut} (at least ${s.minOut})`);
   });
@@ -243,8 +269,11 @@ async function deploy(id: NetworkId) {
     const { contractAddress } = await mined(id, `deploy ${which}`, walletOn(id).deployContract({ abi, bytecode, args } as never));
     console.log(`     ${id} ${which} ${contractAddress}`);
   };
-  await put('BagArrival', [contract(id, 'composer')]);
-  await put('BagCourier', [evm(id).endpoint, contract(id, 'composer')]);
+  const only = option('--only');
+  if (!only || only === 'BagArrival') await put('BagArrival', [contract(id, 'composer')]);
+  if (!only || only === 'BagCourier') await put('BagCourier', [evm(id).endpoint, contract(id, 'composer')]);
+  // Belongs to the BagArrival that lib/config/deployments.ts names.
+  if (only === 'BagLanding') await put('BagLanding', [cctpChain(id)!.messageTransmitter as Hex, contract(id, 'arrival')]);
 }
 
 const JOBS: Record<string, (a: NetworkId, b: NetworkId) => Promise<unknown>> = { quote: (a, b) => choose(wanted(a, b)), move, buy, swap, deploy };

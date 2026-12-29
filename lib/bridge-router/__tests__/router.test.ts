@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { quote, type RouterDeps } from '../index';
+import { encodeOrder, type ArrivalOrder } from '../../bag-arrival/order';
 import { addPayload, findPayload } from '../carriers/across';
+import { landingHooks, orderInHooks } from '../carriers/cctp';
 import { BridgeRouterError, type Asset, type Carrier, type CarrierId, type NetworkId, type QuoteRequest } from '../types';
 
 const ME = '0x00000000000000000000000000000000000000AA';
@@ -92,6 +94,27 @@ describe('bridge router', () => {
     await expect(quote(ask('arbitrum', 'base', { recipient: '0x0000000000000000000000000000000000000000' }), d)).rejects.toThrow('recipient');
     await expect(quote(ask('arbitrum', 'base', { from: { network: 'arbitrum', asset: 'stable', amountRaw: '1.5' } }), d)).rejects.toThrow('amount');
     await expect(quote(ask('base', 'stellar', { to: { network: 'stellar', asset: 'eth' } }), d)).rejects.toThrow('no ETH');
+  });
+
+  it('offers a route that also buys the basket only for baskets, and counts what the others still cost', async () => {
+    const delivered = bridge('cctp-delivered', ['stable'], ['arbitrum>base'], 300, { quote: async (r) => ({ ...(await bridge('cctp-delivered', ['stable'], [], 300).quote(r)), buysBasket: true }) });
+    const d = { ...deps(delivered, bridge('cctp', ['stable'], ['arbitrum>base'], 0)), gasPrice: async (n: NetworkId) => (n === 'base' ? N(1) : N(0)) };
+    const amountRaw = '18000000'; // Buying takes 900,000 gas: 5% of this.
+    const request = ask('arbitrum', 'base', { from: { network: 'arbitrum', asset: 'stable', amountRaw } });
+    expect((await quote(request, d)).options.map((o) => o.legs[0].carrier)).toEqual(['cctp']);
+    const { options } = await quote({ ...request, basket: true, payload: '0x12' }, d);
+    expect(options.map((o) => [o.legs[0].carrier, o.legs[0].buysBasket, o.signatures])).toEqual([['cctp-delivered', true, 1], ['cctp', false, 2]]);
+    await expect(quote({ ...request, basket: true }, d)).rejects.toThrow('order');
+  });
+
+  it('wraps an order for BagLanding with its gas, and finds it again', () => {
+    const hop = { venue: 0, nativeEth: false, tokenOut: ME as `0x${string}`, fee: 3000, tickSpacing: 0, hooks: ME as `0x${string}` };
+    const order: ArrivalOrder = { owner: ME, tokenIn: ME, minAmountIn: N(1), deadline: N(1), nonce: `0x${'11'.repeat(32)}`, shares: [{ bps: N(10_000), tokenOut: ME, minOut: N(1), hops: [hop, hop] }] };
+    const hooks = landingHooks(encodeOrder(order));
+    expect(hooks.slice(2, 26)).toBe(Buffer.from('cctp-forward').toString('hex'));
+    expect(parseInt(hooks.slice(130, 138), 16)).toBe(1_710_000);
+    expect(orderInHooks(hooks)).toBe(encodeOrder(order));
+    for (const other of ['0x', '0x1234', encodeOrder(order), hooks.slice(0, -2) as `0x${string}`] as const) expect(orderInHooks(other)).toBe('0x');
   });
 
   it('finds a payload again at the end of an Across deposit', () => {

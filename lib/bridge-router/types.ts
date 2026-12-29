@@ -3,7 +3,7 @@ import type { Hex } from 'viem';
 export type NetworkId = 'base' | 'arbitrum' | 'robinhood' | 'stellar';
 /** What can be moved: the network's dollar (USDC, or USDG on Robinhood Chain) or ETH. */
 export type Asset = 'stable' | 'eth';
-export type CarrierId = 'cctp' | 'across' | 'layerzero';
+export type CarrierId = 'cctp' | 'cctp-delivered' | 'across' | 'layerzero';
 
 /** One thing to sign. On Stellar each operation is its own transaction. */
 export type Call =
@@ -20,6 +20,8 @@ export interface QuoteRequest {
   middle?: Hex;
   /** Travels with the payment and can be read back from its hash, for example an order for BagArrival. */
   payload?: Hex;
+  /** `payload` is an order for BagArrival and `recipient` its address. Adds routes that also buy the basket on arrival. */
+  basket?: boolean;
   /** Also return routes that lose `MAX_COST_BPS` or more. */
   allowExpensive?: boolean;
 }
@@ -36,6 +38,10 @@ export interface Leg {
   seconds: number;
   /** Someone has to send one more transaction on arrival; `status` returns it. Anyone may send it. */
   needsClaim: boolean;
+  /** The basket is bought on arrival, with nothing left to sign. */
+  buysBasket: boolean;
+  /** Unix seconds. After this the last call has to be quoted again; approvals stay good. */
+  expiresAt?: number;
   calls: Call[];
 }
 
@@ -84,6 +90,7 @@ export interface CarrierRequest {
   sender: string;
   recipient: string;
   payload: Hex;
+  basket: boolean;
 }
 
 export interface CarrierQuote {
@@ -93,6 +100,8 @@ export interface CarrierQuote {
   needsClaim: boolean;
   calls: Call[];
   warnings: string[];
+  buysBasket?: boolean;
+  expiresAt?: number;
 }
 
 /** A bridge. To add one, implement this and list it in CARRIERS. */
@@ -101,7 +110,7 @@ export interface Carrier {
   bridge: string;
   party: string;
   /** Null when it serves this way, otherwise the reason it does not. */
-  refuses(from: NetworkId, to: NetworkId, asset: Asset): string | null;
+  refuses(from: NetworkId, to: NetworkId, asset: Asset, basket: boolean): string | null;
   /** Throws a BridgeRouterError when this amount cannot be moved. */
   quote(request: CarrierRequest): Promise<CarrierQuote>;
   status(ref: TransferRef): Promise<TransferStatus>;
