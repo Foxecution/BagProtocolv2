@@ -206,6 +206,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bag-autopilot"
+version = "0.1.0"
+dependencies = [
+ "bag-composer",
+ "bag-demo-amm",
+ "bag-demo-oracle",
+ "bag-demo-token",
+ "bag-registry",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "bag-composer"
 version = "0.1.0"
 dependencies = [
@@ -216,6 +228,15 @@ dependencies = [
 name = "bag-demo-amm"
 version = "0.1.0"
 dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "bag-demo-oracle"
+version = "0.1.0"
+dependencies = [
+ "bag-demo-amm",
+ "bag-demo-token",
  "soroban-sdk",
 ]
 

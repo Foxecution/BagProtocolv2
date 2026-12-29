@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { JourneyError, advance, judgeBranch, nextStep, reshare, statusOf, type Branch, type Journey, type Money, type Transfer } from '../journey';
 
-const usdc = { address: '0xusdc', symbol: 'USDC', decimals: 6 };
-const money = (network: Money['network'], amount: number): Money => ({ network, token: usdc, amount: BigInt(amount) });
-const start: Branch = { network: 'arbitrum', shareBps: 5000, strategy: { id: 'steady', name: 'Steady' }, goal: 'INVEST', money: money('base', 100), transfer: null, position: null, log: [] };
-const j: Journey = { id: '1', createdAt: 0, from: 'base', paid: money('base', 200), returnTo: 'base', branches: [start] };
-const transfer = (from: Transfer['from'], to: Transfer['to'], amount: number): Transfer => ({ bridge: 'CCTP', from, to, sourceHash: '0x1', sent: money(from, amount), startedAt: 0, needsClaim: false });
+const money = (network: Money['network'], amount: number, asset: Money['asset'] = 'stable'): Money => ({ network, asset, amount: BigInt(amount) });
+const start: Branch = { network: 'arbitrum', shareBps: 5000, strategy: { id: 'steady', name: 'Steady' }, goal: 'INVEST', money: money('base', 100), transfer: null, position: null, maxCostBps: 1000, log: [] };
+const j: Journey = { id: '1', createdAt: 0, from: 'base', paid: money('base', 200), returnTo: 'base', owner: { evm: '0x1', stellar: 'G' }, branches: [start] };
+const transfer = (from: Transfer['from'], to: Transfer['to'], amount: number): Transfer => ({ carrier: 'cctp', bridge: 'CCTP', from, to, sourceTxHash: '0x1', sent: money(from, amount), startedAt: 0, needsClaim: false });
 
 describe('a branch on another network', () => {
   it('goes out, is invested, and comes back, with one next step at every point', () => {
@@ -18,7 +17,7 @@ describe('a branch on another network', () => {
     expect([step(), statusOf(j, b)]).toEqual(['CLAIM', 'NEEDS_CLAIM']);
     b = advance(b, { kind: 'ARRIVED', money: money('arbitrum', 99), hash: '0x2' });
     expect(nextStep(j, b)).toEqual({ kind: 'OPEN', network: 'arbitrum', money: money('arbitrum', 99) });
-    b = advance(b, { kind: 'OPENED', position: 'p', hash: '0x3' });
+    b = advance(b, { kind: 'OPENED', position: { id: 'p', shareBps: 10000 }, hash: '0x3' });
     expect([step(), statusOf(j, b)]).toEqual(['NONE', 'INVESTED']);
     b = advance(b, { kind: 'GOAL', goal: 'RETURN' });
     expect(step()).toBe('CLOSE');
@@ -43,6 +42,22 @@ describe('a branch on another network', () => {
     const open = { ...start, money: money('arbitrum', 9), goal: 'RETURN' as const };
     expect(nextStep({ ...j, returnTo: 'arbitrum' }, open).kind).toBe('NONE');
     expect(nextStep({ ...j, returnTo: 'stellar' }, open)).toMatchObject({ kind: 'SEND', to: 'stellar' });
+  });
+
+  it('swaps the dollar for XLM before a Stellar strategy, and back before leaving', () => {
+    const stellar = { ...start, network: 'stellar' as const, money: money('stellar', 9) };
+    expect(nextStep(j, stellar)).toMatchObject({ kind: 'SWAP', to: 'xlm' });
+    const xlm = advance(stellar, { kind: 'SWAPPED', money: money('stellar', 70, 'xlm'), hash: '0x1' });
+    expect(nextStep(j, xlm).kind).toBe('OPEN');
+    const back = { ...xlm, goal: 'RETURN' as const };
+    expect(nextStep(j, back)).toMatchObject({ kind: 'SWAP', to: 'stable' });
+    expect(nextStep({ ...j, returnTo: 'stellar' }, back).kind).toBe('NONE');
+  });
+
+  it('takes the money back when the sending transaction failed', () => {
+    const moving = advance(start, { kind: 'SENT', transfer: transfer('base', 'arbitrum', 100), hash: '0x1' });
+    const b = advance(moving, { kind: 'REVERTED' });
+    expect([b.money, b.log, nextStep(j, b).kind]).toEqual([money('base', 100), [], 'SEND']);
   });
 
   it('puts refunded money back where it was sent from and waits for the user', () => {

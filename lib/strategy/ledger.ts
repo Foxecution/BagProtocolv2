@@ -48,7 +48,7 @@ export interface Flow {
   kept: { armId: string; amount: bigint }[];
 }
 
-const EVENTS = parseAbi([
+export const EVENTS = parseAbi([
   'event Swapped(address indexed user, address indexed tokenIn, address indexed tokenOut, uint256 amountIn, uint256 amountOut)',
   'event Deposit(address indexed sender, address indexed owner, uint256 assets, uint256 shares)',
   'event Withdraw(address indexed sender, address indexed receiver, address indexed owner, uint256 assets, uint256 shares)',

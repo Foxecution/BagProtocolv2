@@ -6,6 +6,8 @@ import {
   checkDcaTerms,
   dcaAuthorizationId,
   dcaCeilingMinimums,
+  dcaRunValue,
+  dcaValueCondition,
   dcaCompositionHash,
   dcaLegAmounts,
   dcaMissedWindows,
@@ -121,6 +123,21 @@ describe('arithmetic shared with the executor', () => {
     expect(dcaCeilingMinimums(a)).toEqual([B('23809523809523810'), B('11904761904761905')]);
   });
 
+  it('price condition: a wanted drop from today’s quotes, judged on the basket as a whole', () => {
+    const a = build();
+    const now = [B('25000000000000000'), B('12500000000000000')]; // 5 USDG each at 200 / 400
+    const bps = dcaValueCondition(a.assets, B(10_000_000), now, 1000);
+    expect(bps).toBe(11_667); // worth 105% at the ceilings now, / 0.9
+    const priced = build({ minValueBps: bps, expiresAt: START + B(90) * DAY });
+    const met = (out: bigint[]) => { const v = dcaRunValue(priced, out); return v.value >= v.required; };
+    expect(met(now)).toBe(false);
+    expect(met(now.map((x) => (x * B(100)) / B(90)))).toBe(false); // rounded up, never down
+    expect(met(now.map((x) => (x * B(1000)) / B(899)))).toBe(true);
+    expect(met([(now[0] * B(130)) / B(100), now[1]])).toBe(true);
+    for (const bad of [1, 10_000, 1_000_001, 1.5]) expect(() => build({ minValueBps: bad })).toThrow(/minValueBps/);
+    for (const bad of [0, 10_000]) expect(() => dcaValueCondition(a.assets, B(10_000_000), now, bad)).toThrow(/dropBps/);
+  });
+
   it('calendar: one run per window, ≥ one period apart, no catch-up, nothing after expiry or revocation', () => {
     const a = build();
     const st = { runs: 0, spent: B(0), lastWindow: B(0), lastRunAt: B(0), revoked: false };
@@ -197,6 +214,15 @@ describe('verifyDcaReceipt', () => {
     expect(r.executorCodeChecked).toBe(true);
     expect(r.window).toBe(B(2));
     expect(r.deliveries.map((d) => d.satisfied)).toEqual([true, true]);
+  });
+
+  it('FAILED when a run went through although the signed price was not reached', async () => {
+    const auth = build({ minValueBps: 10_001 });
+    const id = dcaAuthorizationId(auth, DEP);
+    const logs = (after: (i: number) => bigint) => [deliveredLog(0, { id, after: after(0) }), deliveredLog(1, { id, after: after(1) }), { ...purchaseLog(), topics: [...purchaseLog().topics.slice(0, 2), id, ...purchaseLog().topics.slice(3)] }];
+    const at = (after: (i: number) => bigint) => verify(client({ logs: logs(after) }), { auth });
+    expect(codes(await at((i) => B(100) + MINS[i]))).toEqual(['PRICE_CONDITION_NOT_MET']);
+    expect((await at((i) => B(100) + MINS[i] * B(2))).status).toBe('VERIFIED');
   });
 
   it('ignores events of another authorization in the same transaction (batched keeper)', async () => {

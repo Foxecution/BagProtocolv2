@@ -61,6 +61,8 @@ export class BagError extends Error {
     message: string,
     /** Set once a transaction was submitted. */
     readonly txHash?: string,
+    /** The contract that refused a simulated call, and its error number. */
+    readonly refusedBy?: { contract: string; code: number },
   ) {
     super(message);
     this.name = "BagError";

@@ -259,7 +259,6 @@ npx hardhat node --fork <rpc> --fork-block-number <block>
 ```
 
 ```bash
-DCA_SOAK_MODE=FORK DCA_SOAK_DATABASE_URL=<throwaway postgres> DCA_SOAK_PG_RESTART_CMD="docker restart dca-pg" npx tsx scripts/dca-keeper-soak.ts
 ```
 
 Without a PostgreSQL on the machine, `DCA_SOAK_STORE=memory` runs the same soak with the in-memory store; the
