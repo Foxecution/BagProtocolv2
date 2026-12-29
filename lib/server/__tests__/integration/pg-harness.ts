@@ -169,6 +169,7 @@ class ShimQuery {
   private patch: Record<string, unknown> | null = null;
   private orders: Array<[string, boolean]> = [];
   private maxRows: number | null = null;
+  private skip = 0;
   private withCount = false;
   constructor(private readonly pool: Pool, private readonly table: string) {}
   select(_columns?: string, opts: { count?: 'exact' } = {}) {
@@ -177,6 +178,11 @@ class ShimQuery {
   }
   limit(n: number) {
     this.maxRows = n;
+    return this;
+  }
+  range(from: number, to: number) {
+    this.skip = from;
+    this.maxRows = to - from + 1;
     return this;
   }
   eq(column: string, value: unknown) {
@@ -234,7 +240,7 @@ class ShimQuery {
       return (await this.pool.query(`update ${assertIdent(this.table)} set ${setSql}${where ? ` where ${where}` : ''} returning *`, params)).rows;
     }
     const orderBy = this.orders.map(([c, asc]) => `${c} ${asc ? 'asc' : 'desc'}`).join(', ');
-    const limit = this.maxRows !== null && !this.withCount ? ` limit ${Number(this.maxRows)}` : '';
+    const limit = this.maxRows !== null && !this.withCount ? ` limit ${Number(this.maxRows)} offset ${Number(this.skip)}` : '';
     const sql = `select * from ${assertIdent(this.table)}${where ? ` where ${where}` : ''}${orderBy ? ` order by ${orderBy}` : ''}${limit}`;
     return (await this.pool.query(sql, params)).rows;
   }
@@ -251,14 +257,22 @@ class ShimQuery {
       .then(onfulfilled, onrejected);
   }
   /** One multi-row INSERT statement (atomic), like supabase-js `insert(rows)`. */
-  async insert(values: Record<string, unknown> | Record<string, unknown>[]): Promise<Result<null>> {
+  insert(values: Record<string, unknown> | Record<string, unknown>[]): Promise<Result<null>> {
+    return this.write(values, '');
+  }
+  /** Only `ignoreDuplicates: true` (ON CONFLICT … DO NOTHING), the form the server code uses. */
+  async upsert(values: Record<string, unknown> | Record<string, unknown>[], opts: { onConflict: string; ignoreDuplicates: true }): Promise<Result<null>> {
+    if (!opts.ignoreDuplicates) throw new Error('pgSupabaseShim: upsert() supports ignoreDuplicates only');
+    return this.write(values, ` on conflict (${opts.onConflict.split(',').map((c) => assertIdent(c.trim())).join(', ')}) do nothing`);
+  }
+  private async write(values: Record<string, unknown> | Record<string, unknown>[], onConflict: string): Promise<Result<null>> {
     const rows = Array.isArray(values) ? values : [values];
     if (rows.length === 0) return { data: null, error: null };
     const cols = Object.keys(rows[0]).map(assertIdent);
     const params: unknown[] = [];
     const tuples = rows.map((r) => `(${cols.map((c) => (params.push(r[c] !== null && typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c]), `$${params.length}`)).join(', ')})`);
     try {
-      await this.pool.query(`insert into ${assertIdent(this.table)} (${cols.join(', ')}) values ${tuples.join(', ')}`, params);
+      await this.pool.query(`insert into ${assertIdent(this.table)} (${cols.join(', ')}) values ${tuples.join(', ')}${onConflict}`, params);
       return { data: null, error: null };
     } catch (err) {
       return { data: null, error: toError(err) };

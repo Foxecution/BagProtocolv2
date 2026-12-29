@@ -68,6 +68,8 @@ async function shortApprovals(provider: Eip1193Provider, walletAddress: string, 
   return short;
 }
 
+const nothingMoved = (what: string) => (what === 'sale' ? 'Nothing was sold' : 'Nothing moved');
+
 /** Thrown when the wallet turned the batch down for lack of support: the caller falls back to the sequential flow. */
 class BatchUnsupportedError extends Error {}
 
@@ -77,7 +79,8 @@ export async function sendSweepBatch(
   walletAddress: string,
   plan: SweepTransactionPlan,
   approvals: SweepTransactionPlan['approvals'],
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  what = 'sale'
 ): Promise<Hex> {
   const { transaction } = plan;
   const calls: Call[] = [
@@ -101,7 +104,7 @@ export async function sendSweepBatch(
     throw err;
   }
   const id = typeof sent === 'string' ? sent : (sent as { id?: unknown } | null)?.id;
-  if (typeof id !== 'string' || !id) throw new Error('Your wallet did not return an id for the sale.');
+  if (typeof id !== 'string' || !id) throw new Error(`Your wallet did not return an id for the ${what}.`);
 
   const deadline = Date.now() + BATCH_TIMEOUT_MS;
   for (;;) {
@@ -114,17 +117,17 @@ export async function sendSweepBatch(
     const s = status?.status;
     const done = s === 200 || s === 'CONFIRMED';
     const failed = typeof s === 'number' ? s >= 400 : s === 'FAILED';
-    if (failed) throw new Error('The sale reverted on-chain. Nothing was sold and no approval was left behind.');
+    if (failed) throw new Error(`The ${what} reverted on-chain. ${nothingMoved(what)} and no approval was left behind.`);
     if (done) {
       const receipts = status?.receipts ?? [];
       const last = receipts[receipts.length - 1];
-      if (!last?.transactionHash) throw new Error('Your wallet confirmed the sale but did not report its transaction.');
+      if (!last?.transactionHash) throw new Error(`Your wallet confirmed the ${what} but did not report its transaction.`);
       if (receipts.some((r) => r.status !== undefined && r.status !== '0x1' && r.status !== 'success')) {
-        throw new Error('The sale transaction reverted on-chain. Your tokens were not sold.');
+        throw new Error(`The ${what} transaction reverted on-chain. ${nothingMoved(what)}.`);
       }
       return last.transactionHash as Hex;
     }
-    if (Date.now() > deadline) throw new Error('The sale is still pending in your wallet. Check your wallet activity before trying again.');
+    if (Date.now() > deadline) throw new Error(`The ${what} is still pending in your wallet. Check your wallet activity before trying again.`);
     await sleep(BATCH_POLL_MS);
   }
 }
@@ -134,6 +137,8 @@ export interface WalletSweepOptions {
   onSubmitted?: (hash: Hex) => Promise<unknown> | void;
   /** Sequential path only: called before each approval the wallet must still sign (1-based index of `total`). */
   onApproval?: (index: number, total: number, token: string) => void;
+  /** What this transaction is, for error messages. Default 'sale'. */
+  what?: string;
 }
 
 export async function executeWalletSweep(
@@ -150,6 +155,7 @@ export async function executeWalletSweep(
     }
   };
   const { transaction } = plan;
+  const what = options.what ?? 'sale';
 
   let needed = plan.approvals;
   if (plan.approvals.length > 0) {
@@ -160,7 +166,7 @@ export async function executeWalletSweep(
       if (needed.length > 0 && (await walletSupportsAtomicBatch(provider, walletAddress, transaction.chainId))) {
         onProgress('batching');
         try {
-          const batchHash = await sendSweepBatch(provider, walletAddress, plan, needed);
+          const batchHash = await sendSweepBatch(provider, walletAddress, plan, needed, undefined, what);
           await submitted(batchHash);
           return batchHash;
         } catch (err) {
@@ -178,14 +184,14 @@ export async function executeWalletSweep(
     await ensureErc20AllowanceOnChain(walletAddress, transaction.chainId, approval.token, approval.spender, approval.amountRaw);
   }
   onProgress('simulating');
-  await simulateTransactionOnChain(walletAddress, transaction.chainId, transaction, 'sale');
+  await simulateTransactionOnChain(walletAddress, transaction.chainId, transaction, what);
   onProgress('signing');
   const hash = await sendComposerTransaction(walletAddress, transaction);
   await submitted(hash);
   onProgress('confirming');
   const provider = getEthereumProvider();
-  if (!provider) throw new Error('Wallet disconnected before the sale confirmed.');
+  if (!provider) throw new Error(`Wallet disconnected before the ${what} confirmed.`);
   const receipt = await createPublicClient({ transport: custom(provider) }).waitForTransactionReceipt({ hash });
-  if (receipt.status !== 'success') throw new Error('The sale transaction reverted on-chain. Your tokens were not sold.');
+  if (receipt.status !== 'success') throw new Error(`The ${what} transaction reverted on-chain. ${nothingMoved(what)}.`);
   return hash;
 }

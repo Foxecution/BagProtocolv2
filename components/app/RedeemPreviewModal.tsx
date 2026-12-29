@@ -83,6 +83,8 @@ interface RedeemPreviewResponse {
     estimatedFeeQuote: string | null;
   } | null;
   allocation: RedeemAllocationView[];
+  /** Part of the position is deposited in Aave and is not in this sale. */
+  partlyInAave?: boolean;
 }
 
 const PRESET_PERCENTS = [25, 50, 75, 100];
@@ -451,6 +453,11 @@ export function RedeemPreviewModal({ bagId, bagName, onClose, onCompleted }: Red
               </div>
             )}
 
+            {preview?.partlyInAave && !previewError && (
+              <div role="status" style={{ color: '#E0B97A', fontSize: 12, marginBottom: 8 }}>
+                Part of this position is in Aave and is not in this sale. Withdraw it on the Bag page first to sell all of it.
+              </div>
+            )}
             {preview && !previewError && (
               <>
                 <div style={{ marginBottom: 6, fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--ink-soft, #B4AEA2)' }}>
