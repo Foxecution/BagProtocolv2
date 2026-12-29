@@ -50,6 +50,7 @@ const ethPreview = {
   quotes: null,
   quotesError: null,
   quoteAmount: '150.000000000000000000',
+  quotedOutputUsd: 147,
 };
 let posted: { inputAssetId: string; amount: string }[] = [];
 
@@ -84,6 +85,8 @@ describe('PurchasePreviewModal — native ETH', () => {
     await waitFor(() => expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('native:robinhood'));
     await waitFor(() => expect(screen.getByTestId('payment-balance').textContent).toContain('Balance: 1 ETH'));
     await waitFor(() => expect(screen.getByTestId('payment-usd-value').textContent).toBe('≈ $150.00 at the current ETH price'));
+    expect(screen.getByTestId('purchase-summary').textContent).toContain('≈ $147.00');
+    expect(screen.getByTestId('purchase-summary').textContent).toContain('≈ $3.00 (2.00%)');
     expect(screen.getByText('0.03 ETH')).toBeInTheDocument();
     expect(screen.getByText('0.02 ETH')).toBeInTheDocument();
     expect(posted.some((b) => b.inputAssetId === 'native:robinhood' && b.amount === '0.05')).toBe(true);

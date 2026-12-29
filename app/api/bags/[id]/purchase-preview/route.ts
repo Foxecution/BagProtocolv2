@@ -12,6 +12,7 @@ import { validateRecipeAssetsAgainstRegistry } from '@/lib/domain/basket-protoco
 import { assetIdentitiesEqual, recipeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identity';
 import { AssetIdentity, DEFAULT_UNROUTABLE_POLICY } from '@/types/basket-protocol';
 import { bagExecutionAdapter } from '@/lib/blockchain/swap-quote';
+import { quotedOutputUsd } from '@/lib/server/quoted-output';
 import { ExecutionResult } from '@/lib/blockchain/execution-adapter';
 import { isValidDecimalString } from '@/lib/domain/basket-protocol/pricing/price-precision';
 import { checkRateLimit, getClientIp, rateLimitedResponseBody } from '@/lib/server/rate-limit';
@@ -261,8 +262,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // The creator's unroutable-asset policy, so the purchase UI can tell the
   // buyer what happens to a leg with no route (the purchase itself applies
   // it server-side — lib/server/purchase-execution.ts).
+  const worth = quotes && (await quotedOutputUsd(quotes, inputAsset.decimals, payment.inputUsdPrice, priceProvider));
+
   const unroutablePolicy = version.recipe.unroutablePolicy ?? DEFAULT_UNROUTABLE_POLICY;
   return NextResponse.json({
-    preview: { ...outcome, quotes, quotesError, unroutablePolicy, valuation, quoteAmount: payment.quoteAmount, inputUsdPrice: payment.inputUsdPrice },
+    preview: { ...outcome, quotes, quotesError, quotedOutputUsd: worth, unroutablePolicy, valuation, quoteAmount: payment.quoteAmount, inputUsdPrice: payment.inputUsdPrice },
   });
 }
