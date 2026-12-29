@@ -4,8 +4,8 @@ import type { BagChain } from '@/lib/config/chains';
 // The Aave V3 markets BAG can deposit into. Pinned, not discovered: a token is
 // only ever approved to, and a deposit only ever sent to, an address listed here.
 //
-// Source: @aave-dao/aave-address-book 5.4.1 (published 2026-12-23). The Base
-// rows were also read back from the pool itself on 2026-12-29. Before every
+// Source: @aave-dao/aave-address-book 5.4.1 (published 2026-12-23). All
+// rows were also read back from the pools themselves on 2026-12-29. Before every
 // deposit the server checks the pinned aToken against the pool again
 // (lib/server/aave-zap.ts), so a wrong or outdated row refuses, never misroutes.
 //
