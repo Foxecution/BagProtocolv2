@@ -6,7 +6,7 @@ import { useUserBags } from '@/lib/user-bags-store';
 import { usePortfolio } from '@/lib/portfolio-store';
 import { useActivity } from '@/lib/activity-store';
 import { useBag } from '@/hooks/useBag';
-import { bagReturns, formatCompact, formatUsdCompact, formatDecimalStringUsd, formatRawAmount } from '@/lib/format';
+import { bagReturns, returnsBasis, formatCompact, formatUsdCompact, formatDecimalStringUsd, formatRawAmount } from '@/lib/format';
 import { Bag } from '@/types';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -389,6 +389,7 @@ function EvmBagPage({ id }: { id: string }) {
                 </div>
               ))}
             </div>
+            <p className="bag-buy-basis">{returnsBasis(bag)}</p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();

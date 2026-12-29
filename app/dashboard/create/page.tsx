@@ -4,6 +4,7 @@ import { fetchRegistryAssetsForChain } from '@/lib/registry-assets-client';
 import { formatUSD, type Asset } from '@/lib/create-assets-data';
 import { AssetSelector } from '@/components/create/AssetSelector';
 import { AllocationEditor } from '@/components/create/AllocationEditor';
+import { CreateSteps } from '@/components/create/CreateSteps';
 import { NetworkSelector } from '@/components/create/NetworkSelector';
 import { isAppNetwork } from '@/lib/config/networks';
 import { useAppNetwork } from '@/lib/network-store';
@@ -432,21 +433,12 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
     }
   };
 
-  // One screen, three columns: pick the assets, watch the Bag fill and set its weights, review and launch.
+  // Four steps with the Bag so far beside them. The last button names whatever is still missing.
   const ruleLabel = rebalanceChoice === 'Drift' ? 'When drift ≥ 5%' : rebalanceChoice;
-  const blocker = !bagName.trim()
-    ? 'Name your Bag'
-    : nameTaken
-      ? 'Pick another name'
-      : selectedAssetIds.length === 0
-        ? 'Pick at least one asset'
-        : totalAllocation !== 100
-          ? 'Weights must total 100%'
-          : noRouteAssets.length > 0 && !unroutablePolicyChosen
-            ? 'Choose what happens to assets with no route'
-            : !deployableChains.includes(selectedNetworkId)
-              ? 'Choose an available network'
-              : null;
+  const assetsMissing = !deployableChains.includes(selectedNetworkId) ? 'Choose an available network' : selectedAssetIds.length === 0 ? 'Pick at least one asset' : null;
+  const nameMissing = !bagName.trim() ? 'Name your Bag' : nameTaken ? 'Pick another name' : totalAllocation !== 100 ? 'Weights must total 100%' : null;
+  const rulesMissing = noRouteAssets.length > 0 && !unroutablePolicyChosen ? 'Choose what happens to assets with no route' : null;
+  const blocker = nameMissing === 'Name your Bag' || nameMissing === 'Pick another name' ? nameMissing : assetsMissing ?? nameMissing ?? rulesMissing;
   const networkLabel = NETWORKS.find((n) => n.id === selectedNetworkId)?.label ?? selectedNetworkId;
   const feeAllowed = performanceFeeAllowedOn(selectedNetworkId);
   const donutRows = selectedAssets.map((asset, i) => ({ asset: asset!, weight: allocations[asset!.id] || 0, color: allocationColor(i) }));
@@ -457,17 +449,14 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
         <div>
           <span className="create3-eyebrow">Create</span>
           <h1>Pick the assets. Watch your Bag fill.</h1>
-          <p className="lead">Set the weights and rules, then deploy from your own wallet.</p>
+          <p className="lead">Four short steps. Nothing is published before the last one.</p>
         </div>
       </div>
 
-      <div className="create3-grid">
-        {/* 1 — Assets */}
-        <section className="create3-card" aria-label="Assets">
-          <div className="create3-card-head">
-            <h2>Assets</h2>
-            <span className="create3-count">{selectedAssetIds.length} selected</span>
-          </div>
+      <CreateSteps
+        locked={launch !== null}
+        steps={[
+          { title: 'Network and assets', missing: assetsMissing, body: <>
           <div className="field">
             <label>Deploy on</label>
             <NetworkSelector selected={selectedNetworkId} onChange={handleNetworkChange} deployable={deployableChains} />
@@ -484,24 +473,8 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
             onDeselect={handleDeselectAsset}
             loadingRegistryAssets={registryAssetsLoading}
           />
-        </section>
-
-        {/* 2 — Your Bag */}
-        <section className="create3-card create3-card-hot" aria-label="Your Bag">
-          <div className="create3-card-head">
-            <h2>Your Bag</h2>
-            <span className={`create3-ready ${blocker ? '' : 'ok'}`}>{blocker ? 'DRAFT' : 'READY'}</span>
-          </div>
-          <div className="create3-bag" aria-hidden="true">
-            <div className="create3-bag-handle" />
-            <div className="create3-bag-body">
-              {selectedAssets.length === 0 ? (
-                <span className="create3-bag-empty">Pick assets to drop them in</span>
-              ) : (
-                selectedAssets.slice(0, 8).map((asset) => <AssetIcon key={asset!.id} asset={asset!} />)
-              )}
-            </div>
-          </div>
+          </> },
+          { title: 'Name and weights', missing: nameMissing, body: <>
           <div className="field">
             <label>Bag name *</label>
             <input type="text" placeholder="e.g., AI Leaders, L2 Ecosystem, etc." value={bagName} onChange={(e) => setBagName(e.target.value)} aria-invalid={nameTaken} />
@@ -533,44 +506,8 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
           ) : (
             <p className="create3-note">Weights appear here once you pick assets. Moving one slider moves the others, so the total stays at 100%.</p>
           )}
-        </section>
-
-        {/* 3 — Summary, rules and launch */}
-        <section className="create3-card" aria-label="Summary">
-          <div className="create3-card-head">
-            <h2>Summary</h2>
-            <span className="bag-chain-tag">
-              {NETWORKS.find((n) => n.id === selectedNetworkId)?.glyph} {networkLabel}
-            </span>
-          </div>
-          <div className="create3-donut-row">
-            <div className="bag-donut" style={{ background: allocationGradient(donutRows.map((r) => ({ weight: r.weight }))), width: 120, height: 120 }}>
-              <div className="bag-donut-hole" style={{ width: 76, height: 76 }}>
-                <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)' }}>{selectedAssetIds.length}</span>
-                <span style={{ fontSize: 11, color: 'var(--mute)' }}>assets</span>
-              </div>
-            </div>
-            <ul className="create3-legend">
-              {donutRows.map((r) => (
-                <li key={r.asset.id}>
-                  <span className="bag-swatch" style={{ background: r.color }} />
-                  <span className="sym">{r.asset.symbol}</span>
-                  <span className="pct">{r.weight}%</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="summary-row"><span className="l">Network</span><span className="v">{networkLabel}</span></div>
-          <div className="summary-row">
-            <span className="l">Allocation</span>
-            <span className={`v ${totalAllocation === 100 ? 'ok' : 'bad'}`}>{totalAllocation}%</span>
-          </div>
-          <div className="summary-row"><span className="l">Crypto · Stocks</span><span className="v">{selectedAssets.filter((a) => a!.type === 'crypto').length} · {selectedAssets.filter((a) => a!.type === 'stock').length}</span></div>
-          <div className="summary-row"><span className="l">Rebalance</span><span className="v">{ruleLabel}</span></div>
-          <div className="summary-row"><span className="l">Creator fee</span><span className="v">{performanceFeeBps > 0 ? `${(performanceFeeBps / 100).toFixed(1)}% of realized profit` : 'None'}</span></div>
-          <div className="summary-row"><span className="l">First buy</span><span className="v">{launchBuy ? formatLaunchAmount(investmentAmount) : 'None'}</span></div>
-          <div className="summary-row"><span className="l">Creation fee</span><span className="v">{creationFeeWei === null ? '…' : formatEthFee(creationFeeWei)}</span></div>
-
+          </> },
+          { title: 'Rules and fees', missing: rulesMissing, body: <>
           <div className="create3-section">
             <span className="lbl">Rebalance rule</span>
             <div className="invest-presets">
@@ -625,6 +562,42 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
             )}
           </div>
 
+          <details className="create3-section">
+            <summary className="lbl" style={{ cursor: 'pointer' }}>Advanced: slippage, no-liquidity rule, minimum</summary>
+            <div className="nm" style={{ marginTop: 10, marginBottom: 6 }}>Max slippage per purchase</div>
+            <div className="invest-presets">
+              {[50, 100, 200, 300].map((bps) => (
+                <button key={bps} type="button" className={`invest-preset ${slippageBps === bps ? 'active' : ''}`} onClick={() => setSlippageBps(bps)}>
+                  {bps / 100}%
+                </button>
+              ))}
+            </div>
+            <div className="nm" style={{ marginTop: 14, marginBottom: 6 }}>If an asset can&apos;t be bought (no liquidity)</div>
+            <UnroutablePolicyPicker value={unroutablePolicy} onChange={chooseUnroutablePolicy} />
+            <div className="nm" style={{ marginTop: 14, marginBottom: 6 }}>Minimum investment (USD, 0 = none)</div>
+            <div className="invest-input-row">
+              <span className="dollar">$</span>
+              <input type="number" min={0} value={minInvestment} onChange={(e) => setMinInvestment(Math.max(0, Number(e.target.value) || 0))} />
+            </div>
+          </details>
+
+          {noRouteAssets.length > 0 && (
+            <NoRouteWarning symbols={noRouteAssets.map((a) => a!.symbol)} policy={unroutablePolicyChosen ? unroutablePolicy : null} onChoose={chooseUnroutablePolicy} />
+          )}
+
+          </> },
+          { title: 'Review and deploy', missing: null, body: <>
+          <div className="summary-row"><span className="l">Network</span><span className="v">{networkLabel}</span></div>
+          <div className="summary-row">
+            <span className="l">Allocation</span>
+            <span className={`v ${totalAllocation === 100 ? 'ok' : 'bad'}`}>{totalAllocation}%</span>
+          </div>
+          <div className="summary-row"><span className="l">Crypto · Stocks</span><span className="v">{selectedAssets.filter((a) => a!.type === 'crypto').length} · {selectedAssets.filter((a) => a!.type === 'stock').length}</span></div>
+          <div className="summary-row"><span className="l">Rebalance</span><span className="v">{ruleLabel}</span></div>
+          <div className="summary-row"><span className="l">Creator fee</span><span className="v">{performanceFeeBps > 0 ? `${(performanceFeeBps / 100).toFixed(1)}% of realized profit` : 'None'}</span></div>
+          <div className="summary-row"><span className="l">First buy</span><span className="v">{launchBuy ? formatLaunchAmount(investmentAmount) : 'None'}</span></div>
+          <div className="summary-row"><span className="l">Creation fee</span><span className="v">{creationFeeWei === null ? '…' : formatEthFee(creationFeeWei)}</span></div>
+
           <div className="create3-section">
             <span className="lbl">Be the first buyer (optional)</span>
             {isNativePaymentChain(selectedNetworkId) && (
@@ -666,29 +639,6 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
               ))}
             </div>
           </div>
-
-          <details className="create3-section">
-            <summary className="lbl" style={{ cursor: 'pointer' }}>Advanced: slippage, no-liquidity rule, minimum</summary>
-            <div className="nm" style={{ marginTop: 10, marginBottom: 6 }}>Max slippage per purchase</div>
-            <div className="invest-presets">
-              {[50, 100, 200, 300].map((bps) => (
-                <button key={bps} type="button" className={`invest-preset ${slippageBps === bps ? 'active' : ''}`} onClick={() => setSlippageBps(bps)}>
-                  {bps / 100}%
-                </button>
-              ))}
-            </div>
-            <div className="nm" style={{ marginTop: 14, marginBottom: 6 }}>If an asset can&apos;t be bought (no liquidity)</div>
-            <UnroutablePolicyPicker value={unroutablePolicy} onChange={chooseUnroutablePolicy} />
-            <div className="nm" style={{ marginTop: 14, marginBottom: 6 }}>Minimum investment (USD, 0 = none)</div>
-            <div className="invest-input-row">
-              <span className="dollar">$</span>
-              <input type="number" min={0} value={minInvestment} onChange={(e) => setMinInvestment(Math.max(0, Number(e.target.value) || 0))} />
-            </div>
-          </details>
-
-          {noRouteAssets.length > 0 && (
-            <NoRouteWarning symbols={noRouteAssets.map((a) => a!.symbol)} policy={unroutablePolicyChosen ? unroutablePolicy : null} onChoose={chooseUnroutablePolicy} />
-          )}
 
           {publishError && (
             <div className="publish-error" role="alert" style={{ padding: '12px 14px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', fontSize: 13.5 }}>
@@ -741,8 +691,48 @@ function EvmCreate({ initialNetwork, onNetwork }: { initialNetwork: string; onNe
           <p className="create3-note">
             Your assets stay in your own wallet: buying swaps into them, selling swaps back. Each step asks your wallet to confirm; nothing is sent without your signature.
           </p>
-        </section>
-      </div>
+          </> },
+        ]}
+        aside={<>
+          <div className="create3-card-head">
+            <h2>Your Bag</h2>
+            <span className="bag-chain-tag">
+              {NETWORKS.find((n) => n.id === selectedNetworkId)?.glyph} {networkLabel}
+            </span>
+          </div>
+          <div className="plan-head">
+            <b>{bagName.trim() || 'No name yet'}</b>
+            <span className={`create3-ready ${blocker ? '' : 'ok'}`}>{blocker ? 'DRAFT' : 'READY'}</span>
+          </div>
+          <div className="create3-bag" aria-hidden="true">
+            <div className="create3-bag-handle" />
+            <div className="create3-bag-body">
+              {selectedAssets.length === 0 ? (
+                <span className="create3-bag-empty">Pick assets to drop them in</span>
+              ) : (
+                selectedAssets.slice(0, 8).map((asset) => <AssetIcon key={asset!.id} asset={asset!} />)
+              )}
+            </div>
+          </div>
+          <div className="create3-donut-row" hidden={selectedAssetIds.length === 0}>
+            <div className="bag-donut" style={{ background: allocationGradient(donutRows.map((r) => ({ weight: r.weight }))), width: 120, height: 120 }}>
+              <div className="bag-donut-hole" style={{ width: 76, height: 76 }}>
+                <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)' }}>{selectedAssetIds.length}</span>
+                <span style={{ fontSize: 11, color: 'var(--mute)' }}>assets</span>
+              </div>
+            </div>
+            <ul className="create3-legend">
+              {donutRows.map((r) => (
+                <li key={r.asset.id}>
+                  <span className="bag-swatch" style={{ background: r.color }} />
+                  <span className="sym">{r.asset.symbol}</span>
+                  <span className="pct">{r.weight}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>}
+      />
 
       {launch?.buying && launch.buy && (
         <PurchasePreviewModal

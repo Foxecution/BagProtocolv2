@@ -129,7 +129,6 @@ describe('Create Bag — single-chain network model', () => {
     // Select USDC (a real Robinhood-registry asset from the fixture).
     fireEvent.click(screen.getByText('USDC'));
     await waitFor(() => expect(screen.getByText(/selected \(1\)/i)).toBeInTheDocument());
-    expect(screen.getByText('1 selected')).toBeInTheDocument();
 
     // Switch the network — assets/allocations for the PREVIOUS chain must not silently carry over.
     await waitFor(() => expect(screen.getByRole('radio', { name: /base/i })).not.toBeDisabled());
@@ -138,7 +137,6 @@ describe('Create Bag — single-chain network model', () => {
     // Explicit notice, not a silent clear.
     expect(screen.getByText(/network changed\. your asset selections were cleared\./i)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/selected \(1\)/i)).not.toBeInTheDocument());
-    expect(screen.getByText('0 selected')).toBeInTheDocument();
     // The allocation for the cleared USDC selection did not survive either: deploying asks for assets again.
     expect(screen.getByTestId('create-deploy')).toBeDisabled();
     expect(screen.getByTestId('create-deploy').textContent).toMatch(/pick at least one asset/i);

@@ -45,7 +45,7 @@ export const isRunning = (plan: Plan, now: number) => {
   return reason === null || reason === 'TooEarly';
 };
 
-const when = (seconds: number) => new Date(seconds * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+export const when = (seconds: number) => new Date(seconds * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 export const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString('en-US', { dateStyle: 'medium' });
 export const pct = (bps: number) => `${bps / 100}%`;
 

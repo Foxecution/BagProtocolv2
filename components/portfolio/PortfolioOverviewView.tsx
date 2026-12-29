@@ -235,12 +235,14 @@ export function PortfolioOverviewView({ data, loading, onReload, stellar, notice
   const yields = data.yields.filter((y) => !active || y.network === active.id);
   const stellarRead = data.networks.some((n) => n.id === STELLAR_NETWORK_ID && n.status === 'OK');
   const incomplete = !totals.value.complete || !totals.totalPnl.complete || !totals.costBasis.complete;
+  const unpriced = [...new Set(positions.flatMap((p) => p.assets.filter((a) => a.price === null).map((a) => a.symbol ?? `${a.address.slice(0, 6)}…${a.address.slice(-4)}`)))];
   const failed = (active ? [active] : data.networks).some((n) => n.status === 'ERROR');
 
   return (
     <>
       <Totals t={totals} showYield={yields.length > 0 || positions.some(hasInterest)} />
-      <p className="pf-note">Every network here is a test network. The amounts are test money and have no real value.</p>
+      <p className="pf-note">Every network here is a test network. The amounts are test money and have no real value. Prices from {new Date(data.asOf).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.</p>
+      {unpriced.length > 0 && <p className="pf-note pf-warn" data-testid="unpriced">No price right now for {unpriced.join(', ')}. The totals leave {unpriced.length === 1 ? 'it' : 'them'} out.</p>}
       {incomplete && <p className="pf-note">* Leaves out amounts that could not be read or are not on record.</p>}
       {notice}
 
