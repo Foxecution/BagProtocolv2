@@ -38,7 +38,7 @@
 //
 // Run with: npx tsx scripts/seed-bags.ts
 // Requires the same env vars as any other server-side Supabase call
-// (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — see .env.example).
+// (SUPABASE_URL_TESTNET, SUPABASE_SERVICE_ROLE_KEY_TESTNET — see .env.example).
 // -----------------------------------------------------------------------------
 
 import './load-env';
@@ -145,7 +145,7 @@ async function seedOne(admin: ReturnType<typeof supabaseAdmin>, bag: Bag, seenSl
 
 async function main() {
   if (!isSupabaseConfigured()) {
-    console.error('Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing).');
+    console.error('Supabase is not configured (SUPABASE_URL_TESTNET / SUPABASE_SERVICE_ROLE_KEY_TESTNET missing).');
     console.error('Set them (see .env.example) before running this script.');
     process.exitCode = 1;
     return;

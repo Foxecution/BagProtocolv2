@@ -44,7 +44,6 @@ function registryAssetsFixture(): Record<string, unknown[]> {
       { id: 'robinhood:0xusdc', symbol: 'USDC', name: 'USD Coin', type: 'crypto', chain: 'robinhood', address: '0xusdc', decimals: 6 },
       { id: 'robinhood:0xweth', symbol: 'WETH', name: 'Wrapped Ether', type: 'crypto', chain: 'robinhood', address: '0xweth', decimals: 18 },
     ],
-    ethereum: [],
     base: [
       { id: 'base:0xnvda', symbol: 'xNVDA', name: 'NVIDIA (Base)', type: 'stock', chain: 'base', address: '0xnvda', decimals: 18 },
     ],
@@ -52,7 +51,7 @@ function registryAssetsFixture(): Record<string, unknown[]> {
   };
 }
 
-let deployable = ['robinhood', 'ethereum', 'base', 'arbitrum'];
+let deployable = ['robinhood', 'base', 'arbitrum'];
 
 function stubFetchForRegistry() {
   const byChain = registryAssetsFixture();
@@ -76,7 +75,7 @@ async function goToAssetsStep() {
 }
 
 beforeEach(() => {
-  deployable = ['robinhood', 'ethereum', 'base', 'arbitrum'];
+  deployable = ['robinhood', 'base', 'arbitrum'];
   stubFetchForRegistry();
 });
 
@@ -185,7 +184,7 @@ describe('Create Bag — single-chain network model', () => {
     expect(screen.getAllByText('Network').length).toBeGreaterThan(0);
     expect(screen.queryByText('Networks')).not.toBeInTheDocument();
     const chainTags = Array.from(container.querySelectorAll('.bag-chain-tag')).filter((el) =>
-      /ethereum|base|arbitrum|robinhood chain/i.test(el.textContent ?? '')
+      /base|arbitrum|robinhood/i.test(el.textContent ?? '')
     );
     expect(chainTags).toHaveLength(1);
     expect(chainTags[0].textContent).toMatch(/robinhood/i);
@@ -204,7 +203,7 @@ describe('Create Bag — single-chain network model', () => {
     deployable = ['robinhood'];
     render(<CreatePage />);
     expect(screen.getByRole('radio', { name: /robinhood/i })).toHaveAttribute('aria-checked', 'true');
-    for (const name of [/ethereum/i, /base/i, /arbitrum/i]) {
+    for (const name of [/base/i, /arbitrum/i]) {
       const radio = screen.getByRole('radio', { name });
       expect(radio).toBeDisabled();
       expect(radio).toHaveTextContent(/soon/i);

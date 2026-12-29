@@ -62,6 +62,7 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
   const usesApi = network !== 'stellar';
   const usesStellar = network === 'all' || network === 'stellar';
   const loading = (usesApi && isLoading) || (usesStellar && stellar.isLoading);
+  const failed = (usesApi && isError) || (usesStellar && !!stellar.error);
   const categories = useMemo(() => availableCategories(sourceBags), [sourceBags]);
   const bags = useMemo(() => discoverBags(sourceBags, { query, category, risk, sort, watchlist }), [sourceBags, query, category, risk, sort, watchlist]);
   const filtered = query.trim() !== '' || category !== 'All' || risk !== 'Any';
@@ -158,7 +159,7 @@ export function FeaturedBags({ initialQuery }: { initialQuery?: string } = {}) {
         </div>
       )}
 
-      {!loading && !(usesApi && isError) && !(usesStellar && stellar.error) && bags.length === 0 && (
+      {!loading && bags.length === 0 && (sourceBags.length > 0 || !failed) && (
         <p style={{ color: 'var(--ink-soft)', fontSize: 13.5, marginTop: 24 }}>
           {sourceBags.length === 0
             ? `No bags have been published ${network === 'all' ? '' : `on ${networkName(network)} `}yet. Be the first to create one.`

@@ -131,8 +131,8 @@ too — see `lib/server/nft-repo.ts` / `app/api/nfts/*`.
 1. Create a Supabase project, run `supabase/schema.sql` in the SQL editor
    (or `supabase db push`).
 2. Copy `.env.example` to `.env.local` and fill in
-   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-   `SUPABASE_SERVICE_ROLE_KEY` (Settings → API), and a random
+   `SUPABASE_URL_TESTNET`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY_TESTNET` (Settings → API), and a random
    `SESSION_SECRET` (`openssl rand -base64 32`).
 3. Every route in `app/api/**` returns a `503` with a clear message instead
    of a stack trace if these aren't set (`isSupabaseConfigured()`), so a
