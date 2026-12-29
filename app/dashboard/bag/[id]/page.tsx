@@ -35,6 +35,7 @@ import { AaveZapCard } from '@/components/bags/AaveZapCard';
 import { MyBagPosition } from '@/components/bags/MyBagPosition';
 import { DeployBagPanel } from '@/components/bags/DeployBagPanel';
 import { StrategyRegistryPanel } from '@/components/bags/StrategyRegistryPanel';
+import { AutomationPanel } from '@/components/bags/AutomationPanel';
 import { RebalancePreviewCard } from '@/components/bags/RebalancePreviewCard';
 import { EditStrategyPanel } from '@/components/bags/EditStrategyPanel';
 import { ForkPanel } from '@/components/bags/ForkPanel';
@@ -430,6 +431,7 @@ export default function BagDetailPage({ params }: BagDetailPageProps) {
               onRebalanced={refreshAfterTrade}
               autoRunVersion={typeof savedVersion === 'number' ? savedVersion : undefined}
             />}
+          {bag.status === 'ACTIVE' && <AutomationPanel bagId={bag.id} refreshKey={tradeRefresh} />}
         </div>
 
         {/* Tabs */}
