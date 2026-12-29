@@ -14,6 +14,10 @@
       "types": "./dist/adapters/http.d.ts",
       "import": "./dist/adapters/http.js"
     },
+    "./api": {
+      "types": "./dist/adapters/api.d.ts",
+      "import": "./dist/adapters/api.js"
+    },
     "./evm": {
       "types": "./dist/adapters/evm.d.ts",
       "import": "./dist/adapters/evm.js"
@@ -21,6 +25,14 @@
     "./lifi": {
       "types": "./dist/adapters/lifi.d.ts",
       "import": "./dist/adapters/lifi.js"
+    },
+    "./dca": {
+      "types": "./dist/dca.d.ts",
+      "import": "./dist/dca.js"
+    },
+    "./rebalance": {
+      "types": "./dist/rebalance.d.ts",
+      "import": "./dist/rebalance.js"
     },
     "./schema": "./schema/bag.v1.schema.json"
   },

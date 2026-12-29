@@ -78,7 +78,7 @@ test("Stellar to Base burns in 7 decimals", () => {
 
 test("refuses what would lose or strand money", () => {
   assert.throws(() => plan(base, stellar, EVM), /G… or C…/);
-  assert.throws(() => plan(base, stellar, G.slice(0, -1) + "A"), /G… or C…/);
+  assert.throws(() => plan(base, stellar, G.slice(0, -1) + (G.endsWith("A") ? "B" : "A")), /G… or C…/);
   assert.throws(() => plan(stellar, base, G), /EVM address/);
   assert.throws(() => plan(stellar, base, "0x" + "0".repeat(40)), /EVM address/);
   assert.throws(() => plan(base, base, EVM), /same chain/);

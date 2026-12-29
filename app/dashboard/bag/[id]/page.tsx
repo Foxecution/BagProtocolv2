@@ -31,9 +31,11 @@ import { CreatorAvatar } from '@/components/creator/CreatorAvatar';
 import { VersionTimeline } from '@/components/bags/VersionTimeline';
 import { StrategyPassportView } from '@/components/bags/StrategyPassportView';
 import { ExecutionHistory } from '@/components/bags/ExecutionHistory';
+import { AaveZapCard } from '@/components/bags/AaveZapCard';
 import { MyBagPosition } from '@/components/bags/MyBagPosition';
 import { DeployBagPanel } from '@/components/bags/DeployBagPanel';
 import { StrategyRegistryPanel } from '@/components/bags/StrategyRegistryPanel';
+import { AutomationPanel } from '@/components/bags/AutomationPanel';
 import { RebalancePreviewCard } from '@/components/bags/RebalancePreviewCard';
 import { EditStrategyPanel } from '@/components/bags/EditStrategyPanel';
 import { ForkPanel } from '@/components/bags/ForkPanel';
@@ -422,12 +424,14 @@ export default function BagDetailPage({ params }: BagDetailPageProps) {
           )}
           {/* Real position (bag_investor_positions + live NAV); refetched when the TVL changes after a purchase or redemption. */}
           <MyBagPosition bagId={bag.id} refreshKey={`${bag.tvl}:${tradeRefresh}`} />
+          <AaveZapCard bagId={bag.id} chain={bag.chains[0]} refreshKey={tradeRefresh} onMoved={refreshAfterTrade} />
           {bag.status === 'ACTIVE' && <RebalancePreviewCard
               bagId={bag.id}
               refreshKey={tradeRefresh}
               onRebalanced={refreshAfterTrade}
               autoRunVersion={typeof savedVersion === 'number' ? savedVersion : undefined}
             />}
+          {bag.status === 'ACTIVE' && <AutomationPanel bagId={bag.id} refreshKey={tradeRefresh} />}
         </div>
 
         {/* Tabs */}

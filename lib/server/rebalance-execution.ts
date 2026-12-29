@@ -219,6 +219,8 @@ export async function verifyRebalanceExecution(
     }
   }
   if (intent.status !== 'SUBMITTED' || !intent.txHash) return { ok: true, intent };
+  // An automatic rebalance (lib/automation/booking.ts) is booked from its executor's events, not as a Composer transaction.
+  if ('automation' in intent.composerTransaction) return { ok: true, intent };
 
   const outcome = await trackComposerTransaction({
     txHash: intent.txHash,

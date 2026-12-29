@@ -19,9 +19,13 @@ const POSITION_SOURCES = [
   'lib/domain/basket-protocol/accounting/position-pnl.ts',
   'lib/server/position-valuation.ts',
   'app/api/portfolio/positions/route.ts',
+  'app/api/portfolio/overview/route.ts',
+  'lib/portfolio/summary.ts',
+  'lib/server/portfolio/evm-source.ts',
   'app/api/bags/[id]/redeem-preview/route.ts',
   'app/api/users/me/positions/[strategyId]/pnl/route.ts',
   'app/dashboard/portfolio/page.tsx',
+  'components/portfolio/PortfolioOverviewView.tsx',
   'components/bags/MyBagPosition.tsx',
   'components/app/RedeemPreviewModal.tsx',
 ];

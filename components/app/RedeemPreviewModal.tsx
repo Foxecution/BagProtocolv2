@@ -83,6 +83,8 @@ interface RedeemPreviewResponse {
     estimatedFeeQuote: string | null;
   } | null;
   allocation: RedeemAllocationView[];
+  /** Part of the position is deposited in Aave and is not in this sale. */
+  partlyInAave?: boolean;
 }
 
 const PRESET_PERCENTS = [25, 50, 75, 100];
@@ -451,6 +453,11 @@ export function RedeemPreviewModal({ bagId, bagName, onClose, onCompleted }: Red
               </div>
             )}
 
+            {preview?.partlyInAave && !previewError && (
+              <div role="status" style={{ color: '#E0B97A', fontSize: 12, marginBottom: 8 }}>
+                Part of this position is in Aave and is not in this sale. Withdraw it on the Bag page first to sell all of it.
+              </div>
+            )}
             {preview && !previewError && (
               <>
                 <div style={{ marginBottom: 6, fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--ink-soft, #B4AEA2)' }}>
@@ -699,6 +706,7 @@ function RedeemExecutionPanel({
   outputDecimals: number | null;
 }) {
   const steps = state.intent?.steps ?? [];
+  const leftInWallet = state.intent?.leftInWallet ?? [];
   const estimate = steps.length > 0 ? estimatedProceedsRaw(steps) : null;
   const minimum = steps.length > 0 ? minimumProceedsRaw(steps) : null;
   const sale = summarizeSale(steps);
@@ -758,6 +766,11 @@ function RedeemExecutionPanel({
       {isError ? <AlertTriangle size={14} /> : isDone ? <CheckCircle2 size={14} /> : <Loader2 size={14} className="spin" />}
       <span>{label}</span>
     </div>
+    {leftInWallet.length > 0 && (
+      <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--ink-soft, #B4AEA2)' }}>
+        Not part of this sale: {leftInWallet.map((t) => `${t.symbol} (${t.reason})`).join(', ')}. You keep {leftInWallet.length === 1 ? 'it' : 'them'} in your wallet.
+      </p>
+    )}
     </>
   );
 }

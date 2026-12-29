@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isBagChain } from '@/lib/config/chains';
 import { getBagById, getCurrentBagVersion } from '@/lib/server/bag-repo';
 import { listAssets } from '@/lib/server/asset-repo';
-import { assetKey, observeUserHoldings, sellableHoldingsForBag, type HoldingsClients } from '@/lib/server/position-valuation';
+import { assetKey, hasDepositsNeededBy, observeUserHoldings, sellableHoldingsForBag, type HoldingsClients } from '@/lib/server/position-valuation';
 import { assetIdentityKey } from '@/lib/domain/basket-protocol/asset-identity';
 import { previewPositionRebalance, type PositionRebalancePreview } from '@/lib/domain/basket-protocol/rebalance/position-rebalance';
 import type { PriceProvider } from '@/lib/domain/basket-protocol/pricing';
@@ -43,6 +43,7 @@ export async function loadRebalancePreview(
   const recipe = { ...current.recipe, version: current.version };
 
   const observed = await observeUserHoldings(admin, client, session);
+  if (hasDepositsNeededBy(observed, bag.id)) return { ok: false, status: 409, error: 'Part of this position is earning in Aave. Withdraw it first, then rebalance.' };
   const holdings = sellableHoldingsForBag(observed, bag.id);
 
   const assets = new Map<string, { chain: ChainId; address: string }>();

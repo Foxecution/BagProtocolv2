@@ -245,6 +245,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bag-strategy"
+version = "0.1.0"
+dependencies = [
+ "bag-composer",
+ "bag-demo-amm",
+ "bag-demo-token",
+ "bag-registry",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "base16ct"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

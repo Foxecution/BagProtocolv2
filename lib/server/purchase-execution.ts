@@ -15,7 +15,7 @@ import {
 } from '@/types/purchase-intent';
 import { SessionPayload } from '@/lib/auth/session';
 import { getBagById, getCurrentBagVersion } from '@/lib/server/bag-repo';
-import { claimNewlyVerifiedTxHashes, TX_HASH_RE } from '@/lib/server/intent-tx-claims';
+import { claimIntentTxHash, claimNewlyVerifiedTxHashes, TX_HASH_RE } from '@/lib/server/intent-tx-claims';
 import { purchaseInputAssetsFor } from '@/lib/server/payment-assets';
 import { valuePayment } from '@/lib/server/payment-value';
 import { cancelPurchaseIfFeeSaleOpen, openFeeRedemptionFor } from '@/lib/server/fee-redemption-lock';
@@ -49,6 +49,7 @@ import {
   createPurchaseIntent as insertPurchaseIntent,
   findActivePurchaseIntentForBag,
   listUnsettledPurchaseIntentsForUser,
+  getPurchaseIntentById,
   getPurchaseIntentForUser,
   markAccountingApplied,
   markReconciliationApplied,
@@ -345,7 +346,7 @@ export interface CreatePurchaseIntentParams {
  * PurchaseIntent") and must keep working even while the user already has a
  * READY intent open from a previous comparison pass.
  */
-interface PreparedBagPurchaseContext {
+export interface PreparedBagPurchaseContext {
   bag: BagRecord;
   version: BagVersionRecord;
   outputIdentityKeys: Set<string>;
@@ -377,7 +378,7 @@ async function findUnroutableAssets(recipe: BasketRecipe, input: AssetIdentity):
   return targets.filter((_, i) => statuses[i] === 'NO_ROUTE').map((a) => ({ chain: a.chain, address: a.address }));
 }
 
-async function prepareBagPurchaseContext(
+export async function prepareBagPurchaseContext(
   admin: SupabaseClient,
   bagId: string,
   inputAssetId: string,
@@ -1907,4 +1908,113 @@ async function applyAccountingIdempotently(admin: SupabaseClient, intent: Purcha
   if (rpcError) throw new Error(`apply_purchase_execution failed: ${rpcError.message}`);
 
   await markAccountingApplied(admin, intent.id);
+}
+
+// ---------------------------------------------------------------------------
+// Automatic purchases (lib/automation/booking.ts)
+// ---------------------------------------------------------------------------
+
+export interface AutomatedPurchase {
+  /** Derived from the transaction: booking the same run again finds the same row. */
+  id: string;
+  userId: string;
+  walletAddress: string;
+  bagId: string;
+  recipeVersion: number;
+  compositionHash: string;
+  txHash: string;
+  chain: AssetIdentity['chain'];
+  input: { address: string; decimals: number; symbol: string; amountRaw: string; usd: string };
+  fills: { address: string; symbol: string; decimals: number; inputRaw: string; outputRaw: string; minOutputRaw: string }[];
+}
+
+export const BAG_DCA_PROVIDER_ID = 'bag-dca';
+
+/**
+ * Books a purchase BagDcaExecutor already made and that was read back from its receipt. Same row, same shares rule
+ * and same atomic RPC as a purchase signed in the app. Shares are priced at the oracle NAV, or at the run's own
+ * execution prices when a holding has none. Throws when it cannot be valued yet; the caller tries again later.
+ */
+export async function bookAutomatedPurchase(admin: SupabaseClient, p: AutomatedPurchase): Promise<void> {
+  const inputAsset: AssetIdentity = { chain: p.chain, address: p.input.address };
+  const steps: PurchaseIntentStepRecord[] = p.fills.map((f, stepIndex) => ({
+    stepIndex,
+    action: 'SWAP',
+    targetSymbol: f.symbol,
+    inputAsset,
+    outputAsset: { chain: p.chain, address: f.address },
+    sourceChain: p.chain,
+    destinationChain: p.chain,
+    inputAmountRaw: f.inputRaw,
+    targetValueRaw: f.inputRaw,
+    outputAmountRaw: f.outputRaw,
+    outputDecimals: f.decimals,
+    minOutputRaw: f.minOutputRaw,
+    route: BAG_DCA_PROVIDER_ID,
+    lifiStep: null,
+    status: 'COMPLETED',
+    approvalTxHash: null,
+    txHash: p.txHash,
+    providerSubstatus: null,
+    failureCode: null,
+  }));
+  const { data: found, error: findError } = await admin.from('purchase_intents').select('id').eq('id', p.id).maybeSingle<{ id: string }>();
+  if (findError) throw new Error(findError.message);
+  if (!found) {
+    const [navOutcome, shareSupply] = await Promise.all([getBagNavSafe(admin, p.bagId, priceProvider), getShareSupply(admin, p.bagId)]);
+    let quoted: { depositQuote: DepositQuote; nav: NavResult };
+    if (navOutcome.ok) {
+      quoted = { depositQuote: getPurchaseDepositQuote(navOutcome.nav, shareSupply, p.input.usd), nav: navOutcome.nav };
+    } else {
+      const priced = await priceSharesFromExecution(
+        admin,
+        p.bagId,
+        // What arrived is the price: no minimum to be rounded down to.
+        steps.map((s) => ({ ...s, minOutputRaw: s.outputAmountRaw })),
+        { ...inputAsset, decimals: p.input.decimals, symbol: p.input.symbol } as CanonicalAsset,
+        shareSupply,
+        p.input.usd,
+        0,
+        new Map(p.fills.map((f) => [assetIdentityKey({ chain: p.chain, address: f.address }), f.symbol])),
+        new Date(),
+        '1'
+      );
+      if (!priced.ok) throw new Error(`The purchase cannot be valued yet (${priced.error.kind}).`);
+      quoted = priced.value;
+    }
+    const now = new Date().toISOString();
+    const { error } = await admin.from('purchase_intents').insert({
+      id: p.id,
+      user_id: p.userId,
+      wallet_address: p.walletAddress,
+      bag_id: p.bagId,
+      input_asset_chain: inputAsset.chain,
+      input_asset_address: inputAsset.address,
+      input_amount_raw: p.input.amountRaw,
+      shares_raw: quoted.depositQuote.sharesRaw,
+      share_decimals: quoted.depositQuote.shareDecimals,
+      route_fingerprint: BAG_DCA_PROVIDER_ID,
+      recipe_version: p.recipeVersion,
+      composition_hash: p.compositionHash,
+      nav_gross: quoted.nav.grossNav,
+      nav_quote_currency: quoted.nav.quoteCurrency,
+      nav_as_of: quoted.nav.asOf,
+      share_price_at_quote: quoted.depositQuote.sharePrice,
+      deposit_amount: p.input.usd,
+      steps,
+      provider_id: BAG_DCA_PROVIDER_ID,
+      // Already mined and read back; only the accounting below is left. Never SUBMITTED: that is polled for a route.
+      status: 'COMPLETED',
+      expires_at: now,
+      executed_at: now,
+    });
+    // Another pass inserted it meanwhile: its shares stand.
+    if (error && error.code !== '23505') throw new Error(error.message);
+  }
+  if (!(await claimIntentTxHash(admin, { chain: p.chain, txHash: p.txHash, kind: 'PURCHASE', intentId: p.id }))) {
+    throw new Error('This transaction is already booked for another purchase.');
+  }
+  const intent = await getPurchaseIntentById(admin, p.id);
+  if (!intent) throw new Error('The booked purchase could not be read back.');
+  await applyAccountingIdempotently(admin, intent);
 }

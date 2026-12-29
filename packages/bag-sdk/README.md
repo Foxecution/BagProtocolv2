@@ -12,6 +12,7 @@ It needs no BAG frontend, server or database.
   parse → validate → normalize → hash → verify and never fetches anything.
   Getting the bytes is an adapter's job:
   - `@bagprotocol/sdk/http`: `fetchBag(url, { fetch })`.
+  - `@bagprotocol/sdk/api`: `createBagApi({ baseUrl })`, a client for BAG's hosted partner API (0.4.0 candidate; [guide](../../docs/PARTNER_API.md)).
   - `@bagprotocol/sdk/evm`: `readTokenDecimals(definition, clientFor)`.
   - `@bagprotocol/sdk/lifi`: `lifiComposer({ apiKey, baseUrl })`, a routing provider for quote/compile (optional peer `@lifi/composer-sdk` `>=0.11.0 <0.12.0`, tested with 0.11.3: `COMPOSER_SDK_COMPAT`).
   - Other sources (a local file, IPFS, wallet storage, a registry `uri`) end in the same `parseBag(text)`.
@@ -775,6 +776,44 @@ node packages/bag-sdk/scripts/receipt-geth-smoke.mjs
 ```
 
 This local-only script deploys a fixture and submits three local transactions in one block, then checks each isolated delta and default busy-block refusal. It never submits transactions to a public chain. No Geth binary is bundled. The deployed chain's live RPC capabilities must still be checked independently; local execution is not a live purchase claim.
+
+## Automated DCA (unreleased, `@bagprotocol/sdk/dca`)
+
+Helpers for `contracts/dca/BagDcaExecutor.sol` (not deployed, not audited). The owner signs one EIP-712
+`DcaAuthorization` and approves the executor for exactly the total budget; funds stay in the wallet until each run.
+Only the keeper the owner signed (`allowedCaller`, required, never zero) or the owner can call `execute`; the contract
+re-checks every limit and buys every asset through the one swap adapter it was deployed with, delivering straight to the signed recipient with one `AssetDelivered` event per asset.
+
+```ts
+import { buildDcaAuthorization, dcaAuthorizationTypedData, summarizeDcaAuthorization, verifyDcaReceipt } from '@bagprotocol/sdk/dca';
+
+const auth = buildDcaAuthorization({ bag, owner, inputToken: USDG, allowedCaller: keeper, registry, amountPerRunRaw, runs,
+  totalBudgetRaw, startsAt, periodSeconds, maxPriceRaw, route: { adapter, swapRouter }, nonce });
+const typedData = dcaAuthorizationTypedData(auth, { chainId: 4663, executor }); // show summarizeDcaAuthorization(auth)
+const v = await verifyDcaReceipt({ client, transactionHash, auth, deployment: { chainId: 4663, executor }, expectedExecutorCodeHash });
+// v.status: VERIFIED | FAILED | INDETERMINATE (missing or unstable evidence is never VERIFIED;
+// without expectedExecutorCodeHash the result is at most INDETERMINATE: EXECUTOR_CODE_UNCHECKED)
+```
+
+`maxPriceRaw` is a per-asset **ceiling**, not a fair price: a run may execute anywhere up to it. If any asset is above its
+ceiling the whole run reverts and that window is lost (no catch-up). The verifier's trust root is the executor code at
+`deployment.executor`: `expectedExecutorCodeHash` (from the reviewed build) is required for VERIFIED;
+`allowUncheckedExecutorCode: true` exists for tests and local tooling only.
+
+## Automatic rebalancing (unreleased, `@bagprotocol/sdk/rebalance`)
+
+Helpers for `contracts/rebalance/BagRebalanceExecutor.sol` (not deployed, not audited). The owner signs USD limits per run
+and in total, a period, the drift that starts a run and the most a run may cost. The contract judges the result at
+Chainlink prices and reverts a run that is not worth it.
+
+```ts
+import { buildRebalanceAuthorization, planRebalance, rebalancePosition, rebalanceWorth } from '@bagprotocol/sdk/rebalance';
+
+const auth = buildRebalanceAuthorization({ bag, owner, hubToken, allowedCaller: keeper, registry, priceFeeds, reserves, limits, route, nonce });
+const before = rebalancePosition(auth.assets, balances, prices); // the executor's own arithmetic
+const plan = planRebalance(auth.assets, before, prices, limits.maxPerRunUsd);
+const { costBps } = rebalanceWorth(before, after, networkFeeUsd); // cost against value put back in place, not a profit forecast
+```
 
 ## Error handling and HTTP retrieval
 

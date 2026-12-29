@@ -1,5 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import { BagRecord, BagStatus, BagVersionRecord, BasketRecipe, ValidationIssue } from '@/types/basket-protocol';
+import { BagRecord, BagStatus, BagVersionRecord, BasketRecipe, ChainId, ValidationIssue } from '@/types/basket-protocol';
 import { validateBasketRecipe } from '@/lib/domain/basket-protocol/validation';
 import { computeCompositionHash, compositionsAreEqual } from '@/lib/domain/basket-protocol/version';
 
@@ -305,6 +305,9 @@ export interface ListBagsOptions {
   status?: BagStatus | BagStatus[];
   /** Owner viewing their own bags — when set without `status`, all statuses are returned (a creator sees their own drafts/archived bags). */
   creatorId?: string;
+  chain?: ChainId;
+  /** Only bags created before this timestamp (keyset paging over the newest-first order). */
+  createdBefore?: string;
   limit?: number;
 }
 
@@ -325,6 +328,8 @@ export async function listBags(admin: SupabaseClient, options: ListBagsOptions =
   if (options.creatorId) {
     query = query.eq('creator_id', options.creatorId);
   }
+  if (options.chain) query = query.eq('chain', options.chain);
+  if (options.createdBefore) query = query.lt('created_at', options.createdBefore);
 
   query = query.limit(options.limit ?? 100);
 
@@ -532,6 +537,14 @@ export async function getBagVersion(admin: SupabaseClient, versionId: string): P
   const { data, error } = await admin.from('bag_versions').select().eq('id', versionId).maybeSingle<BagVersionRow>();
   if (error) throw new Error(error.message);
   return data ? versionFromRow(data) : null;
+}
+
+/** Several versions in one query, by id. Missing ids are absent from the map. */
+export async function getBagVersionsByIds(admin: SupabaseClient, versionIds: string[]): Promise<Map<string, BagVersionRecord>> {
+  if (versionIds.length === 0) return new Map();
+  const { data, error } = await admin.from('bag_versions').select().in('id', versionIds);
+  if (error) throw new Error(error.message);
+  return new Map((data ?? []).map((row: BagVersionRow) => [row.id, versionFromRow(row)]));
 }
 
 export async function getBagVersions(admin: SupabaseClient, bagId: string): Promise<BagVersionRecord[]> {

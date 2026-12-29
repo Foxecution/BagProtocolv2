@@ -13,7 +13,7 @@ const key = leanSphincsKey(hexToBytes(reference.seed));
 describe('QuantumAccount', async () => {
   const { viem } = await network.create();
   const pub = await viem.getPublicClient();
-  // The first wallet plays the EntryPoint; scripts/quantum/verify-on-fork.ts uses the real one.
+  // The first wallet plays the EntryPoint; scripts/quantum/buy-on-testnet.ts uses the real one.
   const [entryPoint, stranger] = await viem.getWalletClients();
   const { contractAddress: verifier } = await pub.waitForTransactionReceipt({ hash: await entryPoint.sendTransaction({ data: INITCODE }) });
   const account = await viem.deployContract('QuantumAccount', [entryPoint.account.address, verifier!, reference.publicKey]);
