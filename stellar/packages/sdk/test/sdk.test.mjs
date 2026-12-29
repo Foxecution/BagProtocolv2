@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, xdr, Address } from "@stellar/stellar-sdk";
+import {
+  BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedTransfers, candidatePaths,
+  formatUnits, keypairSigner, parseUnits, quoteBestRoute,
+} from "../dist/index.js";
+
+const id = (n) => StrKey.encodeContract(new Uint8Array(32).fill(n));
+const [USD, AAA, BBB, VENUE, POOL, COMPOSER, REGISTRY] = [1, 2, 3, 4, 5, 6, 7].map(id);
+const buyer = Keypair.random();
+const user = buyer.publicKey();
+const code = (c) => (e) => e instanceof BagError && e.code === c;
+
+const call = (source, fn, args, invocations = []) => ({ type: "execute", args: { source, function: fn, args }, invocations });
+const legs = [
+  { venue: VENUE, path: [USD, AAA], amountIn: 60n, minOut: 1n },
+  { venue: VENUE, path: [USD, BBB], amountIn: 40n, minOut: 1n },
+];
+const swap = (leg, transfer = {}) =>
+  call(leg.venue, "swap_exact_tokens_for_tokens", [], [
+    call(transfer.token ?? leg.path[0], transfer.fn ?? "transfer", [user, POOL, transfer.amount ?? leg.amountIn]),
+  ]);
+const tree = (swaps) => [call(REGISTRY, "buy_bag", [user], [call(COMPOSER, "compose", [user], swaps)])];
+const expected = { user, composer: COMPOSER, registry: REGISTRY, legs };
+
+test("guard accepts exactly the quoted purchase", () => {
+  assertOnlyExpectedTransfers(tree(legs.map((l) => swap(l))), expected);
+});
+
+test("guard refuses anything beyond it", () => {
+  const extra = swap(legs[1]);
+  extra.invocations.push(call(AAA, "transfer", [user, POOL, 1n]));
+  const nested = swap(legs[1]);
+  nested.invocations[0].invocations.push(call(AAA, "transfer", [user, POOL, 1n]));
+  const bad = {
+    "more spent": tree([swap(legs[0], { amount: 61n }), swap(legs[1])]),
+    "another token": tree([swap(legs[0], { token: BBB }), swap(legs[1])]),
+    "an approval": tree([swap(legs[0], { fn: "approve" }), swap(legs[1])]),
+    "extra transfer": tree([swap(legs[0]), extra]),
+    "nested transfer": tree([swap(legs[0]), nested]),
+    "extra swap": tree([...legs.map((l) => swap(l)), swap(legs[0])]),
+    "missing swap": tree([swap(legs[0])]),
+    "second authorization": [...tree(legs.map((l) => swap(l))), call(USD, "transfer", [user, POOL, 1n])],
+    "wrong contract": [call(VENUE, "buy_bag", [user], [])],
+    nothing: [],
+  };
+  for (const [name, roots] of Object.entries(bad)) {
+    assert.throws(() => assertOnlyExpectedTransfers(roots, expected), code("UNSAFE_AUTHORIZATION"), name);
+  }
+});
+
+const pool = (ra, rb) => (x) => (x * 997n * rb) / (ra * 1000n + x * 997n);
+function chain(pools, hubs = []) {
+  return {
+    venues: ["v1", "v2"], hubs,
+    async quoteRoute(venue, path, amount) {
+      for (let i = 0; i + 1 < path.length; i++) {
+        const p = pools[`${venue}:${path[i]}>${path[i + 1]}`];
+        if (!p) return null;
+        amount = p(amount);
+      }
+      return amount;
+    },
+  };
+}
+
+test("routing picks the best venue and falls back to a hub", async () => {
+  const c = chain({ "v1:A>B": pool(10n ** 12n, 10n ** 12n), "v2:A>B": pool(10n ** 12n, 2n * 10n ** 12n) });
+  assert.equal((await quoteBestRoute(c, { tokenIn: "A", tokenOut: "B", amountIn: 10n ** 7n })).venue, "v2");
+  const deep = pool(10n ** 12n, 10n ** 12n);
+  const hub = chain({ "v1:A>H": deep, "v1:H>B": deep }, ["H"]);
+  assert.deepEqual((await quoteBestRoute(hub, { tokenIn: "A", tokenOut: "B", amountIn: 10n ** 7n })).path, ["A", "H", "B"]);
+  assert.deepEqual(candidatePaths("A", "B", ["A", "H", "H"]), [["A", "B"], ["A", "H", "B"]]);
+});
+
+test("routing refuses thin pools, missing routes and bad input", async () => {
+  const c = chain({ "v1:A>B": pool(10n ** 10n, 10n ** 10n) });
+  const q = (r, o) => quoteBestRoute(c, { tokenIn: "A", tokenOut: "B", amountIn: 10n ** 9n, ...r }, o);
+  await assert.rejects(q({}), code("PRICE_IMPACT"));
+  const ok = await q({}, { maxPriceImpactBps: 1_000 });
+  assert.ok(ok.priceImpactBps > 850 && ok.priceImpactBps < 950, String(ok.priceImpactBps));
+  await assert.rejects(q({ tokenOut: "Z" }), code("NO_ROUTE"));
+  await assert.rejects(q({ tokenOut: "A" }), code("INVALID_INPUT"));
+  await assert.rejects(q({ amountIn: 0n }), code("INVALID_INPUT"));
+});
+
+test("amounts", () => {
+  assert.equal(parseUnits("12.5"), 125_000_000n);
+  assert.equal(formatUnits(125_000_000n), "12.5");
+  assert.equal(formatUnits(1n), "0.0000001");
+  for (const bad of ["", "1,5", "-1", "1e3", "0.12345678", "."]) assert.throws(() => parseUnits(bad), code("INVALID_INPUT"));
+  assert.equal(applySlippage(10_000n, 50), 9_950n);
+  assert.equal(applySlippage(1n, 50), 1n);
+  assert.throws(() => applySlippage(1n, 9_000), code("INVALID_INPUT"));
+});
+
+// ---- The whole client against a fake RPC server ----
+
+const addr = (a) => new Address(a).toScVal();
+const i128 = (v) => nativeToScVal(v, { type: "i128" });
+const vec = (v) => xdr.ScVal.scvVec(v);
+const map = (o) => xdr.ScVal.scvMap(Object.keys(o).sort().map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: o[k] })));
+const invocation = (contract, fn, args, sub = []) =>
+  new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({ contractAddress: new Address(contract).toScAddress(), functionName: fn, args }),
+    ),
+    subInvocations: sub,
+  });
+
+function fakeServer({ steal = false, status = "SUCCESS" } = {}) {
+  const sent = [];
+  const answer = (retval, auth = []) => ({
+    _parsed: true, id: "1", latestLedger: 1, events: [], minResourceFee: "100",
+    transactionData: new SorobanDataBuilder(), result: { auth, retval },
+  });
+  return {
+    sent,
+    getAccount: async (a) => new Account(a, "1"),
+    async simulateTransaction(tx) {
+      const { contractAddress, functionName, args } = tx.operations[0].func.value ?? tx.operations[0].func.invokeContract;
+      const fn = String(functionName);
+      if (fn === "get_bag") {
+        return answer(map({
+          creator: addr(user), name: nativeToScVal("Duo", { type: "string" }), created_at: nativeToScVal(5n, { type: "u64" }),
+          assets: vec([[AAA, 6000], [BBB, 4000]].map(([t, w]) => map({ token: addr(t), weight_bps: nativeToScVal(w, { type: "u32" }) }))),
+        }));
+      }
+      if (fn === "split") return answer(vec([i128(600_000n), i128(400_000n)]));
+      if (fn === "quote") return answer(args[2]);
+      assert.equal(fn, "buy_bag");
+      const transfer = (n) => invocation(USD, "transfer", [addr(user), addr(POOL), i128(n)]);
+      const swapInv = (n) => invocation(VENUE, "swap_exact_tokens_for_tokens", [], [transfer(n)]);
+      const root = invocation(REGISTRY, "buy_bag", args, [
+        invocation(COMPOSER, "compose", [addr(user)], [swapInv(600_000n), swapInv(steal ? 999_999n : 400_000n)]),
+      ]);
+      return answer(xdr.ScVal.scvVoid(), [new xdr.SorobanAuthorizationEntry({
+        credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(), rootInvocation: root,
+      })]);
+    },
+    async sendTransaction(tx) { sent.push(tx); return { status: "PENDING", hash: "abc" }; },
+    pollTransaction: async () => ({ status, returnValue: vec([i128(599_000n), i128(399_000n)]) }),
+  };
+}
+const client = (server) => new BagClient({ rpcUrl: "", registry: REGISTRY, composer: COMPOSER, venues: [VENUE], server });
+
+test("client quotes and buys a bag", async () => {
+  const server = fakeServer();
+  const bag = client(server);
+  const quote = await bag.quoteBag(0, USD, 1_000_000n);
+  assert.equal((await bag.getBag(0)).name, "Duo");
+  assert.deepEqual(quote.positions.map((p) => p.leg.minOut), [597_000n, 398_000n]);
+  const result = await bag.buyBag(quote, keypairSigner(buyer));
+  assert.deepEqual(result, { hash: "abc", value: [599_000n, 399_000n] });
+  assert.equal(server.sent[0].signatures.length, 1);
+});
+
+test("client never signs when the simulation asks for more", async () => {
+  const server = fakeServer({ steal: true });
+  const bag = client(server);
+  let signed = false;
+  const signer = { address: user, signTransaction: async (x) => ((signed = true), x) };
+  await assert.rejects(bag.buyBag(await bag.quoteBag(0, USD, 1_000_000n), signer), code("UNSAFE_AUTHORIZATION"));
+  assert.equal(signed, false);
+  assert.equal(server.sent.length, 0);
+});
+
+test("client rejects altered transactions, old quotes and failed results", async () => {
+  const server = fakeServer({ status: "FAILED" });
+  const bag = client(server);
+  const quote = await bag.quoteBag(0, USD, 1_000_000n);
+  const swapTx = { address: user, async signTransaction(x) {
+    const t = TransactionBuilder.fromXDR(x, Networks.TESTNET);
+    return TransactionBuilder.cloneFrom(t, { fee: "999999" }).build().toXDR();
+  } };
+  await assert.rejects(bag.buyBag(quote, swapTx), code("UNSAFE_AUTHORIZATION"));
+  assert.equal(server.sent.length, 0);
+  await assert.rejects(bag.buyBag({ ...quote, deadline: 1 }, keypairSigner(buyer)), code("QUOTE_EXPIRED"));
+  await assert.rejects(bag.buyBag(quote, keypairSigner(buyer)), (e) => code("TRANSACTION_FAILED")(e) && e.txHash === "abc");
+});
+
+test("an order's address is fixed by everything in the order", () => {
+  const owner = StrKey.encodeEd25519PublicKey(new Uint8Array(32).fill(9));
+  const order = {
+    owner, bagId: 3, tokenIn: USD, minAmountIn: 99n, deadline: 1_800_000_000, nonce: new Uint8Array(32).fill(8),
+    routes: [{ venue: VENUE, path: [USD, AAA], minOut: 60n }, { venue: VENUE, path: [USD, BBB], minOut: 40n }],
+  };
+  const at = (change) => arrivalAddress(REGISTRY, { ...order, ...change }, Networks.TESTNET);
+  // scripts/arrival.mjs compares this calculation with the contract's own on testnet.
+  assert.equal(at({}), "CDZUXHBRGZOO4UQFIW7MJN6UORT2D3NYJ4XNEXOHK2CYY2MHEH3QZOPO");
+  const changes = [
+    { owner: user }, { bagId: 4 }, { tokenIn: AAA }, { minAmountIn: 98n }, { deadline: 1_800_000_001 },
+    { nonce: new Uint8Array(32) }, { routes: [order.routes[1], order.routes[0]] },
+    { routes: [{ ...order.routes[0], minOut: 59n }, order.routes[1]] },
+  ];
+  assert.equal(new Set([at({}), ...changes.map(at)]).size, changes.length + 1);
+  assert.throws(() => at({ nonce: new Uint8Array(31) }), code("INVALID_INPUT"));
+});

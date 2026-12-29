@@ -1,4 +1,4 @@
-import type { KeeperJob } from './types';
+import { TERMINAL_STATES, type KeeperJob } from './types';
 
 // -----------------------------------------------------------------------------
 // Keeper store contract. Durable, NOT authoritative: the keeper re-reads the
@@ -49,7 +49,7 @@ export function lowestFreeNonce(from: number, held: Iterable<number>): number {
   return n;
 }
 
-export const isActive = (job: KeeperJob) => !['COMPLETED', 'EXPIRED', 'REVOKED'].includes(job.state) || job.pending !== null;
+export const isActive = (job: KeeperJob) => !TERMINAL_STATES.includes(job.state) || job.pending !== null;
 
 /** In-memory store: tests, and a single-process paper run. Same semantics as the Postgres store. */
 export class MemoryKeeperStore implements KeeperStore {

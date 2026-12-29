@@ -1,0 +1,153 @@
+{
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "registry": "CA7GANC46P7YACWXKVK32JHUYR6V4HQ6Y2MDMLE7V6YOBAXG6F5P47M6",
+  "composer": "CAMLJDJF3TQD6UPRDROREFWSX3CQVXHVC5PTPVHOZUMJEUSWMUJVRYWK",
+  "venue": {
+    "name": "Soroswap",
+    "address": "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD"
+  },
+  "tokens": [
+    {
+      "symbol": "tUSD",
+      "name": "Test Dollar",
+      "address": "CD5T6ZVE4DQBRTDNHL5MVQN4LXMQIMQ2XJKU7K7OYD5IR2C3OBSPQQQU",
+      "faucet": true
+    },
+    {
+      "symbol": "tAAPL",
+      "name": "Test Apple share",
+      "address": "CCNOPEX6P6L2BI5QNXSLNOKIRRGCCUYOZDEIOAEFJ5IAARYOREX3T7SD",
+      "faucet": false
+    },
+    {
+      "symbol": "tNVDA",
+      "name": "Test Nvidia share",
+      "address": "CBJASZ6JUQMPRZIDGO7ZIC2QHQTWSFJS5YIY3DMIBTRISWGH64DVX3AP",
+      "faucet": false
+    },
+    {
+      "symbol": "tGOLD",
+      "name": "Test Gold ounce",
+      "address": "CBHDPGNCGNE5SGSW7DSGD45TZ7PUEWAUVH7JCREVZS3C7MBHVENP2OA4",
+      "faucet": false
+    }
+  ],
+  "deployedAt": "2026-12-29T02:17:52.453Z",
+  "transactions": [
+    {
+      "label": "upload bag_demo_token",
+      "hash": "55b56ac28791574d6dcc5299b134cf2ac3e4991ec12362dba46171c34dd9100f"
+    },
+    {
+      "label": "upload bag_composer",
+      "hash": "5f60fb306bd3f30083d8d32c696bd1d9d40b50ff461f4b5dd28b4818260dd1ca"
+    },
+    {
+      "label": "upload bag_registry",
+      "hash": "fa1cf5ca005d2ccf4877e498015507051913be8d040e9eaf1a3b644d01ec9e8b"
+    },
+    {
+      "label": "create tUSD",
+      "hash": "bd9b224e549e076b5ce82534e00f6eaac9aae102b8c40a7d24742871645fcd02"
+    },
+    {
+      "label": "create tAAPL",
+      "hash": "acff6634fdaa36c2e05a95f2d4c195b3df71aba8a10c81f10704ceed5e9e1d15"
+    },
+    {
+      "label": "create tNVDA",
+      "hash": "519d65373bbe7d07099d7964a7a6c9baf33086fdbf8a5ea7a74f416a16c4a7a6"
+    },
+    {
+      "label": "create tGOLD",
+      "hash": "2cdcecf634efe6af9c4ff3d58ef9bfe4f9f6f4106c750911543dd91d14a5b6d2"
+    },
+    {
+      "label": "mint tUSD",
+      "hash": "f1afa320f0889d7ba54bbc7e5cb4e9e6fcbd9af6c25df9fe08bf042b7c983a00"
+    },
+    {
+      "label": "mint tAAPL",
+      "hash": "0bfab9c1f4cdcd7ab45da911e10926f5eba854877ebf11b98bf6ea79d3db9424"
+    },
+    {
+      "label": "mint tNVDA",
+      "hash": "8b2e67465024360e9d612edc11f74ebc3c93a1a37c41405ac58a0b1e52b5ebd9"
+    },
+    {
+      "label": "mint tGOLD",
+      "hash": "c3dfb1a19848a21cb5c6b3f7413fefb1db2830c3ef31dc043b6770227f638e80"
+    },
+    {
+      "label": "pool tUSD/tAAPL",
+      "hash": "45a7d33d58729cdd1f7a2897e0417af755be6979be057e172b5e68740e926bd5"
+    },
+    {
+      "label": "pool tUSD/tNVDA",
+      "hash": "50cd629096eff68e8faba890e6e16e3a9af7db27b78bf308397d5b2273a3b938"
+    },
+    {
+      "label": "pool tUSD/tGOLD",
+      "hash": "3b3d38a57747c5fb3ae6fd1c0b85d83fb260bb04f195b40e2031958a8f83dd5a"
+    },
+    {
+      "label": "create composer",
+      "hash": "9b060c1ae6a9d09b888ece2455bd33d82439778392640c0e6f1527f8b8911ea1"
+    },
+    {
+      "label": "create registry",
+      "hash": "14aa8ca55f6d41a07388861d5834076c37e62161c1d45405d9e57acdaf2391a9"
+    },
+    {
+      "label": "create_bag: Tech & Gold",
+      "hash": "25df453be910d5ac0d9a9918f1ce7dc940cdc9976f822e17d6d1d7b4de27384a"
+    },
+    {
+      "label": "create_bag: Half Cash",
+      "hash": "8cc1d896b7075690ffb3222e3271bf696d796a4f03728dc5924256d6b1c9b355"
+    },
+    {
+      "label": "faucet: 1,000 tUSD",
+      "hash": "27f1d59431cc816a2a5d2226a74bd8b159f7856ab21da8698dae8ab2e78a2c6b"
+    },
+    {
+      "label": "buy_bag: 100 tUSD into Tech & Gold",
+      "hash": "fcc1216496fa6638aea127f6f7036c7ac261fe437ecf85f114ceb0f846ce1528"
+    },
+    {
+      "label": "upload bag_arrival_vault",
+      "hash": "6efe123b3fe7dde76b8c78f62dcedc76ab2dc8cb883a5dd53d190753255b92d5"
+    },
+    {
+      "label": "upload bag_arrival",
+      "hash": "481643eef834e9ebcf3c5e56a3eafde42c9bd92a91b7115eb5cd7933a45d1b4b"
+    },
+    {
+      "label": "create arrival",
+      "hash": "0a0fca4da60ea2bbfaef659fd42eab94fa99a90906b3b58fe19190b11824b5a8"
+    },
+    {
+      "label": "send 100 tUSD to the order's address",
+      "hash": "de490ea696bb25e3d1b2dfccb6983266f3ea66372bffdf2d72e93982c51a7171"
+    },
+    {
+      "label": "execute, by an unrelated account",
+      "hash": "93595b1ff5f3d9ae88e42d2f85442882afed8e975740d4cb1d1a90adee380efb"
+    },
+    {
+      "label": "buy 1 test USDC",
+      "hash": "c6bab0ed8e32b2c3ddae9d217ddb4e679054e765fe112eb3d7e61db2223b3317"
+    },
+    {
+      "label": "send 1 USDC to a new order's address",
+      "hash": "4bf17457f4313326c05add05e98ff6c975391af92d0517db509931fdd495337f"
+    },
+    {
+      "label": "refund",
+      "hash": "79bc704ad67d8fcfa5d93f8b3daa16dfa96aaf065d4f998bd1772e77b3ad6ad9"
+    }
+  ],
+  "arrival": "CDTGUQVQ5D5Z5RSAWOKYBKDDFQKHVV26BFZF5DIXU37W7PDGNJNDI5QX"
+}

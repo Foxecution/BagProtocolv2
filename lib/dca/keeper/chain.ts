@@ -140,7 +140,8 @@ export const v3RouteData = (fee: number): Hex => encodeAbiParameters([{ type: 'u
 
 /**
  * viem implementation. `walletClient` holds the KEEPER key only (never a user's); without it the chain is read-only
- * and `sendExecute` throws (PAPER mode). `logChunk` bounds eth_getLogs ranges (some providers refuse wide ranges).
+ * and `sendExecute` throws (PAPER mode). `logChunk` is the narrowest eth_getLogs range tried: a scan starts with the
+ * whole range and halves it while the provider refuses (some refuse wide ranges).
  */
 export function createViemKeeperChain(params: {
   publicClient: PublicClient<Transport, Chain | undefined>;
@@ -194,10 +195,19 @@ export function createViemKeeperChain(params: {
       read('getLogs', async () => {
         const head = await pc.getBlockNumber({ cacheTime: 0 }); // never a cached head: a just-mined purchase must be found
         const out = [];
-        for (let from = fromBlock; from <= head; from += chunk) {
-          const to = from + chunk - BigInt(1) < head ? from + chunk - BigInt(1) : head;
-          const logs = await pc.getContractEvents({ address: executor, abi: DCA_EXECUTOR_ABI, eventName: 'PurchaseExecuted', args: { owner, authorizationId: id }, fromBlock: from, toBlock: to });
-          for (const l of logs as any[]) out.push({ window: l.args.window as bigint, executionIndex: l.args.executionIndex as bigint, hash: l.transactionHash as Hex, blockNumber: l.blockNumber as bigint, blockHash: l.blockHash as Hex });
+        let width = head - fromBlock + BigInt(1);
+        for (let from = fromBlock; from <= head; ) {
+          const to = from + width - BigInt(1) < head ? from + width - BigInt(1) : head;
+          let logs: any[];
+          try {
+            logs = await pc.getContractEvents({ address: executor, abi: DCA_EXECUTOR_ABI, eventName: 'PurchaseExecuted', args: { owner, authorizationId: id }, fromBlock: from, toBlock: to });
+          } catch (e) {
+            if (width <= chunk) throw e;
+            width = width / BigInt(4) > chunk ? width / BigInt(4) : chunk;
+            continue;
+          }
+          for (const l of logs) out.push({ window: l.args.window as bigint, executionIndex: l.args.executionIndex as bigint, hash: l.transactionHash as Hex, blockNumber: l.blockNumber as bigint, blockHash: l.blockHash as Hex });
+          from = to + BigInt(1);
         }
         return out;
       }),

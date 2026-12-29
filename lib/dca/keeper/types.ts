@@ -29,9 +29,11 @@ export type KeeperJobState =
   | 'RPC_ERROR'
   | 'COMPLETED'
   | 'EXPIRED'
-  | 'REVOKED';
+  | 'REVOKED'
+  /** The owner told BAG to stop (KeeperOptions.stopped). The on-chain authorization may still stand until revoked. */
+  | 'STOPPED';
 
-export const TERMINAL_STATES: readonly KeeperJobState[] = ['COMPLETED', 'EXPIRED', 'REVOKED'];
+export const TERMINAL_STATES: readonly KeeperJobState[] = ['COMPLETED', 'EXPIRED', 'REVOKED', 'STOPPED'];
 
 /** Why a window closed without a run. NOT_OBSERVED: no keeper step ran in it. */
 export type MissedReason =
@@ -105,6 +107,8 @@ export interface KeeperJob {
   createdAt: number;
   /** Block when the job was added: executor logs are searched from here. */
   fromBlock: bigint;
+  /** Runs up to here are in `confirmed`; log searches start here instead of at `fromBlock`. Trails the head by the reorg depth. */
+  scannedTo?: bigint;
   state: KeeperJobState;
   stateDetail: string | null;
   /** Unix seconds when the next check is useful (next window, start, retry). */

@@ -1,0 +1,274 @@
+import { BagClient, BagError, formatUnits, parseUnits, type Bag, type BagQuote, type Signer } from "@bagprotocol/stellar";
+import { connectWallet } from "./wallet";
+
+interface Token { symbol: string; name: string; address: string; faucet: boolean }
+interface Deployment {
+  rpcUrl: string; networkPassphrase: string; registry: string; composer: string;
+  venue: { name: string; address: string }; tokens: Token[];
+}
+
+const EXPLORER = "https://stellar.expert/explorer/testnet";
+const COLORS = ["#ff9a5c", "#f6d28b", "#7fb8d6", "#b79ae0", "#7fd6a4", "#e88fb0", "#9fb0c0", "#d6b27f"];
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+let deployment: Deployment;
+let client: BagClient;
+let cash: Token;
+let signer: Signer | undefined;
+let bags: { bag: Bag; buys: number }[] = [];
+let selected: number | undefined;
+let quote: BagQuote | undefined;
+let quoteRun = 0;
+let busy = false;
+
+/** Builds elements from text only: bag names come from strangers. */
+function el(tag: string, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElement {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function status(message: string, kind: "" | "good" | "bad" = "", hash?: string) {
+  const box = $("status");
+  box.hidden = false;
+  box.className = `status ${kind}`;
+  box.replaceChildren(message);
+  if (hash) box.append(" ", el("a", { href: `${EXPLORER}/tx/${hash}`, target: "_blank", rel: "noopener" }, "View transaction"));
+}
+
+function explain(error: unknown): string {
+  if (error instanceof BagError) {
+    if (error.code === "SIMULATION_FAILED") {
+      return "The network says this transaction would fail, so it was not sent. Check your balance and get a new quote.";
+    }
+    if (error.code === "NO_ROUTE") return "There is no pool for one of these assets at this amount.";
+    return error.message;
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("Account not found")
+    ? "This account does not exist on testnet yet. Fund it with test XLM in your wallet, then try again."
+    : message;
+}
+
+/** Runs one wallet action at a time and reports how it ended. */
+async function act(waiting: string, action: () => Promise<{ message: string; hash?: string }>) {
+  if (busy) return;
+  busy = true;
+  render();
+  status(waiting);
+  try {
+    const { message, hash } = await action();
+    status(message, "good", hash);
+  } catch (error) {
+    console.error(error);
+    status(explain(error), "bad", error instanceof BagError ? error.txHash : undefined);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+const tokenOf = (address: string) => deployment.tokens.find((t) => t.address === address);
+const symbolOf = (address: string) => tokenOf(address)?.symbol ?? `${address.slice(0, 4)}…${address.slice(-4)}`;
+const show = (value: bigint) => {
+  const [whole = "0", fraction = ""] = formatUnits(value).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ",");
+  return fraction ? `${grouped}.${fraction.slice(0, 4)}` : grouped;
+};
+const percent = (bps: number) => `${bps / 100}%`;
+
+function renderBags() {
+  if (!bags.length) return $("bags").replaceChildren(el("p", { className: "muted" }, "No bags yet. Create the first one."));
+  $("bags").replaceChildren(...bags.map(({ bag, buys }) => {
+    const bar = el("div", { className: "bar" });
+    const key = el("div", { className: "key" });
+    bag.assets.forEach((asset, i) => {
+      const color = COLORS[i % COLORS.length]!;
+      const part = el("i");
+      part.style.cssText = `flex:${asset.weightBps};background:${color}`;
+      bar.append(part);
+      const dot = el("i");
+      dot.style.background = color;
+      key.append(el("span", {}, dot, `${symbolOf(asset.token)} ${percent(asset.weightBps)}`));
+    });
+    const card = el("button", { type: "button", className: "bag", onclick: () => select(bag.id) },
+      el("span", { className: "meta" }, buys === 1 ? "1 buy" : `${buys} buys`), el("strong", {}, bag.name), bar, key);
+    card.setAttribute("aria-pressed", String(bag.id === selected));
+    return card;
+  }));
+}
+
+function select(id: number, scroll = true) {
+  selected = id;
+  quote = undefined;
+  const bag = bags.find((b) => b.bag.id === id)!.bag;
+  const amount = el("input", { id: "amount", inputMode: "decimal", autocomplete: "off", value: "100" }) as HTMLInputElement;
+  const form = el("form", { onsubmit: (e: Event) => { e.preventDefault(); void buy(); } },
+    el("h2", {}, `Buy ${bag.name}`),
+    el("label", {}, `Pay with ${cash.symbol}`, amount),
+    el("div", { id: "quote" }),
+    el("button", { id: "buy", type: "submit" }, "Buy"));
+  $("panel").replaceChildren(form);
+  let timer = 0;
+  amount.oninput = () => {
+    quote = undefined;
+    render();
+    clearTimeout(timer);
+    timer = window.setTimeout(refreshQuote, 350);
+  };
+  renderBags();
+  void refreshQuote();
+  if (scroll && matchMedia("(max-width: 760px)").matches) $("panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function refreshQuote() {
+  const box = document.getElementById("quote");
+  const input = document.getElementById("amount") as HTMLInputElement | null;
+  if (!box || !input || selected === undefined) return;
+  const run = ++quoteRun;
+  quote = undefined;
+  box.replaceChildren(el("p", { className: "muted" }, "Finding the best routes…"));
+  render();
+  try {
+    const fresh = await client.quoteBag(selected, cash.address, parseUnits(input.value));
+    if (run !== quoteRun) return; // a newer amount or bag replaced this one
+    quote = fresh;
+    const rows = fresh.positions.map((p) => el("tr", {},
+      el("td", {}, symbolOf(p.token)), el("td", {}, show(p.amountIn)),
+      el("td", {}, show(p.leg?.expectedOut ?? p.amountIn)), el("td", {}, show(p.leg?.minOut ?? p.amountIn))));
+    const impact = Math.max(0, ...fresh.positions.map((p) => p.leg?.priceImpactBps ?? 0));
+    box.replaceChildren(
+      el("table", {}, el("thead", {}, el("tr", {}, ...["Asset", "Spend", "Expect", "At least"].map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, ...rows)),
+      el("p", { className: "muted", style: "margin-top:10px;font-size:.875rem" }, `Via ${deployment.venue.name}. Highest price impact ${(impact / 100).toFixed(2)}%.`));
+  } catch (error) {
+    if (run !== quoteRun) return;
+    box.replaceChildren(el("p", { className: "bad" }, explain(error)));
+  }
+  render();
+}
+
+function buy() {
+  if (!signer) return connect();
+  const current = quote;
+  if (!current) return;
+  const wallet = signer;
+  return act("Confirm the purchase in your wallet…", async () => {
+    // Fail before the wallet opens when the balance is short.
+    if ((await client.balance(cash.address, wallet.address)) < current.amountIn) {
+      throw new Error(`You do not have enough ${cash.symbol}. Get some from the faucet below.`);
+    }
+    try {
+      const { hash, value } = await client.buyBag(current, wallet);
+      const got = current.positions.map((p, i) => `${show(value[i]!)} ${symbolOf(p.token)}`).join(", ");
+      return { message: `Bought ${got}.`, hash };
+    } finally {
+      await Promise.allSettled([loadBags(), loadBalances()]);
+      void refreshQuote();
+    }
+  });
+}
+
+function openCreate() {
+  selected = undefined;
+  quote = undefined;
+  quoteRun++;
+  renderBags();
+  const name = el("input", { maxLength: 48, required: true, autocomplete: "off", placeholder: "My bag" }) as HTMLInputElement;
+  const inputs = deployment.tokens.map((token) => {
+    const input = el("input", { type: "number", min: "0", max: "100", step: "0.01", placeholder: "0", inputMode: "decimal" }) as HTMLInputElement;
+    return { token, input, bps: () => Math.round(Number(input.value || 0) * 100) };
+  });
+  const total = el("p", { className: "muted" }, "Total 0%");
+  const submit = el("button", { type: "submit", id: "create", disabled: true }, "Create bag") as HTMLButtonElement;
+  const check = () => {
+    const used = inputs.filter((i) => i.bps() > 0);
+    const sum = used.reduce((s, i) => s + i.bps(), 0);
+    total.textContent = sum === 10_000 && used.length < 2 ? "Choose at least two assets" : `Total ${percent(sum)}${sum === 10_000 ? "" : ", needs to be 100%"}`;
+    submit.disabled = busy || sum !== 10_000 || used.length < 2 || !name.value.trim();
+  };
+  const form = el("form", {
+    oninput: check,
+    onsubmit: (e: Event) => {
+      e.preventDefault();
+      if (!signer) return void connect();
+      const wallet = signer;
+      const assets = inputs.filter((i) => i.bps() > 0).map((i) => ({ token: i.token.address, weightBps: i.bps() }));
+      void act("Confirm the new bag in your wallet…", async () => {
+        const { hash, value } = await client.createBag(name.value.trim(), assets, wallet);
+        await loadBags();
+        if (bags.some((b) => b.bag.id === value)) select(value);
+        return { message: "Your bag is live.", hash };
+      });
+    },
+  }, el("h2", {}, "Create a bag"), el("label", {}, "Name", name),
+    ...inputs.map(({ token, input }) => el("label", { className: "weight" }, `${token.symbol} (${token.name}), %`, input)),
+    total, el("p", { className: "muted" }, "Weights cannot be changed later."), submit);
+  $("panel").replaceChildren(form);
+  name.focus();
+}
+
+function connect() {
+  return act("Waiting for your wallet…", async () => {
+    signer = await connectWallet(deployment.networkPassphrase);
+    await loadBalances();
+    return { message: "Wallet connected." };
+  });
+}
+
+function render() {
+  $<HTMLButtonElement>("connect").disabled = busy;
+  $("connect").textContent = signer ? `${signer.address.slice(0, 4)}…${signer.address.slice(-4)}` : "Connect wallet";
+  $("wallet").hidden = !signer;
+  $<HTMLButtonElement>("faucet").disabled = busy;
+  const button = document.getElementById("buy") as HTMLButtonElement | null;
+  if (button) {
+    button.textContent = signer ? "Buy" : "Connect wallet to buy";
+    button.disabled = busy || (Boolean(signer) && !quote);
+  }
+  const create = document.getElementById("create") as HTMLButtonElement | null;
+  if (create) create.form?.dispatchEvent(new Event("input"));
+}
+
+async function loadBags() {
+  const count = await client.bagCount();
+  const newest = Array.from({ length: Math.min(count, 20) }, (_, i) => count - 1 - i);
+  bags = await Promise.all(newest.map(async (id) => {
+    const [bag, buys] = await Promise.all([client.getBag(id), client.buys(id)]);
+    return { bag, buys };
+  }));
+  renderBags();
+}
+
+async function loadBalances() {
+  if (!signer) return;
+  const owner = signer.address;
+  const rows = await Promise.all(deployment.tokens.map(async (t) => [t, await client.balance(t.address, owner)] as const));
+  $("balances").replaceChildren(...rows.map(([t, value]) => el("div", {}, el("dt", {}, t.symbol), el("dd", {}, show(value)))));
+}
+
+async function start() {
+  const response = await fetch("./deployment.json", { cache: "no-store" });
+  if (!response.ok || !response.headers.get("content-type")?.includes("json")) {
+    $("bags").replaceChildren(el("p", { className: "muted" }, "The contracts are not deployed yet. Run the deploy script, then reload."));
+    return;
+  }
+  deployment = await response.json() as Deployment;
+  cash = deployment.tokens.find((t) => t.faucet)!;
+  client = new BagClient({ ...deployment, venues: [deployment.venue.address], hubs: [cash.address] });
+  $("connect").onclick = () => { if (!signer) void connect(); };
+  $("new-bag").onclick = openCreate;
+  $("faucet").onclick = () => signer && act("Confirm the faucet in your wallet…", async () => {
+    const { hash } = await client.claimFaucet(cash.address, signer!);
+    await loadBalances();
+    return { message: `1,000 ${cash.symbol} added.`, hash };
+  });
+  const link = (name: string, address: string) => el("a", { href: `${EXPLORER}/contract/${address}`, target: "_blank", rel: "noopener" }, name);
+  $("contracts").replaceChildren("Contracts: ", link("Registry", deployment.registry), ", ", link("Composer", deployment.composer), ", ", link(deployment.venue.name, deployment.venue.address));
+  await loadBags();
+  if (bags[0]) select(bags[0].bag.id, false);
+}
+
+start().catch((error) => {
+  console.error(error);
+  $("bags").replaceChildren(el("p", { className: "bad" }, "Could not reach Stellar testnet. Reload to try again."));
+});

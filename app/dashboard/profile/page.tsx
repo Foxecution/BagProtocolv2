@@ -15,6 +15,7 @@ import { useCreatorFollows } from '@/lib/creator-follow-store';
 import { useWallet, shortenAddress } from '@/lib/wallet-context';
 import { useXConnection } from '@/lib/x-connect-store';
 import { useCreatorRewards } from '@/hooks/useCreatorRewards';
+import { PointsCard } from '@/components/profile/PointsCard';
 import { bagReturns, formatCompact, formatReturn, formatUsdCompact, formatAge, formatDecimalString } from '@/lib/format';
 import { Reputation } from '@/components/creator/Reputation';
 import { ActivityFeed } from '@/components/activity/ActivityFeed';
@@ -230,6 +231,8 @@ export default function ProfilePage() {
           </div>
         ))}
       </div>
+
+      <PointsCard />
 
       {(rewards.length > 0 || Number(totalQuote) > 0) && (
         <div className="profile-section" style={{ marginTop: 24 }}>
