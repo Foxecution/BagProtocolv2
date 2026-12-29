@@ -22,7 +22,7 @@ function metrics(overrides: Partial<CandidateMetrics> = {}): CandidateMetrics {
 function compiled(providerId: string): CompiledExecution {
   return {
     mode: 'MULTI_TX',
-    chainId: 8453,
+    chainId: 84532,
     transactions: [],
     expectedOutputs: [{ legId: 'leg_0', asset: { chain: 'base', address: '0xA' }, quotedOutputRaw: '1', quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputRaw: '1' }],
     providerId,
@@ -115,8 +115,8 @@ describe('rankCandidates — bestQuotedOutput (same-basis quotes only)', () => {
   });
 
   it('NEVER races a provider quote against a simulation — no winner even though the simulation is numerically higher', () => {
-    const quote = executableCandidate('lifi-sequential', metrics({ quotedOutputUsd: 1000, quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputUsd: 990 }));
-    const sim = executableCandidate('lifi-composer', metrics({ quotedOutputUsd: 1010, quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputUsd: null }));
+    const quote = executableCandidate('quoting-provider', metrics({ quotedOutputUsd: 1000, quotedOutputBasis: 'PROVIDER_QUOTE', minimumGuaranteedOutputUsd: 990 }));
+    const sim = executableCandidate('bag-composer', metrics({ quotedOutputUsd: 1010, quotedOutputBasis: 'SIMULATION', minimumGuaranteedOutputUsd: null }));
     const result = rankCandidates([quote, sim]);
     expect(result.winners.find((w) => w.category === 'bestQuotedOutput')).toBeUndefined();
     expect(result.winners.find((w) => w.category === 'bestGuaranteedOutput')).toBeUndefined();
@@ -146,7 +146,7 @@ describe('rankCandidates — lowestGas', () => {
 
   it('produces NO lowestGas winner when one candidate has a null estimatedGasUsd (bug fix: previously the null candidate was silently dropped and the other was crowned "Lowest Gas", falsely implying a real comparison happened)', () => {
     const bagRouter = executableCandidate('bag-router', metrics({ estimatedGasUsd: null }));
-    const sequential = executableCandidate('lifi-sequential', metrics({ estimatedGasUsd: 2.5 }));
+    const sequential = executableCandidate('quoting-provider', metrics({ estimatedGasUsd: 2.5 }));
     const result = rankCandidates([bagRouter, sequential]);
     expect(result.winners.find((w) => w.category === 'lowestGas')).toBeUndefined();
   });
@@ -168,8 +168,8 @@ describe('rankCandidates — lowestGas', () => {
 
 describe('rankCandidates — fastest', () => {
   it('produces NO fastest winner when one candidate has a null duration (bug fix: previously the null candidate was silently dropped and the other was crowned "Fastest", falsely implying a real comparison happened)', () => {
-    const composer = executableCandidate('lifi-composer', metrics({ estimatedDurationSeconds: null }));
-    const sequential = executableCandidate('lifi-sequential', metrics({ estimatedDurationSeconds: 45 }));
+    const composer = executableCandidate('bag-composer', metrics({ estimatedDurationSeconds: null }));
+    const sequential = executableCandidate('quoting-provider', metrics({ estimatedDurationSeconds: 45 }));
     const result = rankCandidates([composer, sequential]);
     expect(result.winners.find((w) => w.category === 'fastest')).toBeUndefined();
   });

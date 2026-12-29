@@ -9,10 +9,9 @@
 
 /** bag.json v1 chain slug → EIP-155 chain id. Closed; frozen with v1. */
 export const BAG_V1_CHAINS = {
-  ethereum: 1,
-  base: 8453,
-  arbitrum: 42161,
-  robinhood: 4663,
+  base: 84532,
+  arbitrum: 421614,
+  robinhood: 46630,
 } as const;
 
 export type BagChain = keyof typeof BAG_V1_CHAINS;

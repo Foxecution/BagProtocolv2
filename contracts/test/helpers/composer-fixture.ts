@@ -86,7 +86,7 @@ export async function setup() {
   const deps: ComposeDeps = {
     client: pub,
     composer: getAddress(composer.address),
-    search: { chain: 'robinhood', venues, quote: createRouteQuoter(pub, venues) },
+    search: { chain: 'robinhood', venues, quote: createRouteQuoter(pub, venues), gasPrice: () => pub.getGasPrice() },
     now: () => Date.now() + 3_600_000,
     referenceImpactBps: async () => null,
   };

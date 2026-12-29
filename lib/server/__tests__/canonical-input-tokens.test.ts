@@ -28,12 +28,12 @@ describe('getSettlementTokenForChain', () => {
     const robinhood = getSettlementTokenForChain('robinhood');
     expect(robinhood).toEqual({
       chain: 'robinhood',
-      address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168',
+      address: '0x7E955252E15c84f5768B83c41a71F9eba181802F',
       symbol: 'USDG',
       purpose: 'settlement',
     });
 
-    expect(getSettlementTokenForChain('ethereum')).toBeNull();
+    expect(getSettlementTokenForChain('arbitrum')).toBeNull();
     expect(getSettlementTokenForChain('base')).toBeNull();
     expect(getSettlementTokenForChain('arbitrum')).toBeNull();
   });
@@ -77,11 +77,11 @@ describe('mergeCanonicalInputTokens', () => {
   });
 
   it('a chain with no settlement token configured (e.g. ethereum) still returns every registry asset', () => {
-    const registryAssets = [asset({ chain: 'ethereum', address: '0xweth', symbol: 'WETH' })];
+    const registryAssets = [asset({ chain: 'arbitrum', address: '0xweth', symbol: 'WETH' })];
 
-    const merged = mergeCanonicalInputTokens(getSettlementTokenForChain('ethereum'), registryAssets);
+    const merged = mergeCanonicalInputTokens(getSettlementTokenForChain('arbitrum'), registryAssets);
 
-    expect(merged).toEqual([{ chain: 'ethereum', address: '0xweth', symbol: 'WETH', purpose: 'registry-asset' }]);
+    expect(merged).toEqual([{ chain: 'arbitrum', address: '0xweth', symbol: 'WETH', purpose: 'registry-asset' }]);
   });
 
   it('an empty registry and no settlement token returns an empty list, never throws', () => {
@@ -105,7 +105,7 @@ describe('getCanonicalInputTokensForChain', () => {
 
     expect(listAssetsMock).toHaveBeenCalledWith(admin, { chain: 'robinhood', status: ['VERIFIED'], limit: 1000 });
     expect(result).toEqual([
-      { chain: 'robinhood', address: '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', symbol: 'USDG', purpose: 'settlement' },
+      { chain: 'robinhood', address: '0x7E955252E15c84f5768B83c41a71F9eba181802F', symbol: 'USDG', purpose: 'settlement' },
       { chain: 'robinhood', address: '0xnvda', symbol: 'NVDA', purpose: 'registry-asset' },
     ]);
 

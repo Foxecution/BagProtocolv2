@@ -14,7 +14,7 @@ import {
 const NOW = Date.parse('2026-10-11T12:00:00Z');
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
 const hash = (n: number) => `0x${n.toString(16).padStart(64, '0')}`;
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 
 describe('verificationState', () => {
   it('verified within the window, stale after it, pending on an outflow, unverified without a check', () => {
@@ -71,6 +71,7 @@ describe('summarizeExecutions', () => {
 });
 
 const sale = (o: Partial<SettledSaleInput> = {}): SettledSaleInput => ({
+  chain: 'base',
   intentId: 'i',
   bagId: 'b',
   txHash: hash(1),
@@ -137,7 +138,7 @@ describe('recentEvents', () => {
       ],
       [sale({ at: iso(2000) }), sale({ feeRaw: '0', txHash: hash(3) })],
       [credit({ at: iso(500) })],
-      { settlement: 'robinhood' },
+      { vault: 'robinhood' },
       10
     );
     expect(events.map((e) => [e.type, e.tx.txHash])).toEqual([
@@ -145,6 +146,6 @@ describe('recentEvents', () => {
       ['FEE_PAID', hash(1)],
       ['EXECUTION', hash(11)],
     ]);
-    expect(recentEvents([], [sale(), sale({ txHash: hash(5) })], [credit()], { settlement: 'robinhood' }, 2)).toHaveLength(2);
+    expect(recentEvents([], [sale(), sale({ txHash: hash(5) })], [credit()], { vault: 'robinhood' }, 2)).toHaveLength(2);
   });
 });

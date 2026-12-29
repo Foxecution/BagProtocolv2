@@ -11,7 +11,7 @@ import { ChainId, SUPPORTED_CHAINS } from '@/types/basket-protocol';
 //     -> { routes: { "0xabc": "ROUTABLE", "0xdef": "NO_ROUTE" } }
 //
 // Only VERIFIED registry assets on that chain are probed, so this public
-// route can't be used to make LI.FI quote arbitrary tokens; anything else
+// route can't be used to quote arbitrary tokens; anything else
 // comes back UNKNOWN. Results are cached server-side (asset-route-check.ts).
 // -----------------------------------------------------------------------------
 

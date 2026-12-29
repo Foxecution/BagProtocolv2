@@ -6,9 +6,9 @@ import { isBagChain } from '@/lib/config/chains';
 import { checkRateLimit, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 import { quoteWalletSweep, SweepQuoteRequest } from '@/lib/server/wallet-holdings';
 
-// POST /api/wallet/sweep-quote — compiles ONE LI.FI Composer transaction that
+// POST /api/wallet/sweep-quote — compiles ONE composer transaction that
 // sells the chosen tokens of the signed-in wallet, on one chain, for that
-// chain's stablecoin (USDG on Robinhood Chain, USDC on Ethereum/Arbitrum/Base).
+// chain's stablecoin (USDG on Robinhood Chain, USDC on Arbitrum and Base).
 // Nothing is signed here: the wallet signs it in the browser. Body:
 //   { chain?, tokens: [{ address, amountRaw }], acceptedPriceImpactBps? }   (chain defaults to robinhood)
 
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   if (!limit.allowed) return NextResponse.json(rateLimitedResponseBody(limit.retryAfterSeconds), { status: 429 });
 
   try {
-    const result = await quoteWalletSweep(admin, getChainPublicClient(chain), auth.session.walletAddress, body, { apiKey: process.env.LIFI_API_KEY }, chain);
+    const result = await quoteWalletSweep(admin, getChainPublicClient(chain), auth.session.walletAddress, body, chain);
     if (!result.ok) {
       return NextResponse.json({ error: result.error, ...(result.composerFallback ? { composerFallback: result.composerFallback } : {}) }, { status: result.status });
     }

@@ -11,7 +11,7 @@ import { getErrors, getWarnings, VALIDATION_CODES, validateBasketRecipe } from '
 
 function asset(overrides: Partial<RecipeAsset>): RecipeAsset {
   return {
-    chain: 'ethereum',
+    chain: 'arbitrum',
     address: '0x000000000000000000000000000000000000dEaD',
     symbol: 'BTC',
     decimals: 18,
@@ -27,7 +27,7 @@ function baseRecipe(overrides: Partial<BasketRecipe> = {}): BasketRecipe {
     name: 'Majors Basket',
     symbol: 'MAJORS',
     description: 'BTC, ETH, SOL and a USDC cash buffer.',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets: [
       asset({ symbol: 'BTC', address: '0x111111111111111111111111111111111111111a', weightBps: 4000 }),
@@ -318,15 +318,15 @@ describe('validateBasketRecipe — strategy type', () => {
   });
 });
 
-describe('performance fee — only where it can be settled (Robinhood Chain)', () => {
+describe('performance fee — where it can be settled: every EVM network', () => {
   const codes = (r: BasketRecipe) => getErrors(validateBasketRecipe(r)).map((i) => i.code);
   const onRobinhood = (fee: number) =>
     baseRecipe({ chain: 'robinhood', performanceFeeBps: fee, assets: baseRecipe().assets.map((a) => ({ ...a, chain: 'robinhood' as const })) });
 
-  it('a fee on Ethereum, Base or Arbitrum is refused; 0% is fine there', () => {
-    for (const chain of ['ethereum', 'base', 'arbitrum'] as const) {
+  it('a fee is allowed on Base and Arbitrum too; 0% is fine there', () => {
+    for (const chain of ['base', 'arbitrum'] as const) {
       const assets = baseRecipe().assets.map((a) => ({ ...a, chain }));
-      expect(codes(baseRecipe({ chain, assets, performanceFeeBps: 1000 }))).toContain(VALIDATION_CODES.PERFORMANCE_FEE_UNSUPPORTED_CHAIN);
+      expect(codes(baseRecipe({ chain, assets, performanceFeeBps: 1000 }))).not.toContain(VALIDATION_CODES.PERFORMANCE_FEE_UNSUPPORTED_CHAIN);
       expect(codes(baseRecipe({ chain, assets, performanceFeeBps: 0 }))).not.toContain(VALIDATION_CODES.PERFORMANCE_FEE_UNSUPPORTED_CHAIN);
     }
   });

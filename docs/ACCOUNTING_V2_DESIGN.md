@@ -338,7 +338,7 @@ quantity down to effective.
 ### 5.4 Cadence (decision D6: event-driven + hourly safety pass; was 5 minutes)
 - **Real time:** a listener for `Transfer` events of tracked assets from/to
   tracked wallets triggers reconciliation of that wallet within seconds.
-  Netlify functions cannot hold a WebSocket open, so the listener is either a
+  Serverless functions cannot hold a WebSocket open, so the listener is either a
   small always-on worker (provider WebSocket endpoint) or a provider address-
   activity webhook that calls a BAG endpoint. Which one Robinhood Chain's
   provider supports is to be verified before A2.

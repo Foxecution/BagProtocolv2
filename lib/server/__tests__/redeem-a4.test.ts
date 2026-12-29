@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // A4 on the sell path: a redemption sells a fraction of the EFFECTIVE holdings (tracked, limited by what the wallet
 // really holds), refuses when balances cannot be read, and re-checks before signing that every leg is still there.
 
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 const MSFT = '0x00000000000000000000000000000000000000a1';
 const WALLET = '0x1111111111111111111111111111111111111111';
 
 const bagMock = vi.fn();
 const insertMock = vi.fn();
-const sequentialMock = vi.fn();
+const composerMock = vi.fn();
 const sellableMock = vi.fn();
 const getIntentMock = vi.fn();
 const updateStatusMock = vi.fn();
@@ -51,26 +51,25 @@ vi.mock('@/lib/server/position-valuation', () => ({
 }));
 vi.mock('@/lib/blockchain/rpc/clients', () => ({ getChainPublicClient: () => ({}) }));
 vi.mock('@/lib/server/price-provider', () => ({ getPriceProvider: () => ({}) }));
-vi.mock('@/lib/blockchain/lifi-purchase-quote', async (orig) => ({ ...(await orig<object>()), buildPurchaseIntentSteps: (...a: unknown[]) => sequentialMock(...a) }));
+vi.mock('@/lib/server/redeem-composer', async (orig) => ({ ...(await orig<object>()), buildRedeemComposer: (...a: unknown[]) => composerMock(...a) }));
 
 const { createRedeemIntentForUser, prepareRedeemExecution, saleStillCovered } = await import('../redeem-execution');
 
+const COMPOSER_TX = { to: '0xabc', data: '0x01', value: '0', chainId: 46630, approvals: [] };
 const session = { userId: 'investor', walletAddress: WALLET } as never;
 const create = (fractionBps: number) => createRedeemIntentForUser({ admin: {} as never, session, bagId: 'bag_1', fractionBps, outputAssetId: 'usdg' });
 const sellable = (quantityRaw: string, sellableRaw: string) => [{ chain: 'robinhood', address: MSFT, decimals: 18, quantityRaw, sellableRaw }];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv('LIFI_API_KEY', '');
   bagMock.mockResolvedValue({ id: 'bag_1', chain: 'robinhood', creatorId: 'creator', performanceFeeBpsLocked: null });
   sellableMock.mockReturnValue(sellable('100', '100'));
   positionMock.mockResolvedValue({ sharesRaw: '100', shareDecimals: 18 });
   feePathMock.mockReturnValue('SETTLEMENT');
   openRebalanceMock.mockResolvedValue(null);
-  sequentialMock.mockImplementation(async (steps: { route: { inputAsset: unknown; inputAmountRaw: string } }[]) => ({
+  composerMock.mockImplementation(async ({ steps }: { steps: { route: { inputAsset: unknown; inputAmountRaw: string } }[] }) => ({
     steps: steps.map((s, i) => ({ stepIndex: i, action: 'SWAP', status: 'PENDING', inputAsset: s.route.inputAsset, inputAmountRaw: s.route.inputAmountRaw, outputAmountRaw: '41500000', minOutputRaw: '41000000' })),
-    allSwapsQuoted: true,
-    firstFailure: null,
+    composerTransaction: COMPOSER_TX,
   }));
   insertMock.mockImplementation(async (_a: unknown, input: Record<string, unknown>) => ({ id: 'r1', ...input }));
 });
@@ -80,13 +79,13 @@ describe('createRedeemIntentForUser — A4', () => {
     sellableMock.mockReturnValue(sellable('100', '60'));
     const outcome = await create(10_000);
     expect(outcome.ok).toBe(true);
-    expect(sequentialMock.mock.calls[0][0][0].route.inputAmountRaw).toBe('60');
+    expect(composerMock.mock.calls[0][0].steps[0].route.inputAmountRaw).toBe('60');
     expect(insertMock.mock.calls[0][1]).toMatchObject({ sharesRaw: '100' });
   });
 
   it('partial exit: half of the effective holdings, half the legacy shares', async () => {
     await create(5000);
-    expect(sequentialMock.mock.calls[0][0][0].route.inputAmountRaw).toBe('50');
+    expect(composerMock.mock.calls[0][0].steps[0].route.inputAmountRaw).toBe('50');
     expect(insertMock.mock.calls[0][1].sharesRaw).toBe('50');
   });
 

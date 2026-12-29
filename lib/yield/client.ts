@@ -1,7 +1,7 @@
 import { createPublicClient, http, type Hex } from 'viem';
 import { BAG_CHAINS } from '@/lib/config/chains';
 import type { YieldVault } from '@/lib/config/yield-vaults';
-import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, sendComposerTransaction, simulateTransactionOnChain } from '@/lib/blockchain/lifi-wallet-client';
+import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, sendComposerTransaction, simulateTransactionOnChain } from '@/lib/blockchain/wallet-client';
 import { ERC4626_ABI } from './abi';
 import type { SignedYieldAuthorization } from './keeper-hook';
 import { yieldAuthorizationForDca, yieldTypedData } from './terms';

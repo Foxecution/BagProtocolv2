@@ -6,7 +6,7 @@ import { scriptRpcUrl } from './rpc-url';
 
 // -----------------------------------------------------------------------------
 // scripts/verify-money-flows.ts — read-only proof that BAG's money flows ran
-// live on Robinhood Chain (docs/LIVE_PROOF_FEES_ROYALTIES.md). Give it the
+// live on Robinhood Chain. Give it the
 // transaction hashes from the live test; it reads their receipts and checks:
 //
 //   --sale=0x…      a fee-paying sale paid a positive performance fee to the creator
@@ -15,7 +15,7 @@ import { scriptRpcUrl } from './rpc-url';
 //   --withdraw=0x…  the creator withdrew it
 //   --creator=0x…   optional: the creator every event must name
 //
-// Contract addresses come from REDEEM_SETTLEMENT_ADDRESS / CREATOR_REWARDS_VAULT_ADDRESS
+// Contract addresses come from REDEEM_SETTLEMENT_ADDRESS_TESTNET / CREATOR_REWARDS_VAULT_ADDRESS_TESTNET
 // (or --settlement= / --vault=), USDG from lib/config/robinhood-chain.ts. No key,
 // no transaction. Exit code 0 when every given check passes, 1 otherwise.
 //
@@ -47,8 +47,8 @@ async function main() {
     if (v && !TX_RE.test(v)) throw new Error(`--${name} is not a transaction hash.`);
   }
   if (creator && !ADDRESS_RE.test(creator)) throw new Error('--creator is not an address.');
-  if (sale && !settlement) throw new Error('No RedeemSettlement address: set REDEEM_SETTLEMENT_ADDRESS or pass --settlement=0x….');
-  if ((credit || withdraw) && !vault) throw new Error('No CreatorRewardsVault address: set CREATOR_REWARDS_VAULT_ADDRESS or pass --vault=0x….');
+  if (sale && !settlement) throw new Error('No RedeemSettlement address: set REDEEM_SETTLEMENT_ADDRESS_TESTNET or pass --settlement=0x….');
+  if ((credit || withdraw) && !vault) throw new Error('No CreatorRewardsVault address: set CREATOR_REWARDS_VAULT_ADDRESS_TESTNET or pass --vault=0x….');
 
   const client = createPublicClient({ transport: http(scriptRpcUrl('robinhood')) });
   const receipt = async (hash: string) => {

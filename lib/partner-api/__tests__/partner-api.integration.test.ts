@@ -48,7 +48,7 @@ vi.mock('@/lib/server/asset-repo', () => {
 vi.mock('@/lib/server/wallet-balances', () => ({ readBalancesAtBlock: async (_c: unknown, _o: string, assets: { address: string }[]) => assets.map((a) => chain.balances.get(a.address.toLowerCase()) ?? BigInt(0)) }));
 vi.mock('@/lib/blockchain/rpc/clients', () => {
   const client = {
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getBlockNumber: async () => BigInt(100),
     readContract: async (r: { address: string; functionName: string }) => (r.functionName === 'balanceOf' ? (chain.balances.get(r.address.toLowerCase()) ?? BigInt(0)) : false),
   };
@@ -70,20 +70,20 @@ vi.mock('@/lib/blockchain/redeem-settlement-event', () => ({ readSettlementResul
 const port = (value: bigint, token: string) => ({ resource: { kind: 'erc20', token }, amount: { estimate: { value }, minimum: { value: (value * BigInt(99)) / BigInt(100) } } });
 /** USDG (6 decimals) that `raw` of an 18-decimal token is worth at the test price. */
 const worth = (token: string, raw: bigint) => (raw * usd(chain.prices.get(token.toLowerCase())!)) / E18;
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
+vi.mock('@/lib/blockchain/composer', async (orig) => ({
   ...(await orig<object>()),
   buildComposerPurchase: async (r: { inputTokenAddress: string; inputAmountRaw: string; legs: { address: string; weightBps: number }[] }) => ({
     userProxy: PROXY,
-    transactionRequest: { to: PROXY, data: '0x12345678', value: '0', chainId: 4663 },
+    transactionRequest: { to: PROXY, data: '0x12345678', value: '0', chainId: 46630 },
     approvals: [{ token: r.inputTokenAddress, spender: PROXY, amountRaw: r.inputAmountRaw }],
     outputs: Object.fromEntries(
       r.legs.map((l, i) => [`swap_${i}.amountOut`, port((((BigInt(r.inputAmountRaw) * BigInt(l.weightBps)) / BigInt(10000)) * E18) / usd(chain.prices.get(l.address.toLowerCase())!), l.address)])
     ),
-    priceImpact: null, gasLimitRaw: null, fees: [],
+    priceImpact: null,
   }),
   buildComposerSweep: async (r: { inputs: { address: string; amountRaw: string }[] }) => ({
     userProxy: PROXY,
-    transactionRequest: { to: PROXY, data: '0x12345678', value: '0', chainId: 4663 },
+    transactionRequest: { to: PROXY, data: '0x12345678', value: '0', chainId: 46630 },
     approvals: [],
     outputs: Object.fromEntries(r.inputs.map((x, i) => [`sweep_${i}.amountOut`, port(worth(x.address, BigInt(x.amountRaw)), USDG)])),
     kept: r.inputs,
@@ -92,20 +92,14 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
     chain.settle = r.settle;
     return {
       userProxy: PROXY,
-      transactionRequest: { to: PROXY, data: `0xdeadbeef${SETTLEMENT.slice(2)}`, value: '0', chainId: 4663 },
+      transactionRequest: { to: PROXY, data: `0xdeadbeef${SETTLEMENT.slice(2)}`, value: '0', chainId: 46630 },
       approvals: r.inputs.map((x) => ({ token: x.address, spender: PROXY, amountRaw: x.amountRaw })),
       outputs: {},
     };
   },
 }));
-// A fee-paying sale is first quoted per asset; those quotes come from the provider's API.
-vi.mock('@lifi/sdk', async (orig) => ({
-  ...(await orig<object>()),
-  getQuote: async (_c: unknown, q: { fromToken: string; fromAmount: string }) => {
-    const out = worth(q.fromToken, BigInt(q.fromAmount));
-    return { tool: 'test', action: { fromToken: undefined, toToken: { decimals: 6 } }, estimate: { toAmount: out.toString(), toAmountMin: ((out * BigInt(99)) / BigInt(100)).toString() } };
-  },
-}));
+// The test chain has no pools to ask.
+vi.mock('@/lib/bag-composer/compose', async (orig) => ({ ...(await orig<object>()), findUnsellable: async () => [] }));
 
 const routes = {
   request: (await import('@/app/api/v1/auth/request/route')).POST,
@@ -118,7 +112,7 @@ const routes = {
 let bearer = '';
 async function call(route: (typeof routes)[keyof typeof routes], body?: object, id = '') {
   const res = await route(
-    new Request('https://bag.test/api/v1/x', { method: body ? 'POST' : 'GET', headers: { 'x-nf-client-connection-ip': '9.9.9.9', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }),
+    new Request('https://bag.test/api/v1/x', { method: body ? 'POST' : 'GET', headers: { 'x-real-ip': '9.9.9.9', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }),
     { params: Promise.resolve({ id }) }
   );
   const json = await res.json();
@@ -138,8 +132,8 @@ beforeAll(async () => {
   vi.stubEnv('BAG_PARTNER_API_ENABLED', 'true');
   vi.stubEnv('SESSION_SECRET', 'x'.repeat(48));
   vi.stubEnv('APP_ORIGIN', 'https://bag.test');
-  vi.stubEnv('LIFI_API_KEY', 'test-key');
-  vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS', SETTLEMENT);
+  vi.stubEnv('BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET', '0x00000000000000000000000000000000000c0de0');
+  vi.stubEnv('REDEEM_SETTLEMENT_ADDRESS_TESTNET', SETTLEMENT);
   vi.stubEnv('REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY', ATTESTOR_KEY);
   vi.stubEnv('BAG_EXECUTION_COMPILER_ENABLED', '');
   db = await createTestDatabase({ mode: 'fresh' });
@@ -163,7 +157,7 @@ describe('a fee-bearing basket bought and sold through the partner API (real Pos
 
     // Buy 1000 USDG: 60% BTC at 100, 40% ETH at 10.
     const buy = await call(routes.buy, { payToken: USDG, amountRaw: usd(1000).toString(), version: 1 }, bag.id);
-    expect(buy).toMatchObject({ spendRaw: '1000000000', transaction: { from: BUYER.address, chainId: 4663 } });
+    expect(buy).toMatchObject({ spendRaw: '1000000000', transaction: { from: BUYER.address, chainId: 46630 } });
     const buyer = (await db.admin.query('select id from users where wallet_address = $1', [BUYER.address.toLowerCase()])).rows[0].id as string;
     expect(await position(db, buyer, bag.id)).toBeUndefined(); // nothing is booked before the chain confirms
 

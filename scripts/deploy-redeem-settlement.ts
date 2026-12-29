@@ -1,16 +1,15 @@
 /**
- * Deploys contracts/RedeemSettlement.sol to Robinhood Chain (4663), then reads it back and checks every value.
- * Runbook: docs/REDEEM_SETTLEMENT_DEPLOYMENT.md.
+ * Deploys contracts/RedeemSettlement.sol to one of BAG's EVM test networks, then reads it back and checks every value.
  *
  *   npx hardhat compile
- *   npx tsx scripts/deploy-redeem-settlement.ts                    # deploy + verify
- *   npx tsx scripts/deploy-redeem-settlement.ts --verify 0x…       # verify an existing deployment (no key needed)
+ *   npx tsx scripts/deploy-redeem-settlement.ts --chain base       # deploy + verify (robinhood when omitted)
+ *   npx tsx scripts/deploy-redeem-settlement.ts --chain base --verify 0x…  # verify an existing deployment (no key needed)
  *
  * Deploy refuses unless ALL are set (on your own machine, in .env.local, never committed):
  *   REDEEM_SETTLEMENT_DEPLOYER_PRIVATE_KEY   one-off key with a little ETH for gas; never printed or written
  *   REDEEM_SETTLEMENT_OWNER_ADDRESS          admin (setAttestor / setOwner) — an address, never a key
  *   REDEEM_SETTLEMENT_ATTESTOR_ADDRESS       the backend signer's ADDRESS — never its key
- *   REDEEM_SETTLEMENT_DEPLOY_CONFIRM         must equal I_UNDERSTAND_THIS_DEPLOYS_TO_ROBINHOOD_CHAIN
+ *   REDEEM_SETTLEMENT_DEPLOY_CONFIRM         must equal I_UNDERSTAND_THIS_DEPLOYS_A_CONTRACT
  * Owner and attestor go straight into the constructor: the deployer keeps no power after the deploy.
  * Operational guards (not contract rules): deployer, owner and attestor must be three different addresses, and both
  * must be accounts (an EOA, or an EOA with an EIP-7702 delegation such as a MetaMask smart account). A contract owner
@@ -21,18 +20,20 @@
  * then checks that the key the backend will sign with belongs to the on-chain attestor. Only the match is printed.
  *
  * Writes no files. Prints addresses and transaction hashes only; never a key or the RPC URL.
- * Env: ROBINHOOD_RPC_URL / RPC_URL_ROBINHOOD (optional; never printed).
+ * Env: the chain's RPC variable (lib/config/chains.ts; optional, never printed).
  */
 import './load-env';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createPublicClient, createWalletClient, defineChain, getAddress, http, isAddress, type Hex, type PublicClient } from 'viem';
+import { createPublicClient, createWalletClient, getAddress, http, isAddress, type Hex, type PublicClient } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { ROBINHOOD_CHAIN_ID, ROBINHOOD_REWARD_TOKEN, ROBINHOOD_RPC_URL } from '../lib/config/robinhood-chain';
+import { BAG_CHAINS, isBagChain } from '../lib/config/chains';
+import { settlementTokenFor } from '../lib/config/settlement';
+import { resolveRpcEndpoints } from '../lib/blockchain/rpc/endpoints';
 import { redactRpcUrl } from '../lib/domain/basket-protocol/redeem/fee-router-executability';
 import { accountKind, accountKindProblems, validateSettlementDeployConfig, verifySettlementDeployment, type DeploymentCheck } from '../lib/blockchain/redeem-settlement-deploy';
 
-const CONFIRM_PHRASE = 'I_UNDERSTAND_THIS_DEPLOYS_TO_ROBINHOOD_CHAIN';
+const CONFIRM_PHRASE = 'I_UNDERSTAND_THIS_DEPLOYS_A_CONTRACT';
 
 function refuse(message: string): never {
   console.error(`REFUSED: ${message}`);
@@ -51,24 +52,24 @@ function printChecks(checks: DeploymentCheck[]): boolean {
   return checks.every((c) => c.ok);
 }
 
-const rpcUrl = ROBINHOOD_RPC_URL;
-const chain = defineChain({
-  id: ROBINHOOD_CHAIN_ID,
-  name: 'Robinhood Chain',
-  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [rpcUrl] } },
-});
+const chainArg = process.argv.includes('--chain') ? process.argv[process.argv.indexOf('--chain') + 1] : 'robinhood';
+if (!chainArg || !isBagChain(chainArg)) refuse(`--chain must be one of ${Object.keys(BAG_CHAINS).join(', ')}.`);
+const config = BAG_CHAINS[chainArg];
+const CHAIN_ID = config.chainId;
+const TOKEN = settlementTokenFor(chainArg);
+const chain = config.viemChain;
+const rpcUrl = resolveRpcEndpoints(chainArg)[0].url;
 
 async function connectedChainId(pub: PublicClient): Promise<number> {
   const chainId = await pub.getChainId();
-  if (chainId !== ROBINHOOD_CHAIN_ID) refuse(`WRONG_CHAIN: ${redactRpcUrl(rpcUrl)} reports ${chainId}, expected ${ROBINHOOD_CHAIN_ID}.`);
+  if (chainId !== CHAIN_ID) refuse(`WRONG_CHAIN: ${redactRpcUrl(rpcUrl)} reports ${chainId}, expected ${CHAIN_ID}.`);
   return chainId;
 }
 
 async function verify(pub: PublicClient, address: `0x${string}`, owner: `0x${string}`, attestor: `0x${string}`): Promise<boolean> {
   const checks = await verifySettlementDeployment(pub, address, {
-    chainId: ROBINHOOD_CHAIN_ID,
-    usdg: ROBINHOOD_REWARD_TOKEN.address,
+    chainId: CHAIN_ID,
+    usdg: TOKEN.address,
     owner,
     attestor,
     allowContractOwner: process.env.REDEEM_SETTLEMENT_OWNER_IS_CONTRACT === 'yes',
@@ -110,8 +111,8 @@ async function main() {
   const chainId = await connectedChainId(pub);
   const problems = validateSettlementDeployConfig({
     chainId,
-    expectedChainId: ROBINHOOD_CHAIN_ID,
-    usdg: ROBINHOOD_REWARD_TOKEN.address,
+    expectedChainId: CHAIN_ID,
+    usdg: TOKEN.address,
     deployer: account.address,
     owner,
     attestor,
@@ -125,15 +126,15 @@ async function main() {
   );
   if (kindProblems.length > 0) refuse(kindProblems.join('; '));
 
-  // The settlement token must be the real USDG here: it is immutable in the contract.
-  const usdgCode = await pub.getCode({ address: ROBINHOOD_REWARD_TOKEN.address });
-  if (!usdgCode || usdgCode === '0x') refuse(`no contract at USDG ${ROBINHOOD_REWARD_TOKEN.address}.`);
+  // The settlement token must be the chain's own stablecoin here: it is immutable in the contract.
+  const usdgCode = await pub.getCode({ address: TOKEN.address });
+  if (!usdgCode || usdgCode === '0x') refuse(`no contract at ${TOKEN.symbol} ${TOKEN.address}.`);
   const decimals = await pub.readContract({
-    address: ROBINHOOD_REWARD_TOKEN.address,
+    address: TOKEN.address,
     abi: [{ type: 'function', name: 'decimals', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint8' }] }] as const,
     functionName: 'decimals',
   });
-  if (decimals !== ROBINHOOD_REWARD_TOKEN.decimals) refuse(`USDG reports ${decimals} decimals, expected ${ROBINHOOD_REWARD_TOKEN.decimals}.`);
+  if (decimals !== TOKEN.decimals) refuse(`${TOKEN.symbol} reports ${decimals} decimals, expected ${TOKEN.decimals}.`);
   if ((await pub.getBalance({ address: account.address })) === BigInt(0)) refuse(`deployer ${account.address} has no ETH for gas.`);
 
   const artifactPath = resolve(process.cwd(), 'artifacts/contracts/RedeemSettlement.sol/RedeemSettlement.json');
@@ -144,9 +145,9 @@ async function main() {
     refuse('artifact missing: run `npx hardhat compile` first.');
   }
 
-  console.log(`deployer ${account.address} · owner ${owner} · attestor ${attestor} · usdg ${ROBINHOOD_REWARD_TOKEN.address}`);
+  console.log(`deployer ${account.address} · owner ${owner} · attestor ${attestor} · ${TOKEN.symbol} ${TOKEN.address}`);
   const wallet = createWalletClient({ account, chain, transport: http(rpcUrl) });
-  const hash = await wallet.deployContract({ abi: artifact.abi, bytecode: artifact.bytecode, args: [ROBINHOOD_REWARD_TOKEN.address, attestor, owner] });
+  const hash = await wallet.deployContract({ abi: artifact.abi, bytecode: artifact.bytecode, args: [TOKEN.address, attestor, owner] });
   console.log(`deploy tx: ${hash}`);
   const receipt = await pub.waitForTransactionReceipt({ hash, timeout: 180_000 });
   if (receipt.status !== 'success' || !receipt.contractAddress) {
@@ -161,8 +162,8 @@ async function main() {
     process.exit(1);
   }
   console.log('VERIFIED');
-  console.log('Next (only when ready for the live test): set REDEEM_SETTLEMENT_ADDRESS and NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS');
-  console.log('to this address and REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY as a server secret. Then remove the deployer key.');
+  console.log('Next: put this address in lib/config/deployments.ts, keep REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY as a server secret,');
+  console.log('and remove the deployer key.');
 }
 
 main().catch((e) => {

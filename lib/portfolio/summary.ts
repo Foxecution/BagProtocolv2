@@ -98,12 +98,11 @@ export function buildOverview(parts: PortfolioPart[], asOf: string): PortfolioOv
       totals: totalsOf(here, yields.filter((y) => y.network === n.id), n.status === 'OK'),
     };
   });
-  const real = [...networks.values()].filter((n) => !n.testnet);
   return {
     asOf,
-    networks: summaries.sort((a, b) => Number(a.testnet) - Number(b.testnet) || byValue(a.totals.value.amount, b.totals.value.amount)),
+    networks: summaries.sort((a, b) => byValue(a.totals.value.amount, b.totals.value.amount)),
     positions,
     yields,
-    totals: totalsOf(positions.filter((p) => !p.testnet), yields.filter((y) => !y.testnet), real.every((n) => n.status === 'OK')),
+    totals: totalsOf(positions, yields, summaries.every((n) => n.status === 'OK')),
   };
 }

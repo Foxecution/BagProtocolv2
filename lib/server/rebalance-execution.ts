@@ -4,6 +4,7 @@ import type { PriceProvider } from '@/lib/domain/basket-protocol/pricing';
 import type { ComposerFallbackNotice } from '@/types/purchase-intent';
 import { planRebalance, type RebalancePlanBuy, type RebalancePlanSell } from '@/lib/server/rebalance-quote';
 import { findActiveRedeemIntentForBag } from '@/lib/server/redeem-intent-repo';
+import { BAG_CHAINS, type BagChain } from '@/lib/config/chains';
 import { TX_HASH_RE } from '@/lib/server/intent-tx-claims';
 import { trackComposerTransaction } from '@/lib/blockchain/composer-status';
 import { findComposerTransactionFromWallet, type FindComposerTransactionInput } from '@/lib/blockchain/composer-tx-search';
@@ -30,6 +31,13 @@ import { findComposerTransactionFromWallet, type FindComposerTransactionInput } 
 
 /** How long a planned rebalance may wait for the wallet: the quote goes stale fast. */
 export const REBALANCE_INTENT_TTL_MS = 5 * 60 * 1000;
+
+/** The chain the recorded transaction is for. */
+function chainOf(intent: RebalanceIntent): BagChain {
+  const chain = Object.values(BAG_CHAINS).find((c) => c.chainId === Number(intent.composerTransaction.chainId));
+  if (!chain) throw new Error(`Rebalance ${intent.id} is for an unknown chain.`);
+  return chain.chain;
+}
 
 export type RebalanceIntentStatus = 'READY' | 'SUBMITTED' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED';
 
@@ -142,7 +150,7 @@ export async function createRebalanceIntent(
   priceProvider: PriceProvider,
   session: { userId: string; walletAddress: string },
   bagId: string,
-  options: { apiKey: string | undefined; fetchImpl?: typeof fetch; now?: Date; acceptedPriceImpactBps?: number }
+  options: { now?: Date; acceptedPriceImpactBps?: number } = {}
 ): Promise<CreateRebalanceOutcome> {
   const now = options.now ?? new Date();
   if (await openRebalanceFor(admin, session.userId, bagId, now)) {
@@ -224,7 +232,7 @@ export async function verifyRebalanceExecution(
 
   const outcome = await trackComposerTransaction({
     txHash: intent.txHash,
-    chain: 'robinhood',
+    chain: chainOf(intent),
     recipient: intent.walletAddress,
     expectedTransaction: intent.composerTransaction,
   });
@@ -290,7 +298,7 @@ export async function settleOpenRebalances(
         if (Date.parse(intent.expiresAt) + REBALANCE_SEARCH_GRACE_MS > now.getTime()) continue; // still signable
         summary.checked++;
         const found = await search({
-          chain: 'robinhood',
+          chain: chainOf(intent),
           wallet: intent.walletAddress,
           soldTokens: intent.sells.map((s) => s.address),
           expected: intent.composerTransaction,

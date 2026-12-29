@@ -8,7 +8,7 @@ import { fetchRobinhoodAssets, ROBINHOOD_CHAIN_ID, RobinhoodAsset } from '../reg
 // Robinhood's first-party, keyless, read-only Stock Token API
 // (docs.robinhood.com/chain/stock-token-apis). The ONLY source of Stock Token
 // identity, metadata, multipliers, trading capabilities, corporate actions and
-// bid/ask in BAG. LI.FI never replaces it.
+// bid/ask in BAG. Nothing replaces it.
 //
 //   GET /rhj/assets             {"assets":[{id, tokenSymbol, tokenName,
 //        deployments:[{contractAddress, chainId, networkName}],
@@ -27,7 +27,7 @@ import { fetchRobinhoodAssets, ROBINHOOD_CHAIN_ID, RobinhoodAsset } from '../reg
 //
 // RULE 1 — identity is the registry ADDRESS, never a ticker. An address is a
 //   Stock Token only if /assets lists it ACTIVE on chainId 4663. A quote whose
-//   own `deployments` names a different 4663 contract is rejected.
+//   own `deployments` names a different 46630 contract is rejected.
 // RULE 2 — /prices is per SHARE; one token = currentMultiplier shares, so
 //   tokenPrice = underlyingPrice × currentMultiplier. Everything returned here
 //   is per TOKEN, raw values kept alongside.
@@ -216,7 +216,7 @@ function parseTradingCapabilities(raw: unknown): TradingCapabilities {
   return out;
 }
 
-/** An ACTIVE chain-4663 deployment with a sane symbol, positive multiplier and decimals — else null (not a BAG Stock Token). */
+/** An ACTIVE chain-46630 deployment with a sane symbol, positive multiplier and decimals — else null (not a BAG Stock Token). */
 export function toStockToken(a: RobinhoodAsset): RobinhoodStockToken | null {
   if (a.status !== ACTIVE_STATUS) return null;
   const address = chainDeploymentAddress(a.deployments);
@@ -274,6 +274,8 @@ export function parseCorporateActions(body: unknown): RobinhoodCorporateAction[]
 // ----------------------------- client ----------------------------------------
 
 export interface RobinhoodStockApiOptions {
+  /** An unreachable registry counts as an empty one until it answers. Only for a network where it lists no token. */
+  registryOptional?: boolean;
   fetchImpl?: typeof fetch;
   now?: () => number;
   limiter?: RateLimiter;
@@ -293,6 +295,7 @@ export class RobinhoodStockApi {
   private readonly limiter: RateLimiter;
   private readonly base: string;
   private readonly timeoutMs: number;
+  private readonly registryOptional: boolean;
   private registry: { at: number; byAddress: Map<string, RobinhoodStockToken>; bySymbol: Map<string, RobinhoodStockToken> } | null = null;
   private registryInFlight: Promise<void> | null = null;
   private readonly prices = new Map<string, { at: number; value: Promise<RobinhoodRawPrice> }>();
@@ -304,6 +307,7 @@ export class RobinhoodStockApi {
     this.limiter = opts.limiter ?? new RateLimiter(ROBINHOOD_API_RATE_LIMIT_PER_SEC, this.now);
     this.base = opts.baseUrl ?? ROBINHOOD_API_BASE;
     this.timeoutMs = opts.timeoutMs ?? FETCH_TIMEOUT_MS;
+    this.registryOptional = opts.registryOptional ?? false;
   }
 
   /** GET with timeout, rate limit and error classification. */
@@ -346,8 +350,9 @@ export class RobinhoodStockApi {
           assets = await fetchRobinhoodAssets(this.fetchImpl, `${this.base}/assets`);
         } catch (err) {
           // Keep serving the last good registry; retry in 60 s. None yet: fail loudly.
-          if (this.registry) {
-            this.registry = { ...this.registry, at: this.now() - ROBINHOOD_ASSETS_CACHE_MS + REGISTRY_RETRY_MS };
+          const last = this.registry ?? (this.registryOptional ? { byAddress: new Map(), bySymbol: new Map() } : null);
+          if (last) {
+            this.registry = { ...last, at: this.now() - ROBINHOOD_ASSETS_CACHE_MS + REGISTRY_RETRY_MS };
             return;
           }
           throw err;
@@ -442,7 +447,7 @@ export function buildQuote(token: RobinhoodStockToken, raw: RobinhoodRawPrice): 
 export interface CorporateActionReconciliation {
   /** Actions for registry Stock Tokens, matched by contract (or symbol when the action lists no contract). */
   matched: { token: RobinhoodStockToken; action: RobinhoodCorporateAction }[];
-  /** Actions naming a chain-4663 contract that is not the registry's token for that symbol — never applied. */
+  /** Actions naming a chain-46630 contract that is not the registry's token for that symbol — never applied. */
   identityMismatch: RobinhoodCorporateAction[];
   /** Registry tokens with a queued multiplier change. */
   pendingMultiplierChanges: { token: RobinhoodStockToken; pendingMultiplier: string; effectiveTime: string | null }[];

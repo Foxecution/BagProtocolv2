@@ -59,8 +59,8 @@ describe('basket settlement vectors (off-chain)', () => {
     for (const v of vectors.sellIntents) {
       const intent = toSell(v.intent);
       expect(hashSellIntent(intent)).toBe(v.structHash);
-      expect(sellDigest(intent, 4663, router)).toBe(v.digest);
-      expect(await recoverTypedDataAddress({ domain: settlementDomain(4663, router), types: SETTLEMENT_TYPES, primaryType: 'SellIntent',
+      expect(sellDigest(intent, 46630, router)).toBe(v.digest);
+      expect(await recoverTypedDataAddress({ domain: settlementDomain(46630, router), types: SETTLEMENT_TYPES, primaryType: 'SellIntent',
         message: intent, signature: v.signature as Hex })).toBe(vectors.signer);
     }
   });

@@ -252,10 +252,7 @@ export function RedeemPreviewModal({ bagId, bagName, onClose, onCompleted }: Red
       }}
     >
       <div
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}
+        onClick={(e) => e.stopPropagation()} // no preventDefault: it would undo a tick in a checkbox
         style={{
           background: 'var(--surface, #0D0D0D)',
           border: '1px solid var(--line, rgba(217,185,139,0.16))',
@@ -283,7 +280,7 @@ export function RedeemPreviewModal({ bagId, bagName, onClose, onCompleted }: Red
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--ink-soft, #B4AEA2)', marginBottom: 18 }}>
           {isExecuting || execution.state.phase === 'completed'
-            ? 'This redemption sells your own holdings via a real, on-chain LI.FI route signed by your wallet.'
+            ? 'This redemption sells your own holdings via a real, on-chain route signed by your wallet.'
             : 'Redeeming sells the underlying assets your deposits actually hold, then sends the proceeds to your wallet.'}
         </p>
 

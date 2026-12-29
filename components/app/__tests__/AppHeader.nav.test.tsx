@@ -11,25 +11,31 @@ vi.mock('next/image', () => ({ default: (props: Record<string, unknown>) => <spa
 vi.mock('@/lib/wallet-context', () => ({
   useWallet: () => ({ isConnected: false, isConnecting: false, hasProvider: true, chainName: 'Robinhood Chain', error: null, connect: vi.fn() }),
 }));
+vi.mock('@/lib/stellar/wallet-context', () => ({ useStellarWallet: () => ({ signer: null }) }));
 vi.mock('../NotificationBell', () => ({ NotificationBell: () => null }));
 vi.mock('../WalletMenu', () => ({ WalletMenu: () => null }));
-vi.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => null }));
 
 import { AppHeader } from '../AppHeader';
-import { APP_NAV, isActiveLink } from '../app-nav';
+import { APP_NAV, PROFILE_NAV, isActiveLink } from '../app-nav';
 
 describe('App top bar', () => {
-  it('lists every app page in the top bar, the current one marked; a Bag page counts as Explore', () => {
+  it('lists the four main pages, in the top bar and in the phone bar; a Bag page and Octopus count as Invest', () => {
     pathname = '/dashboard/bag/d855d1e6';
     render(<AppHeader />);
-    const nav = screen.getByRole('navigation', { name: 'App' });
-    const links = Array.from(nav.querySelectorAll('a'));
-    expect(links.map((a) => a.textContent)).toEqual(['Explore', 'Portfolio', 'Create', 'Swap', 'Leaderboard', 'Proof', 'Profile']);
-    expect(links[0]).toHaveAttribute('aria-current', 'page');
-    expect(links[1]).not.toHaveAttribute('aria-current');
+    for (const name of ['App', 'App, phone']) {
+      const links = Array.from(screen.getByRole('navigation', { name }).querySelectorAll('a'));
+      expect(links.map((a) => a.textContent)).toEqual(['Invest', 'Portfolio', 'Swap', 'Create']);
+      expect(links[0]).toHaveAttribute('aria-current', 'page');
+      expect(links[1]).not.toHaveAttribute('aria-current');
+    }
+    expect(isActiveLink(APP_NAV[0], '/dashboard/octopus')).toBe(true);
   });
 
-  it('search goes to Explore with the query', () => {
+  it('keeps the other pages reachable from the profile menu', () => {
+    expect(PROFILE_NAV.map((l) => l.label)).toEqual(['Profile', 'Leaderboard', 'Proof']);
+  });
+
+  it('search goes to Invest with the query', () => {
     render(<AppHeader />);
     fireEvent.change(screen.getByLabelText('Search Bags'), { target: { value: 'NVDA ' } });
     fireEvent.submit(screen.getByRole('search'));

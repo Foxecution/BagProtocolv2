@@ -10,7 +10,7 @@ import type {
   ComposerSweepInput,
   ComposerSweepRequest,
   RebalanceShape,
-} from '@/lib/blockchain/lifi-composer-adapter';
+} from '@/lib/blockchain/composer';
 import { packFeeRateAndDeadline } from '@/lib/blockchain/redeem-settlement-eip712';
 import { BAG_CHAINS } from '@/lib/config/chains';
 import { BAG_COMPOSER_ABI, type Hop } from './abi';
@@ -21,18 +21,15 @@ import { findRoutes, type ExtraPool, type RoutePlan, type RouteSearch, type Swap
 import { referenceImpactBps } from './reference-price';
 
 // -----------------------------------------------------------------------------
-// The four things LI.FI Composer did for BAG, built by BAG: a purchase, a sale,
-// a rebalance and a fee-settled sale, each as one transaction to BagComposer.
-// Same requests and results as lib/blockchain/lifi-composer-adapter.ts, which
-// hands over to these functions on a chain whose BagComposer is configured, so
-// accounting, verification and the wallet code are the same for both.
+// A purchase, a sale, a rebalance and a fee-settled sale, each as one transaction
+// to BagComposer. The app calls them through lib/blockchain/composer.ts.
 //
 // Signs and sends nothing.
 // -----------------------------------------------------------------------------
 
 const ZERO = BigInt(0);
 const BPS = BigInt(10000);
-/** A higher cost than this is refused until the buyer accepts it. The limit LI.FI Composer applied. */
+/** A higher cost than this is refused until the buyer accepts it. */
 export const DEFAULT_MAX_PRICE_IMPACT_BPS = 500;
 /** Longer than any purchase or sale intent lives; the contract refuses the transaction afterwards. */
 export const TRANSACTION_TTL_SECONDS = 30 * 60;
@@ -45,21 +42,21 @@ export interface ComposeDeps {
   referenceImpactBps: typeof referenceImpactBps;
 }
 
-function depsFor(chain: string): ComposeDeps & { chain: OwnComposerChain } {
+export function depsFor(chain: string): ComposeDeps & { chain: OwnComposerChain } {
   const composer = ownComposerAddress(chain);
   if (!composer || !isOwnComposerChain(chain)) throw new Error(`BAG's own composer is not configured on ${chain}.`);
   const client = getChainPublicClient(chain);
   return { chain, client, composer, search: routeSearch(chain, client), now: Date.now, referenceImpactBps };
 }
 
-export function routeSearch(chain: OwnComposerChain, client: Pick<PublicClient, 'call'>): RouteSearch {
+export function routeSearch(chain: OwnComposerChain, client: Pick<PublicClient, 'call' | 'getGasPrice'>): RouteSearch {
   const venues = COMPOSER_VENUES[chain];
-  return { chain, venues, quote: createRouteQuoter(client, venues), extraPools: (extraPools as Record<OwnComposerChain, ExtraPool[]>)[chain] };
+  return { chain, venues, quote: createRouteQuoter(client, venues), gasPrice: async () => client.getGasPrice(), extraPools: (extraPools as Record<OwnComposerChain, ExtraPool[]>)[chain] };
 }
 
 interface PlannedSwap extends SwapRequest {
   symbol: string;
-  /** Output port this swap reports under, as LI.FI's flows name them. */
+  /** Output port this swap reports under. */
   port: string;
   plan: RoutePlan;
 }
@@ -67,7 +64,7 @@ interface PlannedSwap extends SwapRequest {
 const isNative = (address: string) => address.toLowerCase() === zeroAddress;
 /** Routes run on WETH; the contract wraps and unwraps ETH at the edges. */
 const routed = (address: string, weth: Hex): Hex => (isNative(address) ? weth : getAddress(address));
-const withSlippage = (amount: bigint, slippageBps: number) => (amount * BigInt(10000 - slippageBps)) / BPS;
+export const withSlippage = (amount: bigint, slippageBps: number) => (amount * BigInt(10000 - slippageBps)) / BPS;
 
 interface WantedSwap {
   tokenIn: string;
@@ -78,7 +75,7 @@ interface WantedSwap {
 }
 
 /** Finds every route and refuses the whole transaction if one is missing or costs too much. */
-async function planSwaps(deps: ComposeDeps, wanted: WantedSwap[], maxImpactBps: number, search = deps.search): Promise<{ swaps: PlannedSwap[]; impactBps: number }> {
+export async function planSwaps(deps: ComposeDeps, wanted: WantedSwap[], maxImpactBps: number, search = deps.search): Promise<{ swaps: PlannedSwap[]; impactBps: number }> {
   const { weth } = deps.search.venues;
   const requests = wanted.map((w) => ({ tokenIn: routed(w.tokenIn, weth), tokenOut: routed(w.tokenOut, weth), amountIn: w.amountIn }));
   const plans = await findRoutes(search, requests);
@@ -104,7 +101,7 @@ const legsOf = (s: PlannedSwap, slippageBps: number, original: { tokenIn: string
   }));
 
 /** The contract refuses a swap without a minimum; say which token is too small instead. */
-function enforceable(minOut: bigint, symbol: string): bigint {
+export function enforceable(minOut: bigint, symbol: string): bigint {
   if (minOut <= ZERO) throw new BagComposerRouteError([{ index: -1, symbol }], 'the amount is too small to swap');
   return minOut;
 }
@@ -115,7 +112,7 @@ function outputPort(token: string, expected: bigint, minimum: bigint): Outputs[s
   return {
     resource: isNative(token) ? { kind: 'native' } : { kind: 'erc20', token },
     amount: { estimate: { value: expected }, minimum: { value: minimum } },
-  } as unknown as Outputs[string];
+  };
 }
 
 const sum = (values: bigint[]) => values.reduce((a, b) => a + b, ZERO);
@@ -143,9 +140,7 @@ async function result(
     userProxy: deps.composer,
     approvals: await missingApprovals(deps, input.owner, input.spends),
     outputs: input.outputs,
-    gasLimitRaw: null,
-    priceImpact: { inputValueUsd: null, outputValueUsd: null, impactBps: input.impactBps, unpricedInputs: [], unpricedOutputs: [] },
-    fees: [],
+    priceImpact: { impactBps: input.impactBps },
   };
 }
 

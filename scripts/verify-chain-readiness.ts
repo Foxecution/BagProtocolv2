@@ -7,15 +7,15 @@ import { loadRuntimeArtifact } from '../lib/blockchain/chain-readiness-artifacts
 
 // -----------------------------------------------------------------------------
 // scripts/verify-chain-readiness.ts — READ-ONLY chain qualification report
-// (docs/chains/BASE_READINESS.md). No key, no signature, no transaction.
+//. No key, no signature, no transaction.
 //
 //   npx hardhat compile                       # for the bytecode comparison
 //   npx tsx scripts/verify-chain-readiness.ts base
 //
 // Reads (all optional except the RPC; unset → NOT_CONFIGURED, never defaulted):
 //   <CHAIN>_RPC_URL (or ALCHEMY_API_KEY)                     — scripts/rpc-url.ts
-//   STRATEGY_REGISTRY_ADDRESS_<CHAIN>                               — B_CORE (SDK provenance)
-//   FACTORY_ADDRESS_<CHAIN>, STRATEGY_COMPOSITIONS_ADDRESS_<CHAIN>   — B_APP (only if the BAG app runs there)
+//   STRATEGY_REGISTRY_ADDRESS_<CHAIN>_TESTNET                               — B_CORE (SDK provenance)
+//   FACTORY_ADDRESS_<CHAIN>_TESTNET, STRATEGY_COMPOSITIONS_ADDRESS_<CHAIN>_TESTNET   — B_APP (only if the BAG app runs there)
 //   COMPOSER_FACTORY_<CHAIN>, COMPOSER_FACTORY_CODE_HASH_<CHAIN>   — a pin YOU reviewed for this chain
 //   COMPOSER_TEST_SIGNER                                    — any address; only read
 //
@@ -25,7 +25,7 @@ import { loadRuntimeArtifact } from '../lib/blockchain/chain-readiness-artifacts
 
 async function main() {
   const chain = process.argv[2];
-  if (!chain || !isBagChain(chain)) throw new Error('Usage: npx tsx scripts/verify-chain-readiness.ts <ethereum|base|arbitrum|robinhood>');
+  if (!chain || !isBagChain(chain)) throw new Error('Usage: npx tsx scripts/verify-chain-readiness.ts <base|arbitrum|robinhood>');
   const client = createPublicClient({ transport: http(scriptRpcUrl(chain), { retryCount: 1, timeout: 20_000 }) }) as unknown as ReadinessClient;
   const checks = await checkChainReadiness({
     chain,

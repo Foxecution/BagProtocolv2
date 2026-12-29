@@ -13,7 +13,7 @@ const TEST_ATTESTOR_KEY = `0x${'11'.repeat(32)}` as const;
 const ROUTER = '0x00000000000000000000000000000000000000f1';
 const AMKR = '0x00000000000000000000000000000000000000a1';
 const SOXX = '0x00000000000000000000000000000000000000a2';
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 
 const intent = {
   id: '6f1c2b3a-0000-4000-8000-000000000001',
@@ -125,7 +125,7 @@ describe('signFeeAttestation — B0 floor-based fee', () => {
   it('signs exactly what it returns, with the configured attestor key', async () => {
     const a = await signFeeAttestation(admin, 'investor', intent.id);
     const signer = await recoverTypedDataAddress({
-      domain: { name: REDEEM_FEE_ROUTER_EIP712_DOMAIN_NAME, version: REDEEM_FEE_ROUTER_EIP712_DOMAIN_VERSION, chainId: 4663, verifyingContract: ROUTER },
+      domain: { name: REDEEM_FEE_ROUTER_EIP712_DOMAIN_NAME, version: REDEEM_FEE_ROUTER_EIP712_DOMAIN_VERSION, chainId: 46630, verifyingContract: ROUTER },
       types: FEE_ATTESTATION_TYPES,
       primaryType: 'FeeAttestation',
       message: {

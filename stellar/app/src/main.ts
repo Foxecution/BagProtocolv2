@@ -3,6 +3,7 @@ import {
   SOURCES, USDC, closePayment, collect, findArrival, leastArriving, openPayments, payFrom, type Payment, type Source,
 } from "./cross-pay";
 import { mountStrategies, type StrategyView } from "./strategies";
+import { isHiddenBag } from "./hidden-bags";
 import { bar, el, percent, show } from "./ui";
 
 interface Token { symbol: string; name: string; address: string; faucet: boolean }
@@ -299,7 +300,7 @@ function render() {
 
 async function loadBags() {
   const count = await client.bagCount();
-  const newest = Array.from({ length: Math.min(count, 20) }, (_, i) => count - 1 - i);
+  const newest = Array.from({ length: count }, (_, i) => count - 1 - i).filter((id) => !isHiddenBag(id, deployment.registry)).slice(0, 20);
   bags = await Promise.all(newest.map(async (id) => {
     const [bag, buys] = await Promise.all([client.getBag(id), client.buys(id)]);
     return { bag, buys };

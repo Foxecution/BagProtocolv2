@@ -11,10 +11,11 @@ import { describe, expect, it, vi } from 'vitest';
 // target (splitByWeight / distributeExactByWeight) by LESS than V1_EXECUTION_TOLERANCE_BPS (2) of the deposit per asset.
 
 const captured: { legs: { address: string; weightBps: number }[]; inputAmountRaw: string }[] = [];
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/blockchain/composer')>();
   return {
     ...actual,
+    isComposerEligible: () => true,
     buildComposerPurchase: async (req: { legs: { address: string; weightBps: number }[]; inputAmountRaw: string }) => {
       captured.push({ legs: req.legs.map((l) => ({ address: l.address, weightBps: l.weightBps })), inputAmountRaw: req.inputAmountRaw });
       throw new Error('test: captured, not compiled');
@@ -24,8 +25,8 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (importOriginal) => {
 
 import { calculateDepositAllocation } from '@/lib/domain/basket-protocol/deposit/allocation';
 import { buildExecutionPlan } from '@/lib/domain/basket-protocol/deposit/execution-plan';
-import { buildPurchaseIntentSteps } from '@/lib/blockchain/lifi-purchase-quote';
-import { simulatePartition } from '@/lib/blockchain/lifi-composer-adapter';
+import { buildPurchaseIntentSteps } from '@/lib/blockchain/purchase-quote';
+import { simulatePartition } from '@/packages/bag-sdk/src';
 import { V1_EXECUTION_TOLERANCE_BPS } from '@/packages/bag-sdk/src/split';
 import type { BasketRecipe } from '@/types/basket-protocol';
 
@@ -60,7 +61,7 @@ async function worstDeviationBps(weights: number[], deposit: bigint, keepWeight 
   const plan = calculateDepositAllocation({ bagId: 'b', inputAsset: { chain: 'robinhood', address: USDG }, amountRaw: deposit.toString() }, recipe(weights, keepWeight));
   const exec = buildExecutionPlan(plan);
   captured.length = 0;
-  await buildPurchaseIntentSteps(exec.steps, '0x' + '7'.repeat(40), 6, { apiKey: 'test', slippageBps: 100, resolveOutputDecimals: () => 18 });
+  await buildPurchaseIntentSteps(exec.steps, '0x' + '7'.repeat(40), 6, { slippageBps: 100, resolveOutputDecimals: () => 18 });
   const swaps = exec.steps.filter((s) => s.action === 'SWAP');
   const targets = swaps.map((s) => BigInt(s.route.inputAmountRaw));
   const total = targets.reduce((a, b) => a + b, BigInt(0));

@@ -1,7 +1,7 @@
 import { CanonicalAsset } from '@/types/basket-protocol';
 
 // Token logo URLs as the importers receive them from their source
-// (Robinhood `logoUrl`, LI.FI `logoURI`). Same rule as the
+// (Robinhood `logoUrl`). Same rule as the
 // `assets_logo_url_https` check in supabase/migrations/0037_asset_logo_url.sql:
 // https only, bounded length — anything else is dropped, never rewritten.
 

@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 const WALLET = '0x' + '1'.repeat(40);
 const sendTransaction = vi.fn(async () => '0x' + 'ab'.repeat(32));
 vi.mock('@/lib/wallet-context', () => ({ useWallet: () => ({ isConnected: true, walletAddress: WALLET, connect: vi.fn() }) }));
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({ getBrowserWalletClientForChain: async () => ({ chain: { id: 46630 }, sendTransaction }) }));
+vi.mock('@/lib/blockchain/wallet-client', () => ({ getBrowserWalletClientForChain: async () => ({ chain: { id: 46630 }, sendTransaction }) }));
 vi.mock('@/lib/registry-assets-client', () => ({ fetchRegistryAssetsForChain: async () => [] }));
 
 import { EditStrategyPanel } from '../EditStrategyPanel';

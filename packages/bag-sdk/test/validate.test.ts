@@ -45,10 +45,10 @@ describe('validateBag', () => {
 
   it('foreign-chain asset → reject (D2: a v1 strategy is single-chain)', () => {
     const bag = doc((d) => {
-      d.definition.assets[0].chain = 'ethereum';
+      d.definition.assets[0].chain = 'arbitrum';
       delete d.metadata;
     });
-    expect(errorCodes(bag, [{ ...tokens[0] }, { ...tokens[1], chain: 'ethereum' }])).toEqual(['ASSET_CHAIN_MISMATCH@definition.assets[0].chain']);
+    expect(errorCodes(bag, [{ ...tokens[0] }, { ...tokens[1], chain: 'arbitrum' }])).toEqual(['ASSET_CHAIN_MISMATCH@definition.assets[0].chain']);
   });
 
   it('weights must sum to exactly 10000: no unallocated or over-allocated remainder', () => {
@@ -91,7 +91,7 @@ describe('validateBag', () => {
   });
 
   it('network.chainId must be the chain table value; lineage must be contiguous; a fork is another strategy', () => {
-    expect(errorCodes(doc((d) => (d.network = { chainId: 4663 })))).toEqual([]);
+    expect(errorCodes(doc((d) => (d.network = { chainId: 46630 })))).toEqual([]);
     expect(errorCodes(doc((d) => (d.network = { chainId: 1 })))).toEqual(['NETWORK_MISMATCH@network.chainId']);
     const ref = (version: number, parentVersion: number | null) => ({ strategyId: '11111111-1111-4111-8111-111111111111', version, parentVersion, createdAt: 'x' });
     expect(errorCodes(doc((d) => (d.ref = ref(1, null))))).toEqual([]);

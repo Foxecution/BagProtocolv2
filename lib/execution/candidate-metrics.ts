@@ -5,8 +5,6 @@ import { formatNavValue, NAV_VALUE_DECIMALS } from '@/lib/domain/basket-protocol
 import { assetIdentityKey } from '@/lib/domain/basket-protocol/asset-identity';
 import { CompiledExecution, ExpectedOutput, OutputQuoteBasis } from './types';
 import { CandidateMetrics, ExecutionCandidate, ExecutionCandidateSet } from './candidate-types';
-import { LegQuoteResult } from './providers/lifi-sequential-provider';
-import { BAG_ROUTER_PROVIDER_ID } from './providers/bag-router-provider';
 
 // -----------------------------------------------------------------------------
 // lib/execution/candidate-metrics.ts
@@ -31,20 +29,11 @@ import { BAG_ROUTER_PROVIDER_ID } from './providers/bag-router-provider';
 //       `minimumGuaranteedOutputUsd` ← `minimumGuaranteedOutputRaw`
 //                                      (enforced floor; null if any leg
 //                                      has none)
-//     They are never merged into one "output" figure: ranking a Composer
-//     simulation against a LI.FI slippage floor made the former look better
-//     by roughly the slippage tolerance, regardless of real execution
-//     quality. A provider's own self-reported USD figure (LI.FI's
-//     `toAmountUSD`, Composer's `priceImpact.outputValueUsd`) is NEVER used,
-//     on purpose — different pricing sources at different times.
-//   - `estimatedGasUsd`/`estimatedDurationSeconds` are PROVIDER-SPECIFIC:
-//     only LI.FI Sequential's `compile()` result carries a real one (see
-//     `extractSequentialTiming()` below). Composer's `gasLimit` is a gas
-//     UNIT, never converted to USD without a live gas-price read this
-//     phase deliberately doesn't add (spec item 6) — it is surfaced only
-//     in `providerMetadata.gasLimitRaw`, kept OUT of `estimatedGasUsd` so
-//     nothing ever compares a unit count against a dollar figure. BAG
-//     Router reports neither (item 6's explicit "may remain null").
+//     They are never merged into one "output" figure: ranking an expected
+//     output against an enforced floor would make the former look better by
+//     roughly the slippage tolerance.
+//   - `estimatedGasUsd`/`estimatedDurationSeconds` are null: neither provider
+//     reports one.
 //
 // NO FABRICATED VALUES, anywhere in this file: every field is `null` when
 // the underlying data isn't genuinely available — see each function's own
@@ -113,16 +102,16 @@ export async function annotateCandidateMetrics(
       const outputs = candidate.compiled.expectedOutputs;
       const quotedOutputUsd = await computeOutputUsd(outputs, (o) => o.quotedOutputRaw, options.resolveAssetDecimals, getCachedPrice);
       const minimumGuaranteedOutputUsd = await computeOutputUsd(outputs, (o) => o.minimumGuaranteedOutputRaw, options.resolveAssetDecimals, getCachedPrice);
-      const timing = extractProviderReportedMetrics(candidate.providerId, candidate.compiled);
+      const providerMetadata = extractProviderMetadata(candidate.compiled);
 
       const metrics: CandidateMetrics = {
         quotedOutputUsd,
         quotedOutputBasis: summarizeQuoteBasis(outputs),
         minimumGuaranteedOutputUsd,
-        estimatedGasUsd: timing.estimatedGasUsd,
-        estimatedDurationSeconds: timing.estimatedDurationSeconds,
+        estimatedGasUsd: null,
+        estimatedDurationSeconds: null,
         requestedSlippageBps: options.requestedSlippageBps,
-        ...(timing.providerMetadata ? { providerMetadata: timing.providerMetadata } : {}),
+        ...(providerMetadata ? { providerMetadata } : {}),
       };
 
       return { ...candidate, metrics };
@@ -183,161 +172,8 @@ async function computeOutputUsd(
   return Number(formatNavValue(totalScaled, NAV_VALUE_DECIMALS));
 }
 
-interface ProviderReportedTiming {
-  estimatedGasUsd: number | null;
-  estimatedDurationSeconds: number | null;
-  providerMetadata?: Record<string, unknown>;
-}
-
-const NO_TIMING: ProviderReportedTiming = { estimatedGasUsd: null, estimatedDurationSeconds: null };
-
-/** Dispatches to the one provider-specific extractor that has real data — every other provider (including any future one this file doesn't know about yet) gets `NO_TIMING`, never a guessed value. */
-function extractProviderReportedMetrics(providerId: string, compiled: CompiledExecution): ProviderReportedTiming {
-  if (providerId === 'lifi-sequential') return extractSequentialTiming(compiled);
-  if (providerId === 'lifi-composer') return extractComposerTiming(compiled);
-  if (providerId === BAG_ROUTER_PROVIDER_ID) return NO_TIMING; // spec item 6 — explicitly no gas/duration estimate for the router this phase.
-  return NO_TIMING;
-}
-
-/** Mirrors `@lifi/types@18.4.0`'s actual `Estimate` shape (verified against the installed package, not assumed) — kept minimal/local rather than importing the SDK type here, since this file only ever reads three fields off it. */
-interface LiFiEstimateShape {
-  /** `type` is `@lifi/types@18.4.0`'s real discriminant (verified against the installed package) — `'SUM'` is documented by LI.FI as "an aggregate of the other entries", so an array containing a `SUM` alongside `APPROVE`/`SEND`/`FEE` entries must use ONLY the `SUM` one; summing everything would double- (or triple-) count. See `sumGasCostsUsd()` below. */
-  gasCosts?: { type?: string; amountUSD?: string }[];
-  feeCosts?: { amountUSD?: string }[];
-  /** Required (not optional) on the installed SDK's own `Estimate` type — every real `LiFiStep` this app receives from `getQuote()` has one. */
-  executionDuration?: number;
-}
-
-function readLiFiEstimate(lifiStep: unknown): LiFiEstimateShape | null {
-  if (!lifiStep || typeof lifiStep !== 'object') return null;
-  const estimate = (lifiStep as { estimate?: unknown }).estimate;
-  if (!estimate || typeof estimate !== 'object') return null;
-  return estimate as LiFiEstimateShape;
-}
-
-function parseUsd(value: string | undefined): number | null {
-  if (value === undefined) return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
-
-/**
- * Sums one leg's `gasCosts` entries into a single USD figure, WITHOUT
- * double-counting. `@lifi/types@18.4.0`'s own `GasCost.type` is
- * `'SUM' | 'APPROVE' | 'SEND' | 'FEE'`; LI.FI's docs describe `'SUM'` as
- * "an aggregate of the other entries" and note it is not returned today
- * (only `'SEND'` is, in practice) but say to "handle APPROVE, FEE, and SUM
- * if they appear, so your integration stays forward-compatible". Naively
- * summing every entry regardless of `type` would therefore double-count
- * the moment LI.FI starts returning a `SUM` entry alongside its
- * components (`SUM` + `APPROVE` + `SEND` all present at once) — this
- * candidate's `estimatedGasUsd`, and the "Lowest Gas" ranking built on it
- * (candidate-ranking.ts), would silently overstate real gas cost. If a
- * `SUM` entry is present, it alone represents the total; anything else in
- * the array is a component already folded into it. Only when NO `SUM`
- * entry is present (today's actual behavior) do the individual entries
- * get summed, since they are then the only cost information available.
- */
-function sumGasCostsUsd(gasCosts: { type?: string; amountUSD?: string }[] | undefined): { total: number; have: boolean } {
-  const entries = gasCosts ?? [];
-  const sumEntry = entries.find((g) => g.type === 'SUM');
-  const entriesToUse = sumEntry ? [sumEntry] : entries;
-
-  let total = 0;
-  let have = false;
-  for (const entry of entriesToUse) {
-    const usd = parseUsd(entry.amountUSD);
-    if (usd !== null) {
-      total += usd;
-      have = true;
-    }
-  }
-  return { total, have };
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
-/**
- * `lib/execution/providers/lifi-sequential-provider.ts` puts every leg's
- * raw `LiFiStep` in `providerMetadata.legResults[legId].lifiStep` — the
- * SAME object `quoteRealSwapStep()` (lifi-purchase-quote.ts) already got
- * back from `getQuote()`. No second quote call; this only reads what's
- * already there.
- *
- * DURATION IS SUMMED, NOT MAXED: `hooks/use-purchase-execution.ts`'s own
- * module doc states plainly that the fallback (non-Composer) path executes
- * every SWAP step "ONE AT A TIME" ("SEQUENTIAL, not parallel, in the
- * fallback case" — see that file's header comment) so the wallet only ever
- * shows one signature prompt at once. A wall-clock estimate for a
- * genuinely serialized process is the SUM of its steps' durations, never
- * the slowest one — `max()` would be the right aggregation for legs that
- * actually ran in parallel, which is not what this codebase's execution
- * hook does today.
- */
-function extractSequentialTiming(compiled: CompiledExecution): ProviderReportedTiming {
-  const legResults = (compiled.providerMetadata?.legResults ?? {}) as Record<string, LegQuoteResult>;
-  let gasUsdTotal = 0;
-  let feeUsdTotal = 0;
-  let durationTotal = 0;
-  let haveGas = false;
-  let haveFee = false;
-  let haveDuration = false;
-
-  for (const output of compiled.expectedOutputs) {
-    const legResult = legResults[output.legId];
-    if (!legResult || !legResult.ok) continue; // Should not happen for a COMPILED candidate (completeness already required every leg to be `ok`), but never assumed.
-    const estimate = readLiFiEstimate(legResult.lifiStep);
-    if (!estimate) continue;
-
-    if (typeof estimate.executionDuration === 'number' && Number.isFinite(estimate.executionDuration)) {
-      durationTotal += estimate.executionDuration;
-      haveDuration = true;
-    }
-    for (const feeCost of estimate.feeCosts ?? []) {
-      const usd = parseUsd(feeCost.amountUSD);
-      if (usd !== null) {
-        feeUsdTotal += usd;
-        haveFee = true;
-      }
-    }
-    const gasResult = sumGasCostsUsd(estimate.gasCosts);
-    if (gasResult.have) {
-      gasUsdTotal += gasResult.total;
-      haveGas = true;
-    }
-  }
-
-  return {
-    estimatedGasUsd: haveGas ? round2(gasUsdTotal) : null,
-    estimatedDurationSeconds: haveDuration ? durationTotal : null,
-    providerMetadata: haveFee ? { estimatedFeeUsd: round2(feeUsdTotal) } : undefined,
-  };
-}
-
-/**
- * Composer never reports `estimatedGasUsd`/`estimatedDurationSeconds` —
- * `gasLimit` (lifi-composer-provider.ts's `providerMetadata.gasLimitRaw`)
- * is a gas UNIT count, not a USD figure (spec item 6's explicit warning
- * against confusing the two), and the installed Compose SDK's compile
- * response has no execution-duration field to read at all (verified
- * against `@lifi/compose-spec@0.5.0`'s actual types — see
- * lifi-composer-adapter.ts). `gasLimitRaw`/`priceImpact`/`fees` are
- * surfaced as-is in `providerMetadata` for a provider-specific UI detail
- * row (spec item 6's own instruction), never forced into a universal
- * numeric field they don't fit.
- */
-function extractComposerTiming(compiled: CompiledExecution): ProviderReportedTiming {
-  const meta = compiled.providerMetadata ?? {};
-  const providerMetadata: Record<string, unknown> = {};
-  if (typeof meta.gasLimitRaw === 'string') providerMetadata.gasLimitRaw = meta.gasLimitRaw;
-  if (meta.priceImpact && typeof meta.priceImpact === 'object') providerMetadata.priceImpact = meta.priceImpact;
-  if (Array.isArray(meta.fees) && meta.fees.length > 0) providerMetadata.fees = meta.fees;
-
-  return {
-    estimatedGasUsd: null,
-    estimatedDurationSeconds: null,
-    providerMetadata: Object.keys(providerMetadata).length > 0 ? providerMetadata : undefined,
-  };
+/** What the composer reported about its own quote. Neither provider reports gas in dollars or a duration, so those stay null, never guessed. */
+function extractProviderMetadata(compiled: CompiledExecution): Record<string, unknown> | undefined {
+  const impact = compiled.providerMetadata?.priceImpact;
+  return impact && typeof impact === 'object' ? { priceImpact: impact } : undefined;
 }

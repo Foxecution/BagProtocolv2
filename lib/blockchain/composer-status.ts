@@ -5,21 +5,16 @@ import { ChainId } from '@/types/basket-protocol';
 import { PurchaseIntentFailureCode } from '@/types/purchase-intent';
 
 // -----------------------------------------------------------------------------
-// composer-status.ts — the Composer counterpart to lifi-status.ts.
+// composer-status.ts — the Composer counterpart to step-status.ts.
 //
-// WHY THIS IS A SEPARATE FILE, NOT A BRANCH INSIDE lifi-status.ts:
-// lifi-status.ts's `trackStepStatus()` is built entirely around `@lifi/sdk`'s
-// `getStatus()` — LI.FI's OWN cross-chain bridge/swap status tracker, keyed
-// by a `tool`/route LI.FI itself quoted. A Composer transaction is not a
-// LI.FI-quoted route at all — it's a direct on-chain call to Composer's own
-// execution VM (see lifi-composer-adapter.ts) — so `getStatus()` has no way
-// to know about it and was never going to be the right tool for this,
-// regardless of how this module is organized. This checks the transaction
-// receipt directly instead, same-chain and atomic, so there is no
+// WHY THIS IS A SEPARATE FILE, NOT A BRANCH INSIDE step-status.ts:
+// step-status.ts checks one swap that ran as its own transaction. A composer
+// transaction carries every step of an intent at once. This checks the transaction
+// receipt directly, same-chain and atomic, so there is no
 // cross-chain bridge-completion polling to do in the first place — a
 // receipt is the final answer the moment it exists.
 //
-// WHAT "DONE" MEANS HERE: same principle as lifi-status.ts's own doc
+// WHAT "DONE" MEANS HERE: same principle as step-status.ts's own doc
 // comment — credit what was ACTUALLY received on-chain, never the
 // pre-execution simulated estimate. This decodes every ERC-20 `Transfer`
 // log in the receipt and sums the amounts sent TO the purchasing wallet,
@@ -27,7 +22,7 @@ import { PurchaseIntentFailureCode } from '@/types/purchase-intent';
 // against each step's expected `outputAsset` itself, the same
 // "asset actually received must match what the registry-verified step
 // expected, or it's VERIFICATION_FAILED, never silently accepted" rule
-// lifi-status.ts already enforces for the sequential path.
+// step-status.ts already enforces for the sequential path.
 // -----------------------------------------------------------------------------
 
 const TRANSFER_EVENT = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
@@ -119,7 +114,7 @@ export function isWalletRoutedBatch(
  * MetaMask Delegation Framework v1.3.0 DelegationManager. Its EIP7702StatelessDeleGator implementation
  * (0x63c0c19a282a1b52b07dd5a65b58948a07dae32b) accepts executeFromExecutor only from this address, and both were read
  * on-chain on 2026-11-14 with code identical to the Sourcify-verified Base build (chain id and EIP-712 domain hash
- * masked): Robinhood, Base, Arbitrum One and Ethereum mainnet (block 26413886). Chains not listed accept no
+ * masked): Robinhood, Base and Arbitrum. Chains not listed accept no
  * redeemDelegations route.
  */
 const METAMASK_DELEGATION_MANAGER = '0xdb9b1e94b5b69df7e401ddbede43491141047db3';
@@ -127,7 +122,6 @@ const PINNED_DELEGATION_MANAGERS: Partial<Record<ChainId, readonly string[]>> = 
   robinhood: [METAMASK_DELEGATION_MANAGER],
   base: [METAMASK_DELEGATION_MANAGER],
   arbitrum: [METAMASK_DELEGATION_MANAGER],
-  ethereum: [METAMASK_DELEGATION_MANAGER],
 };
 
 /**
@@ -139,8 +133,7 @@ export function trustedDelegationManagers(chain: ChainId): readonly string[] {
 }
 
 /**
- * Reads a Composer transaction's receipt directly (no LI.FI status API
- * involved) and reports what the recipient actually received, per token.
+ * Reads a Composer transaction's receipt directly and reports what the recipient actually received, per token.
  * `PENDING` covers both "not yet mined" and "RPC couldn't find it yet" —
  * this module doesn't try to distinguish those the way a bridge's
  * multi-chain status can meaningfully differ between them; a same-chain
@@ -152,7 +145,7 @@ export async function trackComposerTransaction(input: TrackComposerTransactionIn
     return {
       kind: 'FAILED',
       failureCode: 'PROVIDER_ERROR',
-      message: `No RPC endpoint configured for ${input.chain} (${input.chain.toUpperCase()}_RPC_URL or ALCHEMY_API_KEY) — cannot verify this transaction.`,
+      message: `No RPC endpoint configured for ${input.chain} (${input.chain.toUpperCase()}_TESTNET_RPC_URL or ALCHEMY_API_KEY) — cannot verify this transaction.`,
     };
   }
 

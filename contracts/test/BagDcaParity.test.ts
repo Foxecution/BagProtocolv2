@@ -70,7 +70,7 @@ describe('BagDcaExecutor ↔ SDK parity', () => {
         ...clone(c.auth),
         assets,
         nonce: r.big(256),
-        schedule: { amountPerRun: r.big(r.int(4, 120)) + 1n, totalBudget: 0n, maxRuns: r.int(1, 1000), startsAt: BigInt(r.int(1, 2 ** 31)), periodSeconds: BigInt(r.int(1, 10 ** 7)), expiresAt: 0n },
+        schedule: { amountPerRun: r.big(r.int(4, 120)) + 1n, totalBudget: 0n, maxRuns: r.int(1, 1000), startsAt: BigInt(r.int(1, 2 ** 31)), periodSeconds: BigInt(r.int(1, 10 ** 7)), expiresAt: 0n, minValueBps: r.int(0, 1) * r.int(10_001, 1_000_000) },
         guard: k % 2 ? { maxDeviationBps: 1 + k, maxAgeSeconds: 3600 } : c.auth.guard,
       };
       a.schedule.totalBudget = a.schedule.amountPerRun * BigInt(a.schedule.maxRuns);

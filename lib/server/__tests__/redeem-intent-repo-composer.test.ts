@@ -4,7 +4,7 @@ import { createRedeemIntent } from '../redeem-intent-repo';
 // The per-asset insert never names composer_transaction (works on a database without 0047); a one-transaction
 // sale writes it; a row without the column reads back null.
 
-const TX = { to: '0xabc', data: '0x01', value: '0', chainId: 4663, approvals: [] };
+const TX = { to: '0xabc', data: '0x01', value: '0', chainId: 46630, approvals: [] };
 
 function fakeAdmin(returnRow: (payload: Record<string, unknown>) => Record<string, unknown>) {
   const inserted: Record<string, unknown>[] = [];

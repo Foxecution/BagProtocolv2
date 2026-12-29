@@ -15,7 +15,7 @@ import { distributeExactByWeight, InvalidWeightSumError } from '../exact-allocat
 // same convention as `validateBasketRecipe()`, `calculateNavFromPrices()`,
 // and `calculateRebalancePlan()`: same (request, recipe) in, same
 // `DepositPlan` out, every time. No Supabase, no RPC, no wallet, no
-// blockchain, no PriceProvider, no LI.FI — this function has no business
+// blockchain, no PriceProvider — this function has no business
 // knowing any of those exist (spec sections 3/15).
 //
 // ----------------------------- Price vs Route (spec section 14/15) --------

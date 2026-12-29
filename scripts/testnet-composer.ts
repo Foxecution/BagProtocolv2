@@ -10,6 +10,7 @@
  * --live reads BAG_TESTNET_PRIVATE_KEY (.env.local, never committed): a wallet that only ever holds test ETH.
  * It deploys three worthless test stocks with small Uniswap v3 pools against WETH, and needs about 0.012 test ETH.
  * BAG_TESTNET_RPC_URL replaces the public node.
+ * BAG_TESTNET_POOL_ETH sets the ETH put into each pool (default 0.0001): more makes larger test buys possible.
  */
 import './load-env';
 import assert from 'node:assert/strict';
@@ -30,8 +31,8 @@ const FEE = 3000;
 const SPACING = 60;
 /** Liquidity sits within about 22% of the start price, so a little ETH makes a usable pool. */
 const HALF_RANGE = 33 * SPACING;
-const POOL_WETH = parseEther('0.003');
-const SPEND = parseEther('0.0009');
+const POOL_WETH = parseEther(process.env.BAG_TESTNET_POOL_ETH || '0.0001');
+const SPEND = parseEther('0.00003');
 const ZERO = BigInt(0);
 
 const WETH_ABI = parseAbi(['function deposit() payable', 'function transfer(address,uint256) returns (bool)']);
@@ -66,7 +67,7 @@ async function main() {
     pub = createPublicClient({ chain, transport: http(url, { retryCount: 6 }) }) as PublicClient;
     wallet = createWalletClient({ account: privateKeyToAccount(key, { nonceManager }), chain, transport: http(url, { retryCount: 6 }) });
   } else {
-    const { viem } = await network.create({ network: 'robinhoodFork', override: { forking: { url } } } as never);
+    const { viem } = await network.create({ network: 'testnetFork', override: { forking: { url } } } as never);
     pub = (await viem.getPublicClient()) as unknown as PublicClient;
     wallet = (await viem.getWalletClients())[0] as unknown as WalletClient;
   }
@@ -129,7 +130,7 @@ async function main() {
     client: pub,
     composer,
     // `chain` only picks the hook list and the price source; neither is used here.
-    search: { chain: 'robinhood', venues, quote: createRouteQuoter(pub, venues) },
+    search: { chain: 'robinhood', venues, quote: createRouteQuoter(pub, venues), gasPrice: () => pub.getGasPrice() },
     now: () => Date.now() + (live ? 0 : 3_600_000),
     referenceImpactBps: async () => null,
   };
@@ -142,10 +143,19 @@ async function main() {
   const common = { chain: 'robinhood', signerAddress: me, slippageBps: 100, apiKey: '' } as const;
   const leg = (i: number, weightBps: number) => ({ address: tokens[i], symbol: STOCKS[i].symbol, weightBps });
 
-  const held = await Promise.all(tokens.map((t) => balance(t)));
+  const [dollarsHeld, ...held] = await Promise.all([venues.stable, ...tokens].map((t) => balance(t)));
   await send('BUY three stocks and the stablecoin with ETH', await composePurchase({ ...common, inputTokenAddress: zeroAddress, inputAmountRaw: SPEND.toString(), legs: [leg(0, 3000), leg(1, 3000), leg(2, 3000), { address: venues.stable, symbol: 'stable', weightBps: 1000 }] }, deps));
   const gained = async () => Promise.all(tokens.map(async (t, i) => (await balance(t)) - held[i]));
+  // Every leg of this one crosses the same stablecoin pool: the later legs must be promised what the earlier ones leave.
+  const [first, dollars] = [await gained(), (await balance(venues.stable)) - dollarsHeld];
+  const together = await composePurchase({ ...common, inputTokenAddress: venues.stable, inputAmountRaw: (dollars / BigInt(2)).toString(), legs: [leg(0, 3400), leg(1, 3300), leg(2, 3300)] }, deps);
+  await send('BUY three stocks with the stablecoin, all through one pool', together);
   const bought = await gained();
+  tokens.forEach((t, i) => {
+    const promised = (together.outputs[`swap_${i}.amountOut`] as { amount: { estimate: { value: bigint } } }).amount.estimate.value;
+    const off = Number(bought[i] - first[i] - promised) / Number(promised);
+    console.log(`     ${STOCKS[i].symbol}: received ${(off * 1e4).toFixed(3)} bps off the quote`);
+  });
   assert(bought.every((x) => x > ZERO), 'a stock did not arrive');
   await send('REBALANCE half of the first stock into the other two', await composeRebalance({ ...common, sells: [{ address: tokens[0], symbol: STOCKS[0].symbol, amountRaw: (bought[0] / BigInt(2)).toString() }], buys: [leg(1, 5000), leg(2, 5000)], hubTokenAddress: venues.stable }, 'ONE_SELL', deps));
   const now = await gained();

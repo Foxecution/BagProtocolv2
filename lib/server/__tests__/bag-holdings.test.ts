@@ -228,7 +228,7 @@ class FakeSupabase {
 
 function asset(overrides: Partial<RecipeAsset>): RecipeAsset {
   return {
-    chain: 'ethereum',
+    chain: 'arbitrum',
     address: '0x1111111111111111111111111111111111111111',
     symbol: 'BTC',
     decimals: 18,
@@ -239,8 +239,8 @@ function asset(overrides: Partial<RecipeAsset>): RecipeAsset {
 
 const CREATOR_ID = 'user_creator_1';
 const OTHER_USER_ID = 'user_other_1';
-const BTC = { chain: 'ethereum' as const, address: '0x1111111111111111111111111111111111111111' };
-const ETH = { chain: 'ethereum' as const, address: '0x2222222222222222222222222222222222222222' };
+const BTC = { chain: 'arbitrum' as const, address: '0x1111111111111111111111111111111111111111' };
+const ETH = { chain: 'arbitrum' as const, address: '0x2222222222222222222222222222222222222222' };
 
 let db: FakeSupabase;
 
@@ -258,7 +258,7 @@ async function createTestBag(status: 'DRAFT' | 'ACTIVE' = 'DRAFT') {
       name: 'Test Bag',
       symbol: 'TEST',
       description: 'Fixture',
-      chain: 'ethereum',
+      chain: 'arbitrum',
       strategyType: 'STATIC_BASKET',
       assets: [asset({})],
       rebalanceRule: DEFAULT_REBALANCE_RULE,

@@ -3,7 +3,7 @@ import { keccak256, toHex } from 'viem';
 import { computeSettlementContextHash, computeSettlementRoyalty, packFeeRateAndDeadline, SETTLEMENT_TYPES, type SettlementContext } from '../redeem-settlement-eip712';
 
 const ctx: SettlementContext = {
-  chainId: 4663,
+  chainId: 46630,
   settlement: '0x7beb437538bc71a95dad6624aa04bf3594525e3c',
   bagId: '11111111-2222-3333-4444-555555555555',
   bagContract: '0x00000000000000000000000000000000000000b1',

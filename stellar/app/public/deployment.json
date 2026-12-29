@@ -183,6 +183,78 @@
     {
       "label": "close: everything, one signature",
       "hash": "26a0c46e06c95d7b5c23e1d26b91b2b5b8fdf67080a82520c141f0e030f5e1f1"
+    },
+    {
+      "label": "upload bag_demo_oracle",
+      "hash": "d0c0e14d9af73892c4d0eb41d1d00cf78c56aad4cece43efec517ed42b490f35"
+    },
+    {
+      "label": "create bag_demo_oracle",
+      "hash": "58d640a12490c1becc7134974eb3094fe6be00a025e14991ecc0241071728ace"
+    },
+    {
+      "label": "upload bag_autopilot",
+      "hash": "bdf0e1b3098b94f24b7299ee789150f31510b0a307baa90ba6c2f4cc88697719"
+    },
+    {
+      "label": "create bag_autopilot",
+      "hash": "afdbe738f45d12b29e11fc58279bb27845c5b17718fcf1d36a6c7299f8142486"
+    },
+    {
+      "label": "plan: 50 tUSD into Tech & Gold every hour, 3 times, one signature",
+      "hash": "605d5c30c2c2d13b417f16638cc1a60d85608e5bb9c3de46bfe31dc55e9b0a56"
+    },
+    {
+      "label": "run: the keeper makes the first purchase",
+      "hash": "b0634e2de1bc1bb9b3747f385c584df02f25a2fafa1f0a657284f9257330ae9a"
+    },
+    {
+      "label": "market: buys tAAPL",
+      "hash": "913b2cf6a9c2e1099fa150a18d9a5de9cefb4eb3a8ed55026a7b3b6d24b18dfd"
+    },
+    {
+      "label": "market: buys tNVDA",
+      "hash": "5c1e3ab252e53322b9aded7862c5c598d884482036f59f45f42a08017b049f98"
+    },
+    {
+      "label": "market: buys tGOLD",
+      "hash": "1288204ab0c352115eb85cd7afe67a762283c144b5c6e718c9b764236e22de98"
+    },
+    {
+      "label": "plan: 50 tUSD once the bag is 0.5% cheaper than today",
+      "hash": "1aa34a157cd032972c2f9e90790b49fd21b6b2c65a0bd8659e72bc2d11566711"
+    },
+    {
+      "label": "market: sells tAAPL",
+      "hash": "849f0db6498ee22dac93faaa950118c2d65322c5266da72def4f3e64dff62896"
+    },
+    {
+      "label": "market: sells tNVDA",
+      "hash": "941278ef847ca0e48cd48ca771ffe3552715b4d01cdc076828ddf2a280df1eec"
+    },
+    {
+      "label": "market: sells tGOLD",
+      "hash": "de0eae15db0d49ef9756d52c7fe9c9cc3c9a70822b71b331f613e7633db17590"
+    },
+    {
+      "label": "run: the keeper buys at the lower price",
+      "hash": "f6b80c65dff310f9c4e676a77d6f9960daadac5662bfbc2ba4c18e73e48d7c37"
+    },
+    {
+      "label": "the owner buys 60 tUSD of tAAPL on their own",
+      "hash": "3392edb65e57facd2149e4545ad1fb591633ecdcb2d8d60cb5e97f55d11f56d9"
+    },
+    {
+      "label": "plan: rebalance above 5% drift, at most 2% cost, one signature",
+      "hash": "d48cffaf9dd75c883bfeb99d8e65b294e64173c4775d9676e9936c5fdf4ae6de"
+    },
+    {
+      "label": "run: the keeper rebalances",
+      "hash": "97a44772824db64bb68596bb4589255ec56b28daa80b25902a82d62b350aa95d"
+    },
+    {
+      "label": "cancel: the owner ends the rebalancing",
+      "hash": "feadcd3673f696e5cb77d6cabbd306ef68465f845f092027f23cbcc66619b6b9"
     }
   ],
   "arrival": "CDTGUQVQ5D5Z5RSAWOKYBKDDFQKHVV26BFZF5DIXU37W7PDGNJNDI5QX",
@@ -199,5 +271,10 @@
         "address": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF"
       }
     ]
+  },
+  "autopilot": {
+    "address": "CBPAYYMH6PNFCD4Q7A3TKFCJLGLR4ZNH4VU4JHUXXRXA46AX4GZIGLJL",
+    "oracle": "CCE6CTTTS2ZD6Y7J5336GLKIF7DV2KZSUD3LSDLP7NCP7LU2TD7CPKV3",
+    "keeper": "GBFQZURBZWZ4XHVKW2APVYFJLPI4O5X25RJVBG7DRFS4SYJ4LFJURYQ4"
   }
 }

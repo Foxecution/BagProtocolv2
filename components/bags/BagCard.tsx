@@ -6,14 +6,15 @@ import { useState } from 'react';
 import { Bag } from '@/types';
 import { bagReturns, formatCompact, formatReturn, formatUsdCompact } from '@/lib/format';
 import dynamic from 'next/dynamic';
-import { getCategoryBreakdown, getDiversificationScore, CATEGORY_COLORS } from '@/lib/categorize';
-import { Users, GitFork, TrendingUp, TrendingDown, Star } from 'lucide-react';
+import { getCategoryBreakdown, CATEGORY_COLORS } from '@/lib/categorize';
+import { Star } from 'lucide-react';
+import { StellarBagCard } from '@/components/bags/StellarBagCard';
 import { VerificationBadge } from '@/components/bags/VerificationBadge';
 import { assessRisk } from '@/lib/domain/discovery/bag-discovery';
 import { useWatchlist } from '@/lib/watchlist-store';
 import { allocationColor } from '@/lib/allocation-colors';
 
-// Loaded when Invest is opened: the purchase flow (LI.FI SDK, viem) stays out of every page that lists Bags.
+// Loaded when Invest is opened: the purchase flow (viem) stays out of every page that lists Bags.
 const PurchasePreviewModal = dynamic(() => import('@/components/app/PurchasePreviewModal').then((m) => m.PurchasePreviewModal), { ssr: false });
 
 interface BagCardProps {
@@ -30,12 +31,16 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-export function BagCard({ bag, isNew }: BagCardProps) {
+export function BagCard(props: BagCardProps) {
+  return props.bag.chains.includes('stellar') ? <StellarBagCard bag={props.bag} /> : <EvmBagCard {...props} />;
+}
+
+function EvmBagCard({ bag, isNew }: BagCardProps) {
   const returns = bagReturns(bag);
-  const isPositive = (returns.d7 ?? 0) >= 0;
+  // The longest return on record: 30 days, or 7 for a younger Bag.
+  const [period, change] = returns.d30 !== null ? (['30 days', returns.d30] as const) : (['7 days', returns.d7] as const);
 
   const breakdown = getCategoryBreakdown(bag.composition);
-  const diversification = getDiversificationScore(bag.composition);
   const dominantCategory = breakdown[0]?.category ?? 'Crypto';
   const accent = CATEGORY_COLORS[dominantCategory];
   const risk = assessRisk(bag.composition);
@@ -43,6 +48,7 @@ export function BagCard({ bag, isNew }: BagCardProps) {
   const watching = isWatching(bag.id);
 
   const router = useRouter();
+  const holders = bag.holders ?? bag.followers;
 
   const [showInvest, setShowInvest] = useState(false);
 
@@ -52,19 +58,10 @@ export function BagCard({ bag, isNew }: BagCardProps) {
     router.push(`/dashboard/creator/${encodeURIComponent(bag.creator.address)}`);
   };
 
-  const handleFork = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    // The fork is chosen in the Bag page's editor (ForkPanel), the same one as Edit strategy.
-    router.push(`/dashboard/bag/${encodeURIComponent(bag.id)}?fork=1`);
-  };
-
   // Up to three assets by weight; the rest as one "Others" chip.
   const byWeight = [...bag.composition].sort((x, y) => y.weight - x.weight);
   const topAssets = byWeight.slice(0, 3);
   const othersWeight = byWeight.slice(3).reduce((sum, p) => sum + p.weight, 0);
-  const version = typeof bag.version === 'number' ? bag.version : 1;
-  const rebalance = bag.rules?.rebalanceFrequency || 'Manual';
 
   return (
     <>
@@ -76,7 +73,6 @@ export function BagCard({ bag, isNew }: BagCardProps) {
         <div className="bcv-id">
           <div className="bcv-title">
             <span className="bcv-name">{bag.name}</span>
-            <span className="bcv-ver">v{version}</span>
             {isNew && <span className="bag-new-badge">Just Published</span>}
           </div>
           <div className="bcv-by">
@@ -118,50 +114,24 @@ export function BagCard({ bag, isNew }: BagCardProps) {
         )}
       </div>
 
-      <div className="bcv-meta">
-        <span className="bcv-chain">{bag.chains.join(' · ')}</span>
-        <span>
-          <Users size={12} /> {formatCompact(bag.holders ?? bag.followers)} holders
-        </span>
-        <span>
-          <GitFork size={12} /> {formatCompact(bag.forks)} forks
-        </span>
-        <VerificationBadge verification={bag.verification} />
-      </div>
-
       <div className="bcv-numbers">
         <div>
-          <span className="l">TVL</span>
-          <div className="bcv-tvl mono">${formatUsdCompact(bag.tvl)}</div>
+          <div className={`bcv-ret mono ${change === null ? '' : change >= 0 ? 'pos' : 'neg'}`}>{formatReturn(change)}</div>
+          <span className="l">{change === null ? 'No return yet' : `Return, ${period}`}</span>
         </div>
-        <div className="bcv-returns">
-          <div className={`bcv-ret mono ${(returns.d30 ?? 0) >= 0 ? 'pos' : 'neg'}`}>{formatReturn(returns.d30)}</div>
-          <span className="l">30D return</span>
-          <div className={`bcv-ret7 mono ${isPositive ? 'pos' : 'neg'}`}>
-            {isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />} {formatReturn(returns.d7)} 7D
-          </div>
-        </div>
+        {risk && (
+          <span className={`bag-risk-chip risk-${risk.level.toLowerCase()}`} title={`${risk.reasons.join(' · ')}. Rule-based estimate from the composition, not investment advice.`}>
+            {risk.level} risk
+          </span>
+        )}
       </div>
 
-      <div className="bcv-mini">
-        <div>
-          <span className="l">Risk</span>
-          {risk ? (
-            <span className={`bag-risk-chip risk-${risk.level.toLowerCase()}`} title={`${risk.reasons.join(' · ')}. Rule-based estimate from the composition, not investment advice.`}>
-              {risk.level} risk
-            </span>
-          ) : (
-            <span className="v">—</span>
-          )}
-        </div>
-        <div>
-          <span className="l">Rebalance</span>
-          <span className="v">{rebalance}</span>
-        </div>
-        <div>
-          <span className="l" title="Diversification score">Spread</span>
-          <span className="v">{diversification}/100</span>
-        </div>
+      <div className="bcv-meta">
+        <span className="bcv-chain">{bag.chains.join(' · ')}</span>
+        <span>${formatUsdCompact(bag.tvl)} invested</span>
+        <span>{formatCompact(holders)} {holders === 1 ? 'holder' : 'holders'}</span>
+        {/* The full check is on the Bag page; a card only speaks up when something is off. */}
+        {(bag.verification?.pendingOutflows ?? 0) > 0 && <VerificationBadge verification={bag.verification} />}
       </div>
 
       <div className="bag-actions">
@@ -174,10 +144,6 @@ export function BagCard({ bag, isNew }: BagCardProps) {
           className="btn btn-primary"
         >
           Invest
-        </button>
-        <button onClick={handleFork} className="btn btn-ghost">
-          <GitFork size={15} />
-          Fork
         </button>
       </div>
     </Link>

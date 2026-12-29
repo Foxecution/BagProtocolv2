@@ -1,4 +1,4 @@
-import { composerApiKey } from '@/lib/bag-composer/config';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { erc20Abi, formatUnits, parseUnits, type PublicClient } from 'viem';
 import { CanonicalAsset } from '@/types/basket-protocol';
@@ -14,8 +14,8 @@ import {
   composerLegSimulatedOutputRaw,
   composerPortAmounts,
   sweepNodeId,
-} from '@/lib/blockchain/lifi-composer-adapter';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS, composerFallbackFrom } from '@/lib/blockchain/lifi-purchase-quote';
+} from '@/lib/blockchain/composer';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS, composerFallbackFrom } from '@/lib/blockchain/purchase-quote';
 
 // -----------------------------------------------------------------------------
 // The connected wallet's own tokens on each BAG chain (Robinhood Chain,
@@ -31,7 +31,7 @@ import { DEFAULT_COMPOSER_SLIPPAGE_BPS, composerFallbackFrom } from '@/lib/block
 // a token without a price shows `usdValue: null`, never a guess.
 //
 // Selling never touches Bag accounting: it is a plain swap of the wallet's
-// own tokens, compiled by LI.FI Composer and signed by the user.
+// own tokens, compiled by BAG's composer and signed by the user.
 // -----------------------------------------------------------------------------
 
 /** Canonical Multicall3 address (same on every chain where it is deployed). */
@@ -220,15 +220,13 @@ export async function quoteWalletSweep(
   client: PublicClient,
   walletAddress: string,
   request: SweepQuoteRequest,
-  options: { apiKey: string | undefined; fetchImpl?: typeof fetch },
   chain: BagChain = 'robinhood'
 ): Promise<SweepQuoteResult> {
   const cfg = BAG_CHAINS[chain];
   const receive: SweepReceive = request.receive ?? 'STABLE';
   if (receive !== 'STABLE' && receive !== 'NATIVE') return { ok: false, status: 400, error: 'receive must be STABLE or NATIVE.' };
   const outToken = sweepOutputFor(chain, receive);
-  const apiKey = composerApiKey(chain, options.apiKey);
-  if (!apiKey) return { ok: false, status: 503, error: 'Selling is not configured on this deployment (LIFI_API_KEY).' };
+  if (!ownComposerAddress(chain)) return { ok: false, status: 503, error: 'Selling is not available on this network yet.' };
   if (!Array.isArray(request.tokens) || request.tokens.length === 0) return { ok: false, status: 400, error: 'Pick at least one token to sell.' };
   if (request.tokens.length > MAX_SWEEP_TOKENS) return { ok: false, status: 400, error: `At most ${MAX_SWEEP_TOKENS} tokens per sale.` };
   if (request.acceptedPriceImpactBps !== undefined && !(Number.isInteger(request.acceptedPriceImpactBps) && request.acceptedPriceImpactBps >= 0 && request.acceptedPriceImpactBps <= MAX_ACCEPTABLE_PRICE_IMPACT_BPS)) {
@@ -278,8 +276,6 @@ export async function quoteWalletSweep(
       ...(outToken.native ? { nativeOutput: true } : {}),
       signerAddress: walletAddress,
       slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
-      apiKey,
-      fetchImpl: options.fetchImpl,
       ...(maxPriceImpactBps !== undefined ? { maxPriceImpactBps } : {}),
       skipUnroutable: true,
     });
@@ -359,14 +355,12 @@ export async function quoteWalletBuy(
   client: PublicClient,
   walletAddress: string,
   request: BuyQuoteRequest,
-  options: { apiKey: string | undefined; fetchImpl?: typeof fetch },
   chain: BagChain = 'robinhood'
 ): Promise<BuyQuoteResult> {
   const pay: SweepReceive = request.pay ?? 'NATIVE';
   if (pay !== 'STABLE' && pay !== 'NATIVE') return { ok: false, status: 400, error: 'pay must be NATIVE or STABLE.' };
   const payToken = sweepOutputFor(chain, pay);
-  const apiKey = composerApiKey(chain, options.apiKey);
-  if (!apiKey) return { ok: false, status: 503, error: 'Buying is not configured on this deployment (LIFI_API_KEY).' };
+  if (!ownComposerAddress(chain)) return { ok: false, status: 503, error: 'Buying is not available on this network yet.' };
   if (typeof request.amountRaw !== 'string' || !/^\d+$/.test(request.amountRaw) || BigInt(request.amountRaw) <= BigInt(0)) {
     return { ok: false, status: 400, error: 'Enter an amount to spend.' };
   }
@@ -416,8 +410,6 @@ export async function quoteWalletBuy(
       legs: legs.map((l) => ({ address: l.asset.address, weightBps: l.weightBps, symbol: l.asset.symbol })),
       signerAddress: walletAddress,
       slippageBps: DEFAULT_COMPOSER_SLIPPAGE_BPS,
-      apiKey,
-      fetchImpl: options.fetchImpl,
       ...(maxPriceImpactBps !== undefined ? { maxPriceImpactBps } : {}),
     });
   } catch (err) {
@@ -432,7 +424,7 @@ export async function quoteWalletBuy(
       to: compiled.transactionRequest.to,
       data: compiled.transactionRequest.data,
       value: compiled.transactionRequest.value,
-      chainId: compiled.transactionRequest.chainId ?? BAG_CHAINS[chain].chainId,
+      chainId: compiled.transactionRequest.chainId,
     },
     approvals: compiled.approvals,
     payToken,

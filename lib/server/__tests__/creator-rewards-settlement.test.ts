@@ -87,10 +87,10 @@ describe('deterministicRefId', () => {
 });
 
 describe('runSettlementBatch', () => {
-  it('fails closed if the connected chain is not Robinhood Chain mainnet', async () => {
+  it('fails closed if the connected chain is not Robinhood Chain testnet', async () => {
     const { repo } = makeFakeRepo([makeRow({ status: 'EARNED' })]);
     const chain = makeChain({ chainId: 999 });
-    await expect(runSettlementBatch(repo, chain, 'worker-1')).rejects.toThrow(/Robinhood Chain mainnet/);
+    await expect(runSettlementBatch(repo, chain, 'worker-1')).rejects.toThrow(/Robinhood Chain Testnet/);
     expect(chain.settleReward).not.toHaveBeenCalled();
   });
 
@@ -214,10 +214,10 @@ describe('runSettlementBatch', () => {
 });
 
 describe('reconcileStuckSubmissions — P0 settlement crash-recovery bug', () => {
-  it('fails closed if the connected chain is not Robinhood Chain mainnet', async () => {
+  it('fails closed if the connected chain is not Robinhood Chain testnet', async () => {
     const { repo } = makeFakeRepo([]);
     const chain = makeChain({ chainId: 999 });
-    await expect(reconcileStuckSubmissions(repo, chain)).rejects.toThrow(/Robinhood Chain mainnet/);
+    await expect(reconcileStuckSubmissions(repo, chain)).rejects.toThrow(/Robinhood Chain Testnet/);
   });
 
   it('CASE A — refUsed is true on-chain: SUBMITTED -> CONFIRMED, never resubmitted', async () => {

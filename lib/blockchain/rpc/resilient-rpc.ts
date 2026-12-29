@@ -66,7 +66,11 @@ export class TransactionBroadcastUnknownError extends Error {
 
 /** JSON-RPC errors that mean "this node cannot answer now", not "the answer is an error". */
 const RETRYABLE_RPC_CODES = new Set([-32005, -32603, 429]);
-const RETRYABLE_RPC_MESSAGE = /rate limit|too many requests|timeout|timed out|header not found|missing trie node|unknown block|capacity|try again/i;
+const RETRYABLE_RPC_MESSAGE = /rate limit|too many requests|timeout|timed out|header not found|missing trie node|unknown block|unsupported block number|capacity|try again/i;
+/** Base Sepolia's public node: "eth_getLogs is limited to a 200 range" (HTTP 413, read 2026-12-29). */
+const LOG_RANGE_LIMIT = /eth_getLogs is limited to an? ([\d,]+)/i;
+/** Enough for the 10,000 blocks callers scan at a time. Wider scans fail as before, so that the caller narrows them. */
+const MAX_LOG_PARTS = 60;
 /** A node that already has this transaction. */
 const ALREADY_KNOWN = /already known|known transaction|already imported|alreadyknown/i;
 /** Deterministic rejections that may also mean our own tx was already mined. */
@@ -191,7 +195,11 @@ export class ResilientRpc {
       } catch (err) {
         throw new RpcTransportError(controller.signal.aborted ? `timeout after ${timeoutMs}ms` : `network error: ${(err as Error).message}`);
       }
-      if (!res.ok) throw new RpcTransportError(`HTTP ${res.status}`, res.status);
+      if (!res.ok) {
+        const refusal = method === 'eth_getLogs' ? ((await res.json().catch(() => null)) as { error?: { code: number; message: string } } | null)?.error : undefined;
+        if (refusal && LOG_RANGE_LIMIT.test(refusal.message)) throw new JsonRpcError(refusal.code, refusal.message);
+        throw new RpcTransportError(`HTTP ${res.status}`, res.status);
+      }
       let body: { result?: unknown; error?: { code: number; message: string; data?: unknown } };
       try {
         body = await res.json();
@@ -249,12 +257,36 @@ export class ResilientRpc {
         try {
           return await this.call(i, method, params);
         } catch (err) {
+          const split = method === 'eth_getLogs' && err instanceof JsonRpcError ? await this.splitLogs(err, params) : null;
+          if (split) return split;
           if (!isRetryable(err)) throw err;
           lastError = err;
         }
       }
     }
     throw new RpcUnavailableError(this.opts.chain, method, lastError);
+  }
+
+  /** Asks again in ranges the node accepts. Null when the refusal is about something else, or the range is too wide for that. */
+  private async splitLogs(refusal: JsonRpcError, params: unknown[] | undefined): Promise<unknown[] | null> {
+    const limit = Number(LOG_RANGE_LIMIT.exec(refusal.message)?.[1].replace(/,/g, '') ?? 0);
+    const filter = params?.[0] as { fromBlock?: string; toBlock?: string } | undefined;
+    if (!limit || !filter?.fromBlock?.startsWith('0x')) return null;
+    const from = Number(filter.fromBlock);
+    const to = Number(filter.toBlock?.startsWith('0x') ? filter.toBlock : await this.request('eth_blockNumber'));
+    const parts = Math.ceil((to - from + 1) / limit);
+    if (parts < 2 || parts > MAX_LOG_PARTS) return null;
+    const answers: unknown[][] = new Array(parts);
+    let next = 0;
+    const worker = async () => {
+      for (let i = next++; i < parts; i = next++) {
+        const start = from + i * limit;
+        const range = { ...filter, fromBlock: `0x${start.toString(16)}`, toBlock: `0x${Math.min(start + limit - 1, to).toString(16)}` };
+        answers[i] = (await this.request('eth_getLogs', [range])) as unknown[];
+      }
+    };
+    await Promise.all(Array.from({ length: 5 }, worker));
+    return answers.flat();
   }
 
   /** True if any endpoint knows the transaction (pending or mined). Errors count as "unknown here". */

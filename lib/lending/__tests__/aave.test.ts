@@ -28,22 +28,29 @@ describe('pinned markets', () => {
 describe('transactions', () => {
   const inner = (data: string) => (decodeFunctionData({ abi: AAVE_POOL_ABI, data: data as `0x${string}` }).args as [`0x${string}`[]])[0].map((d) => decodeFunctionData({ abi: AAVE_POOL_ABI, data: d }));
   it('a basket deposit is one pool call, credited to the owner, with exact approvals to the pool only', () => {
-    const z = buildDeposit(base, 8453, ME, [{ asset: WETH, amountRaw: n(5) }, { asset: base.reserves[4].asset, amountRaw: n(7) }]);
-    expect(z.transaction).toMatchObject({ to: base.pool, value: '0', chainId: 8453 });
-    expect(z.approvals).toEqual([{ token: WETH, spender: base.pool, amountRaw: '5' }, { token: base.reserves[4].asset, spender: base.pool, amountRaw: '7' }]);
+    const z = buildDeposit(base, 84532, ME, [{ asset: WETH, amountRaw: n(5) }, { asset: base.reserves[1].asset, amountRaw: n(7) }]);
+    expect(z.transaction).toMatchObject({ to: base.pool, value: '0', chainId: 84532 });
+    expect(z.approvals).toEqual([{ token: WETH, spender: base.pool, amountRaw: '5' }, { token: base.reserves[1].asset, spender: base.pool, amountRaw: '7' }]);
     expect(inner(z.transaction.data).map((c) => [c.functionName, c.args])).toEqual([
       ['supply', [WETH, n(5), ME, 0]],
-      ['supply', [base.reserves[4].asset, n(7), ME, 0]],
+      ['supply', [base.reserves[1].asset, n(7), ME, 0]],
     ]);
   });
   it('a withdrawal pays the owner and needs no approval', () => {
-    const z = buildWithdraw(base, 8453, ME, [{ asset: WETH, amountRaw: 'MAX' }]);
+    const z = buildWithdraw(base, 84532, ME, [{ asset: WETH, amountRaw: 'MAX' }]);
     expect(z.approvals).toEqual([]);
     expect(inner(z.transaction.data)[0].args).toEqual([WETH, maxUint256, ME]);
   });
+  it('a pool without multicall gets the plain call, and only one token at a time', () => {
+    const arb = aaveMarket('arbitrum')!;
+    const leg = { asset: arb.reserves[0].asset, amountRaw: n(5) };
+    const z = buildDeposit(arb, 421614, ME, [leg]);
+    expect(decodeFunctionData({ abi: AAVE_POOL_ABI, data: z.transaction.data as `0x${string}` })).toEqual({ functionName: 'supply', args: [leg.asset, n(5), ME, 0] });
+    expect(() => buildDeposit(arb, 421614, ME, [leg, leg])).toThrow('one token per transaction');
+  });
   it('refuses empty and zero amounts', () => {
-    expect(() => buildDeposit(base, 8453, ME, [])).toThrow();
-    expect(() => buildDeposit(base, 8453, ME, [{ asset: WETH, amountRaw: n(0) }])).toThrow();
+    expect(() => buildDeposit(base, 84532, ME, [])).toThrow();
+    expect(() => buildDeposit(base, 84532, ME, [{ asset: WETH, amountRaw: n(0) }])).toThrow();
   });
 });
 

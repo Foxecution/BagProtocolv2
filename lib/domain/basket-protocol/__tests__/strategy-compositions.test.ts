@@ -4,20 +4,20 @@ import { compareComposition, computeOnchainCompositionHash, definitionToAllocati
 // The bag.json → StrategyCompositions conversion (contracts/StrategyCompositions.sol): contract order, one encoding,
 // and every definition the contract would refuse is refused here first, with the reason.
 
-const chainIdOf = (c: string) => ({ robinhood: 4663, ethereum: 1, base: 8453 })[c] ?? null;
+const chainIdOf = (c: string) => ({ robinhood: 46630, arbitrum: 1, base: 84532 })[c] ?? null;
 const asset = (chain: string, address: string, weightBps: number) => ({ chain, address, decimals: 18, weightBps }) as never;
 const A = '0x22222222222222222222222222222222222222BB';
 const B = '0x1111111111111111111111111111111111111111';
 
 describe('definitionToAllocations', () => {
   it('sorts by chainId, then by token as a number, and lowercases tokens', () => {
-    const r = definitionToAllocations({ assets: [asset('robinhood', A, 5000), asset('robinhood', B, 3000), asset('ethereum', A, 2000)] }, chainIdOf);
+    const r = definitionToAllocations({ assets: [asset('robinhood', A, 5000), asset('robinhood', B, 3000), asset('arbitrum', A, 2000)] }, chainIdOf);
     expect(r).toEqual({
       ok: true,
       allocations: [
         { chainId: BigInt(1), token: A.toLowerCase(), weightBps: 2000 },
-        { chainId: BigInt(4663), token: B, weightBps: 3000 },
-        { chainId: BigInt(4663), token: A.toLowerCase(), weightBps: 5000 },
+        { chainId: BigInt(46630), token: B, weightBps: 3000 },
+        { chainId: BigInt(46630), token: A.toLowerCase(), weightBps: 5000 },
       ],
     });
   });
@@ -45,8 +45,8 @@ describe('definitionToAllocations', () => {
 
 describe('computeOnchainCompositionHash / compareComposition', () => {
   const allocs = sortAllocations([
-    { chainId: BigInt(4663), token: A.toLowerCase() as `0x${string}`, weightBps: 6000 },
-    { chainId: BigInt(4663), token: B as `0x${string}`, weightBps: 4000 },
+    { chainId: BigInt(46630), token: A.toLowerCase() as `0x${string}`, weightBps: 6000 },
+    { chainId: BigInt(46630), token: B as `0x${string}`, weightBps: 4000 },
   ]);
 
   it('is deterministic and changes with any field', () => {

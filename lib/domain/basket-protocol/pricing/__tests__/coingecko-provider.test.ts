@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CoinGeckoPriceProvider } from '../coingecko-provider';
 import { PriceUnavailableError } from '../provider';
 
-const ETH_NATIVE = { chain: 'ethereum' as const, address: '0x0000000000000000000000000000000000000000' };
-const USDC = { chain: 'ethereum' as const, address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' };
+const ETH_NATIVE = { chain: 'arbitrum' as const, address: '0x0000000000000000000000000000000000000000' };
+const USDC = { chain: 'arbitrum' as const, address: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238' };
 
 function jsonResponse(body: unknown, ok = true): Response {
   return { ok, json: async () => body } as unknown as Response;

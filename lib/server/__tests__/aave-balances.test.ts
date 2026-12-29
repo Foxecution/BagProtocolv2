@@ -4,12 +4,12 @@ import { heldRaw, readHeldBalancesAtBlock } from '../aave-balances';
 import { hasDepositsNeededBy, observeUserHoldings, sellableHoldingsForBag, valueUserPositions } from '../position-valuation';
 
 const WETH = '0x4200000000000000000000000000000000000006';
-const A_WETH = '0xD4a0e0b9149BCee3C920d2E00b5dE09138fd8bb7';
+const A_WETH = '0x73a5bB60b0B0fc35710DDc0ea9c407031E31Bdbb';
 const OTHER = '0x00000000000000000000000000000000000000b2';
 const user = { userId: 'u1', walletAddress: '0x1111111111111111111111111111111111111111' };
 const client = (b: Record<string, bigint | 'fail'>) =>
   ({
-    getChainId: async () => 8453,
+    getChainId: async () => 84532,
     getBlockNumber: async () => BigInt(1),
     multicall: async ({ contracts }: { contracts: { address: string }[] }) => contracts.map((c) => (b[c.address] === 'fail' ? { status: 'failure' } : { status: 'success', result: b[c.address] ?? BigInt(0) })),
   }) as never;

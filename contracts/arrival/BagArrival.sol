@@ -4,7 +4,7 @@ pragma solidity 0.8.24;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {BagComposer} from "../composer/BagComposer.sol";
-import {Hop} from "../composer/BagSwapVenues.sol";
+import {Hop, IWrappedNative} from "../composer/BagSwapVenues.sol";
 
 /// @notice Part of the arriving money, spent on `tokenOut`. A share kept in the arriving token has no hops.
 struct ArrivalShare {
@@ -34,6 +34,7 @@ contract BagArrivalVault {
 
     uint256 private constant BPS = 10_000;
     address private immutable arrival = msg.sender;
+    IWrappedNative private immutable weth = BagArrival(msg.sender).weth();
 
     error NotArrival();
     error BadShares();
@@ -43,7 +44,15 @@ contract BagArrivalVault {
         _;
     }
 
+    /// @dev Some bridges deliver native ETH. It is treated as WETH.
+    receive() external payable {}
+
+    function _wrap() private {
+        if (address(this).balance > 0) weth.deposit{value: address(this).balance}();
+    }
+
     function buy(BagComposer composer, ArrivalOrder calldata order) external onlyArrival {
+        _wrap();
         uint256 amount = IERC20(order.tokenIn).balanceOf(address(this));
         uint256 swaps;
         uint256 totalBps;
@@ -77,6 +86,7 @@ contract BagArrivalVault {
     }
 
     function send(address token, address owner) external onlyArrival returns (uint256) {
+        _wrap();
         return _send(token, owner);
     }
 
@@ -97,6 +107,7 @@ contract BagArrivalVault {
 /// No owner, no fee, no pause, no upgrade. NOT AUDITED.
 contract BagArrival {
     BagComposer public immutable composer;
+    IWrappedNative public immutable weth;
 
     error Expired();
     error NotArrived(uint256 balance, uint256 required);
@@ -108,7 +119,7 @@ contract BagArrival {
 
     constructor(BagComposer _composer) {
         // Fails on a wrong address, which could never be corrected later.
-        _composer.weth();
+        weth = _composer.weth();
         composer = _composer;
     }
 
@@ -123,12 +134,13 @@ contract BagArrival {
         if (block.timestamp > order.deadline) revert Expired();
         BagArrivalVault vault = _open(order);
         uint256 balance = IERC20(order.tokenIn).balanceOf(address(vault));
+        if (order.tokenIn == address(weth)) balance += address(vault).balance;
         if (balance == 0 || balance < order.minAmountIn) revert NotArrived(balance, order.minAmountIn);
         vault.buy(composer, order);
         emit Executed(order.owner, address(vault));
     }
 
-    /// @notice Sends the order's whole balance of `token` to its owner. The owner may do this at any time, and anyone
+    /// @notice Sends the order's whole balance of `token` to its owner. ETH that arrived is paid as WETH. The owner may do this at any time, and anyone
     /// may do it for them after the deadline.
     function refund(ArrivalOrder calldata order, address token) external returns (uint256 amount) {
         if (block.timestamp <= order.deadline && msg.sender != order.owner) revert OnlyOwnerBeforeDeadline();
@@ -145,6 +157,6 @@ contract BagArrival {
     function _open(ArrivalOrder calldata order) private returns (BagArrivalVault) {
         address vault = addressOf(order);
         if (vault.code.length == 0) new BagArrivalVault{salt: _salt(order)}();
-        return BagArrivalVault(vault);
+        return BagArrivalVault(payable(vault));
     }
 }

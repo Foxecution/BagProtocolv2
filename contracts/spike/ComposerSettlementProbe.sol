@@ -5,7 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 /// @title ComposerSettlementProbe
-/// @notice SPIKE ONLY (P1 in docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md).
+/// @notice SPIKE ONLY (P1 in).
 /// Not a settlement contract, takes no fee, has no owner and holds nothing
 /// between calls. It answers one question: when a LI.FI Composer flow calls a
 /// contract with `core.call`, who is `msg.sender`, how do the tokens arrive

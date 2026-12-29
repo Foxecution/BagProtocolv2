@@ -4,7 +4,7 @@ import { getBagAssetService } from '@/lib/server/bag-asset-service';
 import { isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase/server';
 import { checkRateLimit, getClientIp, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 
-// Each unknown address is a LI.FI lookup, so an unthrottled public caller
+// Each unknown address is a chain lookup, so an unthrottled public caller
 // could burn the API key's quota with random addresses.
 const PUBLIC_RATE_LIMIT = { windowSeconds: 60, maxRequests: 60 };
 
@@ -14,7 +14,7 @@ const PUBLIC_RATE_LIMIT = { windowSeconds: 60, maxRequests: 60 };
 //   GET /api/asset-prices?assets=robinhood:0xabc…,arbitrum:0xdef…
 //
 // Returns { assets: BagAsset[], errors: { "<chain>:<address>": code } }.
-// The browser never calls LI.FI, Robinhood or an RPC provider directly: all of
+// The browser never calls Robinhood or an RPC provider directly: all of
 // it happens here, behind the server-side caches. Prices are INDICATIVE; a
 // purchase's amounts come from execution quotes.
 // -----------------------------------------------------------------------------

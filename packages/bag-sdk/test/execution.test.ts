@@ -26,7 +26,7 @@ const USDG = '0x' + 'c'.repeat(40);
 const SIGNER = '0x' + '5'.repeat(40);
 const SPENDER = '0x' + '6'.repeat(40);
 const ROUTER = '0x' + '7'.repeat(40);
-const TRUST = { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] } as const;
+const TRUST = { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] } as const;
 
 const doc = (mutate: (d: any) => void = () => {}): BagDocument => {
   const raw = externalBag();
@@ -73,7 +73,7 @@ function fakeProvider(override: (r: ComposerCompileResult, q: ComposerCompileReq
 describe('planPurchase', () => {
   it('exact target allocation, whole-bp legs, partition, limits, and the accounting boundary', () => {
     const plan = planPurchase(doc(), req());
-    expect(plan.chainId).toBe(4663);
+    expect(plan.chainId).toBe(46630);
     expect(plan.kept).toBeNull();
     expect(plan.legs).toEqual([
       { token: A, targetInputRaw: BigInt(4_000_000), legBps: 4000 },
@@ -140,11 +140,11 @@ describe('compileBag / quoteBag', () => {
   it('returns an unsigned transaction and the quote; sends the provider exactly the plan', async () => {
     const provider = fakeProvider();
     const compiled = await compileBag(doc(), req(), { provider, trust: TRUST });
-    expect(compiled.transaction).toEqual({ to: ROUTER, data: '0x12345678abcdef', value: BigInt(0), chainId: 4663 });
+    expect(compiled.transaction).toEqual({ to: ROUTER, data: '0x12345678abcdef', value: BigInt(0), chainId: 46630 });
     expect(compiled.approvals).toEqual([{ token: USDG, spender: SPENDER, amountRaw: BigInt(10_000_000) }]);
     expect(compiled.quote.legs.map((l) => l.minOutRaw)).toEqual(['990', '990']);
     expect(provider.requests[0]).toEqual({
-      chainId: 4663, inputToken: USDG, inputKind: 'erc20', amountRaw: BigInt(10_000_000), signer: SIGNER, legs: [{ token: A, legBps: 4000 }, { token: B, legBps: 6000 }],
+      chainId: 46630, inputToken: USDG, inputKind: 'erc20', amountRaw: BigInt(10_000_000), signer: SIGNER, legs: [{ token: A, legBps: 4000 }, { token: B, legBps: 6000 }],
       slippageBps: 100, maxPriceImpactBps: 500,
     });
     const quote = await quoteBag(doc(), req(), { provider: fakeProvider(), trust: TRUST });
@@ -208,10 +208,10 @@ describe('lifiComposer adapter (real @lifi/composer-sdk, network mocked at fetch
   }
   const compileData = {
     outputs: {
-      'swap_0.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: A, chainId: 4663 }, amount: { estimate: { basis: 'simulated', value: '4000' }, minimum: { basis: 'op', value: '3960' } } },
-      'swap_1.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: B, chainId: 4663 }, amount: { estimate: { basis: 'simulated', value: '6000' }, minimum: { basis: 'op', value: '5940' } } },
+      'swap_0.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: A, chainId: 46630 }, amount: { estimate: { basis: 'simulated', value: '4000' }, minimum: { basis: 'op', value: '3960' } } },
+      'swap_1.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: B, chainId: 46630 }, amount: { estimate: { basis: 'simulated', value: '6000' }, minimum: { basis: 'op', value: '5940' } } },
     },
-    transactionRequest: { to: ROUTER, chainId: 4663, data: '0xdeadbeef', value: '0', gasLimit: '500000' },
+    transactionRequest: { to: ROUTER, chainId: 46630, data: '0xdeadbeef', value: '0', gasLimit: '500000' },
     userProxy: '0x' + '8'.repeat(40),
     priceImpact: { inputValueUsd: 10, outputValueUsd: 9.99, impactBps: 10, unpricedInputs: [], unpricedOutputs: [] },
     approvals: [{ token: USDG, spender: SPENDER, amount: '10000000', transactionRequest: { to: USDG, data: '0x', value: '0' } }],
@@ -229,7 +229,7 @@ describe('lifiComposer adapter (real @lifi/composer-sdk, network mocked at fetch
   it('builds the partition/swap flow from the plan and maps the compile response', async () => {
     const fetchImpl = composeFetch(compileData);
     const compiled = await compileBag(doc(), req(), { provider: lifiComposer({ apiKey: 'test-key', baseUrl: 'https://composer.test', fetch: fetchImpl }), trust: TRUST });
-    expect(compiled.transaction).toEqual({ to: ROUTER, data: '0xdeadbeef', value: BigInt(0), chainId: 4663 });
+    expect(compiled.transaction).toEqual({ to: ROUTER, data: '0xdeadbeef', value: BigInt(0), chainId: 46630 });
     expect(compiled.quote.legs.map((l) => [l.expectedOutRaw, l.minOutRaw])).toEqual([['4000', '3960'], ['6000', '5940']]);
     expect(compiled.quote.priceImpactBps).toBe(10);
 
@@ -261,7 +261,7 @@ describe('lifiComposer adapter (real @lifi/composer-sdk, network mocked at fetch
 
   it('binds the compile result to the independently resolved factory/proxy and handles first use', async () => {
     const proxy = compileData.userProxy as Hex;
-    const account = { chainId: 4663, signer: SIGNER as Hex, factory: ROUTER as Hex, factoryCodeHash: ('0x' + '1'.repeat(64)) as Hex,
+    const account = { chainId: 46630, signer: SIGNER as Hex, factory: ROUTER as Hex, factoryCodeHash: ('0x' + '1'.repeat(64)) as Hex,
       proxy, proxyDeployed: false, blockNumber: BigInt(100), blockHash: ('0x' + '2'.repeat(64)) as Hex, trust: TRUST };
     const data = structuredClone(compileData); data.approvals[0].spender = proxy;
     const trust = { ...TRUST, allowedApprovalSpenders: [proxy] };
@@ -275,7 +275,7 @@ describe('lifiComposer adapter (real @lifi/composer-sdk, network mocked at fetch
 
   it.each(['chain', 'signer', 'target', 'proxy', 'spender'])('rejects an independently resolved account %s mismatch', async kind => {
     const proxy = compileData.userProxy as Hex;
-    const account = { chainId: kind === 'chain' ? 1 : 4663, signer: (kind === 'signer' ? '0x' + '9'.repeat(40) : SIGNER) as Hex,
+    const account = { chainId: kind === 'chain' ? 1 : 46630, signer: (kind === 'signer' ? '0x' + '9'.repeat(40) : SIGNER) as Hex,
       factory: ROUTER as Hex, factoryCodeHash: ('0x' + '1'.repeat(64)) as Hex, proxy, proxyDeployed: false,
       blockNumber: BigInt(100), blockHash: ('0x' + '2'.repeat(64)) as Hex, trust: TRUST };
     const data = structuredClone(compileData); data.approvals[0].spender = proxy;
@@ -302,7 +302,7 @@ describe('simulateBag', () => {
   const client = (o: { chainId?: number; balance?: bigint; allowance?: bigint; revert?: string; targetCode?: Hex | undefined } = {}): SimulationClient & { calls: number } => {
     const c = {
       calls: 0,
-      getChainId: async () => o.chainId ?? 4663,
+      getChainId: async () => o.chainId ?? 46630,
       getCode: async (): Promise<Hex | undefined> => ('targetCode' in o ? o.targetCode : '0x6000'),
       readContract: async ({ functionName }: { functionName: string }) => (functionName === 'balanceOf' ? o.balance ?? BigInt(10_000_000) : o.allowance ?? BigInt(10_000_000)),
       call: async () => {
@@ -374,8 +374,8 @@ describe('native ETH input (the chain\'s native coin, paid as the transaction va
   it('compiles: the provider is asked for a native input, and the unsigned transaction carries exactly the ETH as msg.value, no approval', async () => {
     const provider = nativeProvider();
     const compiled = await compileBag(ethDoc(), ethReq(), { provider, trust: TRUST });
-    expect(provider.requests[0]).toMatchObject({ inputToken: ETH, inputKind: 'native', amountRaw: BigInt('1000000000000000'), signer: SIGNER, chainId: 4663 });
-    expect(compiled.transaction).toEqual({ to: ROUTER, data: '0x12345678abcdef', value: BigInt('1000000000000000'), chainId: 4663 });
+    expect(provider.requests[0]).toMatchObject({ inputToken: ETH, inputKind: 'native', amountRaw: BigInt('1000000000000000'), signer: SIGNER, chainId: 46630 });
+    expect(compiled.transaction).toEqual({ to: ROUTER, data: '0x12345678abcdef', value: BigInt('1000000000000000'), chainId: 46630 });
     expect(compiled.approvals).toEqual([]);
   });
 
@@ -398,7 +398,7 @@ describe('native ETH input (the chain\'s native coin, paid as the transaction va
 
   it('chain, target, legs, slippage and minimum output stay checked for a native purchase', async () => {
     const wrongChain = nativeProvider((r) => ({ ...r, transaction: { ...r.transaction, chainId: 1 } }));
-    await expect(compileBag(ethDoc(), ethReq(), { provider: wrongChain, trust: TRUST })).rejects.toThrow(/chain 1 does not match plan chain 4663/);
+    await expect(compileBag(ethDoc(), ethReq(), { provider: wrongChain, trust: TRUST })).rejects.toThrow(/chain 1 does not match plan chain 46630/);
     const wrongTarget = nativeProvider((r) => ({ ...r, transaction: { ...r.transaction, to: '0x' + '9'.repeat(40) } }));
     await expect(compileBag(ethDoc(), ethReq(), { provider: wrongTarget, trust: TRUST })).rejects.toThrow(/not in the caller's trusted target allowlist/);
     const wrongLeg = nativeProvider((r) => ({ ...r, legs: [{ ...r.legs[0], token: '0x' + 'd'.repeat(40) }, r.legs[1]] }));
@@ -416,10 +416,10 @@ describe('native ETH input (the chain\'s native coin, paid as the transaction va
     const wire = JSON.stringify({
       data: {
         outputs: {
-          'swap_0.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: A, chainId: 4663 }, amount: { estimate: { basis: 'simulated', value: '4000' }, minimum: { basis: 'op', value: '3960' } } },
-          'swap_1.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: B, chainId: 4663 }, amount: { estimate: { basis: 'simulated', value: '6000' }, minimum: { basis: 'op', value: '5940' } } },
+          'swap_0.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: A, chainId: 46630 }, amount: { estimate: { basis: 'simulated', value: '4000' }, minimum: { basis: 'op', value: '3960' } } },
+          'swap_1.amountOut': { role: 'terminal', owner: SIGNER, delivery: { when: 'now' }, resource: { kind: 'erc20', token: B, chainId: 46630 }, amount: { estimate: { basis: 'simulated', value: '6000' }, minimum: { basis: 'op', value: '5940' } } },
         },
-        transactionRequest: { to: ROUTER, chainId: 4663, data: '0xdeadbeef', value: '1000000000000000' },
+        transactionRequest: { to: ROUTER, chainId: 46630, data: '0xdeadbeef', value: '1000000000000000' },
         userProxy: '0x' + '8'.repeat(40),
         approvals: [],
         priceImpact: { inputValueUsd: 1, outputValueUsd: 0.99, impactBps: 100, unpricedInputs: [], unpricedOutputs: [] },
@@ -431,7 +431,7 @@ describe('native ETH input (the chain\'s native coin, paid as the transaction va
     expect(compiled.transaction.value).toBe(BigInt('1000000000000000'));
     const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls as [string, RequestInit][];
     const body = JSON.parse(String(calls.find(([url]) => String(url).endsWith('/compose'))![1].body));
-    expect(body.flow.inputs[0].resource).toEqual({ kind: 'native', chainId: 4663 });
+    expect(body.flow.inputs[0].resource).toEqual({ kind: 'native', chainId: 46630 });
     expect(body.run.inputs.amountIn).toEqual({ kind: 'directDeposit', amount: '1000000000000000' });
     expect(body.run.sweepTo).toEqual({ $ref: 'context.sender' }); // recipient: every output back to the signer
     expect(body.run.signer.toLowerCase()).toBe(SIGNER);
@@ -442,7 +442,7 @@ describe('native ETH input (the chain\'s native coin, paid as the transaction va
     let readContractCalls = 0;
     let callValue: bigint | undefined;
     const client = (balance: bigint): SimulationClient => ({
-      getChainId: async () => 4663,
+      getChainId: async () => 46630,
       getCode: async () => '0x6000',
       getBalance: async () => balance,
       readContract: async () => {
@@ -458,7 +458,7 @@ describe('native ETH input (the chain\'s native coin, paid as the transaction va
     expect(callValue).toBe(BigInt('1000000000000000'));
     expect(readContractCalls).toBe(0);
     expect(await simulateBag(compiled, { client: client(BigInt(1)) })).toEqual({ status: 'INSUFFICIENT_BALANCE', balanceRaw: BigInt(1), requiredRaw: BigInt('1000000000000000') });
-    const noBalance = { getChainId: async () => 4663, getCode: async () => '0x6000', readContract: async () => BigInt(0), call: async () => ({}) } as SimulationClient;
+    const noBalance = { getChainId: async () => 46630, getCode: async () => '0x6000', readContract: async () => BigInt(0), call: async () => ({}) } as SimulationClient;
     await expect(simulateBag(compiled, { client: noBalance })).rejects.toThrow(/getBalance/);
   });
 });

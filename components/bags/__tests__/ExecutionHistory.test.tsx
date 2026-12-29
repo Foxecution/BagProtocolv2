@@ -6,15 +6,15 @@ import type { ExecutionReceipt } from '@/types/execution-receipt';
 
 const TX = '0x' + 'ab'.repeat(32);
 const receipt = (over: Partial<ExecutionReceipt> = {}): ExecutionReceipt => ({
-  executionId: 'e1', kind: 'PURCHASE', outcome: 'SUCCEEDED', isFinal: true, bagId: 'bag-1', strategyVersion: 5, versionBinding: 'MATCHES_VERSION_RECORD', provider: 'LIFI_COMPOSER',
+  executionId: 'e1', kind: 'PURCHASE', outcome: 'SUCCEEDED', isFinal: true, bagId: 'bag-1', strategyVersion: 5, versionBinding: 'MATCHES_VERSION_RECORD', provider: 'BAG_COMPOSER',
   executionPlanHash: null, planHashCheckedOnchain: false, wallet: '0xw',
-  transactions: [{ txHash: TX, chain: 'robinhood', chainId: 4663, role: 'EXECUTION', verification: 'VERIFIED', claim: 'THIS_EXECUTION' }],
+  transactions: [{ txHash: TX, chain: 'robinhood', chainId: 46630, role: 'EXECUTION', verification: 'VERIFIED', claim: 'THIS_EXECUTION' }],
   blockNumber: null, blockTimestamp: null, createdAt: '2026-10-01T00:00:00Z', recordedExecutedAt: null,
-  input: { unit: 'TOKEN', asset: { chain: 'robinhood', chainId: 4663, address: '0xusdg', symbol: 'USDG', decimals: 6 }, amountRaw: '1000000000', decimals: 6, source: 'EXECUTION_PLAN' },
+  input: { unit: 'TOKEN', asset: { chain: 'robinhood', chainId: 46630, address: '0xusdg', symbol: 'USDG', decimals: 6 }, amountRaw: '1000000000', decimals: 6, source: 'EXECUTION_PLAN' },
   shares: { amountRaw: '1', decimals: 18, source: 'BAG_RECORDED' },
   outputs: [
-    { stepIndex: 0, action: 'SWAP', outcome: 'FILLED', asset: { chain: 'robinhood', chainId: 4663, address: '0xnvda', symbol: 'NVDA', decimals: 18 }, soldAsset: null, inputAmountRaw: '1', bagMinimumRaw: '990000000000000000', providerEnforcedMinimumRaw: '985000000000000000', actualRaw: '1000000000000000000', actualSource: 'ONCHAIN_DERIVED', quotedRaw: null, minimumRespected: true },
-    { stepIndex: 1, action: 'SWAP', outcome: 'FAILED', asset: { chain: 'robinhood', chainId: 4663, address: '0xamd', symbol: 'AMD', decimals: 18 }, soldAsset: null, inputAmountRaw: '1', bagMinimumRaw: null, providerEnforcedMinimumRaw: null, actualRaw: null, actualSource: null, quotedRaw: '2000000000000000000', minimumRespected: null },
+    { stepIndex: 0, action: 'SWAP', outcome: 'FILLED', asset: { chain: 'robinhood', chainId: 46630, address: '0xnvda', symbol: 'NVDA', decimals: 18 }, soldAsset: null, inputAmountRaw: '1', bagMinimumRaw: '990000000000000000', providerEnforcedMinimumRaw: '985000000000000000', actualRaw: '1000000000000000000', actualSource: 'ONCHAIN_DERIVED', quotedRaw: null, minimumRespected: true },
+    { stepIndex: 1, action: 'SWAP', outcome: 'FAILED', asset: { chain: 'robinhood', chainId: 46630, address: '0xamd', symbol: 'AMD', decimals: 18 }, soldAsset: null, inputAmountRaw: '1', bagMinimumRaw: null, providerEnforcedMinimumRaw: null, actualRaw: null, actualSource: null, quotedRaw: '2000000000000000000', minimumRespected: null },
   ],
   evidence: { level: 'ONCHAIN', swapSteps: 2, filledSwaps: 1, onchainDerived: 1, providerReported: 0, coveredByTotal: 0, unrecorded: 0 },
   totalReceived: null,
@@ -33,7 +33,7 @@ describe('ExecutionHistory', () => {
     render(<ExecutionHistory bagId="bag-1" />);
     await screen.findByText('Purchase');
     expect(screen.getByText('v5')).toBeTruthy();
-    expect(screen.getByText('LI.FI Composer')).toBeTruthy();
+    expect(screen.getByText('BAG Composer')).toBeTruthy();
     expect(screen.getByText('Succeeded')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     expect(screen.getByText('1,000')).toBeTruthy();
@@ -47,9 +47,9 @@ describe('ExecutionHistory', () => {
   });
 
   it('redeem: shows what was sold per row and the total received from the tx receipt, never legacy shares', async () => {
-    const usdg = { chain: 'robinhood' as const, chainId: 4663, address: '0xusdg', symbol: 'USDG', decimals: 6 };
+    const usdg = { chain: 'robinhood' as const, chainId: 46630, address: '0xusdg', symbol: 'USDG', decimals: 6 };
     const leg = (i: number, symbol: string, sold: string) => ({
-      stepIndex: i, action: 'SWAP' as const, outcome: 'FILLED' as const, asset: usdg, soldAsset: { chain: 'robinhood' as const, chainId: 4663, address: `0x${symbol.toLowerCase()}`, symbol, decimals: 18 },
+      stepIndex: i, action: 'SWAP' as const, outcome: 'FILLED' as const, asset: usdg, soldAsset: { chain: 'robinhood' as const, chainId: 46630, address: `0x${symbol.toLowerCase()}`, symbol, decimals: 18 },
       inputAmountRaw: sold, bagMinimumRaw: null, providerEnforcedMinimumRaw: '1000000', actualRaw: null, actualSource: null, quotedRaw: null, minimumRespected: null,
     });
     const redeem = receipt({
@@ -62,7 +62,7 @@ describe('ExecutionHistory', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ schemaVersion: 2, bagId: 'bag-1', scope: 'VIEWER_OWN_EXECUTIONS', executions: [redeem], hasMore: false, nextCursor: null }) })));
     render(<ExecutionHistory bagId="bag-1" />);
     await screen.findByText('Redeem');
-    expect(screen.getByText('LI.FI Composer')).toBeTruthy();
+    expect(screen.getByText('BAG Composer')).toBeTruthy();
     expect(screen.getByText('Sold 0.0149')).toBeTruthy();
     expect(screen.getAllByText('In the total below')).toHaveLength(2);
     expect(screen.getByText('2.43 USDG')).toBeTruthy();
@@ -73,7 +73,7 @@ describe('ExecutionHistory', () => {
   });
 
   it('settled sale: gross, fee with its reason, net and realized P&L from the Settled event; no gross total shown as "Received"', async () => {
-    const usdg = { chain: 'robinhood' as const, chainId: 4663, address: '0xusdg', symbol: 'USDG', decimals: 6 };
+    const usdg = { chain: 'robinhood' as const, chainId: 46630, address: '0xusdg', symbol: 'USDG', decimals: 6 };
     const settledReceipt = (over: Record<string, unknown>) =>
       receipt({
         kind: 'REDEEM', strategyVersion: null, versionBinding: 'NOT_RECORDED',

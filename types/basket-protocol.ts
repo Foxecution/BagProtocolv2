@@ -16,12 +16,12 @@
 // closed union so recipe/registry code gets exhaustiveness checks. UI code
 // can keep passing free-form strings through `Bag.chains`; only the
 // protocol layer needs this narrower type.
-// 'robinhood' = Robinhood Chain (EVM, chain id 4663 mainnet / 46630 testnet;
+// 'robinhood' = Robinhood Chain (EVM, chain id 46630 mainnet / 46630 testnet;
 // Arbitrum Orbit L2, settles to Ethereum) — added to support importing
 // Robinhood's tokenized Stock Tokens as canonical assets. See
 // scripts/import-robinhood-assets.ts and
 // docs.robinhood.com/chain/contracts for the registry this maps to.
-export const SUPPORTED_CHAINS = ['ethereum', 'base', 'arbitrum', 'solana', 'robinhood'] as const;
+export const SUPPORTED_CHAINS = ['base', 'arbitrum', 'solana', 'robinhood'] as const;
 export type ChainId = (typeof SUPPORTED_CHAINS)[number];
 
 // ----------------------------- Asset metadata ---------------------------------
@@ -274,7 +274,7 @@ export const DEFAULT_STRATEGY_TYPE: StrategyType = 'STATIC_BASKET';
 //
 // The design questions Phase 11's note above left open are now answered,
 // specific to this protocol's NO-POOLED-CUSTODY architecture
-// (lib/blockchain/lifi-purchase-quote.ts — every swap settles straight to
+// (lib/blockchain/purchase-quote.ts — every swap settles straight to
 // the depositor's own wallet, so there is no vault a fee could be skimmed
 // from at settlement time):
 //   - High Water Mark      — NOT a separate tracked value. Instead,
@@ -314,11 +314,11 @@ export const DEFAULT_STRATEGY_TYPE: StrategyType = 'STATIC_BASKET';
 export const MAX_PERFORMANCE_FEE_BPS = 3000;
 
 /**
- * Chains where a performance fee can actually be settled: RedeemSettlement (the only fee path) is deployed and wired
- * for Robinhood Chain only (lib/server/redeem-settlement-attestation.ts). A Bag elsewhere must charge 0%, or its
+ * Chains where a performance fee can actually be settled: those with a RedeemSettlement (the only fee path),
+ * lib/config/deployments.ts. A Bag elsewhere must charge 0%, or its
  * investors could not sell through BAG. Add a chain here only once settlement works there.
  */
-export const PERFORMANCE_FEE_CHAINS: readonly ChainId[] = ['robinhood'];
+export const PERFORMANCE_FEE_CHAINS: readonly ChainId[] = ['robinhood', 'base', 'arbitrum'];
 
 export function performanceFeeAllowedOn(chain: string): boolean {
   return (PERFORMANCE_FEE_CHAINS as readonly string[]).includes(chain);
@@ -560,7 +560,7 @@ export interface BagVersion {
 //     ↓ ExecutionAdapter.quoteExecutionPlan()  [lib/blockchain/execution-adapter.ts]
 //   ExecutionResult              (adapter-produced quote per step — the
 //                                first point a route/DEX/aggregator like
-//                                LI.FI ever enters the picture, and, in
+//                                a quote ever enters the picture, and, in
 //                                this phase, still only a MOCK adapter —
 //                                see mock-execution-adapter.ts)
 //
@@ -638,7 +638,7 @@ export interface DepositPlan {
 
 /**
  * Generic execution-route request — the seam between this protocol's own
- * allocation math and ANY router/aggregator (LI.FI today; "Robinhood
+ * allocation math and ANY router/aggregator ("Robinhood
  * Chain"/"ATLAS" mentioned as future options — spec section 7). Nothing
  * that produces or consumes this type knows or cares which router will
  * eventually service it.
@@ -699,6 +699,8 @@ export interface BagRecord {
   name: string;
   symbol: string;
   description: string;
+  /** Why the Bag is built this way, in its creator's words. Display text, outside the recipe and its hashes. */
+  thesis?: string;
   creatorId: string;
   chain: ChainId;
   /**

@@ -37,7 +37,7 @@ function admin(o: { users: { user_id: string; wallet_address: string; assets: un
 
 function client(latest: bigint, logs: { from: string; token: string; block: bigint }[], fail = false) {
   return {
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getBlockNumber: async () => latest,
     getLogs: vi.fn(async ({ args, fromBlock, toBlock, address }: { args: { from: string[] }; fromBlock: bigint; toBlock: bigint; address: string[] }) => {
       if (fail) throw new Error('rpc down');
@@ -56,7 +56,7 @@ beforeEach(() => {
 describe('scanTrackedWalletTransfers', () => {
   it('does not advance a checkpoint from an RPC serving another chain', async () => {
     const db = admin({ users: [{ user_id: 'u1', wallet_address: W(1), assets: [asset()] }], state: { u1: 1000 } });
-    const wrong = { getChainId: async () => 8453 } as never;
+    const wrong = { getChainId: async () => 84532 } as never;
     await expect(scanTrackedWalletTransfers(db as never, wrong)).rejects.toThrow('chain mismatch');
     expect(db.marked).toEqual([]);
   });

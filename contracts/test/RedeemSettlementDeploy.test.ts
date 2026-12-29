@@ -37,7 +37,7 @@ describe('RedeemSettlement deployment checks (scripts/deploy-redeem-settlement.t
     const { publicClient, settlement, expected, other } = await deployed();
     const checks = await verifySettlementDeployment(publicClient as never, settlement.address, {
       ...expected,
-      chainId: 4663,
+      chainId: 46630,
       owner: other.account.address,
       attestor: other.account.address,
       usdg: A('9'),
@@ -83,7 +83,7 @@ describe('RedeemSettlement deployment checks (scripts/deploy-redeem-settlement.t
 });
 
 describe('validateSettlementDeployConfig (pre-deploy, operational guards)', () => {
-  const ok = { chainId: 4663, expectedChainId: 4663, usdg: A('5'), deployer: A('1'), owner: A('2'), attestor: A('3') };
+  const ok = { chainId: 46630, expectedChainId: 46630, usdg: A('5'), deployer: A('1'), owner: A('2'), attestor: A('3') };
 
   it('three distinct keys on the right chain: go', () => {
     assert.deepEqual(validateSettlementDeployConfig(ok), []);
@@ -98,7 +98,7 @@ describe('validateSettlementDeployConfig (pre-deploy, operational guards)', () =
   });
 
   it('refuses the wrong chain, zero and invalid addresses', () => {
-    assert.match(validateSettlementDeployConfig({ ...ok, chainId: 1 }).join(), /chain 1 is not the expected 4663/);
+    assert.match(validateSettlementDeployConfig({ ...ok, chainId: 1 }).join(), /chain 1 is not the expected 46630/);
     assert.match(validateSettlementDeployConfig({ ...ok, owner: A('0') }).join(), /owner is the zero address/);
     assert.match(validateSettlementDeployConfig({ ...ok, attestor: '0x1234' }).join(), /attestor is not an address/);
   });

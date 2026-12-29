@@ -55,11 +55,16 @@ describe('FeaturedBags (Explore) — real data only (P0-5, regression test 18)',
   });
 
   it('an API failure shows an error + retry, never a silent fallback to mock bags', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(500, { error: 'boom' })));
+    const onStellar = { id: 3, name: 'Tech & Gold', creator: `G${'A'.repeat(55)}`, assets: [], createdAt: 0, buys: 2 };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/bags' ? jsonResponse(500, { error: 'boom' }) : jsonResponse(200, { bags: [onStellar] }))));
 
     render(<FeaturedBags />);
 
     await waitFor(() => expect(screen.getByText('boom')).toBeInTheDocument());
+    // Bags on Stellar come from the chain, so they are still listed, and the network filter works on them.
+    await waitFor(() => expect(screen.getByTestId('bag-stellar-3')).toHaveTextContent('Tech & Gold'));
+    fireEvent.change(screen.getByLabelText('Network'), { target: { value: 'base' } });
+    expect(screen.queryByTestId('bag-stellar-3')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.queryByText('AI Leaders')).not.toBeInTheDocument();
   });

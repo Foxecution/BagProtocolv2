@@ -3,8 +3,8 @@ import { CanonicalAsset } from '@/types/basket-protocol';
 import { SETTLEMENT_AND_NATIVE_ONLY_CHAINS, nativePaymentAssetFor, paymentAssetsFor, purchaseInputAssetsFor, redeemOutputAssetsFor } from '../payment-assets';
 import { NATIVE_ASSET_ADDRESS } from '@/lib/domain/basket-protocol/asset-identity';
 
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
-const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
+const BASE_USDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
 
 function asset(symbol: string, address: string, overrides: Partial<CanonicalAsset> = {}): CanonicalAsset {
   return {
@@ -27,7 +27,7 @@ describe('paymentAssetsFor', () => {
     const result = paymentAssetsFor(
       [
         asset('AAPL', '0x1111111111111111111111111111111111111111', { assetType: 'stock' }),
-        asset('WETH', '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73'),
+        asset('WETH', '0x7943e237c7F95DA44E0301572D358911207852Fa'),
         asset('USDG', USDG.toLowerCase()),
       ],
       'robinhood'
@@ -61,11 +61,6 @@ describe('purchaseInputAssetsFor — native ETH as a purchase input', () => {
     expect(result[1]).toMatchObject({ id: 'native:robinhood', chain: 'robinhood', address: NATIVE_ASSET_ADDRESS, decimals: 18 });
   });
 
-  it('on Ethereum offers USDC then ETH', () => {
-    const usdc = asset('USDC', '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', { chain: 'ethereum' });
-    expect(purchaseInputAssetsFor([usdc], 'ethereum').map((a) => a.symbol)).toEqual(['USDC', 'ETH']);
-  });
-
   it('Base and Arbitrum offer native ETH too (their WETH is configured); a non-EVM chain gets no native option', () => {
     expect(nativePaymentAssetFor('base')).toMatchObject({ id: 'native:base', address: NATIVE_ASSET_ADDRESS, symbol: 'ETH', decimals: 18 });
     expect(nativePaymentAssetFor('arbitrum')).toMatchObject({ id: 'native:arbitrum', address: NATIVE_ASSET_ADDRESS, decimals: 18 });
@@ -81,7 +76,7 @@ describe('purchaseInputAssetsFor — native ETH as a purchase input', () => {
 
 describe('any verified token as a purchase input or a free sale output', () => {
   const PFE = asset('PFE', '0x00000000000000000000000000000000000000f1', { assetType: 'stock', decimals: 18 });
-  const WETH = asset('WETH', '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73', { decimals: 18 });
+  const WETH = asset('WETH', '0x7943e237c7F95DA44E0301572D358911207852Fa', { decimals: 18 });
   const pool = [
     PFE,
     WETH,
@@ -140,7 +135,7 @@ describe('Base: Bags are bought with and sold into USDC and ETH only', () => {
 
   it('applies to Base only: Robinhood, Ethereum and Arbitrum keep every verified token', () => {
     expect([...SETTLEMENT_AND_NATIVE_ONLY_CHAINS]).toEqual(['base']);
-    const arb = [asset('USDC', '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', { chain: 'arbitrum' }), asset('ARB', '0x912CE59144191C1204E64559FE8253a0e49E6548', { chain: 'arbitrum', decimals: 18 })];
+    const arb = [asset('USDC', '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d', { chain: 'arbitrum' }), asset('ARB', '0x912CE59144191C1204E64559FE8253a0e49E6548', { chain: 'arbitrum', decimals: 18 })];
     expect(purchaseInputAssetsFor(arb, 'arbitrum').map((a) => a.symbol)).toEqual(['USDC', 'ETH', 'ARB']);
   });
 });

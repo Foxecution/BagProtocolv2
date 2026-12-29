@@ -26,7 +26,7 @@ import { ChainId } from '../types/basket-protocol';
 // only way to know the CURRENT on-chain set without a subgraph).
 //
 // Dry-run by default, same convention as every other importer/sync script
-// in this repo (scripts/import-lifi-assets.ts, import-robinhood-assets.ts):
+// in this repo (import-robinhood-assets.ts):
 // prints the diff, writes nothing unless run with --apply.
 //
 // `missing` (registry says allowed, chain doesn't have it yet) is the only
@@ -46,7 +46,7 @@ import { ChainId } from '../types/basket-protocol';
 // `owner` role) access.
 //
 // USAGE
-//   npx tsx scripts/sync-router-token-allowlist.ts <robinhood|ethereum|base|arbitrum> \
+//   npx tsx scripts/sync-router-token-allowlist.ts <robinhood|base|arbitrum> \
 //     <bag-execution-router|redeem-fee-router> <routerAddress> [--apply] [--from-block=N]
 //
 //   RPC: <CHAIN>_RPC_URL, else ALCHEMY_API_KEY, else the public RPC (same
@@ -55,7 +55,7 @@ import { ChainId } from '../types/basket-protocol';
 //   history on every run.
 // -----------------------------------------------------------------------------
 
-const SUPPORTED_CHAINS = ['robinhood', 'ethereum', 'base', 'arbitrum'] as const;
+const SUPPORTED_CHAINS = ['robinhood', 'base', 'arbitrum'] as const;
 type SupportedChain = (typeof SUPPORTED_CHAINS)[number];
 const ROUTER_TYPES = ['bag-execution-router', 'redeem-fee-router'] as const;
 type RouterType = (typeof ROUTER_TYPES)[number];

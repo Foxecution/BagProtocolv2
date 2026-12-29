@@ -11,8 +11,8 @@ import { mockExecutionAdapter } from '../mock-execution-adapter';
 // companion suite and unchanged here.
 // -----------------------------------------------------------------------------
 
-const USDC = { chain: 'ethereum' as const, address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' };
-const NVDA = { chain: 'ethereum' as const, address: '0x1111111111111111111111111111111111111111' };
+const USDC = { chain: 'arbitrum' as const, address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238' };
+const NVDA = { chain: 'arbitrum' as const, address: '0x1111111111111111111111111111111111111111' };
 
 function plan(): ExecutionPlan {
   return {
@@ -28,8 +28,8 @@ function plan(): ExecutionPlan {
           inputAmountRaw: '40000000',
           outputAsset: NVDA,
           targetValueRaw: '40000000',
-          sourceChain: 'ethereum',
-          destinationChain: 'ethereum',
+          sourceChain: 'arbitrum',
+          destinationChain: 'arbitrum',
         },
       },
       {
@@ -40,8 +40,8 @@ function plan(): ExecutionPlan {
           inputAmountRaw: '30000000',
           outputAsset: USDC,
           targetValueRaw: '30000000',
-          sourceChain: 'ethereum',
-          destinationChain: 'ethereum',
+          sourceChain: 'arbitrum',
+          destinationChain: 'arbitrum',
         },
       },
     ],

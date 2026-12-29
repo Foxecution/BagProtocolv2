@@ -8,7 +8,7 @@ import { AssetIdentity, ChainId } from './basket-protocol';
 import type { ExecutionMode } from '@/lib/execution/types';
 
 // -----------------------------------------------------------------------------
-// Phase 17 — Real Wallet + LI.FI Execution.
+// Real wallet execution.
 //
 // A `PurchaseIntent` is the server-side canonical record that sits BETWEEN a
 // computed `ExecutionPlan` (Phase 10, quote-only, no wallet) and a real,
@@ -24,9 +24,7 @@ import type { ExecutionMode } from '@/lib/execution/types';
 //     validated `ExecutionPlan` this intent was built from — never
 //     re-entered by the client at execute time.
 //   - No field on this type ever holds a private key, seed phrase, or raw
-//     wallet signature. `steps[].lifiStep` is a LI.FI quote/route payload
-//     (public route data — token addresses, calldata targets, amounts),
-//     not a credential.
+//     wallet signature. 
 // -----------------------------------------------------------------------------
 
 export const PURCHASE_INTENT_STATUSES = [
@@ -106,11 +104,7 @@ export type PurchaseIntentStepStatus = (typeof PURCHASE_INTENT_STEP_STATUSES)[nu
 
 /**
  * One step's execution record. Mirrors `ExecutionStep`/`ExecutionStepQuote`
- * (lib/blockchain/execution-adapter.ts) but adds the fields real execution
- * needs: a real (non-placeholder) LI.FI quote (`lifiStep`, opaque to the
- * server — it is only ever replayed back to LI.FI's own SDK client-side,
- * never inspected/mutated for business logic beyond what's typed below),
- * and per-step transaction tracking.
+ * (lib/blockchain/execution-adapter.ts) with per-step transaction tracking.
  */
 export interface PurchaseIntentStepRecord {
   stepIndex: number;
@@ -141,19 +135,10 @@ export interface PurchaseIntentStepRecord {
   providerEnforcedMinOutputRaw?: string | null;
   route: string | null;
 
-  /**
-   * Opaque LI.FI `LiFiStep` JSON for a SWAP step, quoted against the REAL
-   * connected wallet address (never `PLACEHOLDER_ADDRESS` — see
-   * lib/blockchain/lifi-purchase-quote.ts). This is what the client passes
-   * to `@lifi/sdk`'s `convertQuoteToRoute()`/`executeRoute()`. Null for a
-   * KEEP step or a step whose quote failed.
-   */
-  lifiStep: unknown | null;
-
   status: PurchaseIntentStepStatus;
   approvalTxHash: string | null;
   txHash: string | null;
-  /** LI.FI's own substatus/tool name once execution starts reporting one (spec Aşama 10's "destination execution pending/completed" distinction) — display/debugging only. */
+  /** What verification last saw. Display/debugging only. */
   providerSubstatus: string | null;
   failureCode: PurchaseIntentFailureCode | null;
   /**
@@ -189,15 +174,10 @@ export interface PurchaseIntent {
   steps: PurchaseIntentStepRecord[];
   /**
    * Non-null iff this intent's SWAP steps were built as ONE shared
-   * Composer transaction (lib/blockchain/lifi-composer-adapter.ts,
-   * lib/blockchain/lifi-purchase-quote.ts's `tryBuildComposerSteps`)
-   * rather than N independent LI.FI routes. When set, the client signs
-   * and submits THIS ONE transaction (not each step's `lifiStep`, which
-   * is null for every step in that case) and the resulting single tx hash
-   * gets reported for every SWAP step index — see
-   * hooks/use-purchase-execution.ts. Deposit-only; always null for a
-   * redemption (redeem-execution.ts never requests a Composer attempt —
-   * see `ComposerAttemptOptions`'s own doc for why).
+   * Composer transaction (lib/blockchain/composer.ts,
+   * lib/blockchain/purchase-quote.ts's `tryBuildComposerSteps`).
+   * The client signs and submits THIS ONE transaction and reports its hash
+   * for every SWAP step index (hooks/use-purchase-execution.ts).
    */
   composerTransaction: {
     to: string;
@@ -240,10 +220,10 @@ export interface PurchaseIntent {
   } | null;
   /**
    * Which provider (`BagExecutionProvider.identify()` name — `'bag-router'
-   * | 'lifi-composer' | 'lifi-sequential'`) actually compiled this intent's
+   * | 'bag-composer'`) actually compiled this intent's
    * execution, when the compiler layer produced one. Explicit, persisted
    * provider identity — never re-derived from `executionMode` (`SINGLE_TX`
-   * is true for BOTH `bag-router` and `lifi-composer`, so mode alone
+   * is true for BOTH `bag-router` and `bag-composer`, so mode alone
    * cannot tell them apart; the bridge that builds `steps`/
    * `composerTransaction`/`bagRouterTransaction` from a `CompiledExecution`
    * branches on this same field on the raw `CompiledExecution.providerId`,
@@ -293,7 +273,7 @@ export interface PurchaseIntent {
   failureCode: PurchaseIntentFailureCode | null;
 }
 
-/** How long a freshly created intent's real LI.FI quotes stay usable before requiring a new intent — LI.FI quotes are short-lived; this is deliberately tight. */
+/** How long a freshly created intent's quotes stay usable before requiring a new intent. Pool prices move, so this is deliberately tight. */
 export const PURCHASE_INTENT_TTL_MS = 3 * 60 * 1000;
 
 export interface PurchaseIntentFallback {
@@ -309,17 +289,17 @@ export interface PurchaseIntentFallback {
   inputDecimals: number;
 }
 
-/** Why LI.FI Composer refused the single-transaction route — figures parsed from its own message, never estimated. Returned with a failed purchase-intent request (HTTP 422). */
+/** Why the composer refused the trade, with its own figures, never estimated. Returned with a failed purchase-intent request (HTTP 422). */
 export interface ComposerFallbackNotice {
   reason: 'PRICE_IMPACT' | 'UNAVAILABLE';
-  /** Composer's message, verbatim. */
+  /** The composer's message, verbatim. */
   message: string;
   priceImpactBps: number | null;
   maxPriceImpactBps: number | null;
-  /** USD values Composer reported for the whole purchase (decimal strings, no "$"). */
+  /** USD values of the whole purchase, when known (decimal strings, no "$"). */
   inputUsd: string | null;
   outputUsd: string | null;
-  /** Composer's typed error kind (e.g. `preparation_error`, `simulation_revert`, `sdk_outdated`), when it threw one. */
+  /** `price_impact_exceeded`, or null. */
   kind?: string | null;
 }
 

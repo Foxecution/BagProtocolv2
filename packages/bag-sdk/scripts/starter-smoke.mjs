@@ -6,7 +6,7 @@ import { basename, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pkg = fileURLToPath(new URL('..', import.meta.url));
-const QUICKSTART_HASH = '0xe20192732fcf93465060bbcd43512fcb06cd486f37a939c2ff4801c88eebdad3';
+const QUICKSTART_HASH = '0xd0899afc0973e21e8c62c3b4d6f55c99e0c7d2aaacc35153637f255bf25e20af';
 const npmCli = process.env.npm_execpath;
 if (!npmCli || !existsSync(npmCli)) throw new Error('Run via npm run smoke:starter.');
 const dir = mkdtempSync(join(tmpdir(), 'bag-sdk-starter-'));

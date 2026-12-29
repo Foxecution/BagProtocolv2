@@ -2,15 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { THEME_STORAGE_KEY } from '@/lib/boot-scripts';
 
 export type Theme = 'dark' | 'light';
-export const THEME_STORAGE_KEY = 'bag-protocol:theme';
-
-/**
- * Inline script for <head>: applies a saved light theme before the first
- * paint, so a light-theme visitor never sees a flash of the dark page.
- */
-export const THEME_BOOT_SCRIPT = `try{if(localStorage.getItem('${THEME_STORAGE_KEY}')==='light'){document.documentElement.dataset.theme='light'}}catch(e){}`;
 
 function readTheme(): Theme {
   if (typeof document === 'undefined') return 'dark';

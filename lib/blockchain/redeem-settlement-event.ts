@@ -1,10 +1,11 @@
 import { getAddress, parseEventLogs, type Hex } from 'viem';
 import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
+import type { BagChain } from '@/lib/config/chains';
 
 // -----------------------------------------------------------------------------
 // The on-chain record of a settlement: RedeemSettlement's `Settled` event. It is the source of truth for what a
 // fee-paying redemption actually did — what arrived (`received`), the fee the contract computed and paid to the
-// creator, what the user got — not the backend's intent status (docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §9).
+// creator, what the user got — not the backend's intent status.
 // Must stay in sync with contracts/RedeemSettlement.sol's `event Settled` and `event RoyaltyPaid` (a fork's root
 // creator's share of the fee, emitted in the same transaction).
 // -----------------------------------------------------------------------------
@@ -97,8 +98,8 @@ export function settlementResultFromLogs(
  * Reads a transaction's receipt and returns its settlement result for `redemptionId`, or null when there is none.
  * Null too when the transaction did not succeed: a reverted transaction settled nothing, whatever its logs say.
  */
-export async function readSettlementResult(txHash: Hex, settlement: string, redemptionId: Hex): Promise<SettlementResult | null> {
-  const receipt = await getChainPublicClient('robinhood').getTransactionReceipt({ hash: txHash });
+export async function readSettlementResult(txHash: Hex, settlement: string, redemptionId: Hex, chain: BagChain): Promise<SettlementResult | null> {
+  const receipt = await getChainPublicClient(chain).getTransactionReceipt({ hash: txHash });
   if (receipt.status !== 'success') return null;
   return settlementResultFromLogs(receipt.logs, settlement, redemptionId);
 }

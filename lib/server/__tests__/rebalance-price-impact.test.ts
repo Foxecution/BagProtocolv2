@@ -10,11 +10,11 @@ const E18 = BigInt(10) ** BigInt(18);
 const load = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/rebalance-preview', () => ({ loadRebalancePreview: load }));
 const buildComposerRebalance = vi.fn();
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => {
-  const actual = await orig<typeof import('@/lib/blockchain/lifi-composer-adapter')>();
+vi.mock('@/lib/blockchain/composer', async (orig) => {
+  const actual = await orig<typeof import('@/lib/blockchain/composer')>();
   return { ...actual, buildComposerRebalance: (...args: unknown[]) => buildComposerRebalance(...args) };
 });
-const { composeError } = await import('@/lib/blockchain/__tests__/composer-fixtures');
+const { priceImpactError, withComposerOn } = await import('@/lib/blockchain/__tests__/composer-fixtures');
 
 import { MAX_ACCEPTABLE_REBALANCE_PRICE_IMPACT_BPS, quoteRebalance, rebalancePriceImpactLimitBps } from '../rebalance-quote';
 
@@ -28,10 +28,11 @@ const loaded = {
   preview: { status: 'OK', targetVersion: 2, requiresRebalance: true, orders: [order(TSLA, 'SELL'), order(NVDA, 'BUY')], allocations: [], driftThresholdBps: 500, maxAbsDriftBps: 1000, navQuote: '100', quoteCurrency: 'USD' },
 };
 const run = (acceptedPriceImpactBps?: number) =>
-  quoteRebalance({} as never, {} as never, {} as never, { userId: 'u', walletAddress: SIGNER }, 'b', { apiKey: 'k', ...(acceptedPriceImpactBps !== undefined ? { acceptedPriceImpactBps } : {}) });
-const impactError = (measured: number, max: number) => composeError('price_impact_exceeded', `Price impact ${measured} bps exceeds maximum ${max} bps (input: $10.00, output: $9.00)`);
+  quoteRebalance({} as never, {} as never, {} as never, { userId: 'u', walletAddress: SIGNER }, 'b', { ...(acceptedPriceImpactBps !== undefined ? { acceptedPriceImpactBps } : {}) });
+const impactError = priceImpactError;
 
 beforeEach(() => {
+  withComposerOn('robinhood');
   load.mockReset();
   load.mockResolvedValue(loaded);
   buildComposerRebalance.mockReset();
@@ -51,7 +52,7 @@ describe('rebalancePriceImpactLimitBps', () => {
 
 describe('quoteRebalance price impact', () => {
   it('asks Composer for 5% when nothing was accepted; an impact of 7.2% is refused but offered for acceptance', async () => {
-    buildComposerRebalance.mockRejectedValueOnce(await impactError(720, 500));
+    buildComposerRebalance.mockRejectedValueOnce(impactError(720, 500));
     const r = await run();
     expect(buildComposerRebalance.mock.calls[0][0]).toMatchObject({ maxPriceImpactBps: 500 });
     expect(r).toMatchObject({ ok: false, status: 422, acceptablePriceImpactBps: 720, composerFallback: { reason: 'PRICE_IMPACT', priceImpactBps: 720 } });
@@ -59,13 +60,13 @@ describe('quoteRebalance price impact', () => {
   });
 
   it('after acceptance the limit sent to Composer is the accepted impact + 1%', async () => {
-    buildComposerRebalance.mockRejectedValueOnce(await impactError(900, 820));
+    buildComposerRebalance.mockRejectedValueOnce(impactError(900, 820));
     await run(720);
     expect(buildComposerRebalance.mock.calls[0][0]).toMatchObject({ maxPriceImpactBps: 820 });
   });
 
   it('an impact above 10% is refused outright, with nothing to accept', async () => {
-    buildComposerRebalance.mockRejectedValueOnce(await impactError(1800, 500));
+    buildComposerRebalance.mockRejectedValueOnce(impactError(1800, 500));
     const r = await run();
     expect(r).toMatchObject({ ok: false, status: 422, acceptablePriceImpactBps: null });
     if (!r.ok) expect(r.error).toMatch(/18\.00%.*10% maximum/);

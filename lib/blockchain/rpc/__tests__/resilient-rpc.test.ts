@@ -11,9 +11,9 @@ type Reply = { result: unknown } | { error: { code: number; message: string } } 
 type Handler = (method: string, params: unknown[]) => Reply;
 
 const EP: RpcEndpoint[] = [
-  { tier: 'primary', provider: 'alchemy', url: 'https://robinhood-mainnet.g.alchemy.com/v2/SECRET' },
+  { tier: 'primary', provider: 'alchemy', url: 'https://robinhood-testnet.g.alchemy.com/v2/SECRET' },
   { tier: 'secondary', provider: 'custom', url: 'https://secondary.example/key' },
-  { tier: 'public', provider: 'public', url: 'https://rpc.mainnet.chain.robinhood.com' },
+  { tier: 'public', provider: 'public', url: 'https://rpc.testnet.chain.robinhood.com' },
 ];
 
 function setup(handlers: Handler[], opts: Partial<ConstructorParameters<typeof ResilientRpc>[0]> = {}) {
@@ -50,8 +50,8 @@ const ok = (result: unknown): Reply => ({ result });
 
 describe('reads: failover, deterministic errors, bounded retry', () => {
   it('RPC connectivity: primary answers eth_chainId', async () => {
-    const s = setup([() => ok('0x1237'), () => ok('0x0')]);
-    expect(await s.rpc.request('eth_chainId')).toBe('0x1237');
+    const s = setup([() => ok('0xb626'), () => ok('0x0')]);
+    expect(await s.rpc.request('eth_chainId')).toBe('0xb626');
     expect(s.calls).toEqual([{ endpoint: 0, method: 'eth_chainId' }]);
   });
 
@@ -61,11 +61,12 @@ describe('reads: failover, deterministic errors, bounded retry', () => {
     ['timeout', 'hang' as Reply],
     ['rate-limit JSON-RPC error', { error: { code: -32005, message: 'limit exceeded' } } as Reply],
     ['node behind', { error: { code: -32000, message: 'header not found' } } as Reply],
+    ['Arbitrum node behind', { error: { code: -32602, message: 'unsupported block number 342108743' } } as Reply],
   ])('%s on primary → secondary answers', async (_l, failure) => {
     const s = setup([() => failure, () => ok('0x10')]);
     expect(await s.rpc.request('eth_blockNumber')).toBe('0x10');
     expect(s.calls.map((c) => c.endpoint)).toEqual([0, 1]);
-    expect(s.events.find((e) => e.event === 'rpc.request.failed')?.fields.endpoint).toBe('https://robinhood-mainnet.g.alchemy.com/…'); // key redacted
+    expect(s.events.find((e) => e.event === 'rpc.request.failed')?.fields.endpoint).toBe('https://robinhood-testnet.g.alchemy.com/…'); // key redacted
   });
 
   it('a deterministic JSON-RPC error (revert) is returned immediately, no failover', async () => {
@@ -82,7 +83,7 @@ describe('reads: failover, deterministic errors, bounded retry', () => {
   });
 
   it('no endpoint configured → RpcUnavailableError without a request', async () => {
-    const rpc = new ResilientRpc({ chain: 'ethereum', endpoints: [] });
+    const rpc = new ResilientRpc({ chain: 'arbitrum', endpoints: [] });
     await expect(rpc.request('eth_chainId')).rejects.toBeInstanceOf(RpcUnavailableError);
   });
 });
@@ -103,7 +104,7 @@ describe('circuit breaker and health', () => {
     s.calls.length = 0;
     expect(await s.rpc.request('eth_blockNumber')).toBe('0x1');
     expect(s.calls.map((c) => c.endpoint)).toEqual([0]);
-    expect(s.rpc.healthSnapshot()[0]).toMatchObject({ circuit: 'closed', consecutiveFailures: 0, url: 'https://robinhood-mainnet.g.alchemy.com/…' });
+    expect(s.rpc.healthSnapshot()[0]).toMatchObject({ circuit: 'closed', consecutiveFailures: 0, url: 'https://robinhood-testnet.g.alchemy.com/…' });
   });
 
   it('stale RPC detection: an endpoint far behind the best block is demoted', async () => {
@@ -173,13 +174,13 @@ describe('transactions: never blindly re-broadcast', () => {
 });
 
 describe('viem PublicClient over the resilient transport (balances, calls, allowance, logs, receipts)', () => {
-  const TOKEN = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+  const TOKEN = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
   const OWNER = '0x000000000000000000000000000000000000dEaD';
   const TXH = `0x${'ab'.repeat(32)}` as Hex;
   const handler: Handler = (method, params) => {
     switch (method) {
       case 'eth_chainId':
-        return ok('0x1237');
+        return ok('0xb626');
       case 'eth_blockNumber':
         return ok('0x2a');
       case 'eth_getBalance':
@@ -203,7 +204,7 @@ describe('viem PublicClient over the resilient transport (balances, calls, allow
   it('primary down: every read transparently served by the secondary', async () => {
     const s = setup([() => 503, handler], { circuitFailureThreshold: 100 });
     const client = createPublicClient({ chain: BAG_CHAINS.robinhood.viemChain, transport: custom({ request: ({ method, params }) => s.rpc.request(method, params) }, { retryCount: 0 }) });
-    expect(await client.getChainId()).toBe(4663);
+    expect(await client.getChainId()).toBe(46630);
     expect(await client.getBlockNumber()).toBe(BigInt(42));
     expect(await client.getBalance({ address: OWNER })).toBe(BigInt('1000000000000000000'));
     expect(await client.readContract({ address: TOKEN, abi: erc20Abi, functionName: 'balanceOf', args: [OWNER] })).toBe(BigInt(1_500_000));
@@ -221,4 +222,36 @@ it('the default logger writes warnings only, as JSON', () => {
   expect(spy).toHaveBeenCalledTimes(1);
   expect(JSON.parse(spy.mock.calls[0][0] as string)).toEqual({ level: 'warn', event: 'rpc.request.failed', chain: 'x' });
   spy.mockRestore();
+});
+
+describe('a node that caps the eth_getLogs range (Base Sepolia: 200 blocks, HTTP 413)', () => {
+  const node = (head: number) => {
+    const ranges: [number, number][] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const { method, params, id } = JSON.parse(init.body as string);
+      const reply = (status: number, body: object) => new Response(JSON.stringify({ jsonrpc: '2.0', id, ...body }), { status });
+      if (method === 'eth_blockNumber') return reply(200, { result: `0x${head.toString(16)}` });
+      const [from, to] = [Number(params[0].fromBlock), params[0].toBlock === 'latest' ? head : Number(params[0].toBlock)];
+      if (to - from + 1 > 200) return reply(413, { error: { code: -32614, message: 'eth_getLogs is limited to a 200 range' } });
+      ranges.push([from, to]);
+      return reply(200, { result: [{ blockNumber: from }] });
+    }) as unknown as typeof fetch;
+    return { ranges, rpc: new ResilientRpc({ chain: 'base', endpoints: EP.slice(0, 1), fetchImpl, logger: () => {} }) };
+  };
+
+  it('asks again in ranges it accepts: every block once, logs in order', async () => {
+    const { rpc, ranges } = node(10_999);
+    const logs = (await rpc.request('eth_getLogs', [{ fromBlock: '0x3e8', toBlock: 'latest' }])) as { blockNumber: number }[];
+    ranges.sort((a, b) => a[0] - b[0]);
+    expect([ranges[0][0], ranges[ranges.length - 1][1]]).toEqual([1_000, 10_999]);
+    ranges.slice(1).forEach((r, i) => expect(r[0]).toBe(ranges[i][1] + 1));
+    expect(logs.map((l) => l.blockNumber)).toEqual(ranges.map((r) => r[0]));
+    expect(rpc.healthSnapshot()[0].circuit).toBe('closed');
+  });
+
+  it('leaves a scan that is far too wide to the caller, which narrows it', async () => {
+    const { rpc, ranges } = node(1_000_000);
+    await expect(rpc.request('eth_getLogs', [{ fromBlock: '0x0', toBlock: 'latest' }])).rejects.toThrow(/limited to a 200 range/);
+    expect(ranges).toEqual([]);
+  });
 });

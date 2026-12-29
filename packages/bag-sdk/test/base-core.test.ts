@@ -26,14 +26,13 @@ import { inspectToken, type TokenInspectionClient } from '../src/adapters/evm';
 import { lifiComposer } from '../src/adapters/lifi';
 
 // -----------------------------------------------------------------------------
-// Base (8453) Phase 1: standard EVM assets. Offline: every RPC and the LI.FI
+// Base (84532) Phase 1: standard EVM assets. Offline: every RPC and the LI.FI
 // Composer API are scripted. The four Base Phase 1 assets are the starting
-// TEST MATRIX, not the set of tokens the SDK supports. The live, read-only
-// counterpart is examples/base-phase1-check.ts.
+// TEST MATRIX, not the set of tokens the SDK supports.
 // -----------------------------------------------------------------------------
 
-const BASE = 8453;
-const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' as Hex;
+const BASE = 84532;
+const USDC = '0x036cbd53842c5426634e7929541ec2318f3dcf7e' as Hex;
 const WETH = '0x4200000000000000000000000000000000000006' as Hex;
 const CBBTC = '0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf' as Hex;
 const hex = (digit: string, length: number) => ('0x' + digit.repeat(length)) as Hex;
@@ -107,7 +106,6 @@ async function compile(input: Hex, output: Hex, amountRaw: bigint, o: Parameters
 const SCENARIOS = [
   { name: 'ETH → USDC', input: NATIVE_TOKEN as Hex, output: USDC, amountRaw: BigInt(10) ** BigInt(15) },
   { name: 'USDC → WETH', input: USDC, output: WETH, amountRaw: BigInt(2_000_000) },
-  { name: 'USDC → cbBTC', input: USDC, output: CBBTC, amountRaw: BigInt(2_000_000) },
   { name: 'WETH → USDC', input: WETH, output: USDC, amountRaw: BigInt(10) ** BigInt(14) },
 ] as const;
 
@@ -173,7 +171,7 @@ describe('inspectToken: dynamic recognition by chain id + address', () => {
   });
 
   it('refuses a client on another chain (chain detection) and a malformed address', async () => {
-    await expect(inspectToken({ chainId: BASE, address: USDC, client: tokenChain(BASE_TOKENS, 4663) })).rejects.toMatchObject({ code: 'CHAIN_MISMATCH' });
+    await expect(inspectToken({ chainId: BASE, address: USDC, client: tokenChain(BASE_TOKENS, 46630) })).rejects.toMatchObject({ code: 'CHAIN_MISMATCH' });
     await expect(inspectToken({ chainId: BASE, address: '0x1234', client: tokenChain(BASE_TOKENS) })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
   });
 });
@@ -193,20 +191,14 @@ describe('screenPurchaseAssets: reviewed classes, not hardcoded tokens', () => {
     expect(screenPurchaseAssets({ chainId: BASE, inputToken: input, outputTokens: [output], registry }).ok).toBe(true);
   });
 
-  it('cbETH and wstETH (reviewed 2026-11-04) pass without opting in to unreviewed tokens', () => {
-    const CBETH = '0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22';
-    const WSTETH = '0xc1cba3fcea344f92d9239c08c0568f6f2f0ee452';
-    const r = screenPurchaseAssets({ chainId: BASE, inputToken: USDC, outputTokens: [CBETH.toUpperCase().replace('0X', '0x'), WSTETH], registry });
-    expect(r).toMatchObject({ ok: true, decisions: [{}, { decision: 'ALLOW', assetClass: 'STANDARD_ERC20' }, { decision: 'ALLOW', assetClass: 'STANDARD_ERC20' }] });
-    expect(registry.lookup(BASE, CBETH)?.issuer).toBe('Coinbase');
-    expect(registry.lookup(BASE, WSTETH)?.issuer).toBe('Lido');
-    // Same addresses on another chain are not reviewed there.
-    expect(screenPurchaseAssets({ chainId: 4663, inputToken: USDC, outputTokens: [CBETH], registry }).ok).toBe(false);
+  it('a review counts on its own chain only', () => {
+    expect(registry.lookup(BASE, USDC)?.issuer).toBe('Circle');
+    expect(screenPurchaseAssets({ chainId: 46630, inputToken: USDC, outputTokens: [USDC], registry }).ok).toBe(false);
   });
 
-  it('the Base reviewed set is five distinct Base tokens, all STANDARD_ERC20', () => {
-    expect(BASE_PHASE1_REVIEWED_ASSETS).toHaveLength(5);
-    expect(new Set(BASE_PHASE1_REVIEWED_ASSETS.map((e) => e.address)).size).toBe(5);
+  it('the Base reviewed set is two distinct Base Sepolia tokens, all STANDARD_ERC20', () => {
+    expect(BASE_PHASE1_REVIEWED_ASSETS).toHaveLength(2);
+    expect(new Set(BASE_PHASE1_REVIEWED_ASSETS.map((e) => e.address)).size).toBe(2);
     expect(BASE_PHASE1_REVIEWED_ASSETS.every((e) => e.chainId === BASE && e.assetClass === 'STANDARD_ERC20' && e.address === e.address.toLowerCase())).toBe(true);
   });
 
@@ -224,7 +216,7 @@ describe('screenPurchaseAssets: reviewed classes, not hardcoded tokens', () => {
   });
 
   it('entries are per chain: a Base review does not cover the same address on another chain', () => {
-    expect(screenPurchaseAssets({ chainId: 4663, inputToken: USDC, outputTokens: [WETH], registry }).ok).toBe(false);
+    expect(screenPurchaseAssets({ chainId: 46630, inputToken: USDC, outputTokens: [WETH], registry }).ok).toBe(false);
   });
 
   it('the registry rejects conflicting or malformed entries, and native ETH as an output', () => {
@@ -286,13 +278,13 @@ describe('compile and simulation failures on Base', () => {
   });
 
   it('a trust policy of another chain (e.g. the Robinhood pin) never applies on Base', async () => {
-    const err = await compile(USDC, WETH, BigInt(2_000_000), { trust: { ...TRUST, chainId: 4663 } }).catch((e) => e);
+    const err = await compile(USDC, WETH, BigInt(2_000_000), { trust: { ...TRUST, chainId: 46630 } }).catch((e) => e);
     expect(getSdkErrorInfo(err).code).toBe('TRUST_POLICY_INVALID');
   });
 
   it('simulation refuses a client on another chain, and a target without code', async () => {
     const c = await compile(USDC, WETH, BigInt(2_000_000));
-    await expect(simulateBag(c, { client: simChain({ chainId: 4663 }) })).rejects.toMatchObject({ code: 'CHAIN_MISMATCH' });
+    await expect(simulateBag(c, { client: simChain({ chainId: 46630 }) })).rejects.toMatchObject({ code: 'CHAIN_MISMATCH' });
     expect(await simulateBag(c, { client: simChain({ targetCode: undefined }) })).toMatchObject({ status: 'INVALID_TARGET' });
   });
 });
@@ -354,7 +346,7 @@ describe('receipt verification on Base (DELIVERY_LOG, no tracing RPC)', () => {
 
   it('a receipt from another chain is refused', async () => {
     const c = await compile(USDC, WETH, BigInt(2_000_000));
-    const { client } = receiptChain(c, { chainId: 4663 });
+    const { client } = receiptChain(c, { chainId: 46630 });
     expect(await verifyPurchaseReceipt(c, { client, transactionHash: HASH, minimumReceived: [{ token: WETH, amountRaw: BigInt(1) }], verification: 'DELIVERY_LOG' })).toMatchObject({ status: 'FAILED', issues: [{ code: 'RPC_CHAIN_MISMATCH' }] });
   });
 });

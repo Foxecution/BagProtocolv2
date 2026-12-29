@@ -54,7 +54,6 @@
     },
     "chain": {
       "enum": [
-        "ethereum",
         "base",
         "arbitrum",
         "robinhood"

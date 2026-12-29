@@ -9,6 +9,7 @@ import {
   RateLimiter,
   reconcileCorporateActions,
   RobinhoodApiPriceProvider,
+  RobinhoodStockApi,
   RobinhoodPriceApiError,
   toStockToken,
 } from '../robinhood-stock-api';
@@ -60,7 +61,7 @@ describe('registry (/assets) → Stock Tokens', () => {
     expect(isFractionallyTradable(t)).toBe(true);
   });
 
-  it('chainId 4663 only, ACTIVE only; identity is the ADDRESS, never the ticker', async () => {
+  it('chainId 46630 only, ACTIVE only; identity is the ADDRESS, never the ticker', async () => {
     const { api } = harness();
     expect((await api.tokenByAddress(AAPL.toUpperCase().replace('0X', '0x')))?.symbol).toBe('AAPL');
     expect(await api.tokenByAddress(IMPOSTOR)).toBeNull(); // any other contract calling itself AAPL
@@ -96,7 +97,7 @@ describe('multiplier: /prices is per SHARE, holdings are per TOKEN', () => {
     expect(q.bid).toBe('327.955544061624267747');
   });
   it('a quote naming a different Robinhood Chain contract is rejected', async () => {
-    const body = quoteBody('AAPL', '1', '1', { deployments: [{ contractAddress: IMPOSTOR, chainId: 4663 }] });
+    const body = quoteBody('AAPL', '1', '1', { deployments: [{ contractAddress: IMPOSTOR, chainId: 46630 }] });
     const { api } = harness({ AAPL: body });
     await expect(api.quote((await api.tokenByAddress(AAPL))!)).rejects.toMatchObject({ kind: 'IDENTITY' });
   });
@@ -134,6 +135,11 @@ describe('caching, rate limit, 429, timeout', () => {
     h.advance(61_000);
     await h.api.tokenByAddress(AAPL);
     expect(reg()).toBe(3);
+  });
+
+  it('counts an unreachable registry as empty only where it is optional', async () => {
+    const api = new RobinhoodStockApi({ registryOptional: true, fetchImpl: async () => new Response('', { status: 503 }) });
+    expect(await api.tokenByAddress(AAPL)).toBeNull();
   });
 
   it('with no registry ever loaded, lookups fail loudly', async () => {

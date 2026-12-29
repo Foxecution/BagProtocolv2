@@ -6,7 +6,7 @@ import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
 import { checkRateLimit, rateLimitedResponseBody } from '@/lib/server/rate-limit';
 import { quoteRebalance } from '@/lib/server/rebalance-quote';
 
-// POST /api/bags/:id/rebalance-quote — R2: a real LI.FI Composer route for
+// POST /api/bags/:id/rebalance-quote — R2: a real route for
 // rebalancing THIS investor's position back to the strategy's current version
 // (lib/server/rebalance-quote.ts). Returns what would be sold, what would
 // arrive (expected and enforced minimum), price impact and fees. No
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (accepted === 'BAD') return NextResponse.json({ error: 'acceptedPriceImpactBps must be a number of basis points.' }, { status: 400 });
 
   try {
-    const result = await quoteRebalance(admin, getChainPublicClient, priceProvider, auth.session, id, { apiKey: process.env.LIFI_API_KEY, acceptedPriceImpactBps: accepted });
+    const result = await quoteRebalance(admin, getChainPublicClient, priceProvider, auth.session, id, { acceptedPriceImpactBps: accepted });
     if (!result.ok) {
       return NextResponse.json(failureBody(result), { status: result.status });
     }

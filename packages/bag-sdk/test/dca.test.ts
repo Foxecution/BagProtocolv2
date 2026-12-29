@@ -6,6 +6,8 @@ import {
   checkDcaTerms,
   dcaAuthorizationId,
   dcaCeilingMinimums,
+  dcaRunValue,
+  dcaValueCondition,
   dcaCompositionHash,
   dcaLegAmounts,
   dcaMissedWindows,
@@ -21,14 +23,14 @@ import feetest from './fixtures/feetest.v1.bag.json';
 
 const TSLA = '0x322f0929c4625ed5bad873c95208d54e1c003b2d' as Hex;
 const NVDA = '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec' as Hex;
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168' as Hex;
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f' as Hex;
 const OWNER = '0x1111111111111111111111111111111111111111' as Hex;
 const RECIPIENT = '0x2222222222222222222222222222222222222222' as Hex;
 const EXECUTOR = '0x3333333333333333333333333333333333333333' as Hex;
 const ADAPTER = '0x4444444444444444444444444444444444444444' as Hex;
 const ROUTER = '0xcaf681a66d020601342297493863e78c959e5cb2' as Hex;
 const KEEPER = '0x5555555555555555555555555555555555555555' as Hex;
-const DEP = { chainId: 4663, executor: EXECUTOR };
+const DEP = { chainId: 46630, executor: EXECUTOR };
 const DAY = BigInt(86_400);
 const START = BigInt(1_800_000_000);
 const B = (x: number | string) => BigInt(x);
@@ -121,6 +123,21 @@ describe('arithmetic shared with the executor', () => {
     expect(dcaCeilingMinimums(a)).toEqual([B('23809523809523810'), B('11904761904761905')]);
   });
 
+  it('price condition: a wanted drop from today’s quotes, judged on the basket as a whole', () => {
+    const a = build();
+    const now = [B('25000000000000000'), B('12500000000000000')]; // 5 USDG each at 200 / 400
+    const bps = dcaValueCondition(a.assets, B(10_000_000), now, 1000);
+    expect(bps).toBe(11_667); // worth 105% at the ceilings now, / 0.9
+    const priced = build({ minValueBps: bps, expiresAt: START + B(90) * DAY });
+    const met = (out: bigint[]) => { const v = dcaRunValue(priced, out); return v.value >= v.required; };
+    expect(met(now)).toBe(false);
+    expect(met(now.map((x) => (x * B(100)) / B(90)))).toBe(false); // rounded up, never down
+    expect(met(now.map((x) => (x * B(1000)) / B(899)))).toBe(true);
+    expect(met([(now[0] * B(130)) / B(100), now[1]])).toBe(true);
+    for (const bad of [1, 10_000, 1_000_001, 1.5]) expect(() => build({ minValueBps: bad })).toThrow(/minValueBps/);
+    for (const bad of [0, 10_000]) expect(() => dcaValueCondition(a.assets, B(10_000_000), now, bad)).toThrow(/dropBps/);
+  });
+
   it('calendar: one run per window, ≥ one period apart, no catch-up, nothing after expiry or revocation', () => {
     const a = build();
     const st = { runs: 0, spent: B(0), lastWindow: B(0), lastRunAt: B(0), revoked: false };
@@ -175,7 +192,7 @@ const goodLogs = () => [deliveredLog(0), deliveredLog(1), purchaseLog()];
 
 function client(o: Partial<{ logs: DcaReceiptLog[]; chainId: number; status: 'success' | 'reverted'; blockHash: Hex | null; time: bigint; head: bigint; missing: boolean; code: Hex }> = {}): DcaReceiptClient {
   return {
-    getChainId: async () => o.chainId ?? 4663,
+    getChainId: async () => o.chainId ?? 46630,
     getTransactionReceipt: async () => {
       if (o.missing) throw Object.assign(new Error('nope'), { name: 'TransactionReceiptNotFoundError' });
       return { transactionHash: TX, blockHash: BLOCK_HASH, blockNumber: B(1000), status: o.status ?? 'success', logs: o.logs ?? goodLogs() };
@@ -197,6 +214,15 @@ describe('verifyDcaReceipt', () => {
     expect(r.executorCodeChecked).toBe(true);
     expect(r.window).toBe(B(2));
     expect(r.deliveries.map((d) => d.satisfied)).toEqual([true, true]);
+  });
+
+  it('FAILED when a run went through although the signed price was not reached', async () => {
+    const auth = build({ minValueBps: 10_001 });
+    const id = dcaAuthorizationId(auth, DEP);
+    const logs = (after: (i: number) => bigint) => [deliveredLog(0, { id, after: after(0) }), deliveredLog(1, { id, after: after(1) }), { ...purchaseLog(), topics: [...purchaseLog().topics.slice(0, 2), id, ...purchaseLog().topics.slice(3)] }];
+    const at = (after: (i: number) => bigint) => verify(client({ logs: logs(after) }), { auth });
+    expect(codes(await at((i) => B(100) + MINS[i]))).toEqual(['PRICE_CONDITION_NOT_MET']);
+    expect((await at((i) => B(100) + MINS[i] * B(2))).status).toBe('VERIFIED');
   });
 
   it('ignores events of another authorization in the same transaction (batched keeper)', async () => {
@@ -256,7 +282,7 @@ describe('verifyDcaReceipt', () => {
   });
 
   it('the id binds the deployment: the same logs do not verify an authorization for another executor', async () => {
-    const r = await verifyDcaReceipt({ client: client(), transactionHash: TX, auth: AUTH, deployment: { chainId: 4663, executor: ADAPTER } });
+    const r = await verifyDcaReceipt({ client: client(), transactionHash: TX, auth: AUTH, deployment: { chainId: 46630, executor: ADAPTER } });
     expect(r.status).toBe('FAILED');
     expect(codes(r)).toContain('NO_PURCHASE_EVENT');
   });

@@ -9,7 +9,7 @@ import { estimateIdleYield, yieldAuthorizationForDca } from '../terms';
 
 const n = BigInt;
 const OWNER = '0x1111111111111111111111111111111111111111' as Hex;
-const vault = YIELD_VAULTS[0];
+const vault = YIELD_VAULTS.find((v) => v.chain === 'base')!;
 
 const reader = (values: Record<string, unknown>) => ({ readContract: vi.fn(async ({ functionName }: any) => values[functionName]) });
 

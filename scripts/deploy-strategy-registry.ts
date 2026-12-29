@@ -14,7 +14,7 @@ import { getViemChainFor } from '../lib/blockchain/evm/config';
 // server never signs a registration or a version.
 //
 // `DEPLOYER_PRIVATE_KEY` is a ONE-TIME key used only to broadcast this
-// contract-creation transaction. Never commit it; never put it in Netlify.
+// contract-creation transaction. Never commit it; never put it on the web host.
 //
 // CANNOT BE RUN FROM THE DEVELOPMENT SANDBOX (no RPC-provider egress).
 // Behavior is covered by contracts/test/StrategyRegistry.test.ts (in-process
@@ -26,10 +26,10 @@ import { getViemChainFor } from '../lib/blockchain/evm/config';
 //   npx tsx scripts/deploy-strategy-registry.ts robinhood
 //
 // OUTPUT
-//   The deployed address and the env line to paste (STRATEGY_REGISTRY_ADDRESS_<CHAIN>=...). Nothing is written to disk.
+//   The deployed address and the env line to paste (STRATEGY_REGISTRY_ADDRESS_<CHAIN>_TESTNET=...). Nothing is written to disk.
 // -----------------------------------------------------------------------------
 
-const SUPPORTED = ['ethereum', 'base', 'arbitrum', 'robinhood'] as const;
+const SUPPORTED = ['base', 'arbitrum', 'robinhood'] as const;
 type SupportedChain = (typeof SUPPORTED)[number];
 
 function parseChainArg(): SupportedChain {
@@ -73,7 +73,7 @@ async function main() {
   console.log(`StrategyRegistry (${chain}): ${receipt.contractAddress}`);
   console.log(`Block: ${receipt.blockNumber}`);
   console.log('\nPaste into .env:');
-  console.log(`STRATEGY_REGISTRY_ADDRESS_${chain.toUpperCase()}=${receipt.contractAddress}`);
+  console.log(`STRATEGY_REGISTRY_ADDRESS_${chain.toUpperCase()}_TESTNET=${receipt.contractAddress}`);
 }
 
 main().catch((err) => {

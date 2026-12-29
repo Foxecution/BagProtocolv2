@@ -10,8 +10,7 @@ import type { RedeemIntent } from '@/types/redeem-intent';
 
 const executeWalletSweepMock = vi.fn<(...a: unknown[]) => Promise<void>>();
 vi.mock('@/lib/blockchain/wallet-sweep-client', () => ({ executeWalletSweep: (...a: unknown[]) => executeWalletSweepMock(...a) }));
-vi.mock('@lifi/sdk', () => ({ executeRoute: vi.fn(), convertQuoteToRoute: vi.fn() }));
-vi.mock('@/lib/blockchain/lifi-wallet-client', () => ({ getBrowserLiFiClient: vi.fn() }));
+vi.mock('@/lib/blockchain/wallet-client', () => ({}));
 const sendRedeemTransactionMock = vi.fn();
 vi.mock('@/lib/blockchain/redeem-fee-router-client', () => ({
   ensureRouterAllowance: vi.fn(),
@@ -22,14 +21,15 @@ vi.mock('@/lib/blockchain/redeem-fee-router-client', () => ({
 const { useRedeemExecution } = await import('../use-redeem-execution');
 
 const WALLET = '0x00000000000000000000000000000000000000aa';
-const LEGACY_TX = { to: '0xlegacy', data: '0x01', value: '0', chainId: 4663, approvals: [] };
-const SETTLEMENT_TX = { to: '0xcomposer', data: '0x02', value: '0', chainId: 4663, approvals: [] };
+const LEGACY_TX = { to: '0xlegacy', data: '0x01', value: '0', chainId: 46630, approvals: [] };
+const SETTLEMENT_TX = { to: '0xcomposer', data: '0x02', value: '0', chainId: 46630, approvals: [] };
 
 const intent = (over: Partial<RedeemIntent> = {}): RedeemIntent =>
   ({
     id: 'redeem_1',
     status: 'READY',
     steps: [{ stepIndex: 0, action: 'SWAP' }],
+    outputAsset: { chain: 'robinhood' },
     composerTransaction: LEGACY_TX,
     failureCode: null,
     ...over,
@@ -41,8 +41,8 @@ const calls: string[] = [];
 
 beforeEach(() => {
   calls.length = 0;
-  vi.stubEnv('NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS', '');
-  vi.stubEnv('NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS', '0x5555555555555555555555555555555555555555');
+  vi.stubEnv('NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET', '');
+  vi.stubEnv('NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET', '0x5555555555555555555555555555555555555555');
   executeWalletSweepMock.mockReset();
   executeWalletSweepMock.mockImplementation(async (_w, _tx, _p, cb) => {
     await (cb as { onSubmitted: (h: string) => Promise<void> }).onSubmitted('0xhash');
@@ -112,7 +112,7 @@ describe('useRedeemExecution — fee-paying sale through RedeemSettlement', () =
   });
 
   it('settlement not configured: the FEE_ROUTER_REQUIRED refusal is shown, no settlement call', async () => {
-    vi.stubEnv('NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS', '');
+    vi.stubEnv('NEXT_PUBLIC_REDEEM_SETTLEMENT_ADDRESS_TESTNET', '');
     handler = feeBagHandler();
     const result = await run();
     expect(calls.some((u) => u.includes('settlement'))).toBe(false);
@@ -129,7 +129,7 @@ describe('useRedeemExecution — fee-paying sale through RedeemSettlement', () =
   });
 
   describe('routing invariant: with RedeemSettlement configured, the old RedeemFeeRouter is never used', () => {
-    beforeEach(() => vi.stubEnv('NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS', '0x6666666666666666666666666666666666666666'));
+    beforeEach(() => vi.stubEnv('NEXT_PUBLIC_REDEEM_FEE_ROUTER_ADDRESS_TESTNET', '0x6666666666666666666666666666666666666666'));
 
     it('fee-paying sale with the router address also set: settlement path only', async () => {
       handler = feeBagHandler();

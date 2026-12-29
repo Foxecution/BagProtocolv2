@@ -15,7 +15,7 @@ function resetEnv() {
 describe('getPriceProvider', () => {
   afterEach(resetEnv);
 
-  it('defaults to the REAL multi-chain price router (LI.FI crypto, Robinhood Stock Token API) — never a mock', () => {
+  it('defaults to the REAL multi-chain price router (pool prices, Robinhood Stock Token API) — never a mock', () => {
     vi.stubEnv('PRICE_PROVIDER', '');
     vi.stubEnv('NODE_ENV', 'development');
     expect(getPriceProvider()).toBeInstanceOf(BagPriceRouter);

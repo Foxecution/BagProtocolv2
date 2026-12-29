@@ -1,7 +1,7 @@
 /**
  * READ-ONLY: would a fee-paying sale of each Robinhood Chain stock token be signed by signFeeAttestation, at a
- * fair price? (B0 live-validation prerequisite, docs/FEE_ECONOMICS_DESIGN.md.) The fee path does NOT use LI.FI: it
- * quotes and swaps through Uniswap v3 directly. "A LI.FI route exists" says nothing about this path.
+ * fair price? (B0 live-validation prerequisite, docs/FEE_ECONOMICS_DESIGN.md.) The fee path does NOT use BAG Composer: it
+ * quotes and swaps through Uniswap v3 directly. "A composer route exists" says nothing about this path.
  *
  * No key, no transaction: QuoterV2 eth_call simulations, BAG's price provider, and a read of the asset registry.
  *
@@ -16,8 +16,8 @@
  * verified price — refused) · FAIL (no quote or no verified price) · INDETERMINATE (RPC error: no result either way,
  * re-run). The RPC URL is never printed.
  *
- * Env: RPC_URL_ROBINHOOD (optional; defaults to the public Robinhood Chain RPC). The asset list comes from Supabase
- * (NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env.local, read only).
+ * Env: RPC_URL_ROBINHOOD_TESTNET (optional; defaults to the public Robinhood Chain RPC). The asset list comes from Supabase
+ * (SUPABASE_URL_TESTNET + SUPABASE_SERVICE_ROLE_KEY_TESTNET in .env.local, read only).
  *
  * First it verifies on-chain that the configured QuoterV2 and SwapRouter02 exist and point at the configured
  * UniswapV3Factory (a wrong address would otherwise look like "no liquidity" everywhere).
@@ -30,14 +30,14 @@ import { createPublicClient, http, type PublicClient } from 'viem';
 import {
   ROBINHOOD_CHAIN_ID,
   ROBINHOOD_REWARD_TOKEN,
-  ROBINHOOD_RPC_URL,
+  ROBINHOOD_TESTNET_RPC_URL,
   UNISWAP_QUOTER_V2_ADDRESS,
   UNISWAP_ROUTER_ADDRESS,
   UNISWAP_V3_FACTORY_ADDRESS,
 } from '../lib/config/robinhood-chain';
 import { createRobinhoodUniswapQuoter } from '../lib/blockchain/robinhood-uniswap-quoter';
 import { COMMON_FEE_TIERS } from '../lib/blockchain/robinhood-swap-builder';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '../lib/blockchain/lifi-purchase-quote';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '../lib/blockchain/purchase-quote';
 import { FEE_REDEEM_MAX_PRICE_DEVIATION_BPS } from '../lib/domain/basket-protocol/redeem/redeem-quote-quality';
 import { getPriceProvider } from '../lib/server/price-provider';
 import {
@@ -102,7 +102,7 @@ async function main() {
   const onlySymbols = arg('symbols')?.split(',').map((s) => s.trim().toUpperCase());
   const maxDeviationBps = arg('max-deviation-bps') ? Number(arg('max-deviation-bps')) : FEE_REDEEM_MAX_PRICE_DEVIATION_BPS;
 
-  const rpcUrl = process.env.RPC_URL_ROBINHOOD || ROBINHOOD_RPC_URL;
+  const rpcUrl = process.env.RPC_URL_ROBINHOOD_TESTNET || ROBINHOOD_TESTNET_RPC_URL;
   // Never print the RPC URL itself: API keys live in its path or query.
   const rpcLabel = redactRpcUrl(rpcUrl);
   const client = createPublicClient({ transport: http(rpcUrl) }) as unknown as PublicClient;
@@ -123,7 +123,7 @@ async function main() {
   }
 
   if (!isSupabaseConfigured()) {
-    console.error('Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY): the asset list cannot be read.');
+    console.error('Supabase is not configured (SUPABASE_URL_TESTNET / SUPABASE_SERVICE_ROLE_KEY_TESTNET): the asset list cannot be read.');
     process.exit(2);
   }
   const assets = (await listAssets(supabaseAdmin(), { chain: 'robinhood' }))

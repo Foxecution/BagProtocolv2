@@ -90,10 +90,9 @@ $100 a week for 12 weeks at 4% earns about $5 in total. At $5 a week it earns ab
 npx hardhat test contracts/test/BagYieldTopUp.test.ts contracts/test/BagYieldDca.test.ts
 TEST_DATABASE_URL=… npx vitest run --config vitest.integration.config.ts lib/yield   # the app's scheduled pass
 npx tsx scripts/check-yield-vaults.ts                      # vault list against the chains, read-only
-BASE_FORK_RPC_URL=… ROBINHOOD_MAINNET_RPC_URL=… npx hardhat test contracts/test/fork/IdleYieldVaults.fork.test.ts
 ```
 
-Behind an HTTPS proxy, set `NODE_USE_ENV_PROXY=1` for the second one. Run the last two before turning the panel on or changing the list.
+Behind an HTTPS proxy, set `NODE_USE_ENV_PROXY=1` for the third one. Run the third before turning the panel on or changing the list.
 
 ## Test networks
 
@@ -111,5 +110,5 @@ Delete `contracts/yield`, `contracts/testnet/TestnetYieldVault.sol`, `scripts/de
 `lib/config/yield-vaults.ts`, their tests and `scripts/check-yield-vaults.ts`; then the
 `IdleYieldPanel` line in the Portfolio page, the `PlanYield` line in `components/bags/AutomationPanel.tsx`,
 the `automation/[planId]/yield` route, `beforeRun` in `app/api/cron/run-automation/route.ts`, the `yield` lines in
-`scripts/dca-keeper-worker.ts` and `baseFork` in `hardhat.config.ts`. The portfolio overview also reads the vault
+`scripts/dca-keeper-worker.ts`. The portfolio overview also reads the vault
 list (`lib/server/portfolio/yield-source.ts`). Users' money is unaffected: they withdraw at the vault.

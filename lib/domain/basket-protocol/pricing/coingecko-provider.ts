@@ -40,7 +40,6 @@ const RETRY_BASE_DELAY_MS = 300;
 
 /** CoinGecko "asset platform" id for each chain this protocol supports token lookups on. `null` = CoinGecko has no platform for this chain, so only native-asset pricing (if any) is possible; a non-native address on such a chain always fails closed. Exported so `coingecko-import.ts` (registry import, not pricing) uses the exact same chain->platform mapping rather than a second hand-copied one that could drift from this one. */
 export const CHAIN_TO_PLATFORM: Record<ChainId, string | null> = {
-  ethereum: 'ethereum',
   base: 'base',
   arbitrum: 'arbitrum-one',
   solana: 'solana',
@@ -49,7 +48,6 @@ export const CHAIN_TO_PLATFORM: Record<ChainId, string | null> = {
 
 /** CoinGecko coin id for a chain's native asset (used when `AssetIdentity` is that chain's `NATIVE_ASSET_ADDRESS` sentinel — see asset-identity.ts). */
 const CHAIN_NATIVE_COIN_ID: Partial<Record<ChainId, string>> = {
-  ethereum: 'ethereum',
   base: 'ethereum', // native gas asset on Base is bridged ETH
   arbitrum: 'ethereum', // native gas asset on Arbitrum One is bridged ETH
   solana: 'solana',

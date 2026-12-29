@@ -21,12 +21,12 @@ It needs no BAG frontend, server or database.
 
 ## Chain support
 
-| Capability | Ethereum | Base | Arbitrum | Robinhood Chain |
-|---|---|---|---|---|
-| bag.json parse, validate, normalize, hash | ✅ | ✅ | ✅ | ✅ |
-| StrategyRegistry verification | No registry deployment | ✅ registry deployed (2026-11-04, code matched); no strategy registered on Base yet | No registry deployment | ✅ |
-| Purchase compile (LI.FI Composer) | Not tested; needs a reviewed deployment pin | ✅ live 2026-11-04 (0.4.0 candidate); pin approved 2026-11-04 (`docs/SDK_DEPLOYMENT_PIN_BASE.md`) | Not tested; needs a reviewed deployment pin | ✅ live (pin: `docs/SDK_DEPLOYMENT_PIN_ROBINHOOD.md`) |
-| Purchase receipt `VERIFIED` | Not qualified | ✅ live 2026-11-04 with `DELIVERY_LOG` (0.4.0 candidate); no indexed reader qualified | Not qualified | ✅ live, with a tracing RPC on the qualified Nitro build |
+| Capability | Base | Arbitrum | Robinhood Chain |
+|---|---|---|---|
+| bag.json parse, validate, normalize, hash | ✅ | ✅ | ✅ |
+| StrategyRegistry verification | ✅ registry deployed (2026-11-04, code matched); no strategy registered on Base yet | No registry deployment | ✅ |
+| Purchase compile (LI.FI Composer) | ✅ live 2026-11-04 (0.4.0 candidate); pin approved 2026-11-04 (`docs/SDK_DEPLOYMENT_PIN_BASE.md`) | Not tested; needs a reviewed deployment pin | ✅ live (pin: `docs/SDK_DEPLOYMENT_PIN_ROBINHOOD.md`) |
+| Purchase receipt `VERIFIED` | ✅ live 2026-11-04 with `DELIVERY_LOG` (0.4.0 candidate); no indexed reader qualified | Not qualified | ✅ live, with a tracing RPC on the qualified Nitro build |
 
 The core is chain-agnostic across these EVM chains. Execution and receipt evidence are added chain by chain:
 1. A reviewed Composer deployment pin.
@@ -62,17 +62,17 @@ Create a `bag.json` file. This is a **validation-only example**: the two address
   "bagJson": 1,
   "definition": {
     "kind": "STATIC_BASKET",
-    "chain": "ethereum",
+    "chain": "arbitrum",
     "mutability": "MUTABLE",
     "assets": [
       {
-        "chain": "ethereum",
+        "chain": "arbitrum",
         "address": "0x0000000000000000000000000000000000000001",
         "decimals": 18,
         "weightBps": 5000
       },
       {
-        "chain": "ethereum",
+        "chain": "arbitrum",
         "address": "0x0000000000000000000000000000000000000002",
         "decimals": 18,
         "weightBps": 5000
@@ -231,10 +231,9 @@ Consequences:
 
 | Slug | EIP-155 chain id |
 |---|---|
-| `ethereum` | 1 |
-| `base` | 8453 |
-| `arbitrum` | 42161 |
-| `robinhood` | 4663 |
+| `base` | 84532 |
+| `arbitrum` | 421614 |
+| `robinhood` | 46630 |
 
 - The table is closed and defined once (`BAG_V1_CHAINS`). The hash covers the slug, so every reader maps it with this table.
 - Adding a chain changes what v1 accepts. It comes only with a controlled spec version.
@@ -247,7 +246,7 @@ Consequences:
 
 These three are separate on purpose. **Recognising a token does not mean it is safe or swappable.**
 
-- **`getChainProfile('base' | 8453)`** returns facts, not permissions:
+- **`getChainProfile('base' | 84532)`** returns facts, not permissions:
   - native coin;
   - wrapped native;
   - settlement stablecoin;
@@ -280,8 +279,7 @@ These three are separate on purpose. **Recognising a token does not mean it is s
   Restricted and permissioned classes need an issuer-specific adapter, which does not exist yet. Entries are per
   chain.
 
-`BASE_PHASE1_REVIEWED_ASSETS` holds five reviewed Base assets: native USDC, WETH, cbBTC, cbETH and wstETH. Each
-was read on Base and passed a live compile and full swap simulation on 2026-11-04. They are a starting test matrix,
+`BASE_PHASE1_REVIEWED_ASSETS` holds two reviewed Base Sepolia assets: Circle's test USDC and WETH. They are a starting test matrix,
 not the supported list. Extend it with your own reviewed entries.
 
 **Simulating before the wallet has approved:** use `simulateBag(compiled, { client, assumeApprovals: true })`.
@@ -292,15 +290,6 @@ under a state override. It then eth_calls the purchase with that override.
 - `APPROVAL_OVERRIDE_UNAVAILABLE`: the slot could not be verified, so nothing was assumed.
 
 The RPC must support `eth_call` state overrides.
-
-Live, read-only check of the Base matrix (ETH→USDC, USDC→WETH, USDC→cbBTC, WETH→USDC, USDC→cbETH, USDC→wstETH). It runs recognition,
-screening, balance and allowance reads, compile with delivery proof, and simulation; nothing is signed or sent:
-
-```bash
-RPC_URL=… LIFI_API_KEY=… COMPOSER_FACTORY=0x… COMPOSER_FACTORY_CODE_HASH=0x… npx tsx packages/bag-sdk/examples/base-phase1-check.ts <signer address>
-```
-
-`EXTRA_OUTPUTS=0xToken,0xToken` adds a `USDC → token` scenario per candidate, screened and labelled as unreviewed.
 
 ## Strict parsing
 
@@ -432,8 +421,6 @@ from the JSON, you only verify what the JSON claims.
 
 | Chain | Chain id | StrategyRegistry | Deployed at block |
 |---|---|---|---|
-| robinhood | 4663 | `0x907cc27d644c8ea1c24b8320ad09ecf2819209a8` | 85332074 |
-| base | 8453 | `0xcad829dcc30fa88b3d57cc0a6fa32bd56c9a5920` | 53499552 |
 
 No other chain has a registry; there, verification needs an address you trust.
 
@@ -460,7 +447,7 @@ import { lifiComposer } from '@bagprotocol/sdk/lifi';
 
 const provider = lifiComposer({ apiKey: process.env.LIFI_API_KEY!, baseUrl: 'https://composer.li.quest' });  // your own key
 const trust = {
-  chainId: 4663,
+  chainId: 46630,
   allowedTransactionTargets: ['0x…'], // contracts you have verified for this chain
   allowedApprovalSpenders: ['0x…'],   // contracts you have verified for this chain
 };
@@ -725,7 +712,7 @@ This mode requires `web3_clientVersion` to identify Geth 1.16. It uses `debug_tr
 
 #### Robinhood Chain / Nitro
 
-For a trusted Robinhood mainnet reader qualified for historical traces, use the explicit Nitro mode:
+For a trusted Robinhood testnet reader qualified for historical traces, use the explicit Nitro mode:
 
 ```ts
 const evidenceClient = withReceiptEvidence(publicClient, {
@@ -739,11 +726,11 @@ const result = await verifyPurchaseReceipt(compiled, {
 });
 ```
 
-This mode requires Robinhood mainnet and the qualified `nitro/v3.12.1+70fa99a` build. It uses the same pre-transaction index reconstruction, with canonical block-hash reads for the final transaction's post-state. Receipt transaction index must agree with block membership. The mode is opt-in: the SDK never assumes that Nitro is Geth, selects a provider, embeds an endpoint, or falls back to event-only verification. Unknown builds are refused until separately qualified. The version check assumes an honest, correctly configured reader; it is not an independent cryptographic proof.
+This mode requires Robinhood testnet and the qualified `nitro/v3.12.1+70fa99a` build. It uses the same pre-transaction index reconstruction, with canonical block-hash reads for the final transaction's post-state. Receipt transaction index must agree with block membership. The mode is opt-in: the SDK never assumes that Nitro is Geth, selects a provider, embeds an endpoint, or falls back to event-only verification. Unknown builds are refused until separately qualified. The version check assumes an honest, correctly configured reader; it is not an independent cryptographic proof.
 
 **Base and Arbitrum:** no transaction-indexed reader is qualified there yet. The Nitro mode accepts only Robinhood's chain id, and Base nodes rarely report `Geth/v1.16.`. The single-transaction-block mode refuses their usual multi-transaction blocks, so expect `INDETERMINATE` unless you supply `getPurchaseBalanceChanges` from a backend you have qualified yourself.
 
-On 2026-10-21, read-only qualification against a caller-supplied QuickNode Robinhood mainnet endpoint succeeded for historical transaction `0x7550ac9d15cbab5947c96f6eca4c10d2d3c15ef1c027f3a8587b499606ad9d3d`, block 81204116 (8 transactions, target index 5). `callTracer`, `prestateTracer` diff mode, historical `eth_call` and transaction-indexed `debug_traceCall` were available. Before/after deltas for all three transferred tokens matched their net Transfer amounts, and an out-of-range transaction index was rejected. This qualifies the observed reader/build; it does not establish support on every QuickNode plan or Nitro installation, and it does not verify that historical sale against an original SDK purchase intent.
+On 2026-10-21, read-only qualification against a caller-supplied QuickNode Robinhood testnet endpoint succeeded for historical transaction `0x7550ac9d15cbab5947c96f6eca4c10d2d3c15ef1c027f3a8587b499606ad9d3d`, block 81204116 (8 transactions, target index 5). `callTracer`, `prestateTracer` diff mode, historical `eth_call` and transaction-indexed `debug_traceCall` were available. Before/after deltas for all three transferred tokens matched their net Transfer amounts, and an out-of-range transaction index was rejected. This qualifies the observed reader/build; it does not establish support on every QuickNode plan or Nitro installation, and it does not verify that historical sale against an original SDK purchase intent.
 
 To repeat the read-only evidence observation with your own endpoint in `RPC_URL`:
 
@@ -779,7 +766,7 @@ This local-only script deploys a fixture and submits three local transactions in
 
 ## Automated DCA (unreleased, `@bagprotocol/sdk/dca`)
 
-Helpers for `contracts/dca/BagDcaExecutor.sol` (not deployed, not audited). The owner signs one EIP-712
+Helpers for `contracts/dca/BagDcaExecutor.sol` (test networks only, not audited). The owner signs one EIP-712
 `DcaAuthorization` and approves the executor for exactly the total budget; funds stay in the wallet until each run.
 Only the keeper the owner signed (`allowedCaller`, required, never zero) or the owner can call `execute`; the contract
 re-checks every limit and buys every asset through the one swap adapter it was deployed with, delivering straight to the signed recipient with one `AssetDelivered` event per asset.
@@ -789,14 +776,17 @@ import { buildDcaAuthorization, dcaAuthorizationTypedData, summarizeDcaAuthoriza
 
 const auth = buildDcaAuthorization({ bag, owner, inputToken: USDG, allowedCaller: keeper, registry, amountPerRunRaw, runs,
   totalBudgetRaw, startsAt, periodSeconds, maxPriceRaw, route: { adapter, swapRouter }, nonce });
-const typedData = dcaAuthorizationTypedData(auth, { chainId: 4663, executor }); // show summarizeDcaAuthorization(auth)
-const v = await verifyDcaReceipt({ client, transactionHash, auth, deployment: { chainId: 4663, executor }, expectedExecutorCodeHash });
+const typedData = dcaAuthorizationTypedData(auth, { chainId: 46630, executor }); // show summarizeDcaAuthorization(auth)
+const v = await verifyDcaReceipt({ client, transactionHash, auth, deployment: { chainId: 46630, executor }, expectedExecutorCodeHash });
 // v.status: VERIFIED | FAILED | INDETERMINATE (missing or unstable evidence is never VERIFIED;
 // without expectedExecutorCodeHash the result is at most INDETERMINATE: EXECUTOR_CODE_UNCHECKED)
 ```
 
 `maxPriceRaw` is a per-asset **ceiling**, not a fair price: a run may execute anywhere up to it. If any asset is above its
-ceiling the whole run reverts and that window is lost (no catch-up). The verifier's trust root is the executor code at
+ceiling the whole run reverts and that window is lost (no catch-up). To buy only when the basket is cheaper than now, pass
+`minValueBps: dcaValueCondition(assets, amountPerRunRaw, quotesNow, dropBps)` and an `expiresAt`: every period until then
+is a chance to buy, `runs` stays the limit, and the executor reverts with `PriceNotReached` until the basket as a whole
+is that cheap. The verifier's trust root is the executor code at
 `deployment.executor`: `expectedExecutorCodeHash` (from the reviewed build) is required for VERIFIED;
 `allowUncheckedExecutorCode: true` exists for tests and local tooling only.
 

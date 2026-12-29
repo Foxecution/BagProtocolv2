@@ -7,7 +7,7 @@ import type { ProtocolProof } from '@/lib/server/protocol-proof';
 afterEach(cleanup);
 
 const TX = `0x${'ab'.repeat(32)}`;
-const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f';
 
 const proof: ProtocolProof = {
   generatedAt: '2026-10-11T12:00:00.000Z',

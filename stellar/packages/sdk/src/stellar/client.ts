@@ -6,6 +6,7 @@ import {
   Keypair,
   Networks,
   Operation,
+  StrKey,
   TransactionBuilder,
   buildInvocationTree,
   nativeToScVal,
@@ -13,7 +14,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { quoteBestRoute } from "../routing.js";
+import { quoteBestRoute, quoteInOrder } from "../routing.js";
 import {
   BagError,
   type ChainQuoter,
@@ -162,21 +163,36 @@ export class BagClient implements ChainQuoter {
     return quoteBestRoute(this, request, options);
   }
 
+  /** Quotes for swaps that will run in this order in one transaction, such as the legs of `compose`. */
+  quoteSwaps(requests: readonly SwapRequest[], options?: QuoteOptions): Promise<QuotedLeg[]>;
+  quoteSwaps(requests: readonly (SwapRequest | null)[], options?: QuoteOptions): Promise<(QuotedLeg | null)[]>;
+  quoteSwaps(requests: readonly (SwapRequest | null)[], options?: QuoteOptions): Promise<(QuotedLeg | null)[]> {
+    return quoteInOrder(this, requests, options);
+  }
+
   async quoteBag(bagId: number, tokenIn: string, amountIn: bigint, options?: QuoteOptions): Promise<BagQuote> {
-    if (amountIn <= 0n) throw new BagError("INVALID_INPUT", "Amount must be positive.");
-    const [bag, parts] = await Promise.all([
-      this.getBag(bagId),
-      this.read<bigint[]>(this.config.registry, "split", arg.u32(bagId), arg.i128(amountIn)),
-    ]);
-    const positions = await Promise.all(
-      bag.assets.map(async ({ token, weightBps }, i) => {
-        const part = parts[i]!;
-        const leg =
-          token === tokenIn ? null : await this.quoteSwap({ tokenIn, tokenOut: token, amountIn: part }, options);
-        return { token, weightBps, amountIn: part, leg };
-      }),
+    return (await this.quoteBags([{ bagId, amountIn }], tokenIn, options))[0]!;
+  }
+
+  /** Quotes for purchases that will run in this order in one transaction. */
+  async quoteBags(purchases: readonly { bagId: number; amountIn: bigint }[], tokenIn: string, options?: QuoteOptions): Promise<BagQuote[]> {
+    const plans = await Promise.all(purchases.map(async ({ bagId, amountIn }) => {
+      if (amountIn <= 0n) throw new BagError("INVALID_INPUT", "Amount must be positive.");
+      const [bag, parts] = await Promise.all([
+        this.getBag(bagId),
+        this.read<bigint[]>(this.config.registry, "split", arg.u32(bagId), arg.i128(amountIn)),
+      ]);
+      return bag.assets.map(({ token, weightBps }, i) => ({ token, weightBps, amountIn: parts[i]! }));
+    }));
+    const legs = await this.quoteSwaps(
+      plans.flat().map((p) => (p.token === tokenIn ? null : { tokenIn, tokenOut: p.token, amountIn: p.amountIn })),
+      options,
     );
-    return { bagId, tokenIn, amountIn, positions, deadline: now() + QUOTE_LIFETIME };
+    let next = 0;
+    return purchases.map(({ bagId, amountIn }, i) => ({
+      bagId, tokenIn, amountIn, deadline: now() + QUOTE_LIFETIME,
+      positions: plans[i]!.map((p) => ({ ...p, leg: legs[next++]! })),
+    }));
   }
 
   // ---- Transactions ----
@@ -245,6 +261,7 @@ export class BagClient implements ChainQuoter {
         ),
       ],
       (roots) => expectSingleCall(roots, registry, "create_bag"),
+      "Bag",
     );
   }
 
@@ -292,8 +309,8 @@ export class BagClient implements ChainQuoter {
     return this.config.arrival;
   }
 
-  /** The contract that takes the input of a swap: Soroswap's pair, or the venue itself if it has no pairs. */
-  private async firstPool(venue: string, path: string[]): Promise<string> {
+  /** @internal The contract that takes the input of a swap: Soroswap's pair, or the venue itself if it has no pairs. */
+  async firstPool(venue: string, path: string[]): Promise<string> {
     let factory: string;
     try {
       factory = await this.read<string>(venue, "get_factory");
@@ -326,7 +343,7 @@ export class BagClient implements ChainQuoter {
 
   private async simulate(tx: Parameters<rpc.Server["simulateTransaction"]>[0]) {
     const sim = await this.#server.simulateTransaction(tx);
-    if (rpc.Api.isSimulationError(sim)) throw new BagError("SIMULATION_FAILED", sim.error);
+    if (rpc.Api.isSimulationError(sim)) throw new BagError("SIMULATION_FAILED", sim.error, undefined, refusedBy(sim.events));
     if (!sim.result) throw new BagError("SIMULATION_FAILED", "The network returned no result.");
     return sim;
   }
@@ -338,6 +355,8 @@ export class BagClient implements ChainQuoter {
     method: string,
     args: xdr.ScVal[],
     checkAuth: (roots: InvocationTree[]) => void,
+    /** Name of the storage key that takes its number from a counter other people move too. */
+    numbered?: string,
   ): Promise<TxResult<T>> {
     const payer = isContractSigner(signer) ? signer.feePayer : signer;
     const account = await this.#server.getAccount(payer.address);
@@ -355,6 +374,7 @@ export class BagClient implements ChainQuoter {
     }
 
     addHeadroom(sim);
+    if (numbered) allowLaterNumbers(sim, numbered);
     const prepared = rpc.assembleTransaction(raw, sim).build();
     const signedXdr = await payer.signTransaction(prepared.toXDR(), this.#passphrase);
     const signed = TransactionBuilder.fromXDR(signedXdr, this.#passphrase);
@@ -402,6 +422,51 @@ function addHeadroom(sim: rpc.Api.SimulateTransactionSuccessResponse): void {
   const fee = (BigInt(sim.minResourceFee) * 12n) / 10n + BigInt(Math.ceil(extra / 200) + extraBytes * 10);
   sim.transactionData
     .setResources(used.instructions + extra, used.diskReadBytes, used.writeBytes + extraBytes)
+    .setResourceFee(fee);
+  sim.minResourceFee = fee.toString();
+}
+
+/** Error numbers mean nothing without the contract that gave them, which is the last one to fail by itself. */
+function refusedBy(events: xdr.DiagnosticEvent[] = []): BagError["refusedBy"] {
+  for (const { event } of [...events].reverse()) {
+    if (!event.contractId || event.body.type !== "v0") continue;
+    const data: unknown = scValToNative(event.body.v0.data);
+    if (Array.isArray(data) && data[0] === "failing with contract error") {
+      return { contract: StrKey.encodeContract(event.contractId.value), code: Number(data[1]) };
+    }
+  }
+  return undefined;
+}
+
+/** How many others may publish between a simulation and its transaction. */
+const LATER_NUMBERS = 8;
+/** Stroops per extra entry. More than the network asks; what is not used is refunded. */
+const ENTRY_FEE = 20_000n;
+/** The network counts every listed entry that exists by then as written, whole. A plan is about 800 bytes. */
+const ENTRY_BYTES = 2_000;
+
+/**
+ * A transaction may only write what it listed before signing. One that creates number 5
+ * would fail if someone else took 5 while the wallet was open, so it lists 6 and on too.
+ */
+function allowLaterNumbers(sim: rpc.Api.SimulateTransactionSuccessResponse, name: string): void {
+  const later = sim.transactionData.getReadWrite().flatMap((entry) => {
+    if (entry.type !== "contractData") return [];
+    const { contract, key, durability } = entry.contractData;
+    const [label, number] = key.type === "scvVec" ? (scValToNative(key) as unknown[]) : [];
+    if (label !== name || (typeof number !== "bigint" && typeof number !== "number")) return [];
+    return Array.from({ length: LATER_NUMBERS }, (_, i) => {
+      const next = typeof number === "bigint" ? arg.u64(Number(number) + i + 1) : arg.u32(number + i + 1);
+      return xdr.LedgerKey.contractData(
+        new xdr.LedgerKeyContractData({ contract, key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), next]), durability }),
+      );
+    });
+  });
+  const fee = BigInt(sim.minResourceFee) + ENTRY_FEE * BigInt(later.length);
+  const { instructions, diskReadBytes, writeBytes } = sim.transactionData.build().resources;
+  sim.transactionData
+    .appendFootprint([], later)
+    .setResources(instructions, diskReadBytes, writeBytes + ENTRY_BYTES * later.length)
     .setResourceFee(fee);
   sim.minResourceFee = fee.toString();
 }

@@ -14,9 +14,9 @@ import { computePurchasePreview, isKeepAllocation, PREVIEW_DISCLAIMER } from '..
 // exercise both the bootstrap AND the real, non-bootstrap pricing path.
 // -----------------------------------------------------------------------------
 
-const USDC = { chain: 'ethereum' as const, address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' };
-const NVDA = { chain: 'ethereum' as const, address: '0x1111111111111111111111111111111111111111' };
-const AAPL = { chain: 'ethereum' as const, address: '0x2222222222222222222222222222222222222222' };
+const USDC = { chain: 'arbitrum' as const, address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238' };
+const NVDA = { chain: 'arbitrum' as const, address: '0x1111111111111111111111111111111111111111' };
+const AAPL = { chain: 'arbitrum' as const, address: '0x2222222222222222222222222222222222222222' };
 
 function recipe(overrides: Partial<BasketRecipe> = {}): BasketRecipe {
   return {
@@ -25,11 +25,11 @@ function recipe(overrides: Partial<BasketRecipe> = {}): BasketRecipe {
     name: 'AI Revolution',
     symbol: 'AIREV',
     description: 'NVDA + AAPL',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets: [
-      { chain: 'ethereum', address: NVDA.address, symbol: 'NVDA', decimals: 18, weightBps: 6000 },
-      { chain: 'ethereum', address: AAPL.address, symbol: 'AAPL', decimals: 18, weightBps: 4000 },
+      { chain: 'arbitrum', address: NVDA.address, symbol: 'NVDA', decimals: 18, weightBps: 6000 },
+      { chain: 'arbitrum', address: AAPL.address, symbol: 'AAPL', decimals: 18, weightBps: 4000 },
     ],
     rebalanceRule: DEFAULT_REBALANCE_RULE,
     minInvestment: 1,
@@ -119,8 +119,8 @@ describe('computePurchasePreview', () => {
   it('input asset present in the target composition is KEEP, not SWAP', () => {
     const targetIsInput = recipe({
       assets: [
-        { chain: 'ethereum', address: USDC.address, symbol: 'USDC', decimals: 6, weightBps: 5000 },
-        { chain: 'ethereum', address: NVDA.address, symbol: 'NVDA', decimals: 18, weightBps: 5000 },
+        { chain: 'arbitrum', address: USDC.address, symbol: 'USDC', decimals: 6, weightBps: 5000 },
+        { chain: 'arbitrum', address: NVDA.address, symbol: 'NVDA', decimals: 18, weightBps: 5000 },
       ],
     });
 
@@ -195,7 +195,7 @@ describe('computePurchasePreview', () => {
 
   it('rejects a recipe whose weights do not sum to 100%', () => {
     const badRecipe = recipe({
-      assets: [{ chain: 'ethereum', address: NVDA.address, symbol: 'NVDA', decimals: 18, weightBps: 9000 }],
+      assets: [{ chain: 'arbitrum', address: NVDA.address, symbol: 'NVDA', decimals: 18, weightBps: 9000 }],
     });
     const outcome = computePurchasePreview({
       recipe: badRecipe,
@@ -297,7 +297,7 @@ describe('computePurchasePreview', () => {
 });
 
 describe('computePurchasePreview — native ETH payment (quoteAmount)', () => {
-  const ETH = { chain: 'ethereum' as const, address: '0x0000000000000000000000000000000000000000' };
+  const ETH = { chain: 'arbitrum' as const, address: '0x0000000000000000000000000000000000000000' };
   const ethInput = { inputAsset: ETH, inputSymbol: 'ETH', inputDecimals: 18 };
 
   it('allocates wei, but prices shares from the USD value: 0.05 ETH = $150 at NAV/share $10 → 15 shares', () => {
@@ -323,8 +323,8 @@ describe('computePurchasePreview — native ETH payment (quoteAmount)', () => {
   it('refuses a native payment that would be kept as ETH (e.g. the HOLD_INPUT policy put the input in the basket)', () => {
     const r = recipe({
       assets: [
-        { chain: 'ethereum', address: NVDA.address, symbol: 'NVDA', decimals: 18, weightBps: 8000 },
-        { chain: 'ethereum', address: ETH.address, symbol: 'ETH', decimals: 18, weightBps: 2000 },
+        { chain: 'arbitrum', address: NVDA.address, symbol: 'NVDA', decimals: 18, weightBps: 8000 },
+        { chain: 'arbitrum', address: ETH.address, symbol: 'ETH', decimals: 18, weightBps: 2000 },
       ],
     });
     const outcome = computePurchasePreview({ recipe: r, ...ethInput, amount: '1', quoteAmount: '3000', nav: null, shareSupply: zeroShareSupply() });

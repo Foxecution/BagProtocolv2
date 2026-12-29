@@ -13,7 +13,7 @@ import {
   type DcaReceiptClient,
   type DcaRunState,
 } from '../../../packages/bag-sdk/src/dca';
-import { KeeperRpcError, v3RouteData, type ExecuteCall, type KeeperChain, type PurchaseLog } from '../keeper/chain';
+import { KeeperRpcError, v3RouteData, type ExecuteCall, type KeeperChain, type PurchaseLog, type RouteSwap } from '../keeper/chain';
 
 // Test helper: an in-memory chain that applies BagDcaExecutor's rules (SDK dcaRunDue, window, deadline,
 // ceilings/floors) when a block is mined, with real EIP-712 signatures and real event encoding. Not a node.
@@ -21,10 +21,10 @@ import { KeeperRpcError, v3RouteData, type ExecuteCall, type KeeperChain, type P
 export const owner = privateKeyToAccount(keccak256(toHex('dca-keeper-test-owner')));
 export const KEEPER = '0x00000000000000000000000000000000000000ee' as Hex;
 export const EXECUTOR = '0x00000000000000000000000000000000000000e1' as Hex;
-export const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168' as Hex;
+export const USDG = '0x7e955252e15c84f5768b83c41a71f9eba181802f' as Hex;
 export const TSLA = '0x322f0929c4625ed5bad873c95208d54e1c003b2d' as Hex;
 export const NVDA = '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec' as Hex;
-export const DEP = { chainId: 4663, executor: EXECUTOR };
+export const DEP = { chainId: 46630, executor: EXECUTOR };
 export const DAY = BigInt(86_400);
 export const START = BigInt(1_800_000_000);
 export const B = BigInt;
@@ -41,7 +41,7 @@ export function makeAuth(nonce = B(1)): DcaAuthorization {
     allowedCaller: KEEPER,
     bag: { bagId: `0x${'ab'.repeat(32)}`, bagVersion: B(1), compositionHash: dcaCompositionHash('robinhood', assets), definitionHash: `0x${'cd'.repeat(32)}`, strategyId: `0x${'00'.repeat(32)}`, strategyVersion: 0 },
     assets,
-    schedule: { amountPerRun: B(10_000_000), totalBudget: B(50_000_000), maxRuns: 5, startsAt: START, periodSeconds: DAY, expiresAt: START + B(5) * DAY },
+    schedule: { amountPerRun: B(10_000_000), totalBudget: B(50_000_000), maxRuns: 5, startsAt: START, periodSeconds: DAY, expiresAt: START + B(5) * DAY, minValueBps: 0 },
     route: { adapter: '0x00000000000000000000000000000000000000ad', swapRouter: '0xcaf681a66d020601342297493863e78c959e5cb2' },
     guard: { maxDeviationBps: 0, maxAgeSeconds: 0 },
     nonce,
@@ -83,7 +83,7 @@ export class FakeChain implements KeeperChain {
     if (this.failOp === op) throw new KeeperRpcError(op);
   }
   receiptClient: DcaReceiptClient = {
-    getChainId: async () => 4663,
+    getChainId: async () => 46630,
     getTransactionReceipt: async ({ hash }) => {
       const m = this.mined.get(hash.toLowerCase());
       if (!m) throw Object.assign(new Error('not found'), { name: 'TransactionReceiptNotFoundError' });
@@ -158,10 +158,12 @@ export class FakeChain implements KeeperChain {
   async blockHashAt(n: bigint) {
     return this.blockHashes.get(n) ?? null;
   }
-  async bestRoute(_in: Hex, out: Hex, amountIn: bigint) {
+  async bestRoutes(swaps: RouteSwap[]) {
     this.rpc('quote');
-    const price = this.prices.get(out);
-    return price ? { routeData: v3RouteData(3000), amountOut: (amountIn * B(10) ** B(18)) / price } : null;
+    return swaps.map(({ tokenOut, amountIn }) => {
+      const price = this.prices.get(tokenOut);
+      return price ? { routeData: v3RouteData(3000), amountOut: (amountIn * B(10) ** B(18)) / price } : null;
+    });
   }
   /** Set to make the executor refuse to price a run (a stale feed). */
   feedProblem: string | null = null;

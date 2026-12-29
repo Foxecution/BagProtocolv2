@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 /** @type {import('next').NextConfig} */
 
 // Baseline response security headers. A full Content-Security-Policy is not
-// set yet on purpose: wallet extensions, RPC endpoints, LI.FI and Supabase
+// set yet on purpose: wallet extensions, RPC endpoints and Supabase
 // all need explicit allowances and a wrong policy silently breaks signing.
 // `frame-ancestors 'none'` (with X-Frame-Options for old browsers) stops the
 // app — which asks users to sign transactions — from being framed for
@@ -31,6 +31,11 @@ const nextConfig = {
   },
   reactStrictMode: true,
   poweredByHeader: false,
+  // The Stellar SDK (stellar/packages/sdk) is used from source and names its files as they are after its own build (./x.js).
+  webpack(config) {
+    config.resolve.extensionAlias = { ...config.resolve.extensionAlias, '.js': ['.ts', '.js'] };
+    return config;
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

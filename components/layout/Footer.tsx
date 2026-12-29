@@ -5,9 +5,10 @@ import { APP_URL, SOCIAL_LINKS } from "@/lib/constants";
 // Every in-page link targets a section id that exists on the homepage
 // (asserted by app/__tests__/landing-a11y.test.tsx).
 export const FOOTER_SECTION_LINKS = [
-  { href: "#creatorfi", label: "CreatorFi" },
+  { href: "#features", label: "Features" },
   { href: "#how-it-works", label: "How it works" },
   { href: "#networks", label: "Networks" },
+  { href: "#creators", label: "Creators" },
   { href: "#spec", label: "Open format" },
   { href: "#architecture", label: "Architecture" },
   { href: "#roadmap", label: "Status" },
@@ -22,14 +23,16 @@ export default function Footer() {
           <Image src="/logo.png" alt="" width={28} height={28} />
           <div>
             <span className="foot-name">Bag Protocol</span>
-            <span className="foot-mono">An open strategy layer for programmable portfolios.</span>
+            <span className="foot-mono">One app to put your onchain money to work.</span>
           </div>
         </div>
         <nav className="foot-cols" aria-label="Footer">
           <div className="foot-col">
             <span className="foot-head mono">Product</span>
-            <Link href="/dashboard/explore">Explore Bags</Link>
-            <Link href="/dashboard/create">Create a Bag</Link>
+            <Link href="/dashboard/explore">Explore baskets</Link>
+            <Link href="/dashboard/swap">Swap</Link>
+            <Link href="/dashboard/portfolio">Portfolio</Link>
+            <Link href="/dashboard/create">Create a basket</Link>
             <Link href={APP_URL}>Launch App</Link>
           </div>
           <div className="foot-col">
@@ -53,7 +56,7 @@ export default function Footer() {
         </nav>
       </div>
       <div className="wrap foot-bottom foot-mono">
-        © 2026 Bag Protocol · Ethereum · Arbitrum · Base · Robinhood Chain · Not investment advice.
+        © 2026 Bag Protocol · Runs on test networks only · Not investment advice.
       </div>
     </footer>
   );

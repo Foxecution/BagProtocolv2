@@ -124,6 +124,8 @@ the earliest next run by that much. The keeper stops sending `inclusionSlackSeco
 
 ## 7. Evidence
 
+The two FORK tests ran on a copy of the main network and were removed when BAG moved to test networks (last at commit `5050f72`).
+
 | Class | What | Status |
 |---|---|---|
 | LOCAL | Hardhat in-process EVM, real BagFactory/Bag/StrategyRegistry code, mock Uniswap and hostile tokens | run, passing |
@@ -183,7 +185,7 @@ compared the synthetic test across its two runs: token deltas and outcomes ident
 deltas are. The full per-test summary of the 104733042 run stayed on the maintainer's machine.
 
 **Real BAG infrastructure.** main has no BagFactory address record (the app reads `FACTORY_ADDRESS_ROBINHOOD` from
-its environment, kept as a secret in Netlify, whose build scans the repository for its value; the repository
+its environment, kept as a secret on the web host; the repository
 therefore stores only `keccak256` of the research candidate and the test reads the address from
 `FACTORY_ADDRESS_ROBINHOOD`, in the environment or `.env.local`). Independent signal (2026-11-03): that scan found the
 configured value in this branch's earlier candidate file, so the research candidate is the address the deployed app
@@ -257,7 +259,6 @@ npx hardhat node --fork <rpc> --fork-block-number <block>
 ```
 
 ```bash
-DCA_SOAK_MODE=FORK DCA_SOAK_DATABASE_URL=<throwaway postgres> DCA_SOAK_PG_RESTART_CMD="docker restart dca-pg" npx tsx scripts/dca-keeper-soak.ts
 ```
 
 Without a PostgreSQL on the machine, `DCA_SOAK_STORE=memory` runs the same soak with the in-memory store; the

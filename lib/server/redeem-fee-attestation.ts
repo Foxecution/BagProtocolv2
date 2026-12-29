@@ -12,7 +12,7 @@ import { feeRedemptionPath } from '@/lib/server/fee-redemption-path';
 import { buildRobinhoodSwapLeg, COMMON_FEE_TIERS } from '@/lib/blockchain/robinhood-swap-builder';
 import { createRobinhoodUniswapQuoter } from '@/lib/blockchain/robinhood-uniswap-quoter';
 import { getRobinhoodPublicClient } from '@/lib/blockchain/robinhood-public-client';
-import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/lifi-purchase-quote';
+import { DEFAULT_COMPOSER_SLIPPAGE_BPS } from '@/lib/blockchain/purchase-quote';
 import {
   FEE_ATTESTATION_TYPES,
   REDEEM_FEE_ROUTER_EIP712_DOMAIN_NAME,
@@ -44,7 +44,7 @@ import { getBagById, getCurrentBagVersion } from '@/lib/server/bag-repo';
 // quote token — see that module's doc).
 //
 // V12 — closes the "no live slippage protection" gap V11's own hardening
-// report (docs/archive/V11_HARDENING_REPORT.md §10.2) flagged as the one real,
+// report flagged as the one real,
 // open HIGH-severity finding left after that pass: every swap leg's
 // `minOutput` and the attestation's `minUserProceeds` were hardcoded to 0,
 // meaning a misbehaving or manipulated swap could return far less than
@@ -135,7 +135,7 @@ export class FeeBasisUnavailableError extends Error {
 
 export class RouterNotConfiguredError extends Error {
   constructor() {
-    super('REDEEM_FEE_ROUTER_ADDRESS / CREATOR_REWARDS_VAULT_ADDRESS is not set — the router has not been deployed/configured yet.');
+    super('REDEEM_FEE_ROUTER_ADDRESS_TESTNET / CREATOR_REWARDS_VAULT_ADDRESS_TESTNET is not set — the router has not been deployed/configured yet.');
     this.name = 'RouterNotConfiguredError';
   }
 }
@@ -185,7 +185,7 @@ export interface FeeAttestation {
 export async function signFeeAttestation(admin: SupabaseClient, userId: string, redeemIntentId: string): Promise<FeeAttestation> {
   // Routing invariant (lib/server/fee-redemption-path.ts): once RedeemSettlement is configured, a fee-paying sale
   // goes through it only — nothing is signed for the older router, whatever else is configured.
-  if (feeRedemptionPath() !== 'FEE_ROUTER') throw new RouterNotConfiguredError();
+  if (feeRedemptionPath('robinhood') !== 'FEE_ROUTER') throw new RouterNotConfiguredError();
   const privateKey = process.env.REDEEM_FEE_ATTESTOR_PRIVATE_KEY;
   if (!privateKey) {
     throw new Error('REDEEM_FEE_ATTESTOR_PRIVATE_KEY is not set — cannot sign fee attestations.');

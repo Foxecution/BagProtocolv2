@@ -11,7 +11,7 @@ import { isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identi
 // Item 7's TypeScript half: exposes `contracts/BagExecutionRouter.sol` to
 // the EXISTING compiler through the EXISTING `BagExecutionProvider`
 // interface. Deliberately no new execution abstraction (item 2) — this is
-// the same seam `LiFiComposerProvider` and `LiFiSequentialProvider` sit on,
+// the same seam `ComposerProvider` sits on,
 // so `compileBagExecution()`, `purchase-intent-bridge.ts`,
 // `purchase-execution.ts`, and the `BAG_EXECUTION_COMPILER_ENABLED` flag
 // all keep working untouched.
@@ -39,7 +39,7 @@ import { isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identi
 // Because both dependencies are injected and neither has a safe default,
 // a deployment that hasn't configured them simply doesn't register this
 // provider at all (see `registry.ts`) — the same "no key, never attempted"
-// pattern `LiFiComposerProvider` already uses, rather than registering a
+// pattern `ComposerProvider` already uses, rather than registering a
 // provider that would fail at compile() time on every call.
 // -----------------------------------------------------------------------------
 
@@ -367,7 +367,7 @@ export class BagRouterProvider implements BagExecutionProvider {
       // Deliberately empty — see this method's own doc. A comparison
       // candidate is never executed directly regardless of provider, but
       // this provider specifically has nothing SAFE to put here before a
-      // route is chosen: unlike LI.FI's candidate transactions (unsigned
+      // route is chosen: unlike a candidate transaction (unsigned
       // calldata the wallet itself will sign later), this router's only
       // valid calldata embeds a signature that must not exist yet.
       transactions: [],

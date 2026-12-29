@@ -212,7 +212,7 @@ export async function confirmUserSignedDeployment(
  * `address(0)` on the CURRENT (creator-bound) factory, so handing it to `BagExecutionRouter.execute()` would
  * always revert with `UnknownBag`. Requiring `on_chain_creator is not null` is exactly "was this id produced and
  * verified by the user-signed flow", so a legacy Bag simply falls back to the non-Bag-Router execution providers
- * (LI.FI) instead of being handed a plan the router can never accept.
+ * (the composer) instead of being handed a plan the router can never accept.
  */
 export async function getDeployedOnChainBagId(admin: SupabaseClient, bagId: string, chain: ChainId): Promise<Hex | null> {
   const { data, error } = await admin

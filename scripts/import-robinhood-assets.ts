@@ -31,7 +31,7 @@
 // different deployment picked out of the same response).
 //
 // Requires the same env vars as any other server-side Supabase call
-// (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — see .env.example)
+// (SUPABASE_URL_TESTNET, SUPABASE_SERVICE_ROLE_KEY_TESTNET — see .env.example)
 // when run with --apply. Not required for a dry run beyond network access
 // to api.robinhood.com.
 //

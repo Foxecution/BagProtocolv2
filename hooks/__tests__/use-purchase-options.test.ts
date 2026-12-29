@@ -48,8 +48,8 @@ function jsonResponse(status: number, body: unknown) {
 
 function fakeCandidate(overrides: Partial<PurchaseOptionsView['candidates'][number]> = {}): PurchaseOptionsView['candidates'][number] {
   return {
-    id: 'lifi-sequential',
-    providerId: 'lifi-sequential',
+    id: 'quoting-provider',
+    providerId: 'quoting-provider',
     compile: { status: 'COMPILED' },
     executionMode: 'MULTI_TX',
     metrics: null,
@@ -63,11 +63,11 @@ function fakeCandidate(overrides: Partial<PurchaseOptionsView['candidates'][numb
 function fakeOptions(overrides: Partial<PurchaseOptionsView> = {}): PurchaseOptionsView {
   return {
     candidates: [
-      fakeCandidate({ id: 'c-sequential', providerId: 'lifi-sequential' }),
+      fakeCandidate({ id: 'c-sequential', providerId: 'quoting-provider' }),
       fakeCandidate({ id: 'c-router', providerId: 'bag-router' }),
     ],
     failed: [],
-    winners: [{ category: 'bestGuaranteedOutput', candidateId: 'c-sequential', providerId: 'lifi-sequential' }],
+    winners: [{ category: 'bestGuaranteedOutput', candidateId: 'c-sequential', providerId: 'quoting-provider' }],
     executionPlanHash: 'hash-1',
     compiledAt: Date.now(),
     ...overrides,
@@ -270,9 +270,9 @@ describe('resolveSelectedProviderId — post-refresh provider fallback (spec ite
     // Same graph (hash-1 both times), but "bag-router" failed on the refresh.
     const options = fakeOptions({
       executionPlanHash: 'hash-1',
-      candidates: [fakeCandidate({ id: 'c-sequential', providerId: 'lifi-sequential' })],
+      candidates: [fakeCandidate({ id: 'c-sequential', providerId: 'quoting-provider' })],
       failed: [fakeCandidate({ id: 'c-router', providerId: 'bag-router', compile: { status: 'FAILED' } })],
-      winners: [{ category: 'bestGuaranteedOutput', candidateId: 'c-sequential', providerId: 'lifi-sequential' }],
+      winners: [{ category: 'bestGuaranteedOutput', candidateId: 'c-sequential', providerId: 'quoting-provider' }],
     });
 
     const resolved = resolveSelectedProviderId({
@@ -288,11 +288,11 @@ describe('resolveSelectedProviderId — post-refresh provider fallback (spec ite
     const options = fakeOptions({
       executionPlanHash: 'hash-1',
       candidates: [
-        fakeCandidate({ id: 'c-sequential', providerId: 'lifi-sequential' }),
-        fakeCandidate({ id: 'c-composer', providerId: 'lifi-composer' }),
+        fakeCandidate({ id: 'c-sequential', providerId: 'quoting-provider' }),
+        fakeCandidate({ id: 'c-composer', providerId: 'bag-composer' }),
       ],
       failed: [fakeCandidate({ id: 'c-router', providerId: 'bag-router', compile: { status: 'FAILED' } })],
-      winners: [{ category: 'bestGuaranteedOutput', candidateId: 'c-composer', providerId: 'lifi-composer' }],
+      winners: [{ category: 'bestGuaranteedOutput', candidateId: 'c-composer', providerId: 'bag-composer' }],
     });
 
     const resolved = resolveSelectedProviderId({
@@ -301,7 +301,7 @@ describe('resolveSelectedProviderId — post-refresh provider fallback (spec ite
       options,
     });
 
-    expect(resolved).toBe('lifi-composer'); // the new bestGuaranteedOutput winner, never the stale "bag-router"
+    expect(resolved).toBe('bag-composer'); // the new bestGuaranteedOutput winner, never the stale "bag-router"
   });
 
   it('always re-derives (never blindly trusts the old pick) when executionPlanHash actually changed, even if a same-named provider is still present', () => {
@@ -311,7 +311,7 @@ describe('resolveSelectedProviderId — post-refresh provider fallback (spec ite
     });
 
     const resolved = resolveSelectedProviderId({
-      previousProviderId: 'lifi-sequential',
+      previousProviderId: 'quoting-provider',
       previousExecutionPlanHash: 'hash-1', // stale graph
       options,
     });
@@ -320,16 +320,16 @@ describe('resolveSelectedProviderId — post-refresh provider fallback (spec ite
   });
 
   it('uses bestQuotedOutput when no guaranteed-output winner exists, and registry order when neither comparison is valid', () => {
-    const candidates = [fakeCandidate({ id: 'c-router', providerId: 'bag-router' }), fakeCandidate({ id: 'c-sequential', providerId: 'lifi-sequential' })];
-    const quotedOnly = fakeOptions({ candidates, winners: [{ category: 'bestQuotedOutput', candidateId: 'c-sequential', providerId: 'lifi-sequential' }] });
-    expect(resolveSelectedProviderId({ previousProviderId: null, previousExecutionPlanHash: null, options: quotedOnly })).toBe('lifi-sequential');
+    const candidates = [fakeCandidate({ id: 'c-router', providerId: 'bag-router' }), fakeCandidate({ id: 'c-sequential', providerId: 'quoting-provider' })];
+    const quotedOnly = fakeOptions({ candidates, winners: [{ category: 'bestQuotedOutput', candidateId: 'c-sequential', providerId: 'quoting-provider' }] });
+    expect(resolveSelectedProviderId({ previousProviderId: null, previousExecutionPlanHash: null, options: quotedOnly })).toBe('quoting-provider');
     const noComparison = fakeOptions({ candidates, winners: [] });
     expect(resolveSelectedProviderId({ previousProviderId: null, previousExecutionPlanHash: null, options: noComparison })).toBe('bag-router');
   });
 
   it('returns null when there is nothing to compare (0 or 1 executable candidates)', () => {
     const options = fakeOptions({
-      candidates: [fakeCandidate({ id: 'c-sequential', providerId: 'lifi-sequential' })],
+      candidates: [fakeCandidate({ id: 'c-sequential', providerId: 'quoting-provider' })],
     });
     expect(resolveSelectedProviderId({ previousProviderId: null, previousExecutionPlanHash: null, options })).toBe(null);
     expect(resolveSelectedProviderId({ previousProviderId: null, previousExecutionPlanHash: null, options: null })).toBe(null);

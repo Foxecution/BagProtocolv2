@@ -17,12 +17,12 @@ import { ExecutionResult } from '@/lib/blockchain/execution-adapter';
 // `lib/server/__tests__/purchase-preview.test.ts` already exercises
 // `computePurchasePreview()` (the pure allocation math) in full — this file
 // does NOT re-test that. It only exercises what actually changed in Phase
-// 14 at the HTTP boundary: the route wires `liFiExecutionAdapter` in behind
+// 14 at the HTTP boundary: the route wires `bagExecutionAdapter` in behind
 // an opt-in `?quotes=true` flag, without breaking any existing (pre-Phase-14)
 // caller. Every repository module the route touches (bag-repo, asset-repo,
 // bag-nav, bag-share-state-repo, supabase/server) is mocked — no real
 // network or database call happens here, same "no real I/O in the unit
-// suite" rule `lifi-execution-adapter.test.ts` documents for LI.FI itself.
+// suite" rule `swap-quote.test.ts` documents for quotes.
 //
 // Placed under `lib/server/__tests__` (importing the route handler from its
 // real `app/api/...` path) rather than under `app/api/...`, since
@@ -75,9 +75,9 @@ vi.mock('@/lib/server/bag-share-state-repo', () => ({
   getShareSupply: (...args: unknown[]) => getShareSupplyMock(...args),
 }));
 
-vi.mock('@/lib/blockchain/lifi-execution-adapter', () => ({
-  liFiExecutionAdapter: {
-    name: 'lifi',
+vi.mock('@/lib/blockchain/swap-quote', () => ({
+  bagExecutionAdapter: {
+    name: 'bag-composer',
     isLive: true,
     quoteExecutionPlan: (...args: unknown[]) => quoteExecutionPlanMock(...args),
   },
@@ -90,8 +90,8 @@ const { GET, POST } = await import('@/app/api/bags/[id]/purchase-preview/route')
 
 const USDC: CanonicalAsset = {
   id: 'asset_usdc',
-  chain: 'ethereum',
-  address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  chain: 'arbitrum',
+  address: '0x75faf114eafb1bdbe2f0316df893fd58ce46aa4d',
   symbol: 'USDC',
   decimals: 6,
   name: 'USD Coin',
@@ -111,11 +111,11 @@ function recipe(): BasketRecipe {
     name: 'AI Revolution',
     symbol: 'AIREV',
     description: 'NVDA + AAPL',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     assets: [
-      { chain: 'ethereum', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, weightBps: 6000 },
-      { chain: 'ethereum', address: AAPL_ADDRESS, symbol: 'AAPL', decimals: 18, weightBps: 4000 },
+      { chain: 'arbitrum', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, weightBps: 6000 },
+      { chain: 'arbitrum', address: AAPL_ADDRESS, symbol: 'AAPL', decimals: 18, weightBps: 4000 },
     ],
     rebalanceRule: DEFAULT_REBALANCE_RULE,
     minInvestment: 1,
@@ -136,7 +136,7 @@ function bagRecord(): BagRecord {
     symbol: 'AIREV',
     description: 'NVDA + AAPL',
     creatorId: 'creator_1',
-    chain: 'ethereum',
+    chain: 'arbitrum',
     strategyType: 'STATIC_BASKET',
     mutability: 'MUTABLE',
     status: 'ACTIVE',
@@ -175,7 +175,7 @@ function shareSupply(): ShareSupply {
 function mockExecutionResult(): ExecutionResult {
   return {
     bagId: 'bag_1',
-    inputAsset: { chain: 'ethereum', address: USDC.address },
+    inputAsset: { chain: 'arbitrum', address: USDC.address },
     inputAmountRaw: '100000000',
     steps: [],
     unallocatedRaw: '0',
@@ -195,7 +195,7 @@ beforeEach(() => {
   getCurrentBagVersionMock.mockReset().mockResolvedValue(bagVersion());
   // The recipe's own two assets are "verified" — registry validation
   // (Phase 13, untouched by this phase) passes and the preview proceeds.
-  getVerifiedIdentityKeysMock.mockReset().mockResolvedValue(new Set(['ethereum:' + NVDA_ADDRESS, 'ethereum:' + AAPL_ADDRESS]));
+  getVerifiedIdentityKeysMock.mockReset().mockResolvedValue(new Set(['arbitrum:' + NVDA_ADDRESS, 'arbitrum:' + AAPL_ADDRESS]));
   listAssetsMock.mockReset().mockResolvedValue([USDC]);
   getBagNavMock.mockReset().mockResolvedValue(nav());
   getShareSupplyMock.mockReset().mockResolvedValue(shareSupply());
@@ -218,9 +218,9 @@ afterEach(() => {
 
 describe('POST /api/bags/:id/purchase-preview', () => {
   // Production-hardening P1-10 — this route is unauthenticated by design
-  // and fans out to a real LI.FI quote per leg, so it's IP-rate-limited
+  // and fans out to a real quote per leg, so it's IP-rate-limited
   // rather than per-user.
-  it('is rate limited per IP — 429, no repository/LI.FI call ever happens', async () => {
+  it('is rate limited per IP — 429, no repository/quote call ever happens', async () => {
     checkRateLimitMock.mockResolvedValue({ allowed: false, retryAfterSeconds: 14 });
 
     const res = await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }), { params: Promise.resolve({ id: 'bag_1' }) });
@@ -237,7 +237,7 @@ describe('POST /api/bags/:id/purchase-preview', () => {
     );
   });
 
-  it('backward compatible: without ?quotes=true, response has no quotes field and LI.FI is never called', async () => {
+  it('backward compatible: without ?quotes=true, response has no quotes field and no quote is asked for', async () => {
     const res = await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }), { params: Promise.resolve({ id: 'bag_1' }) });
     const json = await res.json();
 
@@ -250,7 +250,7 @@ describe('POST /api/bags/:id/purchase-preview', () => {
     expect(json.preview.executionPlan).toBeDefined();
   });
 
-  it('quotes=true: calls liFiExecutionAdapter.quoteExecutionPlan with the computed executionPlan and attaches the result', async () => {
+  it('quotes=true: calls bagExecutionAdapter.quoteExecutionPlan with the computed executionPlan and attaches the result', async () => {
     const res = await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }, '?quotes=true'), {
       params: Promise.resolve({ id: 'bag_1' }),
     });
@@ -264,8 +264,19 @@ describe('POST /api/bags/:id/purchase-preview', () => {
     expect(json.preview.quotesError).toBeNull();
   });
 
+  it('quotes=true says what the quoted assets are worth, and nothing at all when a part has no price', async () => {
+    const ask = async () => (await (await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }, '?quotes=true'), { params: Promise.resolve({ id: 'bag_1' }) })).json()).preview.quotedOutputUsd;
+    const steps = mockExecutionResult().steps.filter((s) => s.quote);
+    const units = steps.reduce((n, s) => n + Number(s.quote!.outputAmountRaw) / 10 ** s.quote!.outputDecimals, 0);
+    quoteExecutionPlanMock.mockResolvedValue({ ...mockExecutionResult(), steps });
+    priceMock.mockResolvedValue({ price: '2' });
+    expect(await ask()).toBeCloseTo(units * 2);
+    priceMock.mockRejectedValue(new Error('no price'));
+    expect(await ask()).toBeNull();
+  });
+
   it('quotes=true degrades gracefully: a rejected quote call never turns a valid preview into a 500', async () => {
-    quoteExecutionPlanMock.mockRejectedValueOnce(new Error('LI.FI is unreachable'));
+    quoteExecutionPlanMock.mockRejectedValueOnce(new Error('The network is unreachable'));
 
     const res = await POST(postRequest({ inputAssetId: USDC.id, amount: '100' }, '?quotes=true'), {
       params: Promise.resolve({ id: 'bag_1' }),
@@ -275,7 +286,7 @@ describe('POST /api/bags/:id/purchase-preview', () => {
     expect(res.status).toBe(200);
     expect(json.preview.ok).toBe(true);
     expect(json.preview.quotes).toBeNull();
-    expect(json.preview.quotesError).toBe('LI.FI is unreachable');
+    expect(json.preview.quotesError).toBe('The network is unreachable');
   });
 
   it('no transaction/signing/approval: the route never imports or calls anything beyond quoteExecutionPlan on the adapter', async () => {
@@ -290,9 +301,9 @@ describe('POST /api/bags/:id/purchase-preview', () => {
 
 describe('POST /api/bags/:id/purchase-preview — market price unavailable (e.g. Stock Tokens on a weekend)', () => {
   it('still returns the allocation preview (200) and names each holding that has no usable price, and why', async () => {
-    navSafeOverride.value = { ok: false, reason: 'PRICE_UNAVAILABLE', message: 'x', asset: { chain: 'ethereum', address: NVDA_ADDRESS }, cause: 'SPREAD_TOO_WIDE' };
+    navSafeOverride.value = { ok: false, reason: 'PRICE_UNAVAILABLE', message: 'x', asset: { chain: 'arbitrum', address: NVDA_ADDRESS }, cause: 'SPREAD_TOO_WIDE' };
     listAssetsMock.mockResolvedValue([USDC, { ...USDC, id: 'asset_nvda', address: NVDA_ADDRESS, symbol: 'NVDA', decimals: 18, assetType: 'stock' }]);
-    priceHoldingsIndividuallyMock.mockResolvedValue({ prices: new Map(), failures: [{ asset: { chain: 'ethereum', address: NVDA_ADDRESS }, cause: 'MARKET_CLOSED_OR_HALTED' }] });
+    priceHoldingsIndividuallyMock.mockResolvedValue({ prices: new Map(), failures: [{ asset: { chain: 'arbitrum', address: NVDA_ADDRESS }, cause: 'MARKET_CLOSED_OR_HALTED' }] });
 
     const res = await POST(postRequest({ inputAssetId: 'asset_usdc', amount: '100' }), { params: Promise.resolve({ id: 'bag_1' }) });
     expect(res.status).toBe(200);
@@ -301,7 +312,7 @@ describe('POST /api/bags/:id/purchase-preview — market price unavailable (e.g.
     expect(preview.shareValuation).toBe('EXECUTION_QUOTE');
     expect(preview.depositPlan.allocations).toHaveLength(2);
     expect(preview.executionPlan.steps.length).toBeGreaterThan(0);
-    expect(preview.valuation).toEqual({ available: false, unavailable: [{ chain: 'ethereum', address: NVDA_ADDRESS, symbol: 'NVDA', cause: 'MARKET_CLOSED_OR_HALTED' }] });
+    expect(preview.valuation).toEqual({ available: false, unavailable: [{ chain: 'arbitrum', address: NVDA_ADDRESS, symbol: 'NVDA', cause: 'MARKET_CLOSED_OR_HALTED' }] });
   });
 
   it('with prices available, the response is unchanged (oracle shares, valuation available)', async () => {
@@ -321,11 +332,11 @@ describe('purchase-preview — native ETH', () => {
     const res = await GET(new NextRequest('http://localhost/api/bags/bag_1/purchase-preview'), params);
     const body = await res.json();
     expect(body.inputAssets.map((a: { symbol: string }) => a.symbol)).toEqual(['USDC', 'ETH']);
-    expect(body.inputAssets[1]).toMatchObject({ id: 'native:ethereum', address: '0x0000000000000000000000000000000000000000', decimals: 18 });
+    expect(body.inputAssets[1]).toMatchObject({ id: 'native:arbitrum', address: '0x0000000000000000000000000000000000000000', decimals: 18 });
   });
 
   it('POST values 0.05 ETH at the WETH price: shares from $150, allocations in wei', async () => {
-    const res = await POST(postRequest({ inputAssetId: 'native:ethereum', amount: '0.05' }), params);
+    const res = await POST(postRequest({ inputAssetId: 'native:arbitrum', amount: '0.05' }), params);
     expect(res.status).toBe(200);
     const { preview } = await res.json();
     expect(preview.quoteAmount).toBe('150.000000000000000000');
@@ -333,7 +344,7 @@ describe('purchase-preview — native ETH', () => {
     expect(preview.inputAmountRaw).toBe('50000000000000000');
     // NAV $1000 / 100 shares = $10 a share → 15 shares.
     expect(preview.depositQuote.sharesRaw).toBe('15000000000000000000');
-    expect(priceMock).toHaveBeenCalledWith({ chain: 'ethereum', address: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2' });
+    expect(priceMock).toHaveBeenCalledWith({ chain: 'arbitrum', address: '0x980B62Da83eFf3D4576C647993b0c1D7faf17c73' });
   });
 
   it('POST with a stablecoin never asks for a price', async () => {
@@ -345,7 +356,7 @@ describe('purchase-preview — native ETH', () => {
 
   it('POST: no ETH price → 503, never an estimate', async () => {
     priceMock.mockRejectedValue(new Error('down'));
-    const res = await POST(postRequest({ inputAssetId: 'native:ethereum', amount: '0.05' }), params);
+    const res = await POST(postRequest({ inputAssetId: 'native:arbitrum', amount: '0.05' }), params);
     expect(res.status).toBe(503);
   });
 });

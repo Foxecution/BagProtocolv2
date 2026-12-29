@@ -35,6 +35,11 @@ type Hex = `0x${string}`;
 
 function poolMulticall(market: AaveMarket, chainId: number, calls: Hex[]): ZapTransaction['transaction'] {
   if (calls.length === 0) throw new Error('Nothing to send to Aave.');
+  // One token needs no batch; a pool without `multicall` can take nothing else.
+  if (!market.multicall) {
+    if (calls.length > 1) throw new Error('This Aave market takes one token per transaction.');
+    return { to: market.pool, data: calls[0], value: '0', chainId };
+  }
   return { to: market.pool, data: encodeFunctionData({ abi: AAVE_POOL_ABI, functionName: 'multicall', args: [calls] }), value: '0', chainId };
 }
 

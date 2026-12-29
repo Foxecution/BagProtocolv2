@@ -9,7 +9,7 @@
 //   COMING NEXT   not built
 // -----------------------------------------------------------------------------
 
-const REPO = 'https://github.com/0xdefimaster/BagProtocolv2';
+const REPO = 'https://github.com/Foxecution/BagProtocolv2';
 
 interface Shipped {
   t: string;
@@ -26,6 +26,63 @@ interface Day {
 }
 
 const SHIPPED: Day[] = [
+  {
+    date: '2026-12-29',
+    title: 'From baskets to one app on four test networks',
+    summary: 'Own route engine, payments between networks, automatic buying, lending, Octopus and one portfolio screen. BAG moves to test networks only.',
+    items: [
+      {
+        t: 'BAG’s own engine',
+        b: 'BAG Composer searches the pools for the better route and runs a whole basket as one transaction. It replaces the outside service BAG used before.',
+        prs: [165, 169, 173, 188, 194],
+      },
+      {
+        t: 'BAG on Stellar',
+        b: 'Stellar baskets sit next to the others in the same app: buy, sell, swap and publish.',
+        prs: [159, 185],
+      },
+      {
+        t: 'Octopus on all four networks',
+        b: 'One payment goes into baskets and lending at once, and comes back the same way.',
+        prs: [174, 186, 193],
+      },
+      {
+        t: 'Pay from another network',
+        b: 'BAG compares bridges and picks the cheapest route. Real test-network transfers bought baskets on another network, and two failed purchases were refunded in full.',
+        prs: [158, 161, 167, 171, 172, 178, 180, 187, 191, 192, 200],
+      },
+      {
+        t: 'Automatic buying and rebalancing',
+        b: 'Runs only inside the amount, dates and cost the owner signs. Money stays in the owner’s wallet between runs.',
+        prs: [175, 181, 199],
+      },
+      {
+        t: 'Lending',
+        b: 'Put what a basket holds into Aave and take it back, and let money that waits for the next purchase earn interest.',
+        prs: [164, 168],
+      },
+      {
+        t: 'One portfolio screen',
+        b: 'Baskets, interest and profit or loss from every network in one place.',
+        prs: [166, 176, 182, 190],
+      },
+      {
+        t: 'Simpler screens',
+        b: 'Four menu items, one task per screen, and the full cost shown before you sign.',
+        prs: [189, 197, 198],
+      },
+      {
+        t: 'Creator earnings and an API for wallets',
+        b: 'Creators see the fees and royalties paid to them on the network. The API for other wallets is built and switched off.',
+        prs: [160, 162, 177],
+      },
+      {
+        t: 'Test networks only',
+        b: 'Every main-network address and setting was removed from the app. The tokens BAG uses now are free and worth nothing.',
+        prs: [179, 184],
+      },
+    ],
+  },
   {
     date: '2026-10-21',
     title: 'Stronger SDK execution checks and developer integration',
@@ -391,59 +448,24 @@ const SHIPPED: Day[] = [
 
 const NEXT = [
   {
-    tag: 'COMING NEXT',
-    t: 'SDK receipt and delivered-output verification',
-    b: 'Add a read-only SDK helper to check a submitted purchase’s receipt and observed token delivery, with explicit incomplete-evidence results. The BAG app already verifies receipts; this is the standalone SDK layer.',
-  },
-  {
     tag: 'IN PROGRESS',
-    t: 'Strategy weights on-chain',
-    b: 'Each registered version can publish its assets and weights on-chain, readable by any app or contract. Built and tested; not deployed yet.',
-  },
-  {
-    tag: 'IN PROGRESS',
-    t: 'Bags on Ethereum, Arbitrum and Base',
-    b: 'BagFactory is being deployed on the three networks so strategies can be created there too; performance fees stay on Robinhood Chain until settlement works elsewhere.',
+    t: 'A cheaper way into Robinhood Chain',
+    b: 'The route works, but costs too much on the test networks to offer.',
   },
   {
     tag: 'COMING NEXT',
-    t: 'Fork royalty, proven live',
-    b: 'Run a gain-bearing sale of a fork with a fee and verify that 20% reaches the root creator and the rest the fork creator, in one transaction.',
-  },
-  {
-    tag: 'IN PROGRESS',
-    t: 'BAG Router production enablement',
-    b: 'Resolve the plan-signer trust boundary, deploy the router, configure allowlists and enable the native execution path.',
+    t: 'Tests with real wallet apps',
+    b: 'So far every transaction was signed with test keys, not with a wallet extension.',
   },
   {
     tag: 'COMING NEXT',
-    t: 'Fee-paying sale validation',
-    b: 'Run a live gain-bearing sale and verify that the non-zero performance fee reaches the creator exactly once.',
+    t: 'Independent audit',
+    b: 'No contract has had one. Real money waits for it.',
   },
   {
     tag: 'COMING NEXT',
-    t: 'Live compiler and best execution',
-    b: 'Enable parallel provider candidates, add independent providers, normalize gas and fee data, and optimize the basket as a whole.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Execution intelligence',
-    b: 'Measure quote vs. actual output, price impact, latency, failures and provider reliability to improve future routing.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Strategy intelligence',
-    b: 'Liquidity and route analysis, concentration and risk checks, execution-cost warnings and Strategy Doctor recommendations.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Automation and recurring strategies',
-    b: 'Scheduled purchases, drift-aware DCA, threshold rebalances and conditional execution when required routes become available.',
-  },
-  {
-    tag: 'COMING NEXT',
-    t: 'Open strategy network, AI and agents',
-    b: 'Broader strategy discovery, a strategy marketplace, AI-to-bag.json workflows and authenticated agents.',
+    t: 'API for other wallets',
+    b: 'Switch on the API that lets a wallet offer BAG baskets to its own users.',
   },
 ];
 
@@ -453,12 +475,11 @@ export default function Roadmap() {
   return (
     <section id="roadmap" className="wrap">
       <div className="section-head" data-reveal>
-        <span className="kicker">Status</span>
-        <h2>Shipped, day by day. What comes next.</h2>
+        <h2>What is done, and what comes next.</h2>
         <p>
           Every update links to a merged pull request or a commit on main, dated in UTC. Published SDK releases and
-          live-chain checks are identified separately. BagFactory, StrategyRegistry and RedeemSettlement are live on
-          Robinhood Chain; no Bag Protocol contract is deployed on Ethereum, Base or Arbitrum yet.
+          live-chain checks are identified separately. Entries before 29 December 2026 may describe main networks; BAG now
+          runs on test networks only.
         </p>
       </div>
       <div className="status-grid roadmap-grid" data-reveal>

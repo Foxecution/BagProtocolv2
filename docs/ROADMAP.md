@@ -13,7 +13,7 @@ evidence labels from `docs/STATUS.md` (IMPLEMENTED · MERGED · DEPLOYED · LIVE
    - the 0.4.0 release decision;
    - error and chain documentation;
    - a live `VERIFIED` purchase reproduced by someone other than the maintainer.
-2. **Verified chain expansion.** Base first, then Arbitrum (`docs/chains/`). A chain counts only when its own
+2. **Verified chain expansion.** Base first, then Arbitrum. A chain counts only when its own
    deployment, Composer pin, trust checks and receipt verification have passed. A chain present in a type union does
    not count.
 3. **Open Strategy Network.** Published versions, portable `bag.json` URLs, public execution provenance, discovery

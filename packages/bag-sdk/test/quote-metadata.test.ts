@@ -10,7 +10,7 @@ const SIGNER = '0x' + '5'.repeat(40);
 const ROUTER = '0x' + '7'.repeat(40);
 const SPENDER = '0x' + '6'.repeat(40);
 const RECIPIENT = '0x' + '9'.repeat(40);
-const TRUST = { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] };
+const TRUST = { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] };
 const REQUEST = { inputToken: INPUT, amountRaw: BigInt(1000), inputTokenDecimals: 6, signer: SIGNER };
 
 function document() {
@@ -32,7 +32,7 @@ function provider(mutate: (r: ComposerCompileResult) => ComposerCompileResult = 
 }
 const compile = (p = provider()) => compileBag(document(), REQUEST, { provider: p, trust: TRUST });
 function client() {
-  return { getChainId: vi.fn(async () => 4663), getCode: vi.fn(async (): Promise<Hex> => '0x6000'),
+  return { getChainId: vi.fn(async () => 46630), getCode: vi.fn(async (): Promise<Hex> => '0x6000'),
     readContract: vi.fn(async ({ functionName }: { functionName: string }) => functionName === 'decimals' ? 18 : BigInt(1000)),
     call: vi.fn(async () => ({ data: '0x' })),
   };
@@ -44,9 +44,9 @@ function wireData(): Record<string, unknown> {
   const bag = document();
   return { outputs: Object.fromEntries(bag.definition.assets.slice().sort((a, b) => a.address.toLowerCase().localeCompare(b.address.toLowerCase())).map((asset, i) => [
     `swap_${i}.amountOut`, { role: 'terminal', owner: SIGNER, delivery: { when: 'now' },
-      resource: { kind: 'erc20', token: asset.address, chainId: 4663 },
+      resource: { kind: 'erc20', token: asset.address, chainId: 46630 },
       amount: { estimate: { basis: 'simulated', value: '1000' }, minimum: { basis: 'op', value: '990' } } },
-  ])), transactionRequest: { to: ROUTER, data: '0x12345678', value: '0', chainId: 4663 }, userProxy: SPENDER,
+  ])), transactionRequest: { to: ROUTER, data: '0x12345678', value: '0', chainId: 46630 }, userProxy: SPENDER,
   approvals: [], priceImpact: { impactBps: 0, inputValueUsd: 1, outputValueUsd: 1, unpricedInputs: [], unpricedOutputs: [] },
   fill: { spends: [], validUntilMs: NOW + 30_000 },
   fees: [{ input: 'amountIn', token: INPUT, recipient: 'integrator', recipientAddress: RECIPIENT, bps: 12.5, amount: '17' }],

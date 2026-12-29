@@ -23,7 +23,7 @@ import { supabaseAdmin } from '@/lib/supabase/server';
 
 export const NONCE_TTL_MS = 5 * 60 * 1000; // 5 minutes to complete the wallet prompt
 /** Robinhood Chain — the chain the protocol settles on; informational in the message (sign-in itself is chain-agnostic). */
-export const SIGN_IN_CHAIN_ID = 4663;
+export const SIGN_IN_CHAIN_ID = 46630;
 
 function normalize(walletAddress: string): string {
   return walletAddress.toLowerCase();

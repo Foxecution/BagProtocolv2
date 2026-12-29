@@ -16,9 +16,9 @@ import { AssetIdentity, ChainId, RecipeAsset } from '@/types/basket-protocol';
 // -----------------------------------------------------------------------------
 
 // Robinhood Chain is an Arbitrum Orbit L2 (fully EVM-compatible, chain id
-// 4663) — see docs.robinhood.com/chain — so it gets the same
+// 46630) — see docs.robinhood.com/chain — so it gets the same
 // case-insensitive address normalization as the other EVM chains here.
-const EVM_CHAINS: ChainId[] = ['ethereum', 'base', 'arbitrum', 'robinhood'];
+const EVM_CHAINS: ChainId[] = ['base', 'arbitrum', 'robinhood'];
 
 /**
  * Sentinel address used for a chain's native asset (ETH, SOL, ...). Keeps

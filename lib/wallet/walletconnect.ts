@@ -5,10 +5,13 @@
 // first time the option is used, so it never weighs on the normal page load.
 // -----------------------------------------------------------------------------
 
-import { ROBINHOOD_CHAIN_ID, ROBINHOOD_PUBLIC_RPC_URL } from '@/lib/config/robinhood-chain';
+import { BAG_CHAINS } from '@/lib/config/chains';
+import { ROBINHOOD_CHAIN_ID } from '@/lib/config/robinhood-chain';
 import type { Eip1193Provider, WalletOption } from './eth-provider';
 
 export const WALLETCONNECT_WALLET_ID = 'walletconnect';
+
+const EVM_CHAINS = Object.values(BAG_CHAINS);
 
 type Handler = (...args: unknown[]) => void;
 type WcProvider = Awaited<ReturnType<typeof import('@walletconnect/ethereum-provider').EthereumProvider.init>>;
@@ -34,8 +37,8 @@ function createLazyWalletConnectProvider(projectId: string): Eip1193Provider {
       .then(({ EthereumProvider }) =>
         EthereumProvider.init({
           projectId,
-          optionalChains: [ROBINHOOD_CHAIN_ID],
-          rpcMap: { [ROBINHOOD_CHAIN_ID]: ROBINHOOD_PUBLIC_RPC_URL },
+          optionalChains: [ROBINHOOD_CHAIN_ID, ...EVM_CHAINS.map((c) => c.chainId).filter((id) => id !== ROBINHOOD_CHAIN_ID)],
+          rpcMap: Object.fromEntries(EVM_CHAINS.map((c) => [c.chainId, c.publicRpcUrls[0]])),
           showQrModal: true,
           metadata: {
             name: 'Bag Protocol',

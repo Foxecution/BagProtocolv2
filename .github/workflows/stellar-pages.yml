@@ -2,7 +2,7 @@ name: Publish Stellar app
 
 # Run by hand from the Actions tab. Publishes stellar/app on GitHub Pages with the
 # addresses in stellar/app/public/deployment.json. Does not deploy contracts and does
-# not touch the Netlify site. Needs Settings > Pages > Source = "GitHub Actions".
+# not touch the main site. Needs Settings > Pages > Source = "GitHub Actions".
 on:
   workflow_dispatch:
 

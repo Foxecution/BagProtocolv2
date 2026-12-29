@@ -6,7 +6,6 @@ shared vectors in `contracts/test/vectors/basket-settlement-v1.json` (both sides
 not written, audited or deployed. Supersedes the leg model of
 `docs/BAG_SETTLER_DESIGN.md`: legs are typed adapter calls, never arbitrary `target` + calldata. The rest of that
 document (wallet paths, launch chains, rejected alternatives) still applies. Adapter contract: `docs/ADAPTER_INTERFACE.md`.
-Rollout and gates: `docs/MIGRATION_AND_ROLLOUT.md`.
 
 ## What BAG is
 
@@ -276,7 +275,7 @@ A trace reader is no longer required: the event comes from fixed code.
 - **`StrategyRegistry` / `StrategyCompositions`:** hard dependencies. StrategyCompositions must be deployed and the
   version's composition published.
 - **The current redemption settlement:** moves to the sale direction above. Rollout:
-  `docs/MIGRATION_AND_ROLLOUT.md`.
+  `docs/STATUS.md`.
 - **#130 `RecurringPurchaseExecutor`:** becomes the DCA layer above this router instead of above
   `BagExecutionRouter`.
 

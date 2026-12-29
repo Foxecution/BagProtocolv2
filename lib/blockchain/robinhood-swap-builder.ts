@@ -2,11 +2,9 @@ import { encodeFunctionData } from 'viem';
 import { UNISWAP_ROUTER_ADDRESS, UNISWAP_V3_FACTORY_ADDRESS } from '@/lib/config/robinhood-chain';
 
 // -----------------------------------------------------------------------------
-// V11 — deterministic swap-leg builder for Robinhood Chain, replacing LI.FI
-// for the redeem path (LI.FI is a cross-chain aggregator; Robinhood-only
-// redemption doesn't need cross-chain routing, and LI.FI's calldata isn't
-// composable through RedeemFeeRouter's fee-enforcement wrapper — see
-// docs/archive/FINAL_PRODUCTION_AUDIT.md's blocker #1 history for why this exists).
+// V11 — deterministic swap-leg builder for Robinhood Chain,
+// for the redeem path. A generic aggregator's calldata isn't
+// composable through RedeemFeeRouter's fee-enforcement wrapper).
 //
 // Produces ONLY calldata for `UNISWAP_ROUTER_ADDRESS` (SwapRouter02 on
 // Robinhood Chain — verified, see lib/config/robinhood-chain.ts's module
@@ -24,7 +22,7 @@ import { UNISWAP_ROUTER_ADDRESS, UNISWAP_V3_FACTORY_ADDRESS } from '@/lib/config
 // `multicall(deadline, data[])` for deadline enforcement instead of a
 // per-call field). This sandbox has no RPC access to read the deployed
 // bytecode/verify the exact selector against Robinhood Chain directly
-// (see docs/archive/FINAL_PRODUCTION_AUDIT.md). RedeemFeeRouter's OWN deadline
+// (see). RedeemFeeRouter's OWN deadline
 // check (`p.deadline`, enforced before any swap is attempted) means an
 // incorrect assumption here fails a real swap call, not a security
 // property — but this must be confirmed against the live contract (or
@@ -96,7 +94,7 @@ export class SameTokenSwapError extends Error {
  * Builds a `RedeemFeeRouter.RedeemLeg`-compatible `{ swapTarget, swapCallData }`
  * pair for a single input asset, targeting the verified Robinhood Chain
  * SwapRouter02. Deterministic: same input always produces the same
- * calldata (no randomness, no external API call, no LI.FI dependency).
+ * calldata (no randomness, no external API call).
  *
  * Fails closed (throws) rather than returning a best-guess target if
  * `UNISWAP_ROUTER_ADDRESS` is ever unset again (e.g. a future config

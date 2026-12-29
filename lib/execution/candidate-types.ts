@@ -79,8 +79,7 @@ export interface CandidateMetrics {
   minimumGuaranteedOutputUsd: number | null;
   /**
    * Real gas cost in USD, ONLY when the provider's own compile response
-   * carried one (LI.FI Sequential's `Estimate.gasCosts[].amountUSD`,
-   * summed across legs — see lifi-sequential-provider.ts). `null` for
+   * carried one. `null` for
    * Composer (raw `gasLimit` is a gas UNIT, never converted to USD without
    * a live gas-price read this phase deliberately doesn't add — spec item
    * 6) and for bag-router (no gas estimate is available at compile time —
@@ -88,14 +87,8 @@ export interface CandidateMetrics {
    */
   estimatedGasUsd: number | null;
   /**
-   * Seconds, summed across every leg's `Estimate.executionDuration` for
-   * LI.FI Sequential — summed, not maxed, because
-   * `hooks/use-purchase-execution.ts`'s own module doc confirms sequential
-   * legs execute ONE AT A TIME, not in parallel (see that file's "SEQUENTIAL,
-   * not parallel, in the fallback case" comment) — a wall-clock estimate for
-   * a serialized process is the sum of its steps, not the slowest one.
-   * `null` when the provider's response has no reliable duration field
-   * (Composer, bag-router — spec item 6).
+   * Seconds. `null` when the provider has no reliable duration figure
+   * (composer, bag-router).
    */
   estimatedDurationSeconds: number | null;
   /** Passthrough of the intent's own constraint, for display/debugging only — NEVER a ranking input (spec item 7: slippage is an input constraint, identical across candidates, not a competitive metric). */
@@ -113,7 +106,7 @@ export interface CandidateMetrics {
 export interface ExecutionCandidate {
   /** Stable within one candidate-comparison response — currently just the `providerId` (Phase 1 never runs the same provider twice per comparison), kept as its own field so a future multi-route-per-provider phase doesn't have to renumber this shape. */
   id: string;
-  /** The provider's own `identify()` name — `'bag-router' | 'lifi-composer' | 'lifi-sequential'` today, but this type never hardcodes that list (spec item 0: "support an arbitrary number N of providers"). */
+  /** The provider's own `identify()` name — `'bag-router' | 'bag-composer'` today, but this type never hardcodes that list (spec item 0: "support an arbitrary number N of providers"). */
   providerId: string;
   compile: {
     status: CandidateCompileStatus;
@@ -146,8 +139,7 @@ export interface ExecutionCandidate {
 /**
  * The client-facing shape of `ExecutionCandidate` — the same fields, MINUS
  * `compiled` (the raw `CompiledExecution`: transactions/calldata, and each
- * provider's own `providerMetadata` internals — LI.FI Sequential's full
- * per-leg `LiFiStep` objects, a signed Bag Router plan, etc). None of that
+ * provider's own `providerMetadata` internals, a signed Bag Router plan, etc). None of that
  * is needed to compare-and-pick a route: the comparison screen only ever
  * reads `providerId`/`executionMode`/`compile`/`metrics`, and selecting a
  * candidate re-compiles it from scratch server-side anyway
@@ -170,7 +162,7 @@ export interface ExecutionCandidateView {
   /**
    * Deliberately NOT `ExecutionCandidate['compile']` — that type's
    * `failureReason.message` is the raw provider/network error string
-   * (`err.message` from `compiler.ts`, e.g. a literal LI.FI API error
+   * (`err.message` from `compiler.ts`, e.g. a node's own error
    * body), which is internal debugging detail, not something the purchase
    * screen should ship to the browser. Only `failureReason.kind` (one of
    * a fixed, non-sensitive enum — see `CandidateFailureReason`'s own doc)
@@ -202,7 +194,7 @@ export function toExecutionCandidateView(candidate: ExecutionCandidate): Executi
   };
 }
 
-/** Default candidate quote TTL — the same spirit as `PURCHASE_INTENT_TTL_MS` (types/purchase-intent.ts) but a much shorter horizon: a provider quote (gas price, DEX pool state, LI.FI route) goes stale far faster than a whole purchase intent. UI/caller-enforced only — the server-side selected-provider path never trusts `compiledAt` for anything security-relevant, since it always recompiles (see `ExecutionCandidate.compiledAt`'s own doc). */
+/** Default candidate quote TTL — the same spirit as `PURCHASE_INTENT_TTL_MS` (types/purchase-intent.ts) but a much shorter horizon: a provider quote (gas price, DEX pool state, route) goes stale far faster than a whole purchase intent. UI/caller-enforced only — the server-side selected-provider path never trusts `compiledAt` for anything security-relevant, since it always recompiles (see `ExecutionCandidate.compiledAt`'s own doc). */
 export const CANDIDATE_TTL_MS = 30_000;
 
 export function isCandidateStale(candidate: Pick<ExecutionCandidate, 'compiledAt'>, now: number = Date.now(), ttlMs: number = CANDIDATE_TTL_MS): boolean {

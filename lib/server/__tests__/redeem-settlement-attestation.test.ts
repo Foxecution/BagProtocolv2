@@ -12,7 +12,7 @@ import { parseDec } from '@/lib/domain/basket-protocol/accounting/decimal';
 const ATTESTOR_KEY = `0x${'22'.repeat(32)}` as const;
 const SETTLEMENT = '0x00000000000000000000000000000000000005e1';
 const PROXY = '0xad834b4de0295622a4042a3caa62ce5b961578e7';
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDG = '0x7E955252E15c84f5768B83c41a71F9eba181802F';
 const AMKR = '0xdd356aa38f40a7b7076755ac854b6fbb1f0d305b';
 const SPY = '0x117cc2133c37b721f49de2a7a74833232b3b4c0c';
 const USER = '0xb193DE199EeB9bd1143607a11AD00999Ceb956b8';
@@ -30,6 +30,7 @@ let wallets: { id: string; wallet_address: string }[];
 let purchaseInFlight: unknown;
 let frozen: boolean | Error;
 let finalProxy: string;
+const blockedReads: { chain: string; address: string; functionName: string }[] = [];
 let legOutputs: Record<number, { amountOut: string; amountOutMin: string }>;
 const savedPlans: Plan[] = [];
 const savedAttested: { plan: Plan; tx: unknown; expectedContext: string }[] = [];
@@ -44,7 +45,7 @@ let transitionSucceeds = true;
 let basisResult: { ok: true; consumedBasisQuote: bigint; lossCarryQuote: bigint } | { ok: false; reason: string };
 const basis = (b: string, c: string) => ({ ok: true as const, consumedBasisQuote: parseDec(b), lossCarryQuote: parseDec(c) });
 
-vi.mock('@/lib/config/robinhood-chain', async (orig) => ({ ...(await orig<object>()), DEPLOYED_CONTRACTS: { redeemSettlement: SETTLEMENT } }));
+vi.mock('@/lib/config/settlement', async (orig) => ({ ...(await orig<object>()), redeemSettlementAddressFor: () => SETTLEMENT }));
 vi.mock('@/lib/server/redeem-intent-repo', () => ({
   getRedeemIntentForUser: async () => ({ ok: true, intent }),
   updateRedeemIntentStatus: async (_a: unknown, u: { from: string; to: string }) => {
@@ -100,15 +101,16 @@ vi.mock('@/lib/server/asset-repo', () => ({
 vi.mock('@/lib/server/price-provider', () => ({
   getPriceProvider: () => ({ getPrice: async ({ address }: { address: string }) => ({ price: address.toLowerCase() === AMKR ? '56.5' : '770' }) }),
 }));
-vi.mock('@/lib/blockchain/robinhood-public-client', () => ({
-  getRobinhoodPublicClient: () => ({
-    readContract: async () => {
+vi.mock('@/lib/blockchain/rpc/clients', () => ({
+  getChainPublicClient: (chain: string) => ({
+    readContract: async ({ address, functionName }: { address: string; functionName: string }) => {
+      blockedReads.push({ chain, address, functionName });
       if (frozen instanceof Error) throw frozen;
       return frozen;
     },
   }),
 }));
-vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
+vi.mock('@/lib/blockchain/composer', async (orig) => ({
   ...(await orig<object>()),
   buildComposerSweep: async (req: { inputs: unknown[] }) => ({
     userProxy: PROXY,
@@ -123,7 +125,7 @@ vi.mock('@/lib/blockchain/lifi-composer-adapter', async (orig) => ({
     return {
       userProxy: finalProxy,
       approvals: [{ token: AMKR, spender: finalProxy, amountRaw: '20000000000000000' }],
-      transactionRequest: { to: finalProxy, data: `0xdeadbeef${SETTLEMENT.slice(2)}`, value: '0', chainId: 4663 },
+      transactionRequest: { to: finalProxy, data: `0xdeadbeef${SETTLEMENT.slice(2)}`, value: '0', chainId: 46630 },
       outputs: {},
     };
   },
@@ -142,7 +144,7 @@ beforeEach(() => {
   transitions.length = 0;
   transitionSucceeds = true;
   process.env.REDEEM_SETTLEMENT_ATTESTOR_PRIVATE_KEY = ATTESTOR_KEY;
-  process.env.LIFI_API_KEY = 'test-key';
+  for (const c of ['ROBINHOOD', 'BASE', 'ARBITRUM']) process.env[`BAG_COMPOSER_ADDRESS_${c}_TESTNET`] = '0x00000000000000000000000000000000000c0de0';
   intent = {
     id: '6f1c2b3a-0000-4000-8000-000000000001',
     bagId: '11111111-2222-3333-4444-555555555555',
@@ -154,9 +156,11 @@ beforeEach(() => {
       { action: 'SWAP', inputAsset: { chain: 'robinhood', address: AMKR }, inputAmountRaw: '20000000000000000' },
       { action: 'SWAP', inputAsset: { chain: 'robinhood', address: SPY }, inputAmountRaw: '1700000000000000' },
     ],
+    outputAsset: { chain: 'robinhood' },
     settlementPlan: null,
   };
-  bag = { id: intent.bagId, creatorId: 'creator', performanceFeeBpsLocked: 1000, contractAddress: '0x00000000000000000000000000000000000000b1' };
+  blockedReads.length = 0;
+  bag = { id: intent.bagId, chain: 'robinhood', creatorId: 'creator', performanceFeeBpsLocked: 1000, contractAddress: '0x00000000000000000000000000000000000000b1' };
   rootBag = null;
   version = { version: 3, compositionHash: 'c0ffee12', recipe: { performanceFeeBps: 1000 } };
   ledger = [{ seq: '810' }, { seq: '812' }];
@@ -242,7 +246,7 @@ describe('phase 2 — attestSettlement: re-check, sign, final transaction', () =
       minUserProceeds: plan.minUserProceedsRaw,
     });
     const recovered = await recoverTypedDataAddress({
-      domain: settlementDomain(4663, getAddress(SETTLEMENT)),
+      domain: settlementDomain(46630, getAddress(SETTLEMENT)),
       types: SETTLEMENT_TYPES,
       primaryType: 'Settlement',
       message: {
@@ -431,5 +435,35 @@ describe('phase 2 — attestSettlement: re-check, sign, final transaction', () =
     expect(callOrder.indexOf('claim')).toBeGreaterThan(-1);
     expect(callOrder.lastIndexOf('checkOthers')).toBeGreaterThan(callOrder.indexOf('claim'));
     expect(callOrder).not.toContain('signedAndBuilt');
+  });
+});
+
+describe('Base and Arbitrum settle on their own network', () => {
+  const USDC = { base: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', arbitrum: '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d' } as const;
+
+  it.each([
+    ['base', 84532],
+    ['arbitrum', 421614],
+  ] as const)('%s: signed for its chain id, paid in its USDC, blocked creators read from its USDC', async (chain, chainId) => {
+    intent = {
+      ...intent,
+      outputAsset: { chain },
+      steps: (intent.steps as { inputAsset: { address: string } }[]).map((s) => ({ ...s, inputAsset: { ...s.inputAsset, chain } })),
+    };
+    bag = { ...bag, chain };
+    await quoteSettlement(admin, 'user', intent.id as string);
+    const a = await attestSettlement(admin, 'user', intent.id as string);
+    expect(finalBuilds[0]).toMatchObject({ chain, outputTokenAddress: USDC[chain] });
+    expect(blockedReads).toEqual([{ chain, address: USDC[chain], functionName: 'isBlacklisted' }]);
+    const signer = (domainChainId: number) =>
+      recoverTypedDataAddress({ domain: settlementDomain(domainChainId, SETTLEMENT), types: SETTLEMENT_TYPES, primaryType: 'Settlement', message: a.message as never, signature: a.signature });
+    expect(await signer(chainId)).toBe(privateKeyToAccount(ATTESTOR_KEY).address);
+    expect(await signer(46630)).not.toBe(privateKeyToAccount(ATTESTOR_KEY).address);
+  });
+
+  it('refuses a sale whose Bag lives on another network', async () => {
+    bag = { ...bag, chain: 'base' };
+    await expect(quoteSettlement(admin, 'user', intent.id as string)).rejects.toThrow();
+    expect(savedPlans).toHaveLength(0);
   });
 });

@@ -11,7 +11,7 @@ const B = (x: number) => BigInt(x);
 const E18 = B(10) ** B(18);
 const TSLA = '0x322f0929c4625ed5bad873c95208d54e1c003b2d' as Hex;
 const NVDA = '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec' as Hex;
-const HUB = '0x5fc5360d0400a0fd4f2af552add042d716f1d168' as Hex;
+const HUB = '0x7e955252e15c84f5768b83c41a71f9eba181802f' as Hex;
 const at = (d: string) => `0x${d.repeat(40)}` as Hex;
 const limits = { maxPerRunUsd: B(100) * E18, maxTotalUsd: B(500) * E18, maxRuns: 5, startsAt: B(1000), expiresAt: B(100_000), cooldownSeconds: B(3600), minDriftBps: 500, maxCostBps: 100, maxAgeSeconds: 90_000 };
 const build = (over: Partial<Parameters<typeof buildRebalanceAuthorization>[0]> = {}) => {

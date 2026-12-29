@@ -46,7 +46,7 @@ describe('content identity', () => {
   it('identity, lineage and BAG commitments are outside the hash', () => {
     const doc = externalBag();
     doc.ref = { strategyId: '11111111-1111-4111-8111-111111111111', version: 3, parentVersion: 2, createdAt: '2026-10-01T00:00:00Z' };
-    doc.network = { chainId: 4663 };
+    doc.network = { chainId: 46630 };
     doc.forkedFrom = { strategyId: '22222222-2222-4222-8222-222222222222', version: 1 };
     doc.commitments = { registry: { status: 'REGISTERED', creator: '0x' + 'cc'.repeat(20) } };
     expect(hashBag(parsed(doc))).toBe(EXTERNAL_DEFINITION_HASH);

@@ -113,8 +113,8 @@ describe('A. prepare — stateless, and the Bag stays DRAFT', () => {
 
   it('FAILS CLOSED when the chain is not configured — no mock fallback in ANY environment', async () => {
     const s = await scenario();
-    const saved = { f: process.env.FACTORY_ADDRESS_ROBINHOOD, n: process.env.NODE_ENV };
-    delete process.env.FACTORY_ADDRESS_ROBINHOOD;
+    const saved = { f: process.env.FACTORY_ADDRESS_ROBINHOOD_TESTNET, n: process.env.NODE_ENV };
+    delete process.env.FACTORY_ADDRESS_ROBINHOOD_TESTNET;
     try {
       for (const env of ['test', 'development', 'production']) {
         (process.env as Record<string, string>).NODE_ENV = env;
@@ -125,7 +125,7 @@ describe('A. prepare — stateless, and the Bag stays DRAFT', () => {
       }
     } finally {
       (process.env as Record<string, string | undefined>).NODE_ENV = saved.n;
-      if (saved.f !== undefined) process.env.FACTORY_ADDRESS_ROBINHOOD = saved.f;
+      if (saved.f !== undefined) process.env.FACTORY_ADDRESS_ROBINHOOD_TESTNET = saved.f;
     }
     await expectNoDeploymentState(s.bag.id);
   });

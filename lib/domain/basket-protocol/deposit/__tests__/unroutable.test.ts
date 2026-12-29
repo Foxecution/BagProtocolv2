@@ -3,7 +3,7 @@ import { BasketRecipe, DEFAULT_REBALANCE_RULE } from '@/types/basket-protocol';
 import { applyUnroutablePolicy, rawToDecimalString, scaleAmountRaw } from '../unroutable';
 import { calculateDepositAllocation } from '../allocation';
 
-const USDG = { chain: 'robinhood' as const, address: '0x5fc5360d0400a0fd4f2af552add042d716f1d168', symbol: 'USDG', decimals: 6 };
+const USDG = { chain: 'robinhood' as const, address: '0x7e955252e15c84f5768b83c41a71f9eba181802f', symbol: 'USDG', decimals: 6 };
 const A = { chain: 'robinhood' as const, address: '0xaaaa00000000000000000000000000000000aaaa', symbol: 'AAA', decimals: 18 };
 const B = { chain: 'robinhood' as const, address: '0xbbbb00000000000000000000000000000000bbbb', symbol: 'BBB', decimals: 18 };
 const QNT = { chain: 'robinhood' as const, address: '0x55601b1ad2d23000000000000000000000000001', symbol: 'QNT', decimals: 18 };

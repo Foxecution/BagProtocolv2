@@ -5,7 +5,7 @@ import type { PurchaseIntent, PurchaseIntentFallback, PurchaseIntentStepRecord }
 import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 import type { RedeemIntent } from '@/types/redeem-intent';
 import type { SessionPayload } from '@/lib/auth/session';
-import { liFiExecutionAdapter } from '@/lib/blockchain/lifi-execution-adapter';
+import { bagExecutionAdapter } from '@/lib/blockchain/swap-quote';
 import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
 import { BAG_CHAINS, isBagChain, type BagChain } from '@/lib/config/chains';
 import { rawToDecimalString } from '@/lib/domain/basket-protocol/deposit/unroutable';
@@ -89,7 +89,7 @@ export async function quoteBasket(admin: SupabaseClient, basketId: string, body:
   if (!outcome.executionPlan.steps.some((s) => s.action === 'SWAP')) throw NOTHING_TO_BUY();
 
   const decimals = new Map(used.recipe.assets.map((a) => [a.address.toLowerCase(), a.decimals]));
-  const quoted = (await liFiExecutionAdapter.quoteExecutionPlan(outcome.executionPlan)).steps.filter(({ step }) => step.action === 'SWAP');
+  const quoted = (await bagExecutionAdapter.quoteExecutionPlan(outcome.executionPlan)).steps.filter(({ step }) => step.action === 'SWAP');
   const legs = quoted.map(({ step, quote }) => ({
     address: getAddress(step.route.outputAsset.address),
     symbol: step.targetSymbol,
@@ -223,7 +223,7 @@ export async function sellBasket(admin: SupabaseClient, session: SessionPayload,
   if (paysFee && receiveToken.native) {
     throw new ApiError('UNSUPPORTED_TOKEN', 'A basket with a performance fee is sold into the stablecoin.', { accepted: payTokensFor(chain).filter((t) => !t.native).map((t) => t.address) });
   }
-  if (paysFee && feeRedemptionPath() !== 'SETTLEMENT') throw new ApiError('TEMPORARILY_UNAVAILABLE', 'Baskets with a performance fee cannot be sold here right now.');
+  if (paysFee && feeRedemptionPath(chain) !== 'SETTLEMENT') throw new ApiError('TEMPORARILY_UNAVAILABLE', 'Baskets with a performance fee cannot be sold here right now.');
 
   const outputAssetId = await assetIdOf(admin, chain, receiveToken);
   const create = () => createRedeemIntentForUser({ admin, session, bagId: bag.id, fractionBps: body.fractionBps, outputAssetId });

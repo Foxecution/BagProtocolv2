@@ -36,7 +36,7 @@ import type { PurchaseIntent } from '../types/purchase-intent';
 //   npx tsx scripts/verify-purchase-e2e.ts --latest [--wallet 0x...]
 //
 // Needs Supabase (service role) and an RPC for the bag's chain
-// (ROBINHOOD_RPC_URL or ALCHEMY_API_KEY). A PASS here is evidence from real
+// (ROBINHOOD_TESTNET_RPC_URL or ALCHEMY_API_KEY). A PASS here is evidence from real
 // chain + database state, not a simulation.
 // -----------------------------------------------------------------------------
 
@@ -76,11 +76,11 @@ async function resolveIntent(admin: ReturnType<typeof supabaseAdmin>): Promise<P
 }
 
 async function main() {
-  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).');
+  if (!isSupabaseConfigured()) throw new Error('Supabase is not configured (SUPABASE_URL_TESTNET / SUPABASE_SERVICE_ROLE_KEY_TESTNET).');
   const admin = supabaseAdmin();
   const intent = await resolveIntent(admin);
   const swaps = intent.steps.filter((s) => s.action === 'SWAP');
-  const path = intent.bagRouterTransaction ? 'BAG Router' : intent.composerTransaction ? 'Composer (single tx)' : 'sequential LI.FI';
+  const path = intent.bagRouterTransaction ? 'BAG Router' : intent.composerTransaction ? 'Composer (single tx)' : 'unknown';
   console.log(`Purchase ${intent.id} · bag ${intent.bagId} · wallet ${intent.walletAddress}`);
   console.log(`status ${intent.status} · path ${path} · created ${intent.createdAt} · ${swaps.length} swap leg(s)\n`);
 
@@ -103,7 +103,7 @@ async function main() {
   if (hashes.length === 0) {
     record('chain', false, 'no transaction hash recorded on any swap step');
   } else if (!chain || !isBagChain(chain) || !hasRpcEndpoint(chain)) {
-    record('chain', null, `no RPC configured for ${chain ?? 'unknown chain'} — set ROBINHOOD_RPC_URL or ALCHEMY_API_KEY`);
+    record('chain', null, `no RPC configured for ${chain ?? 'unknown chain'} — set ROBINHOOD_TESTNET_RPC_URL or ALCHEMY_API_KEY`);
   } else {
     const client = getChainPublicClient(chain);
     for (const hash of hashes) {

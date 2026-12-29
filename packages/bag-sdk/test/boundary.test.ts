@@ -46,8 +46,8 @@ describe('SDK dependency boundary', () => {
   });
 
   it('the v1 chain table is defined exactly once', () => {
-    expect(BAG_V1_CHAINS).toEqual({ ethereum: 1, base: 8453, arbitrum: 42161, robinhood: 4663 });
-    const definers = sources.filter(({ text }) => /\b(4663|42161|8453)\b/.test(text)).map((s) => s.file);
+    expect(BAG_V1_CHAINS).toEqual({ base: 84532, arbitrum: 421614, robinhood: 46630 });
+    const definers = sources.filter(({ text }) => /\b(46630|421614|84532)\b/.test(text)).map((s) => s.file);
     expect(definers).toEqual(['chains.ts']);
   });
 

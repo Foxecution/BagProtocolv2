@@ -1,4 +1,4 @@
-import { composerApiKey, ownComposerAddress } from '@/lib/bag-composer/config';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 import { DEFAULT_MAX_PRICE_IMPACT_BPS, findUnsellable } from '@/lib/bag-composer/compose';
 import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 import { liveSettlementAttestationFor } from '@/lib/server/fee-redemption-lock';
@@ -38,13 +38,13 @@ import {
   assertValidPurchaseIntentStepTransition,
   isValidPurchaseIntentStepTransition,
 } from '@/lib/domain/basket-protocol/purchase-intent/state-machine';
-import { buildPurchaseIntentSteps } from '@/lib/blockchain/lifi-purchase-quote';
-import { trackStepStatus } from '@/lib/blockchain/lifi-status';
+import { unbuiltSteps } from '@/lib/blockchain/purchase-quote';
+import { trackStepStatus } from '@/lib/blockchain/step-status';
 import { trackComposerTransaction } from '@/lib/blockchain/composer-status';
 import { findComposerTransactionFromWallet, findTokenSaleTransactionFromWallet } from '@/lib/blockchain/composer-tx-search';
 import { classifyOutflowsForSale, recoveryGate, type SoldLeg } from '@/lib/server/outflow-classification';
 import { isBagChain } from '@/lib/config/chains';
-import { DEPLOYED_CONTRACTS } from '@/lib/config/robinhood-chain';
+import { redeemSettlementAddressFor } from '@/lib/config/settlement';
 import { feeRedemptionPath } from '@/lib/server/fee-redemption-path';
 import { hasOpenRebalance } from '@/lib/server/rebalance-execution';
 import { readSettlementResult } from '@/lib/blockchain/redeem-settlement-event';
@@ -243,34 +243,17 @@ export async function createRedeemIntentForUser(params: CreateRedeemIntentParams
     }
   }
 
-  // Same real, wallet-bound LI.FI quoting the deposit side uses — see
-  // lib/blockchain/lifi-purchase-quote.ts's module doc on why this
-  // function was narrowed to take `ExecutionStep[]` directly in this
-  // phase (a redemption has no single top-level inputAsset/inputAmountRaw
-  // an `ExecutionPlan` would otherwise require it to fabricate).
-  // One transaction when it can be (LI.FI Composer), whenever no performance fee is owed on this redemption.
-  // A RedeemFeeRouter only settles fees (fee-redemption-path.ts: fee = 0 → the free path), so having one
-  // configured is no reason to make a free sale sign one transaction per asset.
-  let composer: Awaited<ReturnType<typeof buildRedeemComposer>> = null;
-  const composerKey = composerApiKey(outputAsset.chain);
-  // A fee-paying sale settles in a transaction compiled later (settlement-attest). BAG's own engine still quotes it
-  // here, because it has no per-asset quotes; that transaction is not kept.
-  if (composerKey && (feeBps === 0 || ownEngine)) {
-    composer = await buildRedeemComposer({
-      steps: executionSteps,
-      walletAddress: session.walletAddress,
-      outputAsset,
-      outputDecimals: outputAssetRecord.decimals,
-      apiKey: composerKey,
-    });
-  }
-  // Native ETH arrives without a Transfer log; only the one-transaction route measures it (native-received.ts).
-  if (isNativeAssetIdentity(outputAsset) && !composer) {
-    return { ok: false, error: { kind: 'QUOTE_FAILED', failureCode: 'UNSUPPORTED_ROUTE', message: `Selling into ${outputAssetRecord.symbol} is not available for this position right now. Choose another token.` } };
-  }
+  // One transaction for every leg. A fee-paying sale settles in a transaction compiled later (settlement-attest): it
+  // is quoted here, and this transaction is not kept.
+  const composer = await buildRedeemComposer({
+    steps: executionSteps,
+    walletAddress: session.walletAddress,
+    outputAsset,
+    outputDecimals: outputAssetRecord.decimals,
+  });
   const built = composer
     ? { steps: composer.steps, allSwapsQuoted: true, firstFailure: null }
-    : await buildPurchaseIntentSteps(executionSteps, session.walletAddress, outputAssetRecord.decimals);
+    : unbuiltSteps(executionSteps, outputAssetRecord.decimals, 'UNSUPPORTED_ROUTE', `Selling into ${outputAssetRecord.symbol} is not available for this position right now. Your tokens stay in your wallet.`);
   const { allSwapsQuoted, firstFailure } = built;
   const withPrice = <T extends { outputUsdPrice?: string }>(list: T[]): T[] => (outputUsdPrice === '1' ? list : list.map((s) => ({ ...s, outputUsdPrice })));
   const steps = withPrice(built.steps);
@@ -283,7 +266,7 @@ export async function createRedeemIntentForUser(params: CreateRedeemIntentParams
   // Either way it is never realized P&L: that comes only from verified receipts (accounting/position-pnl.ts).
   let redeemValueQuote: string;
   let sharePriceAtQuote: string;
-  if (feeBps > 0 && feeRedemptionPath() !== 'SETTLEMENT') {
+  if (feeBps > 0 && feeRedemptionPath(bag.chain) !== 'SETTLEMENT') {
     if (sharesBurnRaw === '0') return { ok: false, error: { kind: 'NO_POSITION' } };
     const [navOutcome, shareSupply] = await Promise.all([getBagNavSafe(admin, bagId, priceProvider), getShareSupply(admin, bagId)]);
     if (!navOutcome.ok) return { ok: false, error: { kind: 'PRICE_UNAVAILABLE', message: navOutcome.message } };
@@ -324,21 +307,7 @@ export async function createRedeemIntentForUser(params: CreateRedeemIntentParams
     failureCode: allSwapsQuoted ? null : (firstFailure?.failureCode ?? 'UNKNOWN_ERROR'),
     expiresAt,
   };
-  let intent: RedeemIntent;
-  if (composer && feeBps === 0) {
-    try {
-      intent = await insertRedeemIntent(admin, { ...intentInput, composerTransaction: composer.composerTransaction });
-    } catch {
-      // Database without migration 0047 (no composer_transaction column): keep the per-asset sale.
-      const sequential = await buildPurchaseIntentSteps(executionSteps, session.walletAddress, outputAssetRecord.decimals);
-      if (!sequential.allSwapsQuoted && sequential.firstFailure) {
-        return { ok: false, error: { kind: 'QUOTE_FAILED', failureCode: sequential.firstFailure.failureCode, message: sequential.firstFailure.message } };
-      }
-      intent = await insertRedeemIntent(admin, { ...intentInput, steps: withPrice(sequential.steps) });
-    }
-  } else {
-    intent = await insertRedeemIntent(admin, intentInput);
-  }
+  const intent = await insertRedeemIntent(admin, composer && feeBps === 0 ? { ...intentInput, composerTransaction: composer.composerTransaction } : intentInput);
 
   if (!allSwapsQuoted && firstFailure) {
     return { ok: false, error: { kind: 'QUOTE_FAILED', failureCode: firstFailure.failureCode, message: firstFailure.message } };
@@ -510,7 +479,7 @@ export async function cancelOpenRedeemIntent(admin: SupabaseClient, session: Ses
     return close('CANCELLED');
   }
 
-  // Per-asset LI.FI sale with nothing reported sent: the report may simply have been lost (tab closed, smart-account
+  // Older per-asset sale with nothing reported sent: the report may simply have been lost (tab closed, smart-account
   // wallet). Ask the chain for each swap before closing anything; a found swap is verified and booked, never cancelled.
   const chain = swaps[0]?.sourceChain;
   if (!chain || !isBagChain(chain)) return close('CANCELLED');
@@ -584,7 +553,7 @@ export async function prepareRedeemExecution(
     return { ok: false, error: { kind: 'ROUTE_CHANGED' } };
   }
 
-  // This legacy path sells through LI.FI straight to the user's wallet, so a
+  // This path sells straight to the user's wallet, so a
   // performance fee could never be collected on it — and recording one here
   // would have the protocol pay the creator out of its own pocket. A Bag with
   // a fee is redeemed only through RedeemFeeRouter (attest-fee +
@@ -744,7 +713,6 @@ export async function verifyRedeemExecution(
         txHash: step.txHash,
         sourceChain: step.sourceChain,
         destinationChain: step.destinationChain,
-        tool: step.route,
         expectedOutputAsset: step.outputAsset,
         expectedWallet: intent.walletAddress,
         expectedInputAsset: step.inputAsset,
@@ -958,11 +926,12 @@ async function verifyComposerRedeemSteps(
     // Every one of these must hold: the transaction succeeded; the event came from the deployed RedeemSettlement
     // (the plan's address, which must still be the configured one); exactly one event for THIS redemption id; and
     // it settled what was attested — this wallet, this creator, this context.
-    // Settlement and royalty contracts are currently qualified only on Robinhood.
-    if (intent.outputAsset.chain !== 'robinhood') return markSwaps({ status: 'FAILED', failureCode: 'VERIFICATION_FAILED' });
-    const deployed = DEPLOYED_CONTRACTS.redeemSettlement;
+    // The event is read from the sale's own chain, against that chain's RedeemSettlement.
+    const settlementChain = intent.outputAsset.chain;
+    if (!isBagChain(settlementChain)) return markSwaps({ status: 'FAILED', failureCode: 'VERIFICATION_FAILED' });
+    const deployed = redeemSettlementAddressFor(settlementChain);
     if (!deployed || deployed.toLowerCase() !== plan.settlement.toLowerCase()) return markSwaps({ status: 'FAILED', failureCode: 'VERIFICATION_FAILED' });
-    const settled = await readSettlementResult(txHash as `0x${string}`, plan.settlement, computeOnChainBagId(intent.id));
+    const settled = await readSettlementResult(txHash as `0x${string}`, plan.settlement, computeOnChainBagId(intent.id), settlementChain);
     const matches =
       settled !== null &&
       settled.user.toLowerCase() === intent.walletAddress.toLowerCase() &&

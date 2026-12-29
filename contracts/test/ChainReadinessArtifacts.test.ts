@@ -66,7 +66,7 @@ describe('chain readiness — real artifacts and deployed code', () => {
     // The in-process chain id is 31337; present it as Base so the per-chain variables are read. Tokens are absent
     // here (gate A fails) — this test is about gate B.
     const client = {
-      getChainId: async () => 8453,
+      getChainId: async () => 84532,
       getCode: (a: { address: Hex }) => publicClient.getCode(a),
       readContract: (a: Parameters<ReadinessClient['readContract']>[0]) => publicClient.readContract(a as never),
       request: async () => {
@@ -76,7 +76,7 @@ describe('chain readiness — real artifacts and deployed code', () => {
     const checks = await checkChainReadiness({
       chain: 'base',
       client,
-      env: { STRATEGY_REGISTRY_ADDRESS_BASE: registry.address, FACTORY_ADDRESS_BASE: factory.address, STRATEGY_COMPOSITIONS_ADDRESS_BASE: compositions.address },
+      env: { STRATEGY_REGISTRY_ADDRESS_BASE_TESTNET: registry.address, FACTORY_ADDRESS_BASE_TESTNET: factory.address, STRATEGY_COMPOSITIONS_ADDRESS_BASE_TESTNET: compositions.address },
       artifacts: { StrategyRegistry: loadRuntimeArtifact('StrategyRegistry'), BagFactory: loadRuntimeArtifact('BagFactory'), StrategyCompositions: loadRuntimeArtifact('StrategyCompositions') },
     });
     const b = checks.filter((c) => c.gate === 'B_CORE' || c.gate === 'B_APP');

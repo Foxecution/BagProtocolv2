@@ -4,7 +4,7 @@ import { getDepositQuote } from '../shares/shares';
 import { assetIdentityKey } from '../asset-identity';
 import type { AssetHolding, AssetPrice, ShareSupply } from '@/types/basket-protocol';
 
-const USDG = { chain: 'robinhood' as const, address: '0x5fc5360d0400a0fd4f2af552add042d716f1d168' };
+const USDG = { chain: 'robinhood' as const, address: '0x7e955252e15c84f5768b83c41a71f9eba181802f' };
 const NVDA = { chain: 'robinhood' as const, address: '0x1111111111111111111111111111111111111111' };
 const AAPL = { chain: 'robinhood' as const, address: '0x2222222222222222222222222222222222222222' };
 const OLD = { chain: 'robinhood' as const, address: '0x3333333333333333333333333333333333333333' };

@@ -51,7 +51,7 @@ describe('payment value in USD', () => {
   });
 
   it('a price outage propagates (no estimate)', async () => {
-    const p: PriceProvider = { getPrice: async () => { throw new Error('LI.FI down'); } };
-    await expect(valuePayment(ETH_RH, '1', p)).rejects.toThrow('LI.FI down');
+    const p: PriceProvider = { getPrice: async () => { throw new Error('price source down'); } };
+    await expect(valuePayment(ETH_RH, '1', p)).rejects.toThrow('price source down');
   });
 });

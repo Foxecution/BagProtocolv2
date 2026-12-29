@@ -9,9 +9,9 @@ const SIGNER = '0x' + '5'.repeat(40);
 const ROUTER = '0x' + '7'.repeat(40);
 const SPENDER = '0x' + '6'.repeat(40);
 const CREATOR = '0x' + '1'.repeat(40);
-const REGISTRY = '0x907cc27d644c8ea1c24b8320ad09ecf2819209a8' as Hex;
+const REGISTRY = '0xa6f5d71891101caa95c1b6a28d3b43bd7a240cd3' as Hex;
 const ZERO32 = '0x' + '0'.repeat(64);
-const TRUST = { chainId: 4663, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] };
+const TRUST = { chainId: 46630, allowedTransactionTargets: [ROUTER], allowedApprovalSpenders: [SPENDER] };
 
 function bag(): BagDocument {
   const raw = externalBag();
@@ -69,7 +69,7 @@ describe('purchase preflight regression checks (#118)', () => {
   it.each([600, 999])('requires the retained share when balance is %i of a 1000-unit budget', async balance => {
     const compiled = await compileBag(bag(), { ...request, inputToken: A, inputTokenDecimals: 18 }, { provider: provider(), trust: TRUST });
     expect(compiled.quote.plan.swapAmountRaw).toBe(BigInt(600));
-    const client = { getChainId: async () => 4663, getCode: async (): Promise<Hex> => '0x6000',
+    const client = { getChainId: async () => 46630, getCode: async (): Promise<Hex> => '0x6000',
       readContract: vi.fn(async () => BigInt(balance)), call: vi.fn(async () => ({})) };
     expect(await simulateBag(compiled, { client })).toEqual({ status: 'INSUFFICIENT_BALANCE', balanceRaw: BigInt(balance), requiredRaw: BigInt(1000) });
     expect(client.readContract).toHaveBeenCalledTimes(1);
@@ -79,7 +79,7 @@ describe('purchase preflight regression checks (#118)', () => {
   it('accepts the full budget while requiring approval for only the swapped share', async () => {
     const compiled = await compileBag(bag(), { ...request, inputToken: A, inputTokenDecimals: 18 }, { provider: provider(), trust: TRUST });
     expect(compiled.approvals[0].amountRaw).toBe(BigInt(600));
-    const client = { getChainId: async () => 4663, getCode: async (): Promise<Hex> => '0x6000',
+    const client = { getChainId: async () => 46630, getCode: async (): Promise<Hex> => '0x6000',
       readContract: vi.fn(async ({ functionName }: { functionName: string }) => BigInt(functionName === 'balanceOf' ? 1000 : 600)),
       call: vi.fn(async () => ({})) };
     expect(await simulateBag(compiled, { client })).toEqual({ status: 'OK' });
@@ -90,7 +90,7 @@ describe('purchase preflight regression checks (#118)', () => {
     const raw = { ...bag(), ref: { strategyId: '33333333-3333-4333-8333-333333333333', version: 1, parentVersion: null, createdAt: '2026-10-06T00:00:00Z' } };
     const p = provider();
     const client = {
-      getChainId: async () => 4663, getCode: async (): Promise<Hex> => '0x6000',
+      getChainId: async () => 46630, getCode: async (): Promise<Hex> => '0x6000',
       readContract: vi.fn(async ({ functionName }: { functionName: string }) => {
         if (functionName === 'decimals') return 18;
         if (functionName === 'strategyOf') return {
