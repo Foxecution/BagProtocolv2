@@ -241,27 +241,6 @@ export function PortfolioOverviewView({ data, loading, onReload, stellar }: Port
       <p className="pf-note">Every network here is a test network. The amounts are test money and have no real value.</p>
       {incomplete && <p className="pf-note">* Leaves out amounts that could not be read or are not on record.</p>}
 
-      <div className="pf-networks" role="group" aria-label="Network">
-        <button type="button" className={active ? 'sweep-chain' : 'sweep-chain active'} aria-pressed={!active} onClick={() => setSelected(null)}>
-          <span>All networks</span>
-          <span className="mono">
-            {usd(data.totals.value.amount)}
-            {star(data.totals.value)}
-          </span>
-        </button>
-        {data.networks.map((n) => (
-          <button key={n.id} type="button" className={active?.id === n.id ? 'sweep-chain active' : 'sweep-chain'} aria-pressed={active?.id === n.id} onClick={() => setSelected(n.id)}>
-            <span>{n.name}</span>
-            <span className="mono">
-              {n.status === 'ERROR' && isZero(n.totals.value.amount) ? 'unavailable' : `${usd(n.totals.value.amount)}${star(n.totals.value)}`}{' '}
-              {n.status === 'OK' && !isZero(n.totals.totalPnl.amount) && <span className={tone(n.totals.totalPnl.amount)}>{signed(n.totals.totalPnl.amount)}</span>}
-            </span>
-          </button>
-        ))}
-        <button type="button" className="btn btn-ghost pf-refresh" onClick={onReload} disabled={loading}>
-          <RefreshCw size={13} className={loading ? 'animate-spin' : undefined} /> Refresh
-        </button>
-      </div>
       {(active ? [active] : data.networks)
         .filter((n) => n.note)
         .map((n) => (
@@ -271,7 +250,20 @@ export function PortfolioOverviewView({ data, loading, onReload, stellar }: Port
         ))}
 
       <div style={{ marginTop: 32 }}>
-        <span className="section-label">Bags</span>
+        <div className="pf-bags-head">
+          <span className="section-label">Bags</span>
+          <select aria-label="Network" value={active?.id ?? ''} onChange={(e) => setSelected(e.target.value || null)}>
+            <option value="">All networks</option>
+            {data.networks.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.name} · {n.status === 'ERROR' && isZero(n.totals.value.amount) ? 'unavailable' : `${usd(n.totals.value.amount)}${star(n.totals.value)}`}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn btn-ghost pf-refresh" onClick={onReload} disabled={loading}>
+            <RefreshCw size={13} className={loading ? 'animate-spin' : undefined} /> Refresh
+          </button>
+        </div>
         {positions.length > 0 ? (
           <PositionsTable positions={positions} networkName={networkName} />
         ) : failed ? null : (
