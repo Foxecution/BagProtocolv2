@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr, Address } from "@stellar/stellar-sdk";
 import {
   BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedArms, assertOnlyExpectedTransfers, candidatePaths,
-  formatUnits, keypairSigner, lendingRate, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute,
+  formatUnits, keypairSigner, lendingRate, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute, quoteInOrder,
 } from "../dist/index.js";
 
 const id = (n) => StrKey.encodeContract(new Uint8Array(32).fill(n));
@@ -140,6 +140,46 @@ test("routing refuses thin pools, missing routes and bad input", async () => {
   await assert.rejects(q({ tokenOut: "Z" }), code("NO_ROUTE"));
   await assert.rejects(q({ tokenOut: "A" }), code("INVALID_INPUT"));
   await assert.rejects(q({ amountIn: 0n }), code("INVALID_INPUT"));
+});
+
+/** Pools that remember what was swapped, like the network inside one transaction. */
+function run(reserves, legs) {
+  const r = structuredClone(reserves);
+  return legs.map(({ path, amountIn }) => path.slice(1).reduce((x, to, i) => {
+    const pool = r.find((p) => path[i] in p && to in p);
+    const out = (x * 997n * pool[to]) / (pool[path[i]] * 1000n + x * 997n);
+    pool[path[i]] += x;
+    pool[to] -= out;
+    return out;
+  }, amountIn));
+}
+
+test("swaps that meet in a pool are quoted in the order they run", async () => {
+  const [thin, deep] = [10n ** 10n, 10n ** 13n];
+  const reserves = [{ U: thin, H: thin }, { H: deep, A: deep }, { H: deep, B: deep }, { U: deep, C: deep }];
+  const c = chain(Object.fromEntries(reserves.flatMap((p) => {
+    const [a, b] = Object.keys(p);
+    return [[`v1:${a}>${b}`, pool(p[a], p[b])], [`v1:${b}>${a}`, pool(p[b], p[a])]];
+  })), ["H"]);
+  const buys = ["A", "B", "C", "A"].map((tokenOut) => ({ tokenIn: "U", tokenOut, amountIn: 10n ** 8n }));
+  const alone = await Promise.all(buys.map((r) => quoteBestRoute(c, r)));
+  const legs = await quoteInOrder(c, buys);
+  const real = run(reserves, legs);
+  // The second swap through the thin pool would have missed the minimum it got when quoted alone.
+  assert.ok(real[1] < alone[1].minOut && real[3] < alone[3].minOut);
+  legs.forEach((l, i) => {
+    assert.ok(real[i] >= l.minOut, `leg ${i}`);
+    const off = Number(l.expectedOut - real[i]) / Number(real[i]);
+    assert.ok(Math.abs(off) < 0.0002, `leg ${i} is off by ${off}`);
+  });
+  assert.deepEqual([legs[0], legs[2]], [alone[0], alone[2]]);
+  assert.ok(legs[3].priceImpactBps > legs[1].priceImpactBps && legs[1].priceImpactBps > legs[0].priceImpactBps);
+  // Selling back the other way meets in the same pools.
+  const sales = ["A", "B"].map((tokenIn) => ({ tokenIn, tokenOut: "U", amountIn: 10n ** 8n }));
+  const sold = await quoteInOrder(c, sales);
+  run(reserves, sold).forEach((out, i) => assert.ok(out >= sold[i].minOut));
+  assert.deepEqual(await quoteInOrder(c, [null, buys[0]]), [null, alone[0]]);
+  await assert.rejects(quoteInOrder(c, Array(6).fill(buys[0])), code("PRICE_IMPACT"));
 });
 
 test("amounts", () => {

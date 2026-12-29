@@ -31,7 +31,7 @@ export function SellPanel({ bag, balances, onTraded }: { bag: StellarBagRecord; 
     .map((a) => ({ token: a.token, amountIn: ((balances.get(a.token) ?? 0n) * BigInt(share)) / 100n }))
     .filter((s) => s.amountIn > 0n);
   const key = signer && !unread && sales.length ? sales.map((s) => `${s.token}:${s.amountIn}`).join() : null;
-  const { quote, error, loading } = useQuote(key, () => Promise.all(sales.map((s) => bagClient.quoteSwap({ tokenIn: s.token, tokenOut: cash.address, amountIn: s.amountIn }))), round);
+  const { quote, error, loading } = useQuote(key, () => bagClient.quoteSwaps(sales.map((s) => ({ tokenIn: s.token, tokenOut: cash.address, amountIn: s.amountIn }))), round);
 
   const sell = async () => {
     if (!signer) return void connect();

@@ -48,7 +48,27 @@ for. It is here only because nothing else brings money to Robinhood Chain's test
 [second](https://explorer.testnet.chain.robinhood.com/tx/0x5596bf06fd2d6ad5ae5ea057f98ba7f63d55fa2f2e1e8efbc49135535c73326d)); don't count on it.
 
 Across quotes Base to Arbitrum too, but [a real deposit](https://sepolia.basescan.org/tx/0x4735399feb8c0d0240d0effd4f3fee789a93b9481b30b8093973dd621e8d20cd)
-was not filled there, so that way is off (`FILLED` in `carriers/across.ts`).
+was not filled before its deadline, nor returned in the hours after,
+so that way is off (`FILLED` in `carriers/across.ts`).
+
+## Every direction, with real test money (2026-12-29)
+
+The share is what the bridge itself takes. Gas and swaps come on top and weigh more the smaller the amount.
+
+| From | To | USDC | ETH |
+|---|---|---|---|
+| Base | Arbitrum | Circle, [0.013%](https://sepolia.basescan.org/tx/0x3b99eebf5850cee210b866c7174a5d121629650265f28d9d2dc4f152d5ce3bf7) | LayerZero, [27%](https://sepolia.basescan.org/tx/0x672f82f9ac7e93462ce43d2774122ecb4cb9b43788eb7f9ab78976338ad4b38b), or sold and sent as USDC |
+| Base | Stellar | Circle, [0.013%](https://sepolia.basescan.org/tx/0x96f03c4956ca0409df78a13d7b272f26c88dfc055f9a61cd9e4522ecadc38696) | [sold](https://sepolia.basescan.org/tx/0x95e3f80c7fc2fdacfa6eaebd73cfbe0238fefb529c441ad11cc731b74aa23c88) and [sent as USDC](https://sepolia.basescan.org/tx/0xe9343ead85d3150665e5dc16d1e01c1fa676a21ba17127ea72cfa699a3242d61) |
+| Base | Robinhood | as from Arbitrum: sold, arrives as ETH, not tried by itself | LayerZero, [27%](https://sepolia.basescan.org/tx/0xcfda5dcb3ee97282b07bbcd264e6c176843226a532ac7b56807e62daab3b1a61) |
+| Arbitrum | Base | Circle, [0.013%](https://sepolia.arbiscan.io/tx/0x36c2ddf6daa89cd1173d44b1ef03d64eca4f46fe717e69bf7e2c6b6242ff784f) | Across, [0.3%](https://sepolia.arbiscan.io/tx/0xb60437c7bbb5d7533c890b1778de20d02a9e1e8ecd5c8ac0f5fca1fe00225cd4), 3 seconds |
+| Arbitrum | Stellar | Circle, [0.013%](https://sepolia.arbiscan.io/tx/0xbdda65a789772fd848777d2fe12611e6e1bf9909adcf44e8762dbfb540d1be99) | as from Base, not tried by itself |
+| Arbitrum | Robinhood | LayerZero, [sold, arrives as ETH](https://sepolia.arbiscan.io/tx/0x952b0d2819a40b2fe12581aa8e9c17dd2669da0e9c13b4a4b0d466fbed423332), over 27% | LayerZero, [27%](https://sepolia.arbiscan.io/tx/0xad5782362f1cc5bc4cd78ef8544e9197febb0f846714c3c28743598121019e28) |
+| Robinhood | Base | no USDC there; USDG would be sold for ETH, not tried | LayerZero, [27%](https://explorer.testnet.chain.robinhood.com/tx/0x6dcc78d67e62cff5a2e056108f7a90d7617a48d9e8da5253b52b626c23ebcf05) |
+| Robinhood | Arbitrum | the same | LayerZero, [27%](https://explorer.testnet.chain.robinhood.com/tx/0xf3bd5739b1b715f6dcebef67b4abcad938a6f10d82857b49e2dc48f800d11deb) |
+| Robinhood | Stellar | the same | [to Base](https://explorer.testnet.chain.robinhood.com/tx/0x463d80121ae589b4ab5cc43e1dc13966474f827f0c3016c72eb01225c4a5036b), then [to Stellar as USDC](https://sepolia.basescan.org/tx/0xe9343ead85d3150665e5dc16d1e01c1fa676a21ba17127ea72cfa699a3242d61), about 30% |
+| Stellar | Base | Circle, [free](https://stellar.expert/explorer/testnet/tx/af24d98f70caa654774d1c4094238ab0ace4b32c25fca7e41db0091f3690a42c) | no ETH on Stellar |
+| Stellar | Arbitrum | Circle, [free](https://stellar.expert/explorer/testnet/tx/41a77bd9e641d8972e00305e7eb4d13cb8325318c06abe9d79715a1a3d0eb7b3) | no ETH on Stellar |
+| Stellar | Robinhood | [to Base](https://stellar.expert/explorer/testnet/tx/ff34b86b55061c004c5e1450e4170f126d58f9777936c2843ad087a36c93fa25), then [on as ETH](https://sepolia.basescan.org/tx/0x02016c4e1e36e4136b4d6405da84e190011840f986db8626d362bbf349b333df), over 30% | no ETH on Stellar |
 
 ## Looked at and left out (2026-12-29)
 
