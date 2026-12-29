@@ -52,9 +52,10 @@ there is not deployed, and the feature that needs it stays off. `BagArrival` add
 | `README.md` | CURRENT | Entry point |
 | `docs/STATUS.md` | CURRENT | This page |
 | `docs/AUTOMATION.md` | CURRENT | Automatic buying and rebalancing: settings, limits, costs. Not audited |
-| `docs/BAG_COMPOSER.md` | CURRENT | Own composer: design, limits, deployment, switching on and back |
+| `docs/BAG_COMPOSER.md` | CURRENT | Own composer: route search, limits, addresses |
 | `docs/BAG_ARRIVAL.md` | CURRENT | Buying a basket with money from another network. Test networks only, no app screen yet |
 | `docs/BRIDGE_ROUTER.md` | CURRENT | Comparing bridges and picking the cheapest way between the four test networks. No app screen yet |
+| `docs/STEPS.md` | CURRENT | Chained steps: swap, basket, lending, vault and bridge, each using what the one before produced. No app screen yet |
 | `docs/ACCOUNTING_V2_DESIGN.md` | CURRENT | A1–A4 implemented (0048–0051) |
 | `docs/BAG_JSON_V1_DESIGN.md` | CURRENT | bag.json v1, `definitionHash` |
 | `packages/bag-sdk/README.md` | CURRENT | Standalone `@bagprotocol/sdk`. npm has 0.3.0, which still knows the former main-network deployments; the version here does not and is not published |

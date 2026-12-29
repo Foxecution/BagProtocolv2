@@ -42,7 +42,7 @@ export interface ComposeDeps {
   referenceImpactBps: typeof referenceImpactBps;
 }
 
-function depsFor(chain: string): ComposeDeps & { chain: OwnComposerChain } {
+export function depsFor(chain: string): ComposeDeps & { chain: OwnComposerChain } {
   const composer = ownComposerAddress(chain);
   if (!composer || !isOwnComposerChain(chain)) throw new Error(`BAG's own composer is not configured on ${chain}.`);
   const client = getChainPublicClient(chain);
@@ -64,7 +64,7 @@ interface PlannedSwap extends SwapRequest {
 const isNative = (address: string) => address.toLowerCase() === zeroAddress;
 /** Routes run on WETH; the contract wraps and unwraps ETH at the edges. */
 const routed = (address: string, weth: Hex): Hex => (isNative(address) ? weth : getAddress(address));
-const withSlippage = (amount: bigint, slippageBps: number) => (amount * BigInt(10000 - slippageBps)) / BPS;
+export const withSlippage = (amount: bigint, slippageBps: number) => (amount * BigInt(10000 - slippageBps)) / BPS;
 
 interface WantedSwap {
   tokenIn: string;
@@ -75,7 +75,7 @@ interface WantedSwap {
 }
 
 /** Finds every route and refuses the whole transaction if one is missing or costs too much. */
-async function planSwaps(deps: ComposeDeps, wanted: WantedSwap[], maxImpactBps: number, search = deps.search): Promise<{ swaps: PlannedSwap[]; impactBps: number }> {
+export async function planSwaps(deps: ComposeDeps, wanted: WantedSwap[], maxImpactBps: number, search = deps.search): Promise<{ swaps: PlannedSwap[]; impactBps: number }> {
   const { weth } = deps.search.venues;
   const requests = wanted.map((w) => ({ tokenIn: routed(w.tokenIn, weth), tokenOut: routed(w.tokenOut, weth), amountIn: w.amountIn }));
   const plans = await findRoutes(search, requests);
@@ -101,7 +101,7 @@ const legsOf = (s: PlannedSwap, slippageBps: number, original: { tokenIn: string
   }));
 
 /** The contract refuses a swap without a minimum; say which token is too small instead. */
-function enforceable(minOut: bigint, symbol: string): bigint {
+export function enforceable(minOut: bigint, symbol: string): bigint {
   if (minOut <= ZERO) throw new BagComposerRouteError([{ index: -1, symbol }], 'the amount is too small to swap');
   return minOut;
 }
