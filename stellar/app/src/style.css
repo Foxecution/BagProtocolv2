@@ -38,7 +38,7 @@ button.quiet { background: transparent; color: var(--text); border-color: var(--
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
 .panel form { display: grid; gap: 14px; }
 label { display: grid; gap: 6px; font-size: 0.875rem; color: var(--muted); }
-input { font: inherit; font-size: 1rem; min-height: 44px; width: 100%; padding: 0 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+input, select { font: inherit; font-size: 1rem; min-height: 44px; width: 100%; padding: 0 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
 .weight { grid-template-columns: 1fr 96px; align-items: center; color: var(--text); }
 table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
@@ -47,7 +47,9 @@ th:first-child, td:first-child { text-align: left; }
 .balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin: 0; }
 .balances dt { color: var(--muted); font-size: 0.875rem; }
 .balances dd { margin: 0; font-size: 1.125rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-#wallet { margin-top: 36px; }
+#wallet, #payments { margin-top: 36px; }
+.payments { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; }
+.payments li, .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .status { padding: 12px 14px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
 .status.bad, .bad { color: var(--bad); }
 .status.good { color: var(--good); }

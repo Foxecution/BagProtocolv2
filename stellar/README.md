@@ -88,7 +88,10 @@ which sends the money to the owner; the owner can do that at any time.
   run with Circle's test USDC; the CCTP transfer from Base has not been tried yet.
 - `quoteBag` prices each asset on its own. If several of them go through one shallow pool, the
   purchase can miss a minimum. It then fails without moving money.
-- The app does not offer this yet.
+- The app offers **USDC on Base Sepolia** under *Pay with*. It needs no server: after the burn, the
+  user's own Stellar wallet delivers the USDC and executes the order. Payments that are not
+  collected yet are listed in the app, kept in the browser. This was tested in a browser with stand-in
+  wallets and a plain USDC transfer in place of Circle's delivery, up to a real purchase on testnet.
 
 ## SDK
 
