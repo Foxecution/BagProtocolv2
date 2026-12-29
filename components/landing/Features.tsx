@@ -24,7 +24,7 @@ const FEATURES: Feature[] = [
   {
     status: 'swap',
     title: 'Swap',
-    body: 'BAG’s own engine compares the pools and takes the better route. Trade many tokens for one, or one for many.',
+    body: 'BAG’s own engine compares the pools and takes the better route. Trade many tokens at once, or line up several steps with one amount.',
     href: '/dashboard/swap',
     link: 'Open Swap',
   },
@@ -39,8 +39,8 @@ const FEATURES: Feature[] = [
     status: 'cross-network',
     title: 'Pay from another network',
     body: 'Hold USDC on one network and buy a basket on another. If the purchase can’t happen in time, you can take the money back.',
-    href: '#networks',
-    link: 'See the networks',
+    href: '/dashboard/explore',
+    link: 'Pick a basket',
   },
   {
     status: 'automatic',
@@ -104,7 +104,7 @@ export default function Features() {
               <h3>{f.title}</h3>
               <p>{f.body}</p>
               {tested.length > 0 && <p className="lp-tested">Tested on {tested.join(', ')}</p>}
-              {f.href.startsWith('#') ? <a href={f.href}>{f.link}</a> : <Link href={f.href}>{f.link}</Link>}
+              <Link href={f.href}>{f.link}</Link>
             </li>
           );
         })}

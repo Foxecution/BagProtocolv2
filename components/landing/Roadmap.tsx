@@ -34,7 +34,7 @@ const SHIPPED: Day[] = [
       {
         t: 'BAG’s own engine',
         b: 'BAG Composer searches the pools for the better route and runs a whole basket as one transaction. It replaces the outside service BAG used before.',
-        prs: [165, 169, 173],
+        prs: [165, 169, 173, 188, 194],
       },
       {
         t: 'BAG on Stellar',
@@ -44,17 +44,17 @@ const SHIPPED: Day[] = [
       {
         t: 'Octopus on all four networks',
         b: 'One payment goes into baskets and lending at once, and comes back the same way.',
-        prs: [174, 186],
+        prs: [174, 186, 193],
       },
       {
         t: 'Pay from another network',
         b: 'BAG compares bridges and picks the cheapest route. Real test-network transfers bought baskets on another network, and two failed purchases were refunded in full.',
-        prs: [158, 161, 167, 171, 172, 178, 180, 187],
+        prs: [158, 161, 167, 171, 172, 178, 180, 187, 191, 192, 200],
       },
       {
         t: 'Automatic buying and rebalancing',
         b: 'Runs only inside the amount, dates and cost the owner signs. Money stays in the owner’s wallet between runs.',
-        prs: [175, 181],
+        prs: [175, 181, 199],
       },
       {
         t: 'Lending',
@@ -64,7 +64,12 @@ const SHIPPED: Day[] = [
       {
         t: 'One portfolio screen',
         b: 'Baskets, interest and profit or loss from every network in one place.',
-        prs: [166, 176, 182],
+        prs: [166, 176, 182, 190],
+      },
+      {
+        t: 'Simpler screens',
+        b: 'Four menu items, one task per screen, and the full cost shown before you sign.',
+        prs: [189, 197, 198],
       },
       {
         t: 'Creator earnings and an API for wallets',
@@ -444,8 +449,8 @@ const SHIPPED: Day[] = [
 const NEXT = [
   {
     tag: 'IN PROGRESS',
-    t: 'Automatic buying and rebalancing on Stellar',
-    b: 'The same signed limits as on the other networks.',
+    t: 'A screen for automatic buying on Stellar',
+    b: 'The contract is live on the test network. The screen is being built.',
   },
   {
     tag: 'IN PROGRESS',
@@ -454,8 +459,8 @@ const NEXT = [
   },
   {
     tag: 'COMING NEXT',
-    t: 'Octopus across networks',
-    b: 'Pay on one network, with arms on any of the four.',
+    t: 'Tests with real wallet apps',
+    b: 'So far every transaction was signed with test keys, not with a wallet extension.',
   },
   {
     tag: 'COMING NEXT',

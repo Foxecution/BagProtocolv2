@@ -3,13 +3,14 @@ import { FEATURES, LANDING_NETWORKS, STATE_LABEL, type FeatureState } from '@/li
 // Feature by network, straight from lib/landing/feature-status.ts.
 
 const LEGEND: { state: FeatureState; text: string }[] = [
-  { state: 'tested', text: 'a real test-network transaction went through' },
+  { state: 'tested', text: 'a real test-network transaction went through, signed with test keys' },
   { state: 'ready', text: 'built and deployed' },
   { state: 'building', text: 'being built now' },
 ];
 
 export default function Networks() {
   const notes = FEATURES.filter((f) => f.note);
+  const shown = new Set(FEATURES.flatMap((f) => Object.values(f.states)));
   return (
     <section className="wrap" id="networks">
       <div className="section-head" data-reveal>
@@ -49,7 +50,7 @@ export default function Networks() {
       </div>
       <div className="lp-matrix-notes">
         <p>
-          {LEGEND.map((l) => (
+          {LEGEND.filter((l) => shown.has(l.state)).map((l) => (
             <span key={l.state}>
               <b>{STATE_LABEL[l.state]}:</b> {l.text}.{' '}
             </span>

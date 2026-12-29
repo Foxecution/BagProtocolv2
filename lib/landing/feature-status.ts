@@ -8,7 +8,7 @@
 //   none      cannot work there (the reason is in `note`)
 //
 // Change a cell only with evidence (a transaction, docs/STATUS.md, the deployment
-// records); `evidence` says which. Last checked 2026-12-29.
+// records); `evidence` says which. Last checked 2026-12-29, 13:15 UTC.
 // -----------------------------------------------------------------------------
 
 export type FeatureState = 'tested' | 'ready' | 'building' | 'none';
@@ -46,8 +46,8 @@ export const FEATURES: FeatureStatus[] = [
   {
     id: 'rebalance',
     name: 'Bring a basket back to its weights',
-    states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'building' },
-    evidence: 'scripts/testnet-composer.ts runs of 2026-12-29',
+    states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
+    evidence: 'docs/AUTOMATION.md (PR 181); stellar/DEPLOYMENT.md autopilot (PR 199)',
   },
   {
     id: 'cross-network',
@@ -59,8 +59,9 @@ export const FEATURES: FeatureStatus[] = [
   {
     id: 'automatic',
     name: 'Buy automatically, by date or by price',
-    states: { robinhood: 'ready', base: 'tested', arbitrum: 'ready', stellar: 'building' },
-    evidence: 'docs/AUTOMATION.md (PR 181)',
+    states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
+    note: 'Runs only after the site’s bot is switched on. On Stellar, automatic buying and rebalancing have no screen yet.',
+    evidence: 'docs/AUTOMATION.md (PR 181); stellar/DEPLOYMENT.md autopilot (PR 199)',
   },
   {
     id: 'earn',
@@ -73,8 +74,8 @@ export const FEATURES: FeatureStatus[] = [
     id: 'octopus',
     name: 'Octopus: many places at once',
     states: { robinhood: 'tested', base: 'tested', arbitrum: 'tested', stellar: 'tested' },
-    note: 'One signature on Stellar. On the other networks your wallet confirms once if it can group transactions, and step by step if it can’t.',
-    evidence: 'docs/OCTOPUS.md (PR 186); stellar/DEPLOYMENT.md strategy',
+    note: 'It can also spread one payment across networks, with confirmations on each network it uses. The number is shown before you start.',
+    evidence: 'docs/OCTOPUS.md (PR 186, PR 193); stellar/DEPLOYMENT.md strategy',
   },
 ];
 
