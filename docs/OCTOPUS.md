@@ -29,4 +29,4 @@ Published Bags are offered too when the site has its database. If Aave is full, 
 - Not audited.
 
 ## Trying it
-`npx tsx scripts/testnet-octopus.ts <robinhood|base|arbitrum>` runs on a local copy of the network, with `--live` on the network itself (needs `BAG_TESTNET_PRIVATE_KEY`). On 2026-12-29 the live run passed on all three: open every arm, take half back, close one arm, close the rest.
+`npx tsx scripts/testnet-octopus.ts <robinhood|base|arbitrum>` runs on a local copy of the network, with `--live` on the network itself (needs `BAG_TESTNET_PRIVATE_KEY`). On 2026-12-29 the live run passed on all three: open every arm, take half back, close one arm, close the rest. The page itself was used in a browser with a stand-in wallet to open and close a position on each of the three.

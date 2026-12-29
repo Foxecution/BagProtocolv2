@@ -413,7 +413,7 @@ export function EvmStrategyPanel({ chain }: { chain: BagChain }) {
               </button>
             </div>
           ))}
-          <p className="create3-note">Worth now is what you would get by selling everything now, so swap fees count as a loss at first. The list is kept in this browser; the tokens are in your wallet either way.</p>
+          <p className="create3-note">Worth now is what you would get by selling everything now, so swap fees count as a loss at first. The list is kept in this browser; the tokens are in your wallet either way. Test pools are priced oddly, so profits here mean nothing.</p>
         </section>
       )}
     </div>
