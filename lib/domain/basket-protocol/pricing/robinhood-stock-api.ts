@@ -274,6 +274,8 @@ export function parseCorporateActions(body: unknown): RobinhoodCorporateAction[]
 // ----------------------------- client ----------------------------------------
 
 export interface RobinhoodStockApiOptions {
+  /** An unreachable registry counts as an empty one until it answers. Only for a network where it lists no token. */
+  registryOptional?: boolean;
   fetchImpl?: typeof fetch;
   now?: () => number;
   limiter?: RateLimiter;
@@ -293,6 +295,7 @@ export class RobinhoodStockApi {
   private readonly limiter: RateLimiter;
   private readonly base: string;
   private readonly timeoutMs: number;
+  private readonly registryOptional: boolean;
   private registry: { at: number; byAddress: Map<string, RobinhoodStockToken>; bySymbol: Map<string, RobinhoodStockToken> } | null = null;
   private registryInFlight: Promise<void> | null = null;
   private readonly prices = new Map<string, { at: number; value: Promise<RobinhoodRawPrice> }>();
@@ -304,6 +307,7 @@ export class RobinhoodStockApi {
     this.limiter = opts.limiter ?? new RateLimiter(ROBINHOOD_API_RATE_LIMIT_PER_SEC, this.now);
     this.base = opts.baseUrl ?? ROBINHOOD_API_BASE;
     this.timeoutMs = opts.timeoutMs ?? FETCH_TIMEOUT_MS;
+    this.registryOptional = opts.registryOptional ?? false;
   }
 
   /** GET with timeout, rate limit and error classification. */
@@ -346,8 +350,9 @@ export class RobinhoodStockApi {
           assets = await fetchRobinhoodAssets(this.fetchImpl, `${this.base}/assets`);
         } catch (err) {
           // Keep serving the last good registry; retry in 60 s. None yet: fail loudly.
-          if (this.registry) {
-            this.registry = { ...this.registry, at: this.now() - ROBINHOOD_ASSETS_CACHE_MS + REGISTRY_RETRY_MS };
+          const last = this.registry ?? (this.registryOptional ? { byAddress: new Map(), bySymbol: new Map() } : null);
+          if (last) {
+            this.registry = { ...last, at: this.now() - ROBINHOOD_ASSETS_CACHE_MS + REGISTRY_RETRY_MS };
             return;
           }
           throw err;

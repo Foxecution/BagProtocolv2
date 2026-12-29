@@ -238,7 +238,7 @@ export function mapBagRecordToApiResponse(
     mutability: bag.mutability,
     creator,
     description: bag.description,
-    thesis: version ? '' : '',
+    thesis: bag.thesis ?? '',
     tvl: ctx.tvl ?? 0,
     ...(ctx.holdings ? { holdings: ctx.holdings } : {}),
     ...(ctx.performance ? { performanceRecorded: ctx.performance } : {}),

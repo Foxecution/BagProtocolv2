@@ -18,9 +18,9 @@ import { compiledExecutionToPurchaseIntentSteps } from '../purchase-intent-bridg
 // assert the fix: branching on `compiled.providerId`, never `mode`.
 // -----------------------------------------------------------------------------
 
-const USDC = { chain: 'ethereum' as const, address: '0xusdc' };
-const NVDA = { chain: 'ethereum' as const, address: '0xnvda' };
-const AAPL = { chain: 'ethereum' as const, address: '0xaapl' };
+const USDC = { chain: 'arbitrum' as const, address: '0xusdc' };
+const NVDA = { chain: 'arbitrum' as const, address: '0xnvda' };
+const AAPL = { chain: 'arbitrum' as const, address: '0xaapl' };
 
 function plan(): ExecutionPlan {
   return {
@@ -37,8 +37,8 @@ function plan(): ExecutionPlan {
           inputAmountRaw: '60000000',
           outputAsset: NVDA,
           targetValueRaw: '60000000',
-          sourceChain: 'ethereum',
-          destinationChain: 'ethereum',
+          sourceChain: 'arbitrum',
+          destinationChain: 'arbitrum',
         },
       },
       {
@@ -49,8 +49,8 @@ function plan(): ExecutionPlan {
           inputAmountRaw: '40000000',
           outputAsset: AAPL,
           targetValueRaw: '40000000',
-          sourceChain: 'ethereum',
-          destinationChain: 'ethereum',
+          sourceChain: 'arbitrum',
+          destinationChain: 'arbitrum',
         },
       },
     ],

@@ -25,7 +25,7 @@ import { verifyRouterFactoryMatchesConfig, RouterFactoryMismatchError } from '..
 //   # or omit the address to read it from BAG_EXECUTION_ROUTER_ADDRESS_TESTNET
 // -----------------------------------------------------------------------------
 
-const SUPPORTED = ['robinhood', 'ethereum', 'base', 'arbitrum'] as const;
+const SUPPORTED = ['robinhood', 'base', 'arbitrum'] as const;
 type SupportedChain = (typeof SUPPORTED)[number];
 
 function parseArgs(): { chain: SupportedChain; routerAddress: `0x${string}` } {

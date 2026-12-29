@@ -10,7 +10,7 @@ import { getWalletHoldings, getWalletHoldingsAllChains } from '@/lib/server/wall
 // GET /api/wallet/holdings — the signed-in wallet's tokens, read from the chain
 // (lib/server/wallet-holdings.ts). Only ever the session's own wallet, so this
 // is not a lookup service for arbitrary addresses.
-//   ?chain=<robinhood|ethereum|arbitrum|base>  one chain (Robinhood Chain when absent)
+//   ?chain=<robinhood|arbitrum|base>  one chain (Robinhood Chain when absent)
 //   ?chain=all                                 every chain: { chains: [...] }, a chain that
 //                                              cannot be read carries `error` instead
 

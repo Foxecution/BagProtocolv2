@@ -5,11 +5,11 @@ import { buildExecutionPlan } from '../execution-plan';
 function depositPlan(overrides: Partial<DepositPlan> = {}): DepositPlan {
   return {
     bagId: 'bag_x',
-    inputAsset: { chain: 'ethereum', address: '0x1000000000000000000000000000000000000c' },
+    inputAsset: { chain: 'arbitrum', address: '0x1000000000000000000000000000000000000c' },
     inputAmountRaw: '100000000',
     allocations: [
       {
-        targetAsset: { chain: 'ethereum', address: '0x2000000000000000000000000000000000000n' },
+        targetAsset: { chain: 'arbitrum', address: '0x2000000000000000000000000000000000000n' },
         targetSymbol: 'xNVDA',
         targetDecimals: 18,
         targetWeightBps: 4000,
@@ -17,7 +17,7 @@ function depositPlan(overrides: Partial<DepositPlan> = {}): DepositPlan {
         action: 'SWAP',
       },
       {
-        targetAsset: { chain: 'ethereum', address: '0x1000000000000000000000000000000000000c' },
+        targetAsset: { chain: 'arbitrum', address: '0x1000000000000000000000000000000000000c' },
         targetSymbol: 'USDC',
         targetDecimals: 6,
         targetWeightBps: 3000,
@@ -25,7 +25,7 @@ function depositPlan(overrides: Partial<DepositPlan> = {}): DepositPlan {
         action: 'KEEP',
       },
       {
-        targetAsset: { chain: 'ethereum', address: '0x2000000000000000000000000000000000000z' },
+        targetAsset: { chain: 'arbitrum', address: '0x2000000000000000000000000000000000000z' },
         targetSymbol: 'ZERO',
         targetDecimals: 18,
         targetWeightBps: 0,
@@ -51,8 +51,8 @@ describe('buildExecutionPlan', () => {
     expect(swapStep.route.inputAmountRaw).toBe('40000000');
     expect(swapStep.route.targetValueRaw).toBe('40000000');
     expect(swapStep.route.outputAsset.address).toBe('0x2000000000000000000000000000000000000n');
-    expect(swapStep.route.sourceChain).toBe('ethereum');
-    expect(swapStep.route.destinationChain).toBe('ethereum');
+    expect(swapStep.route.sourceChain).toBe('arbitrum');
+    expect(swapStep.route.destinationChain).toBe('arbitrum');
 
     expect(keepStep.targetSymbol).toBe('USDC');
     expect(keepStep.route.inputAmountRaw).toBe('30000000');
@@ -86,7 +86,7 @@ describe('buildExecutionPlan', () => {
       ],
     });
     const plan = buildExecutionPlan(dp);
-    expect(plan.steps[0].route.sourceChain).toBe('ethereum');
+    expect(plan.steps[0].route.sourceChain).toBe('arbitrum');
     expect(plan.steps[0].route.destinationChain).toBe('base');
   });
 
@@ -94,7 +94,7 @@ describe('buildExecutionPlan', () => {
     const dp = depositPlan({
       allocations: [
         {
-          targetAsset: { chain: 'ethereum', address: '0x2000000000000000000000000000000000000n' },
+          targetAsset: { chain: 'arbitrum', address: '0x2000000000000000000000000000000000000n' },
           targetSymbol: 'xNVDA',
           targetDecimals: 18,
           targetWeightBps: 0,

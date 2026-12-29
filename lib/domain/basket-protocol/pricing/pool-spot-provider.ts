@@ -10,7 +10,8 @@ import { priceFromSqrtRatio } from './uniswap-v3-twap';
 // against the chain's stablecoin or WETH, with no minimum size and no averaging,
 // so that test tokens and WETH have a price at all. One trade can move such a
 // price; it must never value real money, and the constructor refuses any chain
-// that is not a known test network.
+// that is not a known test network. ETH itself is priced by `ethUsd` when it answers; the pools only say how many
+// test tokens an ETH buys.
 //
 // It answers only when onchain-twap-provider.ts, the rule for real money, has no
 // pool deep enough.
@@ -38,11 +39,15 @@ interface SpotPool {
   price: bigint;
 }
 
+/** A pool with this many dollars in it is priced from directly. */
+const USABLE_DOLLARS = BigInt(5) * ONE;
+
 export class PoolSpotPriceProvider implements PriceProvider {
   private readonly prices = new Map<string, { at: number; value: Promise<AssetPrice> }>();
   private readonly now: () => number;
 
-  constructor(private readonly config: OnchainTwapConfig & { chainId: number }) {
+  /** `ethUsd`: what ETH is worth outside these pools. Test network dollar pools misprice it many times over. */
+  constructor(private readonly config: OnchainTwapConfig & { chainId: number; ethUsd?: () => Promise<{ price: string; source: string }> }) {
     if (!TESTNET_CHAIN_IDS.has(config.chainId)) throw new Error(`Pool spot prices are for test networks only, not chain ${config.chainId}.`);
     this.now = config.now ?? Date.now;
   }
@@ -72,6 +77,10 @@ export class PoolSpotPriceProvider implements PriceProvider {
 
     const decimals = Number(await client.readContract({ address: token, abi: erc20Abi, functionName: 'decimals' }));
     const isWeth = token === getAddress(weth);
+    if (isWeth && this.config.ethUsd) {
+      const eth = await this.config.ethUsd().catch(() => null);
+      if (eth) return { asset, price: eth.price, quoteCurrency: 'USD', timestamp, source: eth.source };
+    }
     const [dollar, ether, wethPrice] = await Promise.all([
       this.deepest(token, decimals, getAddress(stable.address), stable.decimals),
       isWeth ? null : this.deepest(token, decimals, getAddress(weth), 18),
@@ -85,14 +94,15 @@ export class PoolSpotPriceProvider implements PriceProvider {
       ),
     ]);
 
-    // Both kinds of pool compared by the dollars they hold.
+    // A pool against the stablecoin says the price itself; one against WETH says it through what ETH is worth here, which
+    // test networks get wrong. It wins unless it is nearly empty; then the pool holding more dollars does.
     const heldInDollar = dollar ? (dollar.held * ONE) / BigInt(10) ** BigInt(stable.decimals) : BigInt(0);
     const heldInEther = ether && wethPrice ? (ether.held * wethPrice.usd) / WETH_UNIT : BigInt(0);
     const answer = (price: bigint, source: string): AssetPrice => {
       if (price <= BigInt(0)) throw new PriceDataGapError(asset, 'pool-spot', 'the pool price rounds to zero');
       return { asset, price: formatNavValue(price, NAV_VALUE_DECIMALS), quoteCurrency: 'USD', timestamp, source };
     };
-    if (ether && wethPrice && heldInEther > heldInDollar) return answer((ether.price * wethPrice.usd) / ONE, `uniswap-v3-spot:${ether.pool.toLowerCase()}:WETH|${wethPrice.source}`);
+    if (ether && wethPrice && heldInDollar < USABLE_DOLLARS && heldInEther > heldInDollar) return answer((ether.price * wethPrice.usd) / ONE, `uniswap-v3-spot:${ether.pool.toLowerCase()}:WETH|${wethPrice.source}`);
     if (dollar) return answer(dollar.price, `uniswap-v3-spot:${dollar.pool.toLowerCase()}:${stable.symbol}`);
     throw new PriceDataGapError(asset, 'pool-spot', 'no pool with liquidity');
   }

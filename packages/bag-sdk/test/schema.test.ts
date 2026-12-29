@@ -12,7 +12,7 @@ const validateSchema = new Ajv({ allErrors: true, strict: false }).compile(schem
 describe('published bag.json JSON Schema', () => {
   it('declares exactly the EVM chain subset implemented by the SDK', () => {
     expect(schema.$id).toBe('https://bagprotocol.com/schemas/bag-sdk.v1.json');
-    expect(schema.definitions.chain.enum).toEqual(['ethereum', 'base', 'arbitrum', 'robinhood']);
+    expect(schema.definitions.chain.enum).toEqual(['base', 'arbitrum', 'robinhood']);
   });
 
   it('accepts the SDK minimum document and a BAG-served document', () => {

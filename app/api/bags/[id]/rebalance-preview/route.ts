@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isSupabaseConfigured, supabaseAdmin } from '@/lib/supabase/server';
 import { requireSession } from '@/lib/auth/require-session';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
 import { getDisplayPriceProvider } from '@/lib/server/price-provider';
 import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
 import { loadRebalancePreview } from '@/lib/server/rebalance-preview';
@@ -33,5 +34,5 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const loaded = await loadRebalancePreview(admin, getChainPublicClient, priceProvider, auth.session, id);
   if (!loaded.ok) return NextResponse.json({ error: loaded.error }, { status: loaded.status });
   const { bag, blockNumber, symbols, preview } = loaded;
-  return NextResponse.json({ bag: { id: bag.id, name: bag.name, symbol: bag.symbol }, blockNumber, symbols, preview, executionSupported: bag.chain === 'robinhood' });
+  return NextResponse.json({ bag: { id: bag.id, name: bag.name, symbol: bag.symbol }, blockNumber, symbols, preview, executionSupported: ownComposerAddress(bag.chain) !== null });
 }

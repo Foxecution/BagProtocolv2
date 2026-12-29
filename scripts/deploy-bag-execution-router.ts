@@ -67,7 +67,7 @@ import { isSupabaseConfigured, supabaseAdmin } from '../lib/supabase/server';
 //   this script only ever sees/uses the planSigner's public ADDRESS.
 // -----------------------------------------------------------------------------
 
-const SUPPORTED = ['robinhood', 'ethereum', 'base', 'arbitrum'] as const;
+const SUPPORTED = ['robinhood', 'base', 'arbitrum'] as const;
 type SupportedChain = (typeof SUPPORTED)[number];
 
 function requireEnv(name: string): string {

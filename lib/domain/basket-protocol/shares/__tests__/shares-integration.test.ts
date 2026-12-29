@@ -19,7 +19,7 @@ import { getDepositQuote, getSharePrice } from '../shares';
 
 describe('Share accounting integration — Bag Holdings -> NAV -> Share State -> Deposit Quote', () => {
   it('holdings pricing to NAV $1000, supply 100 -> NAV/share $10; a $250 deposit quotes 25 shares, nothing mutated', async () => {
-    const btc = { chain: 'ethereum' as const, address: '0x1111111111111111111111111111111111111b' };
+    const btc = { chain: 'arbitrum' as const, address: '0x1111111111111111111111111111111111111b' };
     const holdings: AssetHolding[] = [{ asset: btc, quantityRaw: '10', decimals: 0 }];
 
     const provider = new MockPriceProvider();
