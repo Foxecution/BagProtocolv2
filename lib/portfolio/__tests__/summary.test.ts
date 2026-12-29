@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildOverview, returnBps, unrealizedPnl } from '../summary';
 import type { PortfolioNetwork, PortfolioPart, PortfolioPosition } from '../types';
 
-const net = (id: string, over: Partial<PortfolioNetwork> = {}): PortfolioNetwork => ({ id, name: id, testnet: false, status: 'OK', ...over });
+const net = (id: string, over: Partial<PortfolioNetwork> = {}): PortfolioNetwork => ({ id, name: id, status: 'OK', ...over });
 const pos = (id: string, network: string, over: Partial<PortfolioPosition> = {}): PortfolioPosition => ({
-  id, name: id, symbol: null, href: null, networks: [network], testnet: false, closed: false, assets: [],
+  id, name: id, symbol: null, href: null, networks: [network], closed: false, assets: [],
   exposure: '110', value: '110', costBasis: '100', realizedPnl: '0', interest: '0', ...over,
 });
 const part = (over: Partial<PortfolioPart>): PortfolioPart => ({ networks: [], positions: [], yields: [], ...over });
@@ -17,7 +17,7 @@ describe('portfolio summary', () => {
         networks: [net('robinhood'), net('base')],
         positions: [pos('a', 'robinhood'), pos('b', 'base', { exposure: '40', value: '40', costBasis: '50', realizedPnl: '5' })],
       }),
-      part({ networks: [net('base')], yields: [{ id: 'v', network: 'base', testnet: false, name: 'v', assetSymbol: 'USDC', value: '20.5', earned: '0.5' }] })
+      part({ networks: [net('base')], yields: [{ id: 'v', network: 'base', name: 'v', assetSymbol: 'USDC', value: '20.5', earned: '0.5' }] })
     );
     expect(o.totals).toMatchObject({
       value: { amount: '170.5', complete: true },
@@ -39,16 +39,15 @@ describe('portfolio summary', () => {
     expect(o.totals).toMatchObject({ value: { amount: '220', complete: true }, yieldEarned: { amount: '2', complete: false }, totalPnl: { amount: '22', complete: false } });
   });
 
-  it('testnet money never enters a total', () => {
-    const o = build(part({ networks: [net('base'), net('stellar-testnet', { testnet: true })], positions: [pos('a', 'base'), pos('s', 'stellar-testnet', { testnet: true, value: '1000000' })] }));
-    expect(o.totals.value.amount).toBe('110');
-    expect(o.networks.at(-1)).toMatchObject({ id: 'stellar-testnet', totals: { value: { amount: '1000000' } } });
+  it('Stellar counts like every other network', () => {
+    const o = build(part({ networks: [net('base'), net('stellar-testnet')], positions: [pos('a', 'base'), pos('s', 'stellar-testnet', { value: '200' })] }));
+    expect(o.totals.value).toEqual({ amount: '310', complete: true });
+    expect(o.networks.map((n) => [n.id, n.totals.value.amount])).toEqual([['stellar-testnet', '200'], ['base', '110']]);
   });
 
-  it('an unreachable testnet does not mark real totals incomplete, an unreachable real network does', () => {
-    const down = (testnet: boolean) => build(part({ networks: [net('base'), net('x', { testnet, status: 'ERROR' })], positions: [pos('a', 'base')] })).totals.value;
-    expect(down(true)).toEqual({ amount: '110', complete: true });
-    expect(down(false)).toEqual({ amount: '110', complete: false });
+  it('a network that could not be read marks the total incomplete', () => {
+    const o = build(part({ networks: [net('base'), net('x', { status: 'ERROR' })], positions: [pos('a', 'base')] }));
+    expect(o.totals.value).toEqual({ amount: '110', complete: false });
   });
 
   it('an unknown number is left out and flagged, not read as zero P&L', () => {

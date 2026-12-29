@@ -2,7 +2,8 @@
 # Netlify `ignore` command (netlify.toml): exit 0 skips the build, any other exit builds.
 #
 # Skips only when every file changed since the last deploy is one the site never ships:
-# docs, Markdown, tests, CI workflows, Solidity contracts, the separate Stellar workspace and operator scripts. Each skipped
+# docs, Markdown, tests, CI workflows, Solidity contracts, the Stellar contracts and operator scripts (the site uses stellar/packages, stellar/app/src
+# and stellar/app/public/deployment.json). Each skipped
 # production deploy saves its Netlify credits. Anything uncertain builds: no previous deploy,
 # a manual redeploy of the same commit (e.g. after changing an environment variable), or a
 # previous commit this clone does not have.
@@ -19,7 +20,7 @@ fi
 
 if git diff --quiet "$base" "$head" -- . \
   ':!docs' ':!*.md' ':!*__tests__*' ':!*.test.ts' ':!*.test.tsx' \
-  ':!.github' ':!contracts' ':!scripts' ':!reports' ':!archive' ':!stellar'; then
+  ':!.github' ':!contracts' ':!scripts' ':!reports' ':!archive' ':!stellar/contracts' ':!stellar/scripts'; then
   echo "Only docs, tests, CI, contracts or scripts changed since ${base}: skipping the build."
   exit 0
 fi

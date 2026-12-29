@@ -171,14 +171,14 @@ describe('Stellar source', () => {
       new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('token_in'), val: new Address(cash).toScVal() }),
     ]),
   };
-  const server = (over: { oldest?: number; aaplBalance?: bigint } = {}) => ({
+  const server = (over: { oldest?: number; aaplBalance?: bigint; cashBalance?: bigint } = {}) => ({
     getHealth: async () => ({ oldestLedger: over.oldest ?? 100, latestLedger: 20_000 }),
     // Two pages: the first stops short of the latest ledger, as a real server's scan limit does.
     getEvents: vi.fn(async (q: { cursor?: string }) => (q.cursor ? { events: [], cursor: cursor(20_000) } : { events: [bought], cursor: cursor(15_000) })),
-    simulateTransaction: async (tx: unknown) => ({ result: { retval: respond(tx, over.aaplBalance ?? BigInt(2_000_000)) } }),
+    simulateTransaction: async (tx: unknown) => ({ result: { retval: respond(tx, over.aaplBalance ?? BigInt(2_000_000), over.cashBalance ?? BigInt(9_000_000_000)) } }),
   });
   /** Answers by method name, found in the operation's own XDR. */
-  function respond(tx: unknown, aaplBalance: bigint) {
+  function respond(tx: unknown, aaplBalance: bigint, cashBalance: bigint) {
     const raw = Buffer.from((tx as { toXDR: () => string }).toXDR(), 'base64');
     const has = (s: string) => raw.includes(Buffer.from(s));
     if (has('get_bag')) {
@@ -186,7 +186,7 @@ describe('Stellar source', () => {
       return nativeToScVal({ name: 'Half Cash', assets: [asset(cash), asset(aapl)] }, { type: { name: ['symbol', 'string'], assets: ['symbol'] } });
     }
     if (has('quote')) return i128(BigInt(26_000_000)); // 0.01 tAAPL → 2.6 tUSD
-    if (has('balance')) return i128(raw.includes(Buffer.alloc(32, 5)) ? aaplBalance : BigInt(9_000_000_000));
+    if (has('balance')) return i128(raw.includes(Buffer.alloc(32, 5)) ? aaplBalance : cashBalance);
     throw new Error('unexpected call');
   }
 
@@ -194,18 +194,24 @@ describe('Stellar source', () => {
     const s = server();
     const r = await loadStellarPortfolio(owner, d, s as never);
     expect(s.getEvents).toHaveBeenCalledTimes(2);
-    expect(r.networks).toEqual([{ id: 'stellar-testnet', name: 'Stellar testnet', testnet: true, status: 'OK' }]);
+    expect(r.networks).toEqual([{ id: 'stellar-testnet', name: 'Stellar testnet', status: 'OK' }]);
     // 50 tUSD kept + 0.2 tAAPL at 260 = 102, for 100 paid.
     expect(r.positions).toEqual([
-      expect.objectContaining({ name: 'Half Cash', testnet: true, costBasis: '100', exposure: '102', value: '102', assets: [expect.objectContaining({ symbol: 'tUSD', costBasis: '50' }), expect.objectContaining({ symbol: 'tAAPL', price: '260', quantity: '0.2' })] }),
+      expect.objectContaining({ name: 'Half Cash', costBasis: '100', exposure: '102', value: '102', assets: [expect.objectContaining({ symbol: 'tUSD', costBasis: '50' }), expect.objectContaining({ symbol: 'tAAPL', price: '260', quantity: '0.2' })] }),
     ]);
   });
 
-  it('tokens that left the wallet are drift, and lost history is said out loud', async () => {
+  it('a partly sold basket keeps the share of its cost that is still held, with an unknown result; lost history is said out loud', async () => {
     const r = await loadStellarPortfolio(owner, d, server({ aaplBalance: BigInt(1_000_000), oldest: 9000 }) as never);
-    expect(r.positions[0]).toMatchObject({ exposure: '102', value: '76' });
-    expect(r.positions[0].assets[1].state).toBe('DRIFT');
+    // Half of the tAAPL is gone: 50 tUSD + 0.1 tAAPL at 260 = 76, for 50 + 25 paid.
+    expect(r.positions[0]).toMatchObject({ exposure: '76', value: '76', costBasis: '75', realizedPnl: null, closed: false });
+    expect(r.positions[0].assets[1]).toMatchObject({ state: 'IN_SYNC', quantity: '0.1', costBasis: '25' });
     expect(r.networks[0].note).toMatch(/last 7 days/);
+  });
+
+  it('a basket whose tokens are all gone is closed, and what it made is unknown, not zero', async () => {
+    const r = await loadStellarPortfolio(owner, d, server({ aaplBalance: BigInt(0), cashBalance: BigInt(0) }) as never);
+    expect(r.positions[0]).toMatchObject({ closed: true, realizedPnl: null, href: '/dashboard/bag/stellar-0' });
   });
 
   it('an unreachable server is an error, and no deployment means no network', async () => {

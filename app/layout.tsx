@@ -6,8 +6,7 @@ import "@fontsource-variable/jost";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
-import { THEME_BOOT_SCRIPT } from "@/components/ui/ThemeToggle";
-import { DENSITY_BOOT_SCRIPT } from "@/components/ui/DensityControl";
+import { DENSITY_BOOT_SCRIPT, THEME_BOOT_SCRIPT } from "@/lib/boot-scripts";
 
 const TITLE = "BAG Protocol: put your onchain money to work, from one app";
 const DESCRIPTION =
