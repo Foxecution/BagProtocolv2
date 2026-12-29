@@ -6,6 +6,7 @@
 // Reads app/public/deployment.json, and adds to it and to DEPLOYMENT.md.
 // Needs `stellar contract build` and `npm run deploy:testnet` first.
 //   KEEPER_SECRET  the bot's key; a new one is made without it, and then only this script can run plans
+//   SIGN_SECONDS   how long the owner's wallet stays open before signing, 20 by default
 //   REUSE=1        tries the contracts in deployment.json again instead of deploying
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
@@ -54,7 +55,16 @@ const keeper = process.env.KEEPER_SECRET ? Keypair.fromSecret(process.env.KEEPER
 for (const k of [deployer, user, keeper]) {
   if (!(await server.getAccount(k.publicKey()).catch(() => null))) await server.fundAddress(k.publicKey());
 }
-const [market, owner, bot] = [deployer, user, keeper].map(keypairSigner);
+const [market, instant, bot] = [deployer, user, keeper].map(keypairSigner);
+// A person reads before signing, and several ledgers close meanwhile. A signature must survive that.
+const pause = Number(process.env.SIGN_SECONDS ?? 20) * 1_000;
+const owner = {
+  ...instant,
+  signTransaction: async (...args) => {
+    await new Promise((resolve) => setTimeout(resolve, pause));
+    return instant.signTransaction(...args);
+  },
+};
 
 let { address, oracle } = d.autopilot ?? {};
 if (!process.env.REUSE) {
@@ -66,7 +76,7 @@ if (!process.env.REUSE) {
     }));
   };
   address = await deploy("bag_autopilot", [addr(registry)]);
-  oracle = await deploy("bag_demo_oracle", [addr(venue.address), addr(usd)]);
+  oracle ??= await deploy("bag_demo_oracle", [addr(venue.address), addr(usd)]);
 }
 console.log({ address, oracle, keeper: keeper.publicKey() });
 
@@ -93,8 +103,9 @@ const holdings = () => Promise.all(bag.assets.map((a) => client.balance(a.token,
 
 for (const who of [owner, market]) await client.claimFaucet(usd, who);
 const plan = { bagId: 0, tokenIn: usd, amount: 50n * ONE, runs: 3, period: HOUR, keeper: keeper.publicKey() };
+const week = Math.floor(Date.now() / 1000) + 7 * 24 * HOUR;
 
-const timed = await pilot.createDca(await pilot.prepareDca(plan), owner);
+const timed = await pilot.createDca(await pilot.prepareDca({ ...plan, expiresAt: week }), owner);
 note(`plan: 50 tUSD into ${bag.name} every hour, 3 times, one signature`, timed.hash);
 check((await client.balance(usd, user.publicKey())) === 1_000n * ONE, "Creating a plan moved money");
 const bought = await run(timed.value);
@@ -111,7 +122,7 @@ for (let i = 0; i < 9; i++) await client.claimFaucet(usd, market);
 const share = (9_900n * ONE) / BigInt(bag.assets.length);
 const lots = [];
 for (const { token } of bag.assets) lots.push([token, await swap(market, `market: buys ${symbol(token)}`, usd, token, share)]);
-const priced = await pilot.createDca(await pilot.prepareDca({ ...plan, runs: 1, dropBps: 50 }), owner);
+const priced = await pilot.createDca(await pilot.prepareDca({ ...plan, runs: 1, expiresAt: week, dropBps: 50 }), owner);
 note("plan: 50 tUSD once the bag is 0.5% cheaper than today", priced.hash);
 const waits = await run(priced.value);
 check(waits === "PriceNotReached", `Expected PriceNotReached, got ${waits}`);
