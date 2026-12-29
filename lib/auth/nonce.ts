@@ -29,6 +29,16 @@ function normalize(walletAddress: string): string {
   return walletAddress.toLowerCase();
 }
 
+/**
+ * What the signature is for. The statement is part of the signed text, and a signature given for one purpose is
+ * refused for the other: signing in to a partner's app never opens a session on the BAG site, nor the reverse.
+ */
+export type SignInPurpose = 'web' | 'partner-api';
+const STATEMENT: Record<SignInPurpose, string> = {
+  web: 'Sign in to Bag Protocol. This request will not trigger a blockchain transaction or cost any gas.',
+  'partner-api': 'Let this app prepare and record your Bag Protocol trades for 24 hours. This request will not trigger a blockchain transaction or cost any gas.',
+};
+
 export interface SignMessageParams {
   /** RFC 3986 authority of the site asking for the signature, e.g. `bagprotocol.com` — wallets compare it to the page's origin. */
   domain: string;
@@ -39,6 +49,7 @@ export interface SignMessageParams {
   issuedAt: string;
   expirationTime: string;
   chainId?: number;
+  purpose?: SignInPurpose;
 }
 
 /** EIP-4361 message. The address is EIP-55 checksummed, as the spec requires. */
@@ -47,7 +58,7 @@ export function buildSignMessage(p: SignMessageParams): string {
     `${p.domain} wants you to sign in with your Ethereum account:`,
     getAddress(p.walletAddress),
     '',
-    'Sign in to Bag Protocol. This request will not trigger a blockchain transaction or cost any gas.',
+    STATEMENT[p.purpose ?? 'web'],
     '',
     `URI: ${p.uri}`,
     'Version: 1',
@@ -60,8 +71,9 @@ export function buildSignMessage(p: SignMessageParams): string {
 
 export async function issueNonce(
   walletAddress: string,
-  site: { domain: string; uri: string }
-): Promise<{ nonce: string; message: string }> {
+  site: { domain: string; uri: string },
+  purpose: SignInPurpose = 'web'
+): Promise<{ nonce: string; message: string; expiresAt: string }> {
   const nonce = crypto.randomBytes(16).toString('hex');
   const now = Date.now();
   const expiresAt = new Date(now + NONCE_TTL_MS).toISOString();
@@ -72,6 +84,7 @@ export async function issueNonce(
     nonce,
     issuedAt: new Date(now).toISOString(),
     expirationTime: expiresAt,
+    purpose,
   });
 
   const { error } = await supabaseAdmin()
@@ -79,7 +92,7 @@ export async function issueNonce(
     .insert({ nonce, wallet_address: normalize(walletAddress), message, expires_at: expiresAt });
 
   if (error) throw new Error(error.message);
-  return { nonce, message };
+  return { nonce, message, expiresAt };
 }
 
 /**
@@ -88,7 +101,7 @@ export async function issueNonce(
  * `consume_auth_nonce()` delete only ever removes the matching row, so a
  * wrong guess can no longer destroy someone else's pending sign-in.
  */
-export async function consumeNonce(walletAddress: string, nonce: string): Promise<string | null> {
+export async function consumeNonce(walletAddress: string, nonce: string, purpose: SignInPurpose = 'web'): Promise<string | null> {
   const admin = supabaseAdmin();
 
   const { data, error } = await admin.rpc('consume_auth_nonce', {
@@ -105,6 +118,8 @@ export async function consumeNonce(walletAddress: string, nonce: string): Promis
 
   if (row.nonce !== nonce) return null;
   if (new Date(row.expires_at).getTime() < Date.now()) return null;
+
+  if (row.message.includes(STATEMENT['partner-api']) !== (purpose === 'partner-api')) return null;
 
   return row.message;
 }

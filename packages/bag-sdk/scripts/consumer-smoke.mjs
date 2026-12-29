@@ -36,6 +36,7 @@ import assert from 'node:assert/strict';
 import { parseBag, validateBag, hashBag, compileBag, verifyPurchaseReceipt, NATIVE_TOKEN, registryStrategyId, STRATEGY_REGISTRY_DEPLOYMENTS } from '@bagprotocol/sdk';
 import { lifiComposer, resolveLifiComposerAccount } from '@bagprotocol/sdk/lifi';
 import { fetchBag } from '@bagprotocol/sdk/http';
+import { createBagApi } from '@bagprotocol/sdk/api';
 import { readTokenDecimals, withReceiptEvidence } from '@bagprotocol/sdk/evm';
 
 const parsed = parseBag(readFileSync('./feetest.bag.json', 'utf8'));
@@ -116,7 +117,7 @@ assert.deepEqual(account.trust.allowedTransactionTargets, [ROUTER]);
 assert.deepEqual(account.trust.allowedApprovalSpenders, ['0x' + '8'.repeat(40)]);
 assert.equal(typeof lifiComposer({ apiKey: 'fixture-only', baseUrl: 'https://composer.test', account }).compile, 'function');
 
-for (const f of [lifiComposer, fetchBag, readTokenDecimals, withReceiptEvidence]) assert.equal(typeof f, 'function');
+for (const f of [createBagApi, lifiComposer, fetchBag, readTokenDecimals, withReceiptEvidence]) assert.equal(typeof f, 'function');
 console.log('consumer.mjs: OK');
 `
   );
@@ -125,6 +126,7 @@ console.log('consumer.mjs: OK');
     `import { hashBag, parseBag, STRATEGY_REGISTRY_DEPLOYMENTS, type PurchasePlan, type StrategyRegistryDeployment, type PurchaseReceiptClient, verifyPurchaseReceipt } from '@bagprotocol/sdk';
 import { lifiComposer, resolveLifiComposerAccount } from '@bagprotocol/sdk/lifi';
 import { fetchBag } from '@bagprotocol/sdk/http';
+import { createBagApi, type ApiBuy, type BagApi } from '@bagprotocol/sdk/api';
 import { readTokenDecimals, withReceiptEvidence } from '@bagprotocol/sdk/evm';
 import { createPublicClient, http } from 'viem';
 const publicClient = createPublicClient({ transport: http('http://127.0.0.1:8545') });
@@ -136,6 +138,9 @@ const resolveAccount = (deployment: Parameters<typeof resolveLifiComposerAccount
 void [receiptClient, evidenceClient, nitroClient, verifyReceipt, resolveAccount];
 const d: StrategyRegistryDeployment | undefined = STRATEGY_REGISTRY_DEPLOYMENTS.robinhood;
 const kind: PurchasePlan['inputKind'] = 'native';
+const api: BagApi = createBagApi({ baseUrl: 'http://127.0.0.1' });
+const minOut = (b: ApiBuy) => b.legs.map((l) => l.minOutRaw);
+void [api, minOut];
 const r = parseBag('{}');
 if (r.ok) hashBag(r.bag);
 void [d, kind, lifiComposer, fetchBag, readTokenDecimals];

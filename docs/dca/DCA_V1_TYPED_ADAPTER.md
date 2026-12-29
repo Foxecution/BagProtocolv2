@@ -1,5 +1,11 @@
 # DCA v1: typed-adapter executor, SDK verifier, keeper
 
+> **Superseded in part (2026-12-29).** `docs/AUTOMATION.md` describes the feature as it is now. Changed since this
+> document: the owner may also call `execute`; each asset carries an optional Chainlink feed and the signed terms a
+> `guard` (largest distance from the feed, oldest answer); routes are opaque bytes for the adapter, so the signed fee
+> tiers are gone; purchases can go through BAG's own composer (`BagComposerDcaAdapter`); the app's scheduled job runs the
+> keeper. The fork evidence below is for earlier builds.
+
 Status: **code, local/integration tests, keeper soaks (local node with PostgreSQL; Robinhood fork with the memory
 store), and a pinned Robinhood fork run of the synthetic-BAG test.** Not deployed, not audited, nothing sent to Robinhood Chain mainnet. The keeper has no live mode.
 The pinned fork runs and the FORK soak (commit `419520a`) predate commit `9d3b993`, which changed the executor's
