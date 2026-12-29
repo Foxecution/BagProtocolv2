@@ -65,16 +65,16 @@ describe('OnchainTwapPriceProvider', () => {
 });
 
 describe('OnchainFirstPriceProvider', () => {
-  const other = { getPrice: vi.fn(async (asset: AssetIdentity) => ({ asset, price: '7', quoteCurrency: 'USD', timestamp: '', source: 'lifi:token:1' })) };
+  const other = { getPrice: vi.fn(async (asset: AssetIdentity) => ({ asset, price: '7', quoteCurrency: 'USD', timestamp: '', source: 'spot' })) };
 
-  it('asks elsewhere only for other chains and for gaps, never after an outage', async () => {
-    const answers = (o: Parameters<typeof provider>[0], asset: AssetIdentity) => new OnchainFirstPriceProvider({ base: provider(o).p }, other as never).getPrice(asset);
+  it('asks the second source only for gaps, never after an outage; an unknown chain has no price', async () => {
+    const answers = (o: Parameters<typeof provider>[0], asset: AssetIdentity) => new OnchainFirstPriceProvider({ base: provider(o).p }, { base: other as never }).getPrice(asset);
     expect((await answers({}, at(WETH))).source).toMatch(/^uniswap/);
     expect(other.getPrice).not.toHaveBeenCalled();
-    expect((await answers({ dollars: 1 }, at(WETH))).source).toBe('lifi:token:1|fallback:onchain-data-gap');
-    expect((await answers({}, at(WETH, 'ethereum'))).source).toBe('lifi:token:1');
+    expect((await answers({ dollars: 1 }, at(WETH))).source).toBe('spot|fallback:onchain-data-gap');
     other.getPrice.mockClear();
     await expect(answers({ getPoolFails: true }, at(WETH))).rejects.toBeInstanceOf(PriceUnavailableError);
+    await expect(answers({}, at(WETH, 'ethereum'))).rejects.toBeInstanceOf(PriceDataGapError);
     expect(other.getPrice).not.toHaveBeenCalled();
   });
 });

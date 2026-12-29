@@ -183,8 +183,8 @@ describe('other chains', () => {
   it('all chains: each read independently; one failing chain reports its error and the others still load', async () => {
     const good = fakeClient().client;
     const bad = { ...fakeClient().client, getBalance: vi.fn(async () => { throw new Error('rpc down'); }) } as unknown as PublicClient;
-    const r = await getWalletHoldingsAllChains(admin, (c) => (c === 'ethereum' ? bad : good), priceProvider, WALLET, ['ethereum', 'base', 'robinhood']);
-    expect(r.map((x) => [x.chain, 'error' in x ? x.error : 'ok'])).toEqual([['ethereum', 'rpc down'], ['base', 'ok'], ['robinhood', 'ok']]);
+    const r = await getWalletHoldingsAllChains(admin, (c) => (c === 'arbitrum' ? bad : good), priceProvider, WALLET, ['arbitrum', 'base', 'robinhood']);
+    expect(r.map((x) => [x.chain, 'error' in x ? x.error : 'ok'])).toEqual([['arbitrum', 'rpc down'], ['base', 'ok'], ['robinhood', 'ok']]);
   });
 });
 

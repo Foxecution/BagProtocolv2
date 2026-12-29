@@ -6,7 +6,7 @@ import { scriptRpcUrl } from './rpc-url';
 
 // -----------------------------------------------------------------------------
 // scripts/verify-money-flows.ts — read-only proof that BAG's money flows ran
-// live on Robinhood Chain (docs/LIVE_PROOF_FEES_ROYALTIES.md). Give it the
+// live on Robinhood Chain. Give it the
 // transaction hashes from the live test; it reads their receipts and checks:
 //
 //   --sale=0x…      a fee-paying sale paid a positive performance fee to the creator

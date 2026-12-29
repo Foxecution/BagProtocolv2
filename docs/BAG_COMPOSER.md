@@ -6,7 +6,7 @@ address is configured, that chain uses LI.FI Composer exactly as before.
 
 ## What it does
 
-On Robinhood Chain (4663) and Base (8453) it replaces the four things LI.FI Composer did: buy a basket, sell one,
+On Robinhood Chain (46630) and Base (84532) it replaces the four things LI.FI Composer did: buy a basket, sell one,
 rebalance one, and sell through `RedeemSettlement`. Each is one transaction, from the user's wallet and back to it.
 
 | Part | Where |
@@ -95,7 +95,7 @@ those were found on chain.
 3. `npx tsx scripts/check-composer-coverage.ts robinhood <file>` for the tokens your Bags hold, and
    `scripts/verify-composer-on-fork.ts` to trade them on a local copy of the chain.
 4. Run the deploy script again with `--deploy` and the two variables named at its top. It verifies the result against this build.
-5. Set `BAG_COMPOSER_ADDRESS_ROBINHOOD` and try one small purchase and sale before real use.
+5. Set `BAG_COMPOSER_ADDRESS_ROBINHOOD_TESTNET` and try one small purchase and sale before real use.
 6. The same for `base`.
 
 To go back, empty the variable and redeploy the app. Transactions already prepared stay valid for at most 30 minutes.

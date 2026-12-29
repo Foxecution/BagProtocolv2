@@ -47,7 +47,7 @@ openssl rand -base64 32   # -> SESSION_SECRET
 
 - **RPC (Alchemy önerilir):** `ALCHEMY_API_KEY=` doldurman yeterli. Dört
   zincirin (Ethereum, Arbitrum, Base, Robinhood) hepsi için URL kod tarafından
-  kuruluyor, örneğin `https://robinhood-mainnet.g.alchemy.com/v2/<key>`.
+  kuruluyor, örneğin `https://robinhood-testnet.g.alchemy.com/v2/<key>`.
   - İstersen ikinci bir sağlayıcı da ekleyebilirsin (QuickNode vb.):
     `ROBINHOOD_RPC_URL_SECONDARY=https://...`
   - Alchemy ya da ikinci sağlayıcı cevap vermezse sistem kendiliğinden
@@ -97,7 +97,7 @@ export BAG_CREATION_FEE_CAP_ETH=0.01    # değiştirilemez üst sınır (varsay�
 npx tsx scripts/deploy-bag-factory.ts robinhood
 ```
 
-Çıktıdaki `FACTORY_ADDRESS_ROBINHOOD=0x...` satırını `.env.local`'e yapıştır.
+Çıktıdaki `FACTORY_ADDRESS_ROBINHOOD_TESTNET=0x...` satırını `.env.local`'e yapıştır.
 
 - **Oluşturma ücreti:** `createBag` payable; ücret native ETH olarak aynı
   işlemin `value`'su ile gönderilir ve doğrudan treasury'ye iletilir. Tek imza,
@@ -117,9 +117,9 @@ sunucu-taraflı key; deploy key'inden ayrı sakla):
 
 ```bash
 export PLAN_SIGNER_ADDRESS=0x...    # planSigner CÜZDANININ ADRESİ (private key değil)
-export CANONICAL_TOKEN_ADDRESSES=0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168,<diğer token adresleri>
+export CANONICAL_TOKEN_ADDRESSES=0x7E955252E15c84f5768B83c41a71F9eba181802F,<diğer token adresleri>
 
-npx tsx scripts/deploy-bag-execution-router.ts robinhood <5. adımdaki FACTORY_ADDRESS_ROBINHOOD>
+npx tsx scripts/deploy-bag-execution-router.ts robinhood <5. adımdaki FACTORY_ADDRESS_ROBINHOOD_TESTNET>
 ```
 
 Bu komut kontratı deploy eder, Uniswap router'ı `setAllowedTarget` ile ve
@@ -127,7 +127,7 @@ verdiğin token'ları `setAllowedToken` ile allowlist'e ekler. Sonra
 `.env.local`'e:
 
 ```
-BAG_EXECUTION_ROUTER_ADDRESS=0x...
+BAG_EXECUTION_ROUTER_ADDRESS_TESTNET=0x...
 BAG_ROUTER_PLAN_SIGNER_KEY=0x...        # planSigner'ın PRIVATE KEY'i — elle ekle, script yazdırmaz
 BAG_EXECUTION_COMPILER_ENABLED=true     # BAG Router ancak bu açıkken kullanılır
 ```
@@ -157,9 +157,6 @@ canlı ortama karşı test edilmedi** (geliştirme ortamında erişim yoktu). İ
 
 - Birkaç dolarlık USDG ile başla.
 - Sunucu loglarını izle; quote/fee-tier/calldata hatası çıkarsa logu getir.
-- LI.FI'ı ayrıca doğrulamak için (önce dry-run, para harcamaz):
-  `npx tsx scripts/spike/lifi-e2e-execute.ts` — ayrıntı:
-  [`SPIKE-NOTE-lifi-quote.md`](archive/SPIKE-NOTE-lifi-quote.md)
 
 ## 9) Testler (localhost'ta)
 

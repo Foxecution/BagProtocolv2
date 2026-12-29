@@ -10,16 +10,9 @@
 // seeds that registry today, so without this script the registry is empty
 // and the preview has nothing to offer as an input asset.
 //
-// Every address below is a well-established, independently-verifiable
-// canonical identity — not a guess (same standard scripts/seed-bags.ts
-// already holds itself to for why it does NOT hardcode a broader list):
-//   ETH  -> this codebase's own NATIVE_ASSET_ADDRESS sentinel for a
-//           chain's native gas asset (asset-identity.ts) — not a token,
-//           needs no external verification.
-//   USDC -> Circle's official Ethereum mainnet contract, cross-checked
-//           against Circle's own docs (developers.circle.com/stablecoins/
-//           usdc-contract-addresses) and Etherscan as of Aug 2026:
-//           0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48, 6 decimals.
+// The rows come from lib/config/chains.ts: each test network's own stablecoin
+// (Circle's test USDC, Paxos's test USDG) and its wrapped ETH. Native ETH needs
+// no row (lib/server/payment-assets.ts).
 //
 // Run with: npx tsx scripts/seed-input-assets.ts
 // Requires the same env vars as any other server-side Supabase call
@@ -29,20 +22,13 @@
 import './load-env';
 import { supabaseAdmin } from '@/lib/supabase/server';
 import { registerAsset } from '@/lib/server/asset-repo';
-import { NATIVE_ASSET_ADDRESS } from '@/lib/domain/basket-protocol/asset-identity';
+import { BAG_CHAINS } from '@/lib/config/chains';
 import type { RegisterAssetInput } from '@/lib/server/asset-repo';
 
-const INPUT_ASSETS: RegisterAssetInput[] = [
-  { chain: 'ethereum', address: NATIVE_ASSET_ADDRESS, symbol: 'ETH', decimals: 18, name: 'Ether', assetType: 'crypto' },
-  {
-    chain: 'ethereum',
-    address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
-    symbol: 'USDC',
-    decimals: 6,
-    name: 'USD Coin',
-    assetType: 'crypto',
-  },
-];
+const INPUT_ASSETS: RegisterAssetInput[] = Object.values(BAG_CHAINS).flatMap(({ chain, sweepOutputToken: s, wrappedNativeAddress }) => [
+  { chain, address: s.address, symbol: s.symbol, decimals: s.decimals, name: s.symbol, assetType: 'crypto' as const },
+  ...(wrappedNativeAddress ? [{ chain, address: wrappedNativeAddress, symbol: 'WETH', decimals: 18, name: 'Wrapped Ether', assetType: 'crypto' as const }] : []),
+]);
 
 async function main() {
   const admin = supabaseAdmin();

@@ -112,7 +112,7 @@ The Composer path can stay as an alternative provider; nothing has to be removed
 
 ## Launch chains and one-click purchase
 
-Target: Robinhood (4663), Base (8453), Arbitrum (42161). "One click" means one wallet popup per purchase, on every wallet, including wallets without EIP-5792 atomic batching (Rabby, per the note in `lib/blockchain/wallet-sweep-client.ts`).
+Target: Robinhood (46630), Base (84532), Arbitrum (421614). "One click" means one wallet popup per purchase, on every wallet, including wallets without EIP-5792 atomic batching (Rabby, per the note in `lib/blockchain/wallet-sweep-client.ts`).
 
 ### Entry points (all in v1, because the contract is immutable)
 

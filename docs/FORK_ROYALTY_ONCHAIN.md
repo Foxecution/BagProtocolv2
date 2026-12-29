@@ -1,9 +1,7 @@
 # Fork royalty, paid on-chain at each sale
 
-Status: **version 2 deployed on Robinhood Chain (2026-10-13, `0x3eCD734eb53370c2795DB6Ca3CB2B1de0BEdF8A3`),
-not switched on yet.** The configured RedeemSettlement (`0x934a…70a0`, EIP-712 version `1`) pays no
-royalty. The royalty starts when the app is pointed at version 2 (`docs/REDEEM_SETTLEMENT_DEPLOYMENT.md`
-§6). Not verified live: no fork sale has gone through it yet.
+Status: implemented in `contracts/RedeemSettlement.sol` (EIP-712 version 2). Test-network address:
+`lib/config/deployments.ts`.
 
 ## The rule
 

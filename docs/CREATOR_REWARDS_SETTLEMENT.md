@@ -3,8 +3,7 @@
 Referenced by `supabase/migrations/0014_add_creator_reward_settlements.sql`.
 Describes how a creator reward goes from "an off-chain event happened" to
 "the creator can withdraw real USDG from `CreatorRewardsVault` on Robinhood
-Chain." For the earlier, off-chain-only accounting this replaces, see
-`docs/archive/durum-raporu-v2.md`.
+Chain."
 
 ## Why this exists
 
@@ -17,8 +16,8 @@ by real USDG already in the vault** — never the reverse.
 
 ## Chain & token
 
-Single production chain: Robinhood Chain mainnet, chain id `4663`. Single
-reward token: USDG (`0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168`, 6
+Single production chain: Robinhood Chain testnet, chain id `46630`. Single
+reward token: USDG (`0x7E955252E15c84f5768B83c41a71F9eba181802F`, 6
 decimals — see `lib/config/robinhood-chain.ts` for the verification notes
 and for why decimals is hardcoded there instead of guessed).
 
@@ -171,7 +170,7 @@ rows that existed before 0014 shipped.
 - Real deployment: `scripts/deploy-creator-rewards.ts` exists and
   typechecks but has never been broadcast — this sandbox has no network
   route to Robinhood Chain's RPC.
-- **`[SUPERSEDED — see docs/archive/V11_HARDENING_REPORT.md]`** `ROBINHOOD_UNISWAP_SWAP_TARGET_ADDRESS` — no canonical Uniswap
+- **`[SUPERSEDED]`** `ROBINHOOD_UNISWAP_SWAP_TARGET_ADDRESS` — no canonical Uniswap
   deployment address for Robinhood Chain has been independently verified
   yet (see `lib/config/robinhood-chain.ts`'s module doc). `RedeemFeeRouter`
   cannot allowlist a real swap target until this is resolved.
@@ -185,7 +184,7 @@ rows that existed before 0014 shipped.
   the production Bag flow) has not been touched — this is a large,
   separate refactor across the asset registry, bag creation UI, and
   execution-plan code, not part of this pass.
-- **`[SUPERSEDED — see docs/archive/V11_HARDENING_REPORT.md]` `RedeemFeeRouter` is not wired into the actual redeem flow.**
+- **`[SUPERSEDED]` `RedeemFeeRouter` is not wired into the actual redeem flow.**
   `lib/server/redeem-execution.ts` still calls the legacy
   `apply_redeem_execution()` paper-ledger RPC exclusively. No EIP-712
   fee-attestation signing endpoint exists, and no client-side hook drives

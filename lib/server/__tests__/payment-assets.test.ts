@@ -61,11 +61,6 @@ describe('purchaseInputAssetsFor — native ETH as a purchase input', () => {
     expect(result[1]).toMatchObject({ id: 'native:robinhood', chain: 'robinhood', address: NATIVE_ASSET_ADDRESS, decimals: 18 });
   });
 
-  it('on Ethereum offers USDC then ETH', () => {
-    const usdc = asset('USDC', '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', { chain: 'ethereum' });
-    expect(purchaseInputAssetsFor([usdc], 'ethereum').map((a) => a.symbol)).toEqual(['USDC', 'ETH']);
-  });
-
   it('Base and Arbitrum offer native ETH too (their WETH is configured); a non-EVM chain gets no native option', () => {
     expect(nativePaymentAssetFor('base')).toMatchObject({ id: 'native:base', address: NATIVE_ASSET_ADDRESS, symbol: 'ETH', decimals: 18 });
     expect(nativePaymentAssetFor('arbitrum')).toMatchObject({ id: 'native:arbitrum', address: NATIVE_ASSET_ADDRESS, decimals: 18 });

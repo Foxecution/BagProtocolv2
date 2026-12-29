@@ -153,7 +153,7 @@ describe('mapCreateBagRequestToRecipeInput — asset registry lookup (Phase 17)'
     };
     const input = mapCreateBagRequestToRecipeInput(body, 'creator_1');
 
-    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'ETH', chain: 'ethereum', address: '__PENDING__' });
+    expect(input.recipe.assets[0]).toMatchObject({ symbol: 'ETH', chain: 'robinhood', address: '__PENDING__' });
   });
 });
 

@@ -50,7 +50,7 @@ const AAPL = '0x2222222222222222222222222222222222222222';
 const OLD = '0x3333333333333333333333333333333333333333';
 const e18 = (n: number) => (BigInt(Math.round(n * 1e6)) * BigInt(1e12)).toString();
 const USDC: CanonicalAsset = {
-  id: 'asset_usdc', chain: 'ethereum', address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', symbol: 'USDC', decimals: 6, name: 'USD Coin',
+  id: 'asset_usdc', chain: 'ethereum', address: '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238', symbol: 'USDC', decimals: 6, name: 'USD Coin',
   status: 'VERIFIED', assetType: 'crypto', createdAt: '', updatedAt: '',
 };
 

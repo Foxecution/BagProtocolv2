@@ -12,7 +12,7 @@ import {ECDSA} from '@openzeppelin/contracts/utils/cryptography/ECDSA.sol';
 /// Composer flow, or any other executor). The executor sells the user's
 /// holdings into `usdg`, transfers ALL of that USDG to this contract, then
 /// calls `settle` in the same transaction ("push" model — proven live on
-/// Robinhood Chain, docs/LIFI_COMPOSER_FEE_SETTLEMENT_FEASIBILITY.md §7).
+/// Robinhood Chain,).
 ///
 /// This contract never swaps, never calls an executor or a DEX, and never
 /// takes custody between transactions: every `settle` forwards its whole

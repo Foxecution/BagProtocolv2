@@ -97,7 +97,7 @@ describe('PurchasePreviewModal — payment balance', () => {
     readContract.mockResolvedValue(BigInt(250_000_000));
     getBalance.mockResolvedValue(BigInt(0));
     render(<PurchasePreviewModal bagId="b1" bagName="Test" initialAmount="10" onClose={() => {}} />);
-    await waitFor(() => expect(screen.getByText('You need some ETH on Robinhood Chain for network fees.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('You need some ETH on Robinhood Chain Testnet for network fees.')).toBeInTheDocument());
     await waitFor(() => expect(purchaseButton()).not.toBeDisabled());
   });
 

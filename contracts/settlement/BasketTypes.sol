@@ -5,7 +5,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 // -----------------------------------------------------------------------------
 // BagSettlementRouter message types and their hashing (G1 of
-// docs/MIGRATION_AND_ROLLOUT.md; spec: docs/BAG_SETTLEMENT_ARCHITECTURE.md).
+//; spec: docs/BAG_SETTLEMENT_ARCHITECTURE.md).
 //
 // Pure definitions only: no router, no token movement. The off-chain twin is
 // lib/domain/settlement/basket-types.ts; both are pinned by the shared vectors

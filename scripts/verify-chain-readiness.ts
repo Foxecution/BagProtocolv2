@@ -7,7 +7,7 @@ import { loadRuntimeArtifact } from '../lib/blockchain/chain-readiness-artifacts
 
 // -----------------------------------------------------------------------------
 // scripts/verify-chain-readiness.ts — READ-ONLY chain qualification report
-// (docs/chains/BASE_READINESS.md). No key, no signature, no transaction.
+//. No key, no signature, no transaction.
 //
 //   npx hardhat compile                       # for the bytecode comparison
 //   npx tsx scripts/verify-chain-readiness.ts base

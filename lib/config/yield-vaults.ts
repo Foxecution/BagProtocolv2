@@ -26,35 +26,8 @@ export interface YieldVault {
   risks: string[];
 }
 
-export const YIELD_VAULTS: readonly YieldVault[] = [
-  {
-    chain: 'base',
-    address: '0xbeef0e0834849aCC03f0089F01f4F1Eeb06873C9',
-    name: 'Steakhouse Prime USDC',
-    asset: { address: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', symbol: 'USDC', decimals: 6 },
-    shareDecimals: 18,
-    fromBlock: 37_404_640,
-    protocol: 'Morpho',
-    curator: 'Steakhouse Financial',
-    url: 'https://app.morpho.org/base/vault/0xbeef0e0834849aCC03f0089F01f4F1Eeb06873C9/steakhouse-prime-usdc',
-    risks: ['Lent against cbBTC, cbETH, WETH and wstETH. A sharp crash in these could cause a loss.'],
-  },
-  {
-    chain: 'robinhood',
-    address: '0xBeEff033F34C046626B8D0A041844C5d1A5409dd',
-    name: 'Steakhouse USDG',
-    asset: { address: '0x7E955252E15c84f5768B83c41a71F9eba181802F', symbol: 'USDG', decimals: 6 },
-    shareDecimals: 18,
-    fromBlock: 22_721,
-    protocol: 'Morpho',
-    curator: 'Steakhouse Financial',
-    url: 'https://app.morpho.org/robinhood-chain/vault/0xBeEff033F34C046626B8D0A041844C5d1A5409dd/steakhouse-usdg',
-    risks: [
-      'Mostly lent against USDe and syrupUSDG, which are riskier than BTC or ETH collateral. If they lose their peg, the vault can lose money.',
-      'Only about a tenth of the vault could be withdrawn at once when last checked (December 2026), so a withdrawal can be delayed in a rush.',
-    ],
-  },
-];
+/** Empty until a test vault is deployed on the test networks. */
+export const YIELD_VAULTS: readonly YieldVault[] = [];
 
 export function yieldVaultFor(chain: BagChain, asset: string): YieldVault | undefined {
   return YIELD_VAULTS.find((v) => v.chain === chain && v.asset.address.toLowerCase() === asset.toLowerCase());

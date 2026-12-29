@@ -11,6 +11,9 @@ import {
 import { UNISWAP_ROUTER_ADDRESS } from '@/lib/config/robinhood-chain';
 import { BagExecutionGraph, BagExecutionLeg } from '../../types';
 
+// No swap router address is pinned for the test network, so the builder runs against a made-up one here.
+vi.mock('@/lib/config/robinhood-chain', async (original) => ({ ...(await original<object>()), UNISWAP_ROUTER_ADDRESS: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }));
+
 // -----------------------------------------------------------------------------
 // No RPC, no live chain — `quote` is fully mocked. What this proves:
 //   1. Correct calldata shape/target (SwapRouter02.exactInputSingle).
@@ -18,9 +21,6 @@ import { BagExecutionGraph, BagExecutionLeg } from '../../types';
 //      allow-set) — item 2's "arbitrary token kabul etme" requirement.
 //   3. Fee-tier fallback when the first tier has no liquidity.
 //   4. Slippage math (minAmountOut) is computed, never fabricated/omitted.
-// A real end-to-end quote against Robinhood Chain mainnet is OUT OF SCOPE
-// for this suite — see docs/archive/PHASE_19X_REPORT.md for why this sandbox has
-// no RPC access, and robinhood-uniswap-quoter.ts's own doc.
 // -----------------------------------------------------------------------------
 
 const ROUTER: Hex = '0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0';

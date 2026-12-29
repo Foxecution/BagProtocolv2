@@ -153,6 +153,7 @@ export async function loadStellarPortfolio(
         value: v.effectivePositionQuote,
         costBasis: paid ? formatDec(costs.reduce((s, c) => s + parseDec(c!), ZERO)) : null,
         realizedPnl: '0',
+        interest: '0',
       };
     });
     return { networks: [{ ...network, ...(truncated ? { note: 'Only purchases from the last 7 days can be read here.' } : {}) }], positions, yields: [] };

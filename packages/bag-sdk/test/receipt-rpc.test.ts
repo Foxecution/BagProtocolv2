@@ -53,7 +53,7 @@ describe('receipt evidence RPC adapter', () => {
 
   it('requires explicit Nitro opt-in and refuses a different network or unqualified build', async () => {
     await expect(withReceiptEvidence(setup([HASH, OTHER_TX], nitro, 46630).client).getPurchaseBalanceChanges!(context)).rejects.toThrow('Busy block');
-    for (const [version, chainId] of [[nitro, 46630], [nitro, 421614], ['nitro/v3.12.2+70fa99a-build/linux', 46630], ['nitro/v3.12.1+different-build/linux', 46630], ['Geth/v1.16.5/linux', 46630]] as const) {
+    for (const [version, chainId] of [[nitro, 84532], [nitro, 421614], ['nitro/v3.12.2+70fa99a-build/linux', 46630], ['nitro/v3.12.1+different-build/linux', 46630], ['Geth/v1.16.5/linux', 46630]] as const) {
       const f = setup([HASH], version, chainId);
       await expect(withReceiptEvidence(f.client, { balanceState: 'ROBINHOOD_NITRO_TRANSACTION_INDEX' }).getPurchaseBalanceChanges!(context)).rejects.toThrow();
       expect(f.request.mock.calls.some(([call]) => call.method === 'debug_traceCall' || call.method === 'eth_call')).toBe(false);

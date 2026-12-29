@@ -25,11 +25,8 @@ import { auditSettlementEvents, needsReview, type SettledEventRecord } from '../
 import { listSettlementIntentsSince } from '../lib/server/redeem-intent-repo';
 import { isSupabaseConfigured, supabaseAdmin } from '../lib/supabase/server';
 
-/** Recorded deploy blocks (docs/REDEEM_SETTLEMENT_DEPLOYMENT.md): the default start for a known address. */
-const DEPLOY_BLOCKS: Record<string, bigint> = {
-  '0x3ecd734eb53370c2795db6ca3cb2b1de0bedf8a3': BigInt(87108715),
-  '0x934a3f266e68dfbff8ed4f02aa393a36048170a0': BigInt(81169553),
-};
+/** Recorded deploy blocks: the default start for a known address. */
+const DEPLOY_BLOCKS: Record<string, bigint> = {};
 
 /** `Settled` is the same in version 1 and 2 (RoyaltyPaid is a separate event), so one filter serves both. */
 const SETTLED_EVENT = SETTLED_EVENT_ABI.find((e) => e.name === 'Settled')!;
