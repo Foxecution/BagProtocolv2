@@ -58,7 +58,7 @@ With `BagLanding`, nothing signed on the second network:
 - Base to Arbitrum with too little gas for the purchase: [payment](https://sepolia.basescan.org/tx/0x8d617f5ccf411eaa62d5a436ec98b1c05f404e3adb943e38f621bed967d1dd9b),
   [money delivered](https://sepolia.arbiscan.io/tx/0x7328a126572e88763d5dff8ffc3dfb91590fc9d96b93d2923a8e4dcb8acff6e5), [bought at the second try](https://sepolia.arbiscan.io/tx/0xaf3cecf78f25a58446c08cc1ee7425bf137c48599d5c41a11afb461a70065f47)
 
-For baskets on Stellar see `stellar/README.md`. Two purchases that could not happen, both refunded in full to the owner:
+For baskets on Stellar see below and `stellar/README.md`. Two purchases that could not happen, both refunded in full to the owner:
 
 - Minimums set too high on purpose, Base to Arbitrum: [payment](https://sepolia.basescan.org/tx/0x94be637aeb67ae12fc37ca9bfd314630bbe6a88dbbd784e6510457723749c65d), [refund](https://sepolia.arbiscan.io/tx/0xe988aff125663c98f7e4fcfc8c6a37736c29877a2fca8919a07c3a5546fc235c)
 - A price that really fell by more than the allowed 3% before the money arrived, Robinhood to Arbitrum:
@@ -90,3 +90,26 @@ Tried through the window with test money on 2026-12-29, by a scripted wallet rat
 - [Arbitrum to Base](https://sepolia.basescan.org/tx/0x0a60128556131244f07b53d149a6817047116c96a8ef1f483d13d11c86a316d3).
 - Arbitrum to Base with too little gas for the purchase, then [Try again](https://sepolia.basescan.org/tx/0x8e336dcdf5f017014bf972409d621ce67ad85618f494a39dc7616cedeb232277). The gas was raised after this.
 - A purchase made to fail, then [Take the money back](https://sepolia.arbiscan.io/tx/0x25d7addf68de916e61f0474e6df56272f2748099627e5c85215b5d6ec0b47b5f).
+
+## Baskets on Stellar
+
+The buy panel of a Stellar Bag (`components/stellar/BuyPanel.tsx`) takes USDC or ETH on Base and Arbitrum. Two
+confirmations for USDC, three for ETH, all on the paying network, and none on Stellar. The browser plans the order
+(`lib/bridge-router/stellar-basket.ts`) and needs only the buyer's Stellar address.
+
+- `POST /api/stellar/deliver` takes the payment's hash, brings the USDC in and buys the basket. Anyone may do both: the
+  order names its owner and its minimums. The server's account can only lose network fees, and the SDK refuses to sign a
+  call that asks for that account's permission. Asking again for a finished payment sends nothing and returns how it ended.
+- That account is made from `SESSION_SECRET` and opened by the test network's faucet, so there is nothing to set up.
+- When BAG cannot do it, the buyer's own Stellar wallet is asked, for two confirmations.
+- Less than the order's minimum by the time it runs: the money waits at the order's address. Try again, or take it back,
+  which needs the buyer's signature and USDC added to their Stellar wallet. After two hours only the way back is left.
+- Baskets on Stellar are priced in BAG's test dollar. The test pool between it and USDC is far from one to one, and the
+  panel says how far before anything is signed.
+- Robinhood Chain is not offered: LayerZero loses over a quarter of the money there.
+
+Tried through the panel with test money on 2026-12-29, by scripted wallets rather than wallet extensions:
+- USDC on Base: [payment](https://sepolia.basescan.org/tx/0x22e140cd61309966859dbf8d5be5483629695463cfd42a295f6e4924a03c28d7), [purchase](https://stellar.expert/explorer/testnet/tx/f346ffc3d91424dea8014d841314569146e9e1d6570b20a7dd9a97894c0d4214).
+- ETH on Arbitrum, with the page reloaded midway: [payment](https://sepolia.arbiscan.io/tx/0x41a79bfce75a725c6cf314ebf7210a2c62bfb3d88e63af6798073e99ad77a554), [purchase](https://stellar.expert/explorer/testnet/tx/d68c9a7abe8c61dc7995ff554854d9a91c0597cc220276184bf866b01e1ac718).
+- USDC on Arbitrum with BAG's delivery switched off, finished by the buyer: [payment](https://sepolia.arbiscan.io/tx/0x19bbba27b67ba2337a37eade0c9746b712be87ae279c3c7d4d6748a5a57ca93a).
+- Take the money back: [payment](https://sepolia.arbiscan.io/tx/0x5da05069f39d40f6b5ba603b2131e2eb6d1c9cad7f312c139b9096ae925bb13a), [refund](https://stellar.expert/explorer/testnet/tx/e86f58684c3903d42c4844c5876df792c3d526e46f19aba70b789b7c2c92bc6d).

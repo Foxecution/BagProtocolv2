@@ -1,18 +1,26 @@
 # Bag Protocol
 
-Bag Protocol lets anyone publish an investment strategy (a "Bag": a set of
-tokenized stocks and crypto assets with target weights) and lets anyone buy or
-sell it from their own wallet in one transaction. Strategies are described by
-an open format, `bag.json`, and can be registered on-chain so a third party can
-verify a strategy without trusting this app.
+BAG is one app for putting onchain money to work, on four test networks: swap at the
+best route BAG's own engine finds, buy a whole basket of assets in one transaction, pay for
+it from another network, buy automatically by date or by price, lend what is waiting, and see
+all of it on one portfolio screen. **Octopus** goes one step further: one payment goes
+into several baskets and lending at once, and comes back the same way.
+
+Anyone can publish a basket (a "Bag": assets with target weights) and earn a fee when others
+profit from it. Baskets are described by an open format, `bag.json`, and can be registered
+on-chain, so a third party can verify one without trusting this app.
 
 **BAG runs on test networks only**: Robinhood Chain testnet, Base Sepolia, Arbitrum
 Sepolia and Stellar testnet. The tokens there are worth nothing. Contract addresses
 are in `lib/config/deployments.ts`; there is no main-network deployment.
 
-Assets never leave the user's wallet: buying a Bag swaps into its assets, and
-selling swaps them back. There is no vault or pool. The server prepares unsigned
+BAG never holds a user's money: buying a Bag swaps into its assets in the user's own wallet, and
+selling swaps them back. Lending is optional and goes to outside protocols (Aave, Blend) in the
+user's own name. No contract has had an independent audit. The server prepares unsigned
 transactions and verifies receipts on-chain; it never signs for a user.
+
+What was really tried on which network is in `lib/landing/feature-status.ts`, which the home
+page shows as a table.
 
 ## Features
 
@@ -24,6 +32,14 @@ transactions and verifies receipts on-chain; it never signs for a user.
   possible, per-asset swaps otherwise.
 - **Swap page**: multi-buy and multi-sell of wallet tokens on Robinhood Chain,
   Base and Arbitrum.
+- **Octopus**: one payment over several baskets and lending, on all four networks ([docs/OCTOPUS.md](docs/OCTOPUS.md)).
+- **Pay from another network**: BAG compares Circle, Across and LayerZero and buys
+  the basket with what arrives (`lib/bridge-router`, [docs/BAG_ARRIVAL.md](docs/BAG_ARRIVAL.md)).
+- **Automatic buying and rebalancing** inside limits the owner signs, off by default
+  ([docs/AUTOMATION.md](docs/AUTOMATION.md)).
+- **Lending**: a Bag's assets into Aave and back, and optional yield on money waiting for the next
+  purchase ([docs/IDLE_YIELD.md](docs/IDLE_YIELD.md)).
+- **One portfolio screen** for every network, with interest and profit or loss.
 - **Rebalance** a position back to the Bag's weights (user-signed).
 - **Versions, forks and on-chain registry**: each version's `bag.json` hash can
   be committed to `StrategyRegistry`; forks record their parent.

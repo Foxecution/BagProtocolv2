@@ -8,10 +8,17 @@ import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import { DENSITY_BOOT_SCRIPT, THEME_BOOT_SCRIPT } from "@/lib/boot-scripts";
 
+const TITLE = "BAG Protocol: put your onchain money to work, from one app";
+const DESCRIPTION =
+  "Swap, buy whole baskets, pay from another network, buy automatically and earn interest, from your own wallet. On the test networks of Robinhood Chain, Base, Arbitrum and Stellar.";
+
+// The share image is app/opengraph-image.png. It needs the site's own address: APP_ORIGIN.
 export const metadata: Metadata = {
-  title: "Bag Protocol — Programmable portfolios for onchain assets",
-  description:
-    "Choose a strategy, enter an amount, and Bag turns it into a complete portfolio. Strategies are published by creators, investable in one action, forkable with lineage, and pay royalties to the creators who started them. Ethereum, Arbitrum, Base and Robinhood Chain.",
+  ...(process.env.APP_ORIGIN ? { metadataBase: new URL(process.env.APP_ORIGIN) } : {}),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: { title: TITLE, description: DESCRIPTION, siteName: "BAG Protocol", type: "website" },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   icons: { icon: "/logo.png", apple: "/logo.png" },
 };
 
