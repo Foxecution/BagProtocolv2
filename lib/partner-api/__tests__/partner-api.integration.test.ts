@@ -98,6 +98,9 @@ vi.mock('@/lib/blockchain/composer', async (orig) => ({
     };
   },
 }));
+// The test chain has no pools to ask.
+vi.mock('@/lib/bag-composer/compose', async (orig) => ({ ...(await orig<object>()), findUnsellable: async () => [] }));
+
 const routes = {
   request: (await import('@/app/api/v1/auth/request/route')).POST,
   token: (await import('@/app/api/v1/auth/token/route')).POST,

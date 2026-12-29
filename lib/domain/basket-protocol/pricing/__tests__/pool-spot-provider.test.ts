@@ -42,7 +42,7 @@ const price = async (p: PoolSpotPriceProvider, address: string) => Number((await
 
 describe('PoolSpotPriceProvider', () => {
   it('refuses any chain that is not a test network', () => {
-    for (const chainId of [1, 8453, 42161, 4663]) expect(() => provider([], { chainId })).toThrow(/test networks only/);
+    for (const chainId of [1, 10, 137]) expect(() => provider([], { chainId })).toThrow(/test networks only/);
   });
 
   it('prices ETH, WETH and the stablecoin however small the pool', async () => {

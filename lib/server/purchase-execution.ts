@@ -1917,7 +1917,6 @@ export async function bookAutomatedPurchase(admin: SupabaseClient, p: AutomatedP
     outputDecimals: f.decimals,
     minOutputRaw: f.minOutputRaw,
     route: BAG_DCA_PROVIDER_ID,
-    lifiStep: null,
     status: 'COMPLETED',
     approvalTxHash: null,
     txHash: p.txHash,

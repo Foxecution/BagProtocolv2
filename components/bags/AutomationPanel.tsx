@@ -5,7 +5,7 @@ import { AlertTriangle, CalendarClock, Loader2, Scale } from 'lucide-react';
 import { useWallet } from '@/lib/wallet-context';
 import { fromBigJson, toBigJson } from '@/lib/automation/json';
 import type { planView, PreparedPlan } from '@/lib/automation/service';
-import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, sendComposerTransaction } from '@/lib/blockchain/lifi-wallet-client';
+import { ensureErc20AllowanceOnChain, getBrowserWalletClientForChain, sendComposerTransaction } from '@/lib/blockchain/wallet-client';
 import { describeWalletError } from '@/lib/blockchain/wallet-error';
 
 // -----------------------------------------------------------------------------
