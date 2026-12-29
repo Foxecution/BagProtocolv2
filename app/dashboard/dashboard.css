@@ -879,3 +879,16 @@ header .brand { flex-shrink: 0; white-space: nowrap; }
 .bcv-mini .bag-risk-chip { white-space: nowrap; }
 .bcv-mini .v { font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .swap-balance { display: inline-flex; gap: 8px; align-items: center; }
+
+/* =====================================================
+   Octopus and the Stellar screens
+   ===================================================== */
+.oct-item { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.oct-item:hover, .oct-item.active { border-color: var(--gold); }
+.oct-item .bcv-title { justify-content: space-between; }
+.oct-bar { display: flex; height: 6px; border-radius: 100px; overflow: hidden; background: var(--line-soft); width: 100%; }
+.oct-arm { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; color: var(--ink); }
+.oct-weight { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink); }
+.oct-weight > span:first-child { flex: 1; min-width: 0; }
+.oct-weight .alloc-num { width: 84px; }
+.oct-money { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 999px; color: var(--ink); font-weight: 600; font-size: 14px; padding: 8px 12px; }

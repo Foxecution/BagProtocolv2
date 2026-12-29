@@ -35,6 +35,8 @@ export interface Bag {
   holdings?: BagHoldingView[];
   /** Live Bags: wallets that still hold some of the Bag's assets. Absent for demo/mock Bags. */
   holders?: number;
+  /** Bags on Stellar: how many times it was bought, counted by the registry. */
+  buys?: number;
   /** Live Bags: how current the figures are against the chain (lib/server/bag-verification.ts). */
   verification?: { checkedAt: string | null; pendingOutflows: number };
   /** Live Bags: returns from recorded NAV snapshots (detail endpoint only). Absent for demo/mock Bags. */

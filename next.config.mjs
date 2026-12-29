@@ -31,6 +31,11 @@ const nextConfig = {
   },
   reactStrictMode: true,
   poweredByHeader: false,
+  // The Stellar SDK (stellar/packages/sdk) is used from source and names its files as they are after its own build (./x.js).
+  webpack(config) {
+    config.resolve.extensionAlias = { ...config.resolve.extensionAlias, '.js': ['.ts', '.js'] };
+    return config;
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

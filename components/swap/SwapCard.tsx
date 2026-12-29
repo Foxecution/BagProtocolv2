@@ -104,9 +104,10 @@ function TokenIcon({ symbol, logoUrl }: { symbol: string; logoUrl?: string | nul
   );
 }
 
-export function SwapCard({ walletAddress, initialMode = 'buy' }: { walletAddress: string; initialMode?: SwapMode }) {
+/** `network`: the page chose it, so the card shows no network list of its own. */
+export function SwapCard({ walletAddress, initialMode = 'buy', network }: { walletAddress: string; initialMode?: SwapMode; network?: BagChain }) {
   const [mode, setMode] = useState<SwapMode>(initialMode);
-  const [chain, setChain] = useState<BagChain>('robinhood');
+  const [chain, setChain] = useState<BagChain>(network ?? 'robinhood');
   const [money, setMoney] = useState<Money>('NATIVE'); // buy: what you pay; sell: what you receive
   const [amount, setAmount] = useState('');
   const [buyList, setBuyList] = useState<string[]>([]);
@@ -425,16 +426,18 @@ export function SwapCard({ walletAddress, initialMode = 'buy' }: { walletAddress
             </button>
           ))}
         </div>
-        <label className="swap-chain">
-          <span className="sr-only">Network</span>
-          <select aria-label="Network" value={chain} disabled={busy} onChange={(e) => switchChain(e.target.value as BagChain)}>
-            {BAG_CHAINS_LIST.map((c) => (
-              <option key={c} value={c}>
-                {BAG_CHAINS[c].name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!network && (
+          <label className="swap-chain">
+            <span className="sr-only">Network</span>
+            <select aria-label="Network" value={chain} disabled={busy} onChange={(e) => switchChain(e.target.value as BagChain)}>
+              {BAG_CHAINS_LIST.map((c) => (
+                <option key={c} value={c}>
+                  {BAG_CHAINS[c].name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="create3-grid swap3-grid">
