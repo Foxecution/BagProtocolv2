@@ -25,12 +25,12 @@ async function setup() {
   const lp = await viem.deployContract('TestLiquidity', [zeroAddress]);
   for (const t of [usdc, aaa, bbb]) await t.write.mint([lp.address, 10n ** 30n]);
   /** A deep 1:1 pool. */
-  const open = async (a: Hex, b: Hex) => {
+  const open = async (a: Hex, b: Hex, liquidity = 10n ** 13n) => {
     const pair = [a, b, 3000];
     await deployer.writeContract({ address: factory, abi: V3_FACTORY.abi, functionName: 'createPool', args: pair } as never);
     const pool = (await pub.readContract({ address: factory, abi: V3_FACTORY.abi, functionName: 'getPool', args: pair } as never)) as Hex;
     await deployer.writeContract({ address: pool, abi: V3_POOL.abi, functionName: 'initialize', args: [Q96] } as never);
-    await lp.write.addV3([pool, -887220, 887220, 10n ** 13n]);
+    if (liquidity) await lp.write.addV3([pool, -887220, 887220, liquidity]);
   };
   for (const t of [aaa, bbb]) await open(usdc.address, t.address);
   /** Pools of WETH with USDC and AAA. */
@@ -40,6 +40,9 @@ async function setup() {
     await funded.write.transfer([lp.address, 10n ** 15n]);
     for (const t of [usdc, aaa]) await open(w.address, t.address);
   };
+  // A pool with no liquidity at all.
+  const empty = await token('EMPTY');
+  await open(usdc.address, empty.address, 0n);
   const composer = await viem.deployContract('BagComposer', [weth.address, zeroAddress, [{ factory, byTickSpacing: false }]]);
   const arrival = await viem.deployContract('BagArrival', [composer.address]);
   const share = (t: { address: Hex }, bps: bigint, minOut = (PAID * bps * 98n) / 1_000_000n) => ({
@@ -61,7 +64,7 @@ async function setup() {
   };
   const execute = (o: Order = order) => arrival.write.execute([o], { account: stranger.account });
   const me = owner.account.address;
-  return { viem, networkHelpers, pub, owner, stranger, usdc, aaa, bbb, composer, arrival, share, order, arrive, execute, me, addPool };
+  return { viem, networkHelpers, pub, owner, stranger, usdc, aaa, bbb, empty, composer, arrival, share, order, arrive, execute, me, addPool };
 }
 
 const error = (p: Promise<unknown>, name: string) => assert.rejects(p, (e: Error) => e.message.includes(name) || assert.fail(e.message));
@@ -231,5 +234,75 @@ describe('BagArrival', () => {
       await error(c.courier.write.sendToken([...c.args, { ...c.leg, tokenOut: c.weth.address }, c.order.deadline]), 'BadLeg');
       await error(c.stranger.sendTransaction({ to: c.courier.address, value: 1n }), 'OnlyComposer');
     });
+  });
+});
+
+describe('BagLanding', () => {
+  const pad = (x: bigint | Hex, size: number) => toHex(BigInt(x), { size }).slice(2);
+  const frame = (name: string, body: Hex = '0x') => `${toHex(name).slice(2).padEnd(48, '0')}${pad(1n, 4)}${pad(BigInt(body.length / 2 - 1), 4)}${body.slice(2)}`;
+
+  async function land() {
+    const c = await setup();
+    const transmitter = await c.viem.deployContract('MessageTransmitterMock', [c.usdc.address]);
+    const landing = await c.viem.deployContract('BagLanding', [transmitter.address, c.arrival.address]);
+    const input = c.arrival.abi.find((f) => f.type === 'function' && f.name === 'execute') as { inputs: readonly [never] };
+    /** 4 bytes of gas, then the order. */
+    const encode = (order: unknown, gas = 3_000_000n) => `0x${pad(gas, 4)}${encodeAbiParameters(input.inputs, [order as never]).slice(2)}` as Hex;
+    /** A CCTP V2 message. Only the fields that are read are filled in. */
+    const message = (to: Hex, hooks: string, amount = PAID) =>
+      `0x${'0'.repeat(216)}${pad(landing.address, 32)}${'0'.repeat(88)}${pad(to, 32)}${pad(amount, 32)}${'0'.repeat(256)}${hooks}` as Hex;
+    const deliver = (m: Hex, gas?: bigint) => landing.write.execute([m, '0x01'], { account: c.stranger.account, gas });
+    const vault = await c.arrival.read.addressOf([c.order]);
+    return { ...c, landing, transmitter, message, deliver, vault, encode };
+  }
+
+  it('delivers the money and the basket in one transaction that anyone may send, once', async () => {
+    const c = await land();
+    const m = c.message(c.vault, frame('cctp-forward') + frame('bag-order', c.encode(c.order)));
+    await error(c.transmitter.write.receiveMessage([m, '0x01']), 'Invalid caller');
+    await c.deliver(m);
+    assert.ok((await c.aaa.read.balanceOf([c.me])) >= c.order.shares[0].minOut);
+    assert.equal(await c.usdc.read.balanceOf([c.me]), 20n * USD);
+    for (const a of [c.vault, c.landing.address]) assert.equal(await c.usdc.read.balanceOf([a]), 0n);
+    assert.deepEqual(await c.landing.getEvents.PurchaseFailed(), []);
+    await error(c.deliver(m), 'Nonce already used');
+  });
+
+  it('still delivers when the purchase fails, and the owner gets a refund', async () => {
+    const c = await land();
+    const order = { ...c.order, shares: [c.share(c.aaa, 10_000n, PAID)] };
+    const vault = await c.arrival.read.addressOf([order]);
+    await c.deliver(c.message(vault, frame('cctp-forward') + frame('bag-order', c.encode(order))));
+    assert.equal((await c.landing.getEvents.PurchaseFailed()).length, 1);
+    assert.equal(await c.usdc.read.balanceOf([vault]), PAID);
+    await c.arrival.write.refund([order, c.usdc.address], { account: c.owner.account });
+    assert.equal(await c.usdc.read.balanceOf([c.me]), PAID);
+  });
+
+  it('delivers even without a readable order, since nobody else could', async () => {
+    const c = await land();
+    const broken = ['', frame('cctp-forward'), 'ff', frame('bag-order', '0x1234'), frame('bag-order', '0xffffffff12'), frame('bag-order', c.encode(c.order)).slice(0, -64)];
+    for (const [i, hooks] of broken.entries()) await c.deliver(c.message(c.vault, hooks, PAID + BigInt(i)));
+    assert.equal(await c.usdc.read.balanceOf([c.vault]), PAID * 6n + 15n);
+  });
+
+  it('keeps its gas bounded when an empty pool burns all it gets', async () => {
+    const c = await land();
+    // Everything but a sliver of the pool's money is gone, so the swap walks its whole price range.
+    const hop = [{ venue: 0, nativeEth: false, tokenOut: c.empty.address, fee: 3000, tickSpacing: 0, hooks: zeroAddress as Hex }];
+    const order = { ...c.order, shares: [{ bps: 10_000n, tokenOut: c.empty.address, minOut: 1n, hops: hop }] };
+    const vault = await c.arrival.read.addressOf([order]);
+    const hash = await c.deliver(c.message(vault, frame('bag-order', c.encode(order))), 15_000_000n);
+    const { gasUsed } = await c.pub.getTransactionReceipt({ hash });
+    assert.ok(gasUsed < 4_000_000n, `${gasUsed}`);
+    assert.equal((await c.landing.getEvents.PurchaseFailed()).length, 1);
+    assert.equal(await c.usdc.read.balanceOf([vault]), PAID);
+  });
+
+  it('refuses to run with gas for the delivery alone', async () => {
+    const c = await land();
+    const m = c.message(c.vault, frame('cctp-forward') + frame('bag-order', c.encode(c.order)));
+    await error(c.deliver(m, 900_000n), 'MoreGasNeeded');
+    assert.equal(await c.usdc.read.balanceOf([c.vault]), 0n);
   });
 });
