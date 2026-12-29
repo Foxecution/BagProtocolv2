@@ -706,6 +706,7 @@ function RedeemExecutionPanel({
   outputDecimals: number | null;
 }) {
   const steps = state.intent?.steps ?? [];
+  const leftInWallet = state.intent?.leftInWallet ?? [];
   const estimate = steps.length > 0 ? estimatedProceedsRaw(steps) : null;
   const minimum = steps.length > 0 ? minimumProceedsRaw(steps) : null;
   const sale = summarizeSale(steps);
@@ -765,6 +766,11 @@ function RedeemExecutionPanel({
       {isError ? <AlertTriangle size={14} /> : isDone ? <CheckCircle2 size={14} /> : <Loader2 size={14} className="spin" />}
       <span>{label}</span>
     </div>
+    {leftInWallet.length > 0 && (
+      <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--ink-soft, #B4AEA2)' }}>
+        Not part of this sale: {leftInWallet.map((t) => `${t.symbol} (${t.reason})`).join(', ')}. You keep {leftInWallet.length === 1 ? 'it' : 'them'} in your wallet.
+      </p>
+    )}
     </>
   );
 }

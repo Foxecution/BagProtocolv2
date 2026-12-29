@@ -1,4 +1,6 @@
-import { composerApiKey } from '@/lib/bag-composer/config';
+import { composerApiKey, ownComposerAddress } from '@/lib/bag-composer/config';
+import { DEFAULT_MAX_PRICE_IMPACT_BPS, findUnsellable } from '@/lib/bag-composer/compose';
+import { MAX_ACCEPTABLE_PRICE_IMPACT_BPS } from '@/types/purchase-intent';
 import { liveSettlementAttestationFor } from '@/lib/server/fee-redemption-lock';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { recordNavSnapshot } from '@/lib/server/bag-nav-snapshots';
@@ -213,7 +215,33 @@ export async function createRedeemIntentForUser(params: CreateRedeemIntentParams
 
   const symbolByKey = new Map(assets.map((a) => [`${a.chain}:${a.address.toLowerCase()}`, a.symbol]));
   const symbolFor = (asset: AssetIdentity) => symbolByKey.get(`${asset.chain}:${asset.address.toLowerCase()}`) ?? '';
-  const executionSteps = buildRedeemExecutionSteps(allocation, outputAsset, symbolFor);
+  let executionSteps = buildRedeemExecutionSteps(allocation, outputAsset, symbolFor);
+
+  // BAG's own composer sells everything in one transaction or nothing. A token nobody buys right now is left out, in
+  // the wallet and in the position, so it cannot keep its owner from selling the rest.
+  const ownEngine = ownComposerAddress(outputAsset.chain) !== null;
+  let leftInWallet: { symbol: string; reason: string }[] = [];
+  if (ownEngine) {
+    const swaps = executionSteps.filter((s) => s.action === 'SWAP');
+    try {
+      const unsellable = await findUnsellable(
+        outputAsset.chain,
+        swaps.map((s) => ({ address: s.route.inputAsset.address, amountRaw: s.route.inputAmountRaw, symbol: s.targetSymbol || s.route.inputAsset.address })),
+        outputAsset.address,
+        // The settlement transaction of a fee-paying sale keeps the engine's normal limit (composeSettlementRedeem).
+        feeBps > 0 ? DEFAULT_MAX_PRICE_IMPACT_BPS : MAX_ACCEPTABLE_PRICE_IMPACT_BPS
+      );
+      leftInWallet = unsellable.map(({ symbol, reason }) => ({ symbol, reason }));
+      const dropped = new Set(unsellable.map((u) => swaps[u.index]));
+      executionSteps = executionSteps.filter((s) => !dropped.has(s));
+    } catch {
+      return { ok: false, error: { kind: 'QUOTE_FAILED', failureCode: 'UNKNOWN_ERROR', message: 'The network could not be read. Try again shortly.' } };
+    }
+    if (swaps.length > 0 && !executionSteps.some((s) => s.action === 'SWAP')) {
+      const why = leftInWallet.map((t) => `${t.symbol}: ${t.reason}`).join('; ');
+      return { ok: false, error: { kind: 'QUOTE_FAILED', failureCode: 'UNSUPPORTED_ROUTE', message: `Nothing here can be sold right now. ${why}. Your tokens stay in your wallet.` } };
+    }
+  }
 
   // Same real, wallet-bound LI.FI quoting the deposit side uses — see
   // lib/blockchain/lifi-purchase-quote.ts's module doc on why this
@@ -225,7 +253,9 @@ export async function createRedeemIntentForUser(params: CreateRedeemIntentParams
   // configured is no reason to make a free sale sign one transaction per asset.
   let composer: Awaited<ReturnType<typeof buildRedeemComposer>> = null;
   const composerKey = composerApiKey(outputAsset.chain);
-  if (composerKey && feeBps === 0) {
+  // A fee-paying sale settles in a transaction compiled later (settlement-attest). BAG's own engine still quotes it
+  // here, because it has no per-asset quotes; that transaction is not kept.
+  if (composerKey && (feeBps === 0 || ownEngine)) {
     composer = await buildRedeemComposer({
       steps: executionSteps,
       walletAddress: session.walletAddress,
@@ -295,7 +325,7 @@ export async function createRedeemIntentForUser(params: CreateRedeemIntentParams
     expiresAt,
   };
   let intent: RedeemIntent;
-  if (composer) {
+  if (composer && feeBps === 0) {
     try {
       intent = await insertRedeemIntent(admin, { ...intentInput, composerTransaction: composer.composerTransaction });
     } catch {
@@ -314,7 +344,7 @@ export async function createRedeemIntentForUser(params: CreateRedeemIntentParams
     return { ok: false, error: { kind: 'QUOTE_FAILED', failureCode: firstFailure.failureCode, message: firstFailure.message } };
   }
 
-  return { ok: true, value: intent };
+  return { ok: true, value: leftInWallet.length > 0 ? { ...intent, leftInWallet } : intent };
 }
 
 // ----------------------------- shared guards ---------------------------------

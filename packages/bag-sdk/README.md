@@ -12,6 +12,7 @@ It needs no BAG frontend, server or database.
   parse → validate → normalize → hash → verify and never fetches anything.
   Getting the bytes is an adapter's job:
   - `@bagprotocol/sdk/http`: `fetchBag(url, { fetch })`.
+  - `@bagprotocol/sdk/api`: `createBagApi({ baseUrl })`, a client for BAG's hosted partner API (0.4.0 candidate; [guide](../../docs/PARTNER_API.md)).
   - `@bagprotocol/sdk/evm`: `readTokenDecimals(definition, clientFor)`.
   - `@bagprotocol/sdk/lifi`: `lifiComposer({ apiKey, baseUrl })`, a routing provider for quote/compile (optional peer `@lifi/composer-sdk` `>=0.11.0 <0.12.0`, tested with 0.11.3: `COMPOSER_SDK_COMPAT`).
   - Other sources (a local file, IPFS, wallet storage, a registry `uri`) end in the same `parseBag(text)`.

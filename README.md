@@ -30,6 +30,8 @@ transactions and verifies receipts on-chain; it never signs for a user.
   been run live (see docs/STATUS.md).
 - **Smart-account wallets** (MetaMask EIP-7702): transactions routed through the
   wallet's DelegationManager are verified like direct ones.
+- **Partner API** (`/api/v1`, off by default): other wallets list Bags, get unsigned
+  buy and sell transactions and have the trades recorded in BAG ([docs/PARTNER_API.md](docs/PARTNER_API.md)).
 - **Read-only MCP server** and a standalone SDK (`packages/bag-sdk`) for
   `bag.json` parsing, validation, hashing and registry verification.
 

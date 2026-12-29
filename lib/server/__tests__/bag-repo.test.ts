@@ -6,6 +6,7 @@ import {
   createBagVersion,
   getBagById,
   getBagBySlug,
+  getBagVersionsByIds,
   getCurrentBagVersion,
   listBags,
 } from '../bag-repo';
@@ -55,6 +56,11 @@ class FakeQueryBuilder {
 
   in(col: string, vals: unknown[]) {
     this.filters.push((row) => vals.includes(row[col]));
+    return this;
+  }
+
+  lt(col: string, val: string) {
+    this.filters.push((row) => (row[col] as string) < val);
     return this;
   }
 
@@ -414,6 +420,23 @@ describe('bag-repo — reads', () => {
 
     const publicList = await listBags(db as never);
     expect(publicList.map((b) => b.slug)).toEqual(['active-one']);
+  });
+
+  it('listBags filters by chain and pages by creation time; versions load in one call', async () => {
+    const made = [];
+    for (const slug of ['one', 'two', 'three']) {
+      const r = await createBag(db as never, { slug, creatorId: CREATOR_ID, mutability: 'MUTABLE', status: 'ACTIVE', recipe: validRecipeInput(), reason: 'Genesis' });
+      if (!r.ok) throw new Error(r.error);
+      made.push(r.bag);
+    }
+    made.forEach((b, i) => (db.bags.get(b.id)!.created_at = `2026-01-0${i + 1}T00:00:00+00:00`));
+    const slugs = async (o: Parameters<typeof listBags>[1]) => (await listBags(db as never, { status: 'ACTIVE', ...o })).map((b) => b.slug);
+    expect(await slugs({ createdBefore: '2026-01-03T00:00:00+00:00' })).toEqual(['two', 'one']);
+    expect(await slugs({ chain: made[0].chain })).toHaveLength(3);
+    expect(await slugs({ chain: made[0].chain === 'base' ? 'arbitrum' : 'base' })).toEqual([]);
+    const versions = await getBagVersionsByIds(db as never, [made[0].currentVersionId!, 'missing']);
+    expect([...versions.values()].map((v) => v.bagId)).toEqual([made[0].id]);
+    expect((await getBagVersionsByIds(db as never, [])).size).toBe(0);
   });
 
   it('listBags with creatorId returns every status for that creator', async () => {

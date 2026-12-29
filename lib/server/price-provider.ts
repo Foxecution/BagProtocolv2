@@ -8,6 +8,10 @@ import { getRobinhoodPublicClient } from '@/lib/blockchain/robinhood-public-clie
 import { ChainlinkFeedPriceProvider, parseChainlinkFeeds } from '@/lib/domain/basket-protocol/pricing/chainlink-feed-provider';
 import { RobinhoodApiPriceProvider, RobinhoodStockApi } from '@/lib/domain/basket-protocol/pricing/robinhood-stock-api';
 import { BagPriceRouter } from '@/lib/domain/basket-protocol/pricing/bag-price-router';
+import { OnchainFirstPriceProvider, OnchainTwapPriceProvider } from '@/lib/domain/basket-protocol/pricing/onchain-twap-provider';
+import { COMPOSER_VENUES, OWN_COMPOSER_CHAINS, ownComposerAddress } from '@/lib/bag-composer/config';
+import { getChainPublicClient } from '@/lib/blockchain/rpc/clients';
+import { BAG_CHAINS } from '@/lib/config/chains';
 import { getLiFiTokenData, LiFiPriceProvider } from '@/lib/blockchain/lifi-token-data';
 
 // -----------------------------------------------------------------------------
@@ -67,7 +71,8 @@ function buildProvider(options: { maxSpreadBps?: number } = {}): PriceProvider {
 
   // One router for every chain (bag-price-router.ts, docs/PRICE_AND_DATA_LAYER.md):
   //   Stock Tokens → Robinhood /rhj/prices (× multiplier), verified by Chainlink when a feed is configured
-  //   crypto       → LI.FI priceUSD; a fallback only on a LI.FI data gap:
+  //   crypto       → on a chain that runs BAG's own engine: Uniswap v3 TWAP of its deepest dollar pool, and
+  //                  LI.FI only for a token without one. Elsewhere LI.FI priceUSD; a fallback only on a LI.FI data gap:
   //                  Robinhood → Uniswap v3 TWAP (configured pools); other chains →
   //                  CoinGecko only if CRYPTO_PRICE_FALLBACK=coingecko
   const client = getRobinhoodPublicClient();
@@ -98,11 +103,25 @@ function buildProvider(options: { maxSpreadBps?: number } = {}): PriceProvider {
       feeds: parseChainlinkFeeds(process.env.ROBINHOOD_CHAINLINK_FEEDS),
       maxAgeMs: chainlinkMaxAge === undefined ? undefined : chainlinkMaxAge * 1000,
     }),
-    crypto: new LiFiPriceProvider(getLiFiTokenData()),
+    crypto: withOnchainPrices(new LiFiPriceProvider(getLiFiTokenData())),
     cryptoFallbacks,
     usdgAddress: ROBINHOOD_REWARD_TOKEN.address,
     maxDeviationBps: optionalInt('ROBINHOOD_PRICE_MAX_DEVIATION_BPS'),
   });
+}
+
+/** On a chain switched to BAG's own engine (lib/bag-composer/config.ts), crypto is priced from the chain first. */
+function withOnchainPrices(lifi: PriceProvider): PriceProvider {
+  const chains = OWN_COMPOSER_CHAINS.filter((c) => ownComposerAddress(c));
+  if (chains.length === 0) return lifi;
+  const onchain = Object.fromEntries(
+    chains.map((chain) => {
+      const { sweepOutputToken } = BAG_CHAINS[chain];
+      const { weth, stable, factories } = COMPOSER_VENUES[chain];
+      return [chain, new OnchainTwapPriceProvider({ chain, client: getChainPublicClient(chain), factory: factories[0].factory, weth, stable: { ...sweepOutputToken, address: stable } })];
+    })
+  );
+  return new OnchainFirstPriceProvider(onchain, lifi);
 }
 
 /** Returns the process-wide `PriceProvider` for all real-money code paths. Memoized so the providers' caches are actually shared across calls within one server process/request lifecycle. */
