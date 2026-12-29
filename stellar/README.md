@@ -234,7 +234,8 @@ Known limits:
 - The deploy script uses Soroswap's testnet router. If that is unavailable it
   deploys `demo-amm`, and `DEPLOYMENT.md` says which one was used.
 - Strategies lend in Blend's own public testnet pool. Its rates are far above real ones.
-- **Not built yet:** a sell screen for a bag bought on its own, screens for automatic plans, creator
+- **Not built yet:** a sell screen for a bag bought on its own, screens for automatic plans (the main
+  app has both), creator
   fees and mainnet. The composer can already run sell swaps, and strategies use it.
 
 ## Earlier work
