@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-wallet="quantum">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Testnet trial: buy a basket of assets from an account with a quantum-resistant key." />
+  <title>BAG quantum wallet (testnet)</title>
+  <link rel="icon" href="./logo.png" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header>
+    <a class="brand" href="./quantum.html"><img src="./logo.png" alt="" width="28" height="28" />BAG</a>
+    <span class="tag">Stellar testnet</span>
+    <button id="connect" class="quiet" type="button">Open quantum wallet</button>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>A basket behind a quantum-resistant key.</h1>
+      <p>This page makes an account on Stellar testnet that only a post-quantum signature (ML-DSA-65) can spend from. Open it, take test dollars and buy a bag. There is nothing to install.</p>
+      <p class="warning"><strong>Testnet only.</strong> Never send real money here. The key is kept unencrypted in this browser.</p>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+    <div class="layout">
+      <section aria-labelledby="bags-title">
+        <div class="row"><h2 id="bags-title">Bags</h2><button id="new-bag" class="quiet" type="button">Create a bag</button></div>
+        <div id="bags" class="bags"><p class="muted">Loading bags…</p></div>
+      </section>
+      <section id="panel" class="panel" aria-live="polite"><p class="muted">Select a bag to get a quote.</p></section>
+    </div>
+    <section id="wallet" hidden>
+      <div class="row"><h2>Your wallet</h2><button id="faucet" class="quiet" type="button">Get 1,000 tUSD</button></div>
+      <dl id="balances" class="balances"></dl>
+      <p class="account">Account: <a id="account" target="_blank" rel="noopener"></a></p>
+      <details>
+        <summary>Recovery code</summary>
+        <p class="muted">Anyone with this code controls the account. Without it, clearing this browser's data loses the account.</p>
+        <output id="recovery"></output>
+      </details>
+    </section>
+    <details id="restore">
+      <summary>Restore another account</summary>
+      <form id="restore-form">
+        <label>Recovery code<input id="restore-code" autocomplete="off" spellcheck="false" required pattern="\s*[0-9a-fA-F]{64}\s*" title="64 characters, 0-9 and a-f" /></label>
+        <p class="muted">This replaces the account in this browser. Save its recovery code first if you still need it.</p>
+        <button id="restore-button" class="quiet" type="submit" disabled>Restore</button>
+      </form>
+    </details>
+  </main>
+  <footer>
+    <p>Test tokens have no value and do not track real prices. Contracts are unaudited. Network fees are paid by a separate ordinary test account.</p>
+    <p id="contracts"></p>
+  </footer>
+  <script type="module" src="/src/quantum-wallet.ts"></script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

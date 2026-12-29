@@ -1,5 +1,4 @@
-import { BagClient, BagError, formatUnits, parseUnits, type Bag, type BagQuote, type Signer } from "@bagprotocol/stellar";
-import { connectWallet } from "./wallet";
+import { BagClient, BagError, formatUnits, parseUnits, type Bag, type BagQuote, type ContractSigner, type Signer } from "@bagprotocol/stellar";
 
 interface Token { symbol: string; name: string; address: string; faucet: boolean }
 interface Deployment {
@@ -11,10 +10,15 @@ const EXPLORER = "https://stellar.expert/explorer/testnet";
 const COLORS = ["#ff9a5c", "#f6d28b", "#7fb8d6", "#b79ae0", "#7fd6a4", "#e88fb0", "#9fb0c0", "#d6b27f"];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** quantum.html is this same app with the built-in testnet wallet instead of an extension. */
+const QUANTUM = document.documentElement.dataset.wallet === "quantum";
+const CONNECT = QUANTUM ? "Open quantum wallet" : "Connect wallet";
+const confirming = (what: string) => QUANTUM ? `Signing ${what} with your quantum-resistant key…` : `Confirm ${what} in your wallet…`;
+
 let deployment: Deployment;
 let client: BagClient;
 let cash: Token;
-let signer: Signer | undefined;
+let signer: Signer | ContractSigner | undefined;
 let bags: { bag: Bag; buys: number }[] = [];
 let selected: number | undefined;
 let quote: BagQuote | undefined;
@@ -152,7 +156,7 @@ function buy() {
   const current = quote;
   if (!current) return;
   const wallet = signer;
-  return act("Confirm the purchase in your wallet…", async () => {
+  return act(confirming("the purchase"), async () => {
     // Fail before the wallet opens when the balance is short.
     if ((await client.balance(cash.address, wallet.address)) < current.amountIn) {
       throw new Error(`You do not have enough ${cash.symbol}. Get some from the faucet below.`);
@@ -193,7 +197,7 @@ function openCreate() {
       if (!signer) return void connect();
       const wallet = signer;
       const assets = inputs.filter((i) => i.bps() > 0).map((i) => ({ token: i.token.address, weightBps: i.bps() }));
-      void act("Confirm the new bag in your wallet…", async () => {
+      void act(confirming("the new bag"), async () => {
         const { hash, value } = await client.createBag(name.value.trim(), assets, wallet);
         await loadBags();
         if (bags.some((b) => b.bag.id === value)) select(value);
@@ -208,8 +212,9 @@ function openCreate() {
 }
 
 function connect() {
-  return act("Waiting for your wallet…", async () => {
-    signer = await connectWallet(deployment.networkPassphrase);
+  return act(QUANTUM ? "Opening your quantum wallet. The first time takes about half a minute…" : "Waiting for your wallet…", async () => {
+    const { connectWallet } = QUANTUM ? await import("./quantum-wallet") : await import("./wallet");
+    signer = await connectWallet(deployment.networkPassphrase, deployment.rpcUrl);
     await loadBalances();
     return { message: "Wallet connected." };
   });
@@ -217,12 +222,12 @@ function connect() {
 
 function render() {
   $<HTMLButtonElement>("connect").disabled = busy;
-  $("connect").textContent = signer ? `${signer.address.slice(0, 4)}…${signer.address.slice(-4)}` : "Connect wallet";
+  $("connect").textContent = signer ? `${signer.address.slice(0, 4)}…${signer.address.slice(-4)}` : CONNECT;
   $("wallet").hidden = !signer;
   $<HTMLButtonElement>("faucet").disabled = busy;
   const button = document.getElementById("buy") as HTMLButtonElement | null;
   if (button) {
-    button.textContent = signer ? "Buy" : "Connect wallet to buy";
+    button.textContent = signer ? "Buy" : `${CONNECT} to buy`;
     button.disabled = busy || (Boolean(signer) && !quote);
   }
   const create = document.getElementById("create") as HTMLButtonElement | null;
@@ -257,7 +262,7 @@ async function start() {
   client = new BagClient({ ...deployment, venues: [deployment.venue.address], hubs: [cash.address] });
   $("connect").onclick = () => { if (!signer) void connect(); };
   $("new-bag").onclick = openCreate;
-  $("faucet").onclick = () => signer && act("Confirm the faucet in your wallet…", async () => {
+  $("faucet").onclick = () => signer && act(confirming("the faucet claim"), async () => {
     const { hash } = await client.claimFaucet(cash.address, signer!);
     await loadBalances();
     return { message: `1,000 ${cash.symbol} added.`, hash };
