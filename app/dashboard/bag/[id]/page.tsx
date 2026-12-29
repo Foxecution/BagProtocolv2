@@ -284,13 +284,14 @@ function EvmBagPage({ id }: { id: string }) {
         </Link>
 
         {/* Header: who and what first, then the actions. */}
-        <div className="flex flex-wrap items-start justify-between gap-6 mb-6">
+        <div className="flex items-start justify-between gap-4 mb-6">
           <div className="flex items-start gap-4 min-w-0">
             <div className="bag-hero-icon" aria-hidden="true">{bag.name.slice(0, 1).toUpperCase()}</div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-3xl md:text-4xl font-bold text-white">{bag.name}</h1>
-                <span className="bag-version-badge" data-testid="bag-version">v{bag.version ?? 1}</span>
+                {/* A first version says nothing to a newcomer; an edited Bag shows which one this is. */}
+                {(bag.version ?? 1) > 1 && <span className="bag-version-badge" data-testid="bag-version">v{bag.version}</span>}
                 {bag.status === 'DRAFT' && <span className="bag-draft-badge">Draft · not deployed</span>}
               </div>
               <p className="mt-2 text-white/60">
@@ -311,8 +312,8 @@ function EvmBagPage({ id }: { id: string }) {
 
           <div className="flex items-center gap-2">
             {canEdit && (
-              <button onClick={() => setEditOpen(true)} data-testid="bag-edit-strategy" className="btn btn-ghost">
-                <Pencil size={15} /> Edit strategy
+              <button onClick={() => setEditOpen(true)} data-testid="bag-edit-strategy" aria-label="Edit strategy" className="btn btn-ghost">
+                <Pencil size={15} /> <span className="hidden sm:inline">Edit strategy</span>
               </button>
             )}
             <MoreMenu
@@ -412,7 +413,7 @@ function EvmBagPage({ id }: { id: string }) {
             )}
             <p className="bag-buy-facts">
               ${formatUsdCompact(bag.tvl)} invested
-              {bag.holders !== undefined && <> · {formatCompact(bag.holders)} holders</>} · {formatCompact(bag.followers)} followers · {bag.forks} forks
+              {bag.holders !== undefined && <> · {formatCompact(bag.holders)} {bag.holders === 1 ? 'holder' : 'holders'}</>} · {formatCompact(bag.followers)} {bag.followers === 1 ? 'follower' : 'followers'} · {bag.forks} {bag.forks === 1 ? 'fork' : 'forks'}
             </p>
           </aside>
 
@@ -429,7 +430,7 @@ function EvmBagPage({ id }: { id: string }) {
               <MyBagPosition state={myPosition} onSell={() => setShowRedeem(true)} />
             </div>
 
-            <section className="rounded-xl border border-white/10 bg-white/5 p-6">
+            <div className="rounded-xl border border-white/10 bg-white/5 p-6">
               <h2 className="text-lg font-bold text-white mb-4">What&apos;s inside</h2>
               <div className="bag-inside">
                 <div className="bag-donut" style={{ background: allocationGradient(allocation) }} aria-hidden="true">
@@ -492,18 +493,18 @@ function EvmBagPage({ id }: { id: string }) {
                   )}
                   <p className="mt-3 text-xs text-white/40">
                     {anyHeld
-                      ? 'Value = what this Bag holds of each asset × its current price — the same prices as the TVL above. "Per token" is the price of one token.'
+                      ? 'Value = what this Bag holds of each asset × its current price — the same prices as the total beside it. "Per token" is the price of one token.'
                       : isRobinhood
                         ? stockQuotes.failed
                           ? 'Robinhood quotes unavailable right now.'
                           : 'Nothing bought into this Bag yet. Prices shown are per token (bid / ask from Robinhood, refreshed every 15 s).'
                         : 'Nothing bought into this Bag yet.'}
                   </p>
-            </section>
+            </div>
 
             {/* What the money can do after the purchase. Someone who holds nothing sees it only when they ask for
                 automatic buying or already have a plan running, which must stay reachable to be stopped. */}
-            <section className="bag-work" hidden={!showWork} data-testid="put-to-work">
+            <div role="region" aria-label="Put your money to work" className="bag-work" hidden={!showWork} data-testid="put-to-work">
               <div className="bag-section-head">
                 <h2>Put your money to work</h2>
                 <p>Optional. Everything here can be stopped or withdrawn by you.</p>
@@ -518,7 +519,7 @@ function EvmBagPage({ id }: { id: string }) {
               )}
               {myPosition.holds && <AaveZapCard bagId={bag.id} chain={bag.chains[0]} refreshKey={tradeRefresh} onMoved={refreshAfterTrade} />}
               {bag.status === 'ACTIVE' && <AutomationPanel bagId={bag.id} refreshKey={tradeRefresh} onState={setAutomation} />}
-            </section>
+            </div>
 
               <div className="grid lg:grid-cols-2 gap-6">
                 <div className="min-w-0 rounded-xl border border-white/10 bg-white/5 p-6">

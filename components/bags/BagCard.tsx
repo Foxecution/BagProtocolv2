@@ -48,6 +48,7 @@ function EvmBagCard({ bag, isNew }: BagCardProps) {
   const watching = isWatching(bag.id);
 
   const router = useRouter();
+  const holders = bag.holders ?? bag.followers;
 
   const [showInvest, setShowInvest] = useState(false);
 
@@ -128,7 +129,7 @@ function EvmBagCard({ bag, isNew }: BagCardProps) {
       <div className="bcv-meta">
         <span className="bcv-chain">{bag.chains.join(' · ')}</span>
         <span>${formatUsdCompact(bag.tvl)} invested</span>
-        <span>{formatCompact(bag.holders ?? bag.followers)} holders</span>
+        <span>{formatCompact(holders)} {holders === 1 ? 'holder' : 'holders'}</span>
         {/* The full check is on the Bag page; a card only speaks up when something is off. */}
         {(bag.verification?.pendingOutflows ?? 0) > 0 && <VerificationBadge verification={bag.verification} />}
       </div>

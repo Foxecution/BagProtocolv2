@@ -62,6 +62,14 @@ header .brand { flex-shrink: 0; white-space: nowrap; }
 .search-row { margin-top: 20px; }
 .discover-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 14px; }
 .discover-row > * { margin-top: 0; }
+@media (max-width: 640px) {
+  .search-row .chip-row { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .search-row .chip-row .chip { flex: none; }
+  .discover-row .discover-controls { width: 100%; flex-wrap: nowrap; gap: 8px; }
+  .discover-row .discover-controls label { flex: 1; min-width: 0; flex-direction: column; align-items: stretch; gap: 4px; }
+  .discover-row .discover-controls select { width: 100%; }
+  .app-intro { padding-top: 0; }
+}
 .search-input-wrap { position: relative; }
 .search-input-wrap svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--mute); pointer-events: none; }
 .search-input {
@@ -785,6 +793,7 @@ header .brand { flex-shrink: 0; white-space: nowrap; }
 .bag-inside { display: flex; align-items: center; gap: 32px; }
 .bag-work { display: grid; gap: 16px; }
 .bag-work[hidden], .bag-work:has(> .bag-section-head:last-child) { display: none; }
+.bag-main h2 { font-family: inherit; }
 .bag-section-head h2 { font-size: 20px; font-weight: 700; color: var(--ink); }
 .bag-section-head p { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
 .bag-advanced { margin-top: 32px; border: 1px solid var(--line-soft); border-radius: 14px; }
