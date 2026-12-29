@@ -63,8 +63,17 @@ const create = (label, wasmHash, constructorArgs) =>
 async function seedPools(venue, tokens) {
   const [usd, ...rest] = tokens;
   for (const t of rest) {
-    await invoke(`pool tUSD/${t.symbol}`, venue, "add_liquidity",
-      addr(usd.address), addr(t.address), i128(POOL_USD), i128(POOL_USD / t.price), i128(0n), i128(0n), addr(admin), u64(inAnHour()));
+    // Testnet sometimes fails a single transaction whose simulation passed. Retry it before giving up on the venue.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await invoke(`pool tUSD/${t.symbol}`, venue, "add_liquidity",
+          addr(usd.address), addr(t.address), i128(POOL_USD), i128(POOL_USD / t.price), i128(0n), i128(0n), addr(admin), u64(inAnHour()));
+        break;
+      } catch (error) {
+        console.warn(`pool tUSD/${t.symbol}, attempt ${attempt}: ${String(error).slice(0, 300)}`);
+        if (attempt === 3) throw error;
+      }
+    }
   }
 }
 
