@@ -14,6 +14,7 @@ description: The four test networks, the wallets that work and where test money 
 
 - **Robinhood Chain, Base and Arbitrum:** a browser wallet. MetaMask works best, because it can combine approvals and the trade into one confirmation. WalletConnect is also supported.
 - **Stellar:** Varial, formerly Freighter, set to Testnet.
+- **Contract wallets** on the EVM networks can sign in once they are deployed. If the address has code on several of BAG's networks, the wallet has to accept the signature on each of them (ERC-1271). This was tried with test contracts, not yet with a real contract wallet.
 - The two kinds of wallet are connected separately. You can use both at once, for example to pay on Base for a basket on Stellar.
 
 ::: info

@@ -34,6 +34,8 @@ description: What the common messages mean, and what to do.
 | "Paused: your wallet holds more of these tokens than this position" | Stop the plan and set it up again |
 | "Waiting: BAG's bot is out of gas" | The site's owner has to top up the bot. You can run it yourself |
 
+**A stopped plan is still in my portfolio.** The permission you signed or a token approval is still open on the network. Choose **Manage** on the plan and confirm what is left.
+
 ## Lending
 
 **"Aave takes no new deposits".** That test market is full. Use another asset or the test vault.

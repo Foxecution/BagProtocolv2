@@ -7,14 +7,16 @@ Anyone can publish a basket. You sign it with your own wallet, and BAG cannot pu
 
 ## Publish a basket
 
-1. Open **Create** and choose a network.
-2. Pick the assets and set the weights. They always add up to 100%.
-3. Give it a name and, if you like, explain why these assets belong together.
-4. Set your share of the profit, from 0% to 30%.
-5. Deploy. Your wallet confirms the creation, then the entry in the public registry.
-6. You can be the first buyer. This is optional.
+Open **Create**. It takes four short steps, and nothing is published before the last one.
 
-The page shows the creation fee before you sign.
+1. **Network and assets.** Choose where the basket lives and what goes in.
+2. **Name and weights.** The weights have to add up to 100%.
+3. **Rules and fees.** Set your share of the profit, from 0% to 30%, and what happens when an asset cannot be bought.
+4. **Review and deploy.** See everything once more, with the creation fee. Your wallet confirms the creation, then the entry in the public registry. You can also be the first buyer. This is optional.
+
+Your basket so far stays next to the steps, and you can go back at any time before you deploy. If something is missing, the button tells you what.
+
+On Stellar there are three steps, because baskets there have no creator fee, and one signature publishes the basket.
 
 | Rule | Robinhood Chain, Base, Arbitrum | Stellar |
 |---|---|---|

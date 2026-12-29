@@ -31,7 +31,7 @@ The contract measures the result. If a run lost more than you allowed, the whole
 This compares a cost with a correction. It does not predict that rebalancing will earn you money.
 :::
 
-As with [automatic buying](/products/automatic-buying), this needs a site with the bot switched on, and you can stop at any time.
+As with [automatic buying](/products/automatic-buying), this needs a site with the bot switched on, and you can [stop at any time](/products/automatic-buying#stop).
 
 ## When a plan pauses
 

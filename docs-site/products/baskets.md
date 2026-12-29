@@ -9,7 +9,7 @@ A Bag is a set of assets with target weights. You buy all of it with one payment
 
 1. Open **Invest** and pick a basket. The page shows what is inside, the creator's fee and the rules.
 2. Enter an amount in ETH or the network's stablecoin. On Stellar you pay in tUSD.
-3. Check the cost and the least you will receive.
+3. Check the purchase window. It shows the least you will get, the slippage limit and the price impact, each on its own line. A number that is not known is called unknown, never shown as zero.
 4. Confirm in your wallet.
 
 ```flow
@@ -30,6 +30,10 @@ Your own trade moves the price, most of all in a small pool. BAG looks at the wo
 | Up to 5% | The purchase goes ahead |
 | 5% to 15% | You have to accept it first |
 | Above 15% | Refused. Try a smaller amount |
+
+## What a return means
+
+The return on a basket's page is the price change of what the basket holds, from recorded prices. The page says up to which date. Trading costs and fees are not included. If there are no recorded prices, the page says so. For your own result, see your [portfolio](/products/portfolio).
 
 ## When an asset cannot be bought
 

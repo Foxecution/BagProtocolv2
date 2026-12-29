@@ -19,6 +19,10 @@ Only the larger changes. Every change is in the [pull requests](https://github.c
 - **One portfolio screen** for every network.
 - **Partner API** for other wallets, built and switched off.
 - **Quantum wallet trial** on Stellar and Base.
+- **Creator fees, version 3.** A sale now counts only what it brought in itself. Selling uses a new `BagComposer` and a new `RedeemSettlement`.
+- **All automatic plans in Portfolio.** After you stop a plan, the app also shows the approvals that are left.
+- **Create in steps,** and clearer costs in the purchase window.
+- **Sign-in for contract wallets.**
 - **Test networks only.** Every main-network address was removed from the app.
 
 ## 2026-10-30
