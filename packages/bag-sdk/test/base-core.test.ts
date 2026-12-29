@@ -107,7 +107,6 @@ async function compile(input: Hex, output: Hex, amountRaw: bigint, o: Parameters
 const SCENARIOS = [
   { name: 'ETH → USDC', input: NATIVE_TOKEN as Hex, output: USDC, amountRaw: BigInt(10) ** BigInt(15) },
   { name: 'USDC → WETH', input: USDC, output: WETH, amountRaw: BigInt(2_000_000) },
-  { name: 'USDC → cbBTC', input: USDC, output: CBBTC, amountRaw: BigInt(2_000_000) },
   { name: 'WETH → USDC', input: WETH, output: USDC, amountRaw: BigInt(10) ** BigInt(14) },
 ] as const;
 

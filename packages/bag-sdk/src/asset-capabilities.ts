@@ -105,9 +105,8 @@ export function screenPurchaseAssets(input: {
 }
 
 /**
- * Base Phase 1 reviewed set: the starting test matrix, NOT the list of supported tokens. Each was read on Base
- * (chain id, symbol, decimals) on 2026-11-04, and a USDC purchase of each compiled through the pinned Composer and
- * passed a full swap simulation (eth_call) that day. The address of each comes from the issuer's own published list.
+ * Base Sepolia reviewed set: the starting test matrix, NOT the list of supported tokens. Both were read on the chain
+ * (symbol, decimals) on 2026-12-29.
  * Extend with your own reviewed entries:
  * `createAssetCapabilityRegistry([...BASE_PHASE1_REVIEWED_ASSETS, ...yours])`. Native ETH needs no entry.
  */
