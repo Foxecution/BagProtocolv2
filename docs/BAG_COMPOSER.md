@@ -1,6 +1,7 @@
 # BAG's own composer and route search
 
-Status: implemented and tested locally. **Not deployed, not audited, not run on a live chain.** Until a chain's
+Status: implemented and tested, including on local copies of both live chains. **Not deployed, not audited, no real
+transaction sent.** Until a chain's
 address is configured, that chain uses LI.FI Composer exactly as before.
 
 ## What it does
@@ -43,9 +44,10 @@ someone else choose the route must check the hops itself.
 ## Known limits
 
 - Same chain only. Moving value between chains needs a bridge, which is always somebody else's system.
-- Pools with a hook, or with a non-standard v4 fee, are not found. Hookless ones can be listed in
-  `data/bag-composer-pools.json`; a hook must be reviewed first. How much Robinhood Chain liquidity sits in such pools
-  has not been measured.
+- Pools with a hook are not used. Hookless pools with a non-standard v4 fee must be listed in
+  `data/bag-composer-pools.json`; `scripts/discover-bag-pools.ts` finds and adds them. A new token needs a run of it.
+- Thin tokens stay thin. On 2026-12-29 CRM, AMKR, GLW and AMAT on Robinhood Chain had no route under the 5% limit even
+  for 25 USDG, and CRWD only for small amounts. LI.FI was not compared: it could not be reached from the test machine.
 - Legs of one basket that use the same pool are quoted independently. If together they move it beyond the 1% slippage
   minimum, the transaction reverts and nothing is spent.
 - There is no fallback on a chain that uses it: no pool, no trade.
@@ -56,14 +58,25 @@ Trading: the chain itself, an RPC node (replaceable, or your own) and the DEX po
 Elsewhere in the app, unchanged by this work: crypto prices, token metadata, asset import and transaction status
 from LI.FI; the stock price API; Supabase; hosting.
 
+## Measured on 2026-12-29
+
+| | Robinhood Chain | Base |
+|---|---|---|
+| Deployment (estimate) | 3.71M gas, about 0.000076 ETH | 3.78M gas, about 0.000023 ETH + L1 data fee |
+| Buy two tokens and sell them again, about 157 dollars (on a local copy) | 0.10% lost | 0.03% lost |
+
+Cost of a 25 USDG buy on Robinhood Chain: SPY, TSLA, AAPL, NVDA and SGOV 0.05–0.06%.
+
 ## Switching on
 
 1. `npx hardhat compile`
 2. `npx tsx scripts/deploy-bag-composer.ts robinhood --quote <token> 100`: checks every venue on chain, quotes, and
    prints the deployment cost. Sends nothing.
-3. Add `--deploy` with the two variables named at the top of the script. It verifies the result against this build.
-4. Set `BAG_COMPOSER_ADDRESS_ROBINHOOD` and try one small purchase and sale before real use.
-5. The same for `base`.
+3. `npx tsx scripts/check-composer-coverage.ts robinhood <file>` for the tokens your Bags hold, and
+   `scripts/verify-composer-on-fork.ts` to trade them on a local copy of the chain.
+4. Run the deploy script again with `--deploy` and the two variables named at its top. It verifies the result against this build.
+5. Set `BAG_COMPOSER_ADDRESS_ROBINHOOD` and try one small purchase and sale before real use.
+6. The same for `base`.
 
 To go back, empty the variable and redeploy the app. Transactions already prepared stay valid for at most 30 minutes.
 
