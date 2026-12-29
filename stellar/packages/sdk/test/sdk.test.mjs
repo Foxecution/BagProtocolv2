@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr, Address } from "@stellar/stellar-sdk";
 import {
-  BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedTransfers, candidatePaths,
-  formatUnits, keypairSigner, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute,
+  BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedArms, assertOnlyExpectedTransfers, candidatePaths,
+  formatUnits, keypairSigner, lendingRate, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute,
 } from "../dist/index.js";
 
 const id = (n) => StrKey.encodeContract(new Uint8Array(32).fill(n));
@@ -48,6 +48,63 @@ test("guard refuses anything beyond it", () => {
   for (const [name, roots] of Object.entries(bad)) {
     assert.throws(() => assertOnlyExpectedTransfers(roots, expected), code("UNSAFE_AUTHORIZATION"), name);
   }
+});
+
+const STRATEGIES = id(8);
+const LENDER = id(9);
+const submit = (amount, type, children, o = {}) =>
+  call(LENDER, "submit", [user, o.spender ?? user, o.to ?? user, [{ address: o.asset ?? USD, amount, request_type: type }]], children);
+const strategyCall = (method, arms) => ({ user, strategies: STRATEGIES, registry: REGISTRY, composer: COMPOSER, base: USD, method, arms });
+
+test("strategy guard accepts exactly the quoted arms", () => {
+  const pay = call(USD, "transfer", [user, LENDER, 50n]);
+  const [buy] = tree(legs.map((l) => swap(l)));
+  assertOnlyExpectedArms([call(STRATEGIES, "open", [user], [buy, submit(50n, 0, [pay])])],
+    strategyCall("open", [{ kind: "buy", legs }, { kind: "lend", pool: LENDER, amount: 50n }]));
+  const sales = legs.map((l) => ({ ...l, path: [...l.path].reverse() }));
+  assertOnlyExpectedArms(
+    [call(STRATEGIES, "close", [user], [call(COMPOSER, "compose", [user], sales.map((l) => swap(l))), submit(50n, 1, [])])],
+    strategyCall("close", [{ kind: "sell", legs: sales }, { kind: "withdraw", pool: LENDER, amount: 50n }]));
+});
+
+test("strategy guard refuses anything beyond them", () => {
+  const pay = (o = {}) => call(o.token ?? USD, o.fn ?? "transfer", [user, o.to ?? LENDER, o.amount ?? 50n], o.children);
+  const lendArm = strategyCall("open", [{ kind: "lend", pool: LENDER, amount: 50n }]);
+  const open = (...arms) => [call(STRATEGIES, "open", [user], arms)];
+  const bad = {
+    "more lent": open(submit(51n, 0, [pay({ amount: 51n })])),
+    "paid elsewhere": open(submit(50n, 0, [pay({ to: POOL })])),
+    "a larger payment": open(submit(50n, 0, [pay({ amount: 51n })])),
+    "another token": open(submit(50n, 0, [pay({ token: AAA })])),
+    "an approval": open(submit(50n, 0, [pay({ fn: "approve" })])),
+    "a nested call": open(submit(50n, 0, [pay({ children: [pay()] })])),
+    "a second payment": open(submit(50n, 0, [pay(), pay()])),
+    borrowing: open(submit(50n, 4, [pay()])),
+    "another recipient": open(submit(50n, 0, [pay()], { to: POOL })),
+    "an extra arm": open(submit(50n, 0, [pay()]), submit(50n, 0, [pay()])),
+    "another pool": open(call(POOL, "submit", [user, user, user, []], [pay()])),
+    "close instead of open": [call(STRATEGIES, "close", [user], [submit(50n, 0, [pay()])])],
+    nothing: [],
+  };
+  for (const [name, roots] of Object.entries(bad)) {
+    assert.throws(() => assertOnlyExpectedArms(roots, lendArm), code("UNSAFE_AUTHORIZATION"), name);
+  }
+  const out = strategyCall("close", [{ kind: "withdraw", pool: LENDER, amount: 50n }]);
+  for (const node of [submit(50n, 1, [pay()]), submit(50n, 1, [], { to: POOL }), submit(49n, 1, [])]) {
+    assert.throws(() => assertOnlyExpectedArms([call(STRATEGIES, "close", [user], [node])], out), code("UNSAFE_AUTHORIZATION"));
+  }
+});
+
+test("lending rate follows Blend's three slopes", () => {
+  const config = { index: 0, util: 5_000_000, r_base: 100_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000 };
+  const at = (used) => lendingRate({
+    config, data: { b_rate: 10n ** 12n, b_supply: 1_000_000n, d_rate: 10n ** 12n, d_supply: BigInt(used * 1e6), ir_mod: 10_000_000n },
+  }, 1_000_000);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  near(at(0), 0);
+  near(at(0.5), 0.05 * 0.5 * 0.9);
+  near(at(0.95), 0.25 * 0.95 * 0.9);
+  near(at(1), 1.25 * 0.9);
 });
 
 const pool = (ra, rb) => (x) => (x * 997n * rb) / (ra * 1000n + x * 997n);
@@ -154,6 +211,9 @@ test("client quotes and buys a bag", async () => {
   const result = await bag.buyBag(quote, keypairSigner(buyer));
   assert.deepEqual(result, { hash: "abc", value: [599_000n, 399_000n] });
   assert.equal(server.sent[0].signatures.length, 1);
+  // The simulation reported no slack, so the client has to add some.
+  const { resources, resourceFee } = server.sent[0].toEnvelope().value.tx.ext.value;
+  assert.ok(resources.instructions >= 500_000 && resources.writeBytes >= 256 && BigInt(resourceFee) > 100n);
 });
 
 test("client never signs when the simulation asks for more", async () => {

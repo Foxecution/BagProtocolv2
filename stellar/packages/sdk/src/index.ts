@@ -1,7 +1,13 @@
 export * from "./types.js";
 export * from "./amounts.js";
 export * from "./routing.js";
-export { assertOnlyExpectedTransfers, type ExpectedPurchase } from "./stellar/auth-guard.js";
+export {
+  assertOnlyExpectedArms,
+  assertOnlyExpectedTransfers,
+  type ExpectedArm,
+  type ExpectedPurchase,
+  type ExpectedStrategyCall,
+} from "./stellar/auth-guard.js";
 export {
   BagClient,
   keypairSigner,
@@ -10,4 +16,5 @@ export {
   type StellarConfig,
   type TxResult,
 } from "./stellar/client.js";
+export * from "./stellar/strategy.js";
 export { arrivalAddress, orderFromBytes, orderToBytes, orderToScVal, type ArrivalOrder } from "./stellar/arrival.js";

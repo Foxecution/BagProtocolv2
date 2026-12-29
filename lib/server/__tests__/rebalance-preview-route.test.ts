@@ -25,6 +25,7 @@ vi.mock('@/lib/server/price-provider', () => ({ getDisplayPriceProvider: () => (
 vi.mock('@/lib/blockchain/rpc/clients', () => ({ getChainPublicClient: () => ({}) }));
 vi.mock('@/lib/server/position-valuation', () => ({
   assetKey: (c: string, a: string) => `${c}:${a.toLowerCase()}`,
+  hasDepositsNeededBy: () => false,
   observeUserHoldings: m.observe,
   sellableHoldingsForBag: m.sellable,
 }));

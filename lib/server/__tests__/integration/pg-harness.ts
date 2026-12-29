@@ -169,6 +169,7 @@ class ShimQuery {
   private patch: Record<string, unknown> | null = null;
   private orders: Array<[string, boolean]> = [];
   private maxRows: number | null = null;
+  private skip = 0;
   private withCount = false;
   constructor(private readonly pool: Pool, private readonly table: string) {}
   select(_columns?: string, opts: { count?: 'exact' } = {}) {
@@ -177,6 +178,11 @@ class ShimQuery {
   }
   limit(n: number) {
     this.maxRows = n;
+    return this;
+  }
+  range(from: number, to: number) {
+    this.skip = from;
+    this.maxRows = to - from + 1;
     return this;
   }
   eq(column: string, value: unknown) {
@@ -234,7 +240,7 @@ class ShimQuery {
       return (await this.pool.query(`update ${assertIdent(this.table)} set ${setSql}${where ? ` where ${where}` : ''} returning *`, params)).rows;
     }
     const orderBy = this.orders.map(([c, asc]) => `${c} ${asc ? 'asc' : 'desc'}`).join(', ');
-    const limit = this.maxRows !== null && !this.withCount ? ` limit ${Number(this.maxRows)}` : '';
+    const limit = this.maxRows !== null && !this.withCount ? ` limit ${Number(this.maxRows)} offset ${Number(this.skip)}` : '';
     const sql = `select * from ${assertIdent(this.table)}${where ? ` where ${where}` : ''}${orderBy ? ` order by ${orderBy}` : ''}${limit}`;
     return (await this.pool.query(sql, params)).rows;
   }
@@ -250,19 +256,41 @@ class ShimQuery {
       )
       .then(onfulfilled, onrejected);
   }
-  /** One multi-row INSERT statement (atomic), like supabase-js `insert(rows)`. */
-  async insert(values: Record<string, unknown> | Record<string, unknown>[]): Promise<Result<null>> {
+  /** Only `ignoreDuplicates: true` (ON CONFLICT … DO NOTHING), the form the server code uses. */
+  upsert(values: Record<string, unknown> | Record<string, unknown>[], opts: { onConflict: string; ignoreDuplicates: true }) {
+    if (!opts.ignoreDuplicates) throw new Error('pgSupabaseShim: upsert() supports ignoreDuplicates only');
+    return this.insert(values, ` on conflict (${opts.onConflict.split(',').map((c) => assertIdent(c.trim())).join(', ')}) do nothing`);
+  }
+  /**
+   * One multi-row INSERT statement (atomic), like supabase-js: `await insert(rows)` answers no data,
+   * `insert(row).select().single()` answers the stored row.
+   */
+  insert(values: Record<string, unknown> | Record<string, unknown>[], onConflict = '') {
     const rows = Array.isArray(values) ? values : [values];
-    if (rows.length === 0) return { data: null, error: null };
-    const cols = Object.keys(rows[0]).map(assertIdent);
-    const params: unknown[] = [];
-    const tuples = rows.map((r) => `(${cols.map((c) => (params.push(r[c] !== null && typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c]), `$${params.length}`)).join(', ')})`);
-    try {
-      await this.pool.query(`insert into ${assertIdent(this.table)} (${cols.join(', ')}) values ${tuples.join(', ')}`, params);
-      return { data: null, error: null };
-    } catch (err) {
-      return { data: null, error: toError(err) };
-    }
+    const run = async (): Promise<Result<Record<string, unknown>[]>> => {
+      if (rows.length === 0) return { data: [], error: null };
+      const cols = Object.keys(rows[0]).filter((c) => rows[0][c] !== undefined).map(assertIdent);
+      const params: unknown[] = [];
+      const tuples = rows.map((r) => `(${cols.map((c) => (params.push(r[c] !== null && typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c]), `$${params.length}`)).join(', ')})`);
+      try {
+        const stored = await this.pool.query(`insert into ${assertIdent(this.table)} (${cols.join(', ')}) values ${tuples.join(', ')}${onConflict} returning *`, params);
+        return { data: stored.rows, error: null };
+      } catch (err) {
+        return { data: null, error: toError(err) };
+      }
+    };
+    return {
+      then: <R1 = Result<null>, R2 = never>(
+        onfulfilled?: ((value: Result<null>) => R1 | PromiseLike<R1>) | null,
+        onrejected?: ((reason: unknown) => R2 | PromiseLike<R2>) | null
+      ): Promise<R1 | R2> => run().then(({ error }): Result<null> => ({ data: null, error })).then(onfulfilled, onrejected),
+      select: () => ({
+        single: async <T = unknown>(): Promise<Result<T>> => {
+          const { data, error } = await run();
+          return { data: (data?.[0] ?? null) as T | null, error };
+        },
+      }),
+    };
   }
   async maybeSingle<T = unknown>(): Promise<Result<T>> {
     try {

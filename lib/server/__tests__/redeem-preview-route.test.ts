@@ -28,6 +28,7 @@ vi.mock('@/lib/server/payment-assets', () => ({
 }));
 vi.mock('@/lib/server/position-valuation', async (orig) => ({
   ...(await orig<object>()),
+  hasDepositsNeededBy: () => false,
   observeUserHoldings: (...a: unknown[]) => observeMock(...a),
   sellableHoldingsForBag: (...a: unknown[]) => sellableMock(...a),
   valueUserPositions: (...a: unknown[]) => valueMock(...a),
