@@ -24,7 +24,7 @@ describe('App top bar', () => {
     render(<AppHeader />);
     const nav = screen.getByRole('navigation', { name: 'App' });
     const links = Array.from(nav.querySelectorAll('a'));
-    expect(links.map((a) => a.textContent)).toEqual(['Explore', 'Portfolio', 'Create', 'Swap', 'Leaderboard', 'Proof', 'Profile']);
+    expect(links.map((a) => a.textContent)).toEqual(['Explore', 'Portfolio', 'Create', 'Swap', 'Octopus', 'Leaderboard', 'Proof', 'Profile']);
     expect(links[0]).toHaveAttribute('aria-current', 'page');
     expect(links[1]).not.toHaveAttribute('aria-current');
   });

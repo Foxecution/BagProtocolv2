@@ -8,6 +8,7 @@ import { bagReturns, formatCompact, formatReturn, formatUsdCompact } from '@/lib
 import dynamic from 'next/dynamic';
 import { getCategoryBreakdown, CATEGORY_COLORS } from '@/lib/categorize';
 import { Star } from 'lucide-react';
+import { StellarBagCard } from '@/components/bags/StellarBagCard';
 import { VerificationBadge } from '@/components/bags/VerificationBadge';
 import { assessRisk } from '@/lib/domain/discovery/bag-discovery';
 import { useWatchlist } from '@/lib/watchlist-store';
@@ -30,7 +31,11 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-export function BagCard({ bag, isNew }: BagCardProps) {
+export function BagCard(props: BagCardProps) {
+  return props.bag.chains.includes('stellar') ? <StellarBagCard bag={props.bag} /> : <EvmBagCard {...props} />;
+}
+
+function EvmBagCard({ bag, isNew }: BagCardProps) {
   const returns = bagReturns(bag);
   // The longest return on record: 30 days, or 7 for a younger Bag.
   const [period, change] = returns.d30 !== null ? (['30 days', returns.d30] as const) : (['7 days', returns.d7] as const);

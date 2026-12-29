@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Wallet, Loader2, Search } from 'lucide-react';
 import { useWallet } from '@/lib/wallet-context';
+import { useStellarWallet } from '@/lib/stellar/wallet-context';
 import { NotificationBell } from './NotificationBell';
 import { WalletMenu } from './WalletMenu';
 import { APP_NAV, isActiveLink } from './app-nav';
@@ -14,6 +15,7 @@ import { APP_NAV, isActiveLink } from './app-nav';
 // everything else. On phones the four pages are a bar at the bottom of the screen.
 export function AppHeader() {
   const { isConnected, isConnecting, hasProvider, error, connect } = useWallet();
+  const { signer: stellar } = useStellarWallet();
   const [search, setSearch] = useState('');
   const router = useRouter();
   const pathname = usePathname();
@@ -61,7 +63,7 @@ export function AppHeader() {
           <div className="app-nav-actions">
             <NotificationBell />
 
-            {!isConnected && (
+            {!isConnected && !stellar && (
               <button onClick={connect} disabled={isConnecting} className="btn btn-primary">
                 {isConnecting ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />}
                 {isConnecting ? 'Connecting…' : hasProvider ? 'Connect Wallet' : 'Install Wallet'}

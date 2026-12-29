@@ -2,21 +2,24 @@
 
 import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, Copy, LogOut, RefreshCw, User } from 'lucide-react';
+import { Check, Copy, LogOut, RefreshCw, User, Wallet } from 'lucide-react';
 import { useWallet, shortenAddress } from '@/lib/wallet-context';
+import { useStellarWallet } from '@/lib/stellar/wallet-context';
 import { useDismiss } from '@/hooks/use-dismiss';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { DensityControl } from '@/components/ui/DensityControl';
 import { PROFILE_NAV } from './app-nav';
+import { StellarWalletItem } from './StellarWalletItem';
 
 /**
  * The profile menu: the pages that are not in the top bar, the connected account ("Switch account",
- * "Disconnect") and how the app looks. Without a wallet it is a small icon with the pages and the display settings.
+ * "Disconnect") and how the app looks. With only a Stellar wallet, the pill shows that one. Without a wallet it is a small icon with the pages and the display settings.
  * A wallet does not tell a site when the user selects an account the site is not connected to, so the
  * menu says how to switch instead of the site guessing.
  */
 export function WalletMenu() {
-  const { isConnected, walletAddress, chainName, disconnect, switchAccount } = useWallet();
+  const { isConnected, walletAddress, chainName, connect, disconnect, switchAccount } = useWallet();
+  const { signer: stellar } = useStellarWallet();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -35,10 +38,10 @@ export function WalletMenu() {
 
   return (
     <div className="wallet-menu" ref={rootRef}>
-      {isConnected ? (
+      {isConnected || stellar ? (
         <button type="button" className="wallet-pill" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <span className="dot" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--emerald)' }} />
-          {shortenAddress(walletAddress)}
+          {shortenAddress(isConnected ? walletAddress : stellar!.address)}
         </button>
       ) : (
         <button type="button" className="theme-toggle" aria-label="Profile menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -94,6 +97,20 @@ export function WalletMenu() {
               </p>
             </>
           )}
+          {!isConnected && stellar && (
+            <button
+              type="button"
+              role="menuitem"
+              className="wallet-menu-item"
+              onClick={() => {
+                close();
+                void connect();
+              }}
+            >
+              <Wallet size={14} /> Connect a wallet for the other networks
+            </button>
+          )}
+          {(isConnected || stellar) && <StellarWalletItem />}
         </div>
       )}
     </div>

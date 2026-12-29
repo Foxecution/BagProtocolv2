@@ -12,7 +12,7 @@ const CATEGORY_BY_ID: Record<string, AssetCategory> = {
   meta: 'AI', googl: 'AI', msft: 'AI', tsla: 'AI',
   // DeFi
   uni: 'DeFi', aave: 'DeFi', curve: 'DeFi', mkr: 'DeFi', ldo: 'DeFi', gho: 'DeFi',
-  ondo: 'RWA', strk: 'DeFi',
+  ondo: 'RWA', tgold: 'RWA', strk: 'DeFi',
   // Meme
   doge: 'Meme', shib: 'Meme', pepe: 'Meme', bonk: 'Meme', wif: 'Meme',
   // Stocks (non-AI-classified)

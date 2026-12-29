@@ -75,6 +75,7 @@ async function goToAssetsStep() {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   deployable = ['robinhood', 'base', 'arbitrum'];
   stubFetchForRegistry();
 });
