@@ -230,7 +230,7 @@ export function EvmStrategyPanel({ chain }: { chain: BagChain }) {
         },
       });
       const saved = put(applyKept(position(), fresh.flow, 'OPEN'));
-      return { text: `${show(raw, money)} is now in ${chosen.length} ${chosen.length === 1 ? 'place' : 'places'}, all in your own wallet.${saved ? '' : ' This browser blocks storage, so the position disappears from this page when you close it.'}`, hash };
+      return { text: `${show(raw, money, 8)} is now in ${chosen.length} ${chosen.length === 1 ? 'place' : 'places'}, all in your own wallet.${saved ? '' : ' This browser blocks storage, so the position disappears from this page when you close it.'}`, hash };
     });
 
   const takeBack = (p: Position, armIds: string[], options: { shareBps?: number; sell?: boolean } = {}) =>
@@ -252,7 +252,7 @@ export function EvmStrategyPanel({ chain }: { chain: BagChain }) {
       const before = p.takenOut;
       change((x) => dropEmptied(applyKept(x, close.flow, 'CLOSE'), close.emptied));
       const back = (live.current.find((x) => x.id === p.id)?.takenOut ?? before) - before;
-      return { text: sell ? `${show(back, payToken(chain, p.pay))} is back in your wallet.` : 'The lent tokens are back in your wallet, unsold.', hash };
+      return { text: sell ? `${show(back, payToken(chain, p.pay), 8)} is back in your wallet.` : 'The lent tokens are back in your wallet, unsold.', hash };
     });
 
   const track = (f: (typeof found)[number]) =>
