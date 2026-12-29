@@ -130,7 +130,7 @@ async function main() {
     client: pub,
     composer,
     // `chain` only picks the hook list and the price source; neither is used here.
-    search: { chain: 'robinhood', venues, quote: createRouteQuoter(pub, venues) },
+    search: { chain: 'robinhood', venues, quote: createRouteQuoter(pub, venues), gasPrice: () => pub.getGasPrice() },
     now: () => Date.now() + (live ? 0 : 3_600_000),
     referenceImpactBps: async () => null,
   };
@@ -146,7 +146,16 @@ async function main() {
   const held = await Promise.all(tokens.map((t) => balance(t)));
   await send('BUY three stocks and the stablecoin with ETH', await composePurchase({ ...common, inputTokenAddress: zeroAddress, inputAmountRaw: SPEND.toString(), legs: [leg(0, 3000), leg(1, 3000), leg(2, 3000), { address: venues.stable, symbol: 'stable', weightBps: 1000 }] }, deps));
   const gained = async () => Promise.all(tokens.map(async (t, i) => (await balance(t)) - held[i]));
+  // Every leg of this one crosses the same stablecoin pool: the later legs must be promised what the earlier ones leave.
+  const [first, dollars] = [await gained(), await balance(venues.stable)];
+  const together = await composePurchase({ ...common, inputTokenAddress: venues.stable, inputAmountRaw: (dollars / BigInt(2)).toString(), legs: [leg(0, 3400), leg(1, 3300), leg(2, 3300)] }, deps);
+  await send('BUY three stocks with the stablecoin, all through one pool', together);
   const bought = await gained();
+  tokens.forEach((t, i) => {
+    const promised = (together.outputs[`swap_${i}.amountOut`] as { amount: { estimate: { value: bigint } } }).amount.estimate.value;
+    const off = Number(bought[i] - first[i] - promised) / Number(promised);
+    console.log(`     ${STOCKS[i].symbol}: received ${(off * 1e4).toFixed(3)} bps off the quote`);
+  });
   assert(bought.every((x) => x > ZERO), 'a stock did not arrive');
   await send('REBALANCE half of the first stock into the other two', await composeRebalance({ ...common, sells: [{ address: tokens[0], symbol: STOCKS[0].symbol, amountRaw: (bought[0] / BigInt(2)).toString() }], buys: [leg(1, 5000), leg(2, 5000)], hubTokenAddress: venues.stable }, 'ONE_SELL', deps));
   const now = await gained();
