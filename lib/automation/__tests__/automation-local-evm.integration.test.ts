@@ -173,7 +173,7 @@ describe('automatic buying', () => {
     expect((await pass()).booked).toBe(0);
     expect((await wallet()).usdg).toBe(before.usdg - USDG(100)); // still one purchase in this window
 
-    const { rows } = await db.admin.query('select status, provider_id, deposit_amount, tx_hash, steps from purchase_intents where user_id = $1', [userId]);
+    const { rows } = await db.admin.query('select status, provider_id, deposit_amount, steps from purchase_intents where user_id = $1', [userId]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: 'COMPLETED', provider_id: 'bag-dca' });
     const position = await db.admin.query('select shares_raw, cost_basis_quote from bag_investor_positions where user_id = $1 and bag_id = $2', [userId, bagId]);

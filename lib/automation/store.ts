@@ -78,17 +78,17 @@ interface Row {
   state: string;
   detail: string | null;
   active: boolean;
-  stopped_at: Date | null;
+  stopped_at: Date | string | null;
   sent: Hex[];
   booked: Hex[];
-  created_at: Date;
+  created_at: Date | string;
 }
 
 const fromRow = (r: Row): Plan =>
   ({
     id: r.id, kind: r.kind, chain: r.chain, chainId: r.chain_id, executor: r.executor, userId: r.user_id, bagId: r.bag_id,
     authorization: fromBigJson(r.authorization_terms), signature: r.signature, fromBlock: BigInt(r.from_block), state: r.state, detail: r.detail,
-    active: r.active, stoppedAt: r.stopped_at?.toISOString() ?? null, sent: r.sent, booked: r.booked, createdAt: r.created_at.toISOString(),
+    active: r.active, stoppedAt: r.stopped_at && new Date(r.stopped_at).toISOString(), sent: r.sent, booked: r.booked, createdAt: new Date(r.created_at).toISOString(),
   }) as Plan;
 
 export class PlanConflictError extends Error {
