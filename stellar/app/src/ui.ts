@@ -12,7 +12,9 @@ export function el(tag: string, props: Record<string, unknown> = {}, ...children
 export const show = (value: bigint, digits = 4) => {
   const [whole = "0", fraction = ""] = formatUnits(value).split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ",");
-  return fraction ? `${grouped}.${fraction.slice(0, digits)}` : grouped;
+  const short = fraction.slice(0, digits);
+  // A small amount keeps every digit instead of reading as zero.
+  return fraction ? `${grouped}.${whole === "0" && !Number(short) ? fraction : short}` : grouped;
 };
 
 export const percent = (bps: number) => `${bps / 100}%`;
