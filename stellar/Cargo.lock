@@ -227,6 +227,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bag-quantum-account"
+version = "0.1.0"
+dependencies = [
+ "ml-dsa",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "bag-registry"
 version = "0.1.0"
 dependencies = [

@@ -5,6 +5,7 @@ import {
   Contract,
   Keypair,
   Networks,
+  Operation,
   TransactionBuilder,
   buildInvocationTree,
   nativeToScVal,
@@ -23,6 +24,7 @@ import {
   type SwapRequest,
 } from "../types.js";
 import { assertOnlyExpectedTransfers } from "./auth-guard.js";
+import { authorizeForContract, isContractSigner, type ContractSigner } from "./contract-signer.js";
 import type { InvocationTree } from "./sdk-types.js";
 
 export interface StellarConfig {
@@ -167,7 +169,7 @@ export class BagClient implements ChainQuoter {
   // ---- Transactions ----
 
   /** Buys every asset of the bag in one transaction. Resolves to the amounts received. */
-  async buyBag(quote: BagQuote, signer: Signer): Promise<TxResult<bigint[]>> {
+  async buyBag(quote: BagQuote, signer: Signer | ContractSigner): Promise<TxResult<bigint[]>> {
     checkDeadline(quote.deadline);
     const routes = quote.positions.map(({ leg }) =>
       struct({
@@ -195,7 +197,7 @@ export class BagClient implements ChainQuoter {
   }
 
   /** Runs any set of swaps atomically, without a bag. */
-  async compose(legs: Leg[], signer: Signer, deadline = now() + QUOTE_LIFETIME): Promise<TxResult<bigint[]>> {
+  async compose(legs: Leg[], signer: Signer | ContractSigner, deadline = now() + QUOTE_LIFETIME): Promise<TxResult<bigint[]>> {
     checkDeadline(deadline);
     const { composer } = this.config;
     const encoded = legs.map((leg) =>
@@ -218,7 +220,7 @@ export class BagClient implements ChainQuoter {
   async createBag(
     name: string,
     assets: { token: string; weightBps: number }[],
-    signer: Signer,
+    signer: Signer | ContractSigner,
   ): Promise<TxResult<number>> {
     if (assets.reduce((sum, a) => sum + a.weightBps, 0) !== 10_000) {
       throw new BagError("INVALID_INPUT", "Weights must add up to 100%.");
@@ -240,7 +242,7 @@ export class BagClient implements ChainQuoter {
   }
 
   /** Testnet demo tokens only. */
-  async claimFaucet(token: string, signer: Signer): Promise<TxResult<bigint>> {
+  async claimFaucet(token: string, signer: Signer | ContractSigner): Promise<TxResult<bigint>> {
     return this.invoke<bigint>(signer, token, "faucet", [arg.address(signer.address)], (roots) =>
       expectSingleCall(roots, token, "faucet"),
     );
@@ -255,8 +257,12 @@ export class BagClient implements ChainQuoter {
   }
 
   private build(source: Account, contract: string, method: string, args: xdr.ScVal[]) {
+    return this.wrap(source, new Contract(contract).call(method, ...args));
+  }
+
+  private wrap(source: Account, operation: xdr.Operation) {
     return new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: this.#passphrase })
-      .addOperation(new Contract(contract).call(method, ...args))
+      .addOperation(operation)
       .setTimeout(QUOTE_LIFETIME)
       .build();
   }
@@ -269,19 +275,29 @@ export class BagClient implements ChainQuoter {
   }
 
   private async invoke<T>(
-    signer: Signer,
+    signer: Signer | ContractSigner,
     contract: string,
     method: string,
     args: xdr.ScVal[],
     checkAuth: (roots: InvocationTree[]) => void,
   ): Promise<TxResult<T>> {
-    const source = await this.#server.getAccount(signer.address);
-    const raw = this.build(source, contract, method, args);
-    const sim = await this.simulate(raw);
+    const payer = isContractSigner(signer) ? signer.feePayer : signer;
+    const account = await this.#server.getAccount(payer.address);
+    const sequence = account.sequenceNumber();
+    let raw = this.build(account, contract, method, args);
+    let sim = await this.simulate(raw);
     checkAuth(sim.result!.auth.map((entry) => buildInvocationTree(entry.rootInvocation)));
 
+    if (isContractSigner(signer)) {
+      const auth = await authorizeForContract(sim.result!.auth, signer, sim.latestLedger, this.#passphrase);
+      const call = raw.operations[0] as Operation.InvokeHostFunction;
+      raw = this.wrap(new Account(payer.address, sequence), Operation.invokeHostFunction({ func: call.func, auth }));
+      // The first simulation does not run the account's own check. This one does, and prices it.
+      sim = await this.simulate(raw);
+    }
+
     const prepared = rpc.assembleTransaction(raw, sim).build();
-    const signedXdr = await signer.signTransaction(prepared.toXDR(), this.#passphrase);
+    const signedXdr = await payer.signTransaction(prepared.toXDR(), this.#passphrase);
     const signed = TransactionBuilder.fromXDR(signedXdr, this.#passphrase);
     // The hash covers everything but signatures: a wallet must not alter the transaction.
     if (hex(signed.hash()) !== hex(prepared.hash())) {

@@ -28,6 +28,7 @@ buy_bag (Registry)      splits the payment by the bag's weights
 | `contracts/registry` | Publishes immutable bags and turns a purchase into legs |
 | `contracts/composer` | BAG Composer: runs up to 8 swaps atomically and holds no funds |
 | `contracts/arrival` | Buys a bag with money that arrives from another chain |
+| `contracts/quantum-account` | Testnet trial: an account with a post-quantum key. Not for real money |
 | `packages/sdk` | Route search, quotes, price-impact limit, authorization guard, execution |
 | `app` | Web app for the Varial wallet (formerly Freighter) |
 | `contracts/demo-token`, `contracts/demo-amm` | Testnet and test helpers only |
@@ -85,6 +86,8 @@ which sends the money to the owner; the owner can do that at any time.
 - `npm run arrival:testnet` deploys the contract next to an existing deployment and tests a
   purchase and a refund with a plain Stellar payment. An actual CCTP transfer into an order's
   address has not been tried yet.
+- `npm run quantum:testnet` creates an account with an ML-DSA-65 key and buys a bag with it from the
+  existing deployment. Last run: `docs/quantum-trial.json`. The fee payer still signs with Ed25519.
 - The app does not offer this yet.
 
 ## SDK
