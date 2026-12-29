@@ -1,3 +1,4 @@
+import { OWN_COMPOSER_CHAINS, composerApiKey, ownComposerAddress } from '@/lib/bag-composer/config';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HoldingsClients } from '@/lib/server/position-valuation';
 import { ROBINHOOD_REWARD_TOKEN } from '@/lib/config/robinhood-chain';
@@ -131,7 +132,8 @@ export async function planRebalance(
   bagId: string,
   options: { apiKey: string | undefined; fetchImpl?: typeof fetch; acceptedPriceImpactBps?: number }
 ): Promise<RebalancePlanResult> {
-  if (!options.apiKey) return { ok: false, status: 503, error: 'Rebalancing is not configured on this deployment (LIFI_API_KEY).' };
+  const notConfigured = { ok: false, status: 503, error: 'Rebalancing is not configured on this deployment (LIFI_API_KEY).' } as const;
+  if (!options.apiKey && !OWN_COMPOSER_CHAINS.some((c) => ownComposerAddress(c))) return notConfigured;
   const maxPriceImpactBps = rebalancePriceImpactLimitBps(options.acceptedPriceImpactBps);
   if (maxPriceImpactBps === null) {
     return { ok: false, status: 400, error: `A price impact above ${MAX_ACCEPTABLE_REBALANCE_PRICE_IMPACT_BPS / 100}% cannot be accepted for a rebalance.` };
@@ -140,6 +142,8 @@ export async function planRebalance(
   if (!loaded.ok) return loaded;
   const { bag, recipe, holdings, symbols, preview } = loaded;
   if (bag.chain !== 'robinhood') return { ok: false, status: 422, error: 'Rebalancing runs on Robinhood Chain only for now.' };
+  const apiKey = composerApiKey(bag.chain, options.apiKey);
+  if (!apiKey) return notConfigured;
   if (preview.status !== 'OK') return { ok: false, status: 409, error: `No rebalance can be planned right now (${preview.status}).` };
   if (!preview.requiresRebalance) return { ok: false, status: 409, error: 'Your position is within the strategy’s drift threshold; there is nothing to rebalance.' };
 
@@ -167,7 +171,7 @@ export async function planRebalance(
       signerAddress: session.walletAddress,
       slippageBps,
       maxPriceImpactBps,
-      apiKey: options.apiKey,
+      apiKey,
       fetchImpl: options.fetchImpl,
     });
   } catch (err) {

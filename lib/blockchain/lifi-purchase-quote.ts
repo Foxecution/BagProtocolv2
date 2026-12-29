@@ -8,6 +8,8 @@ import { mapLiFiError } from './lifi-execution-adapter';
 import { isNativeAssetIdentity } from '@/lib/domain/basket-protocol/asset-identity';
 import { PartitionError, planPartitionLegs } from '@/packages/bag-sdk/src';
 import { buildComposerPurchase, composeErrorOf, composerLegEnforcedMinOutputRaw, composerLegSimulatedOutputRaw, ComposerIneligibleError, ComposerPurchaseLeg, isComposerEligible } from './lifi-composer-adapter';
+import { ownComposerAddress } from '@/lib/bag-composer/config';
+import { BagComposerPriceImpactError } from '@/lib/bag-composer/errors';
 
 // -----------------------------------------------------------------------------
 // Phase 17 — spec Aşama 1/4: "fromAddress placeholder tamamen kaldırılacak.
@@ -61,6 +63,11 @@ export async function quoteRealSwapStep(
       failureCode: 'UNSUPPORTED_ROUTE',
       message: 'This route involves Solana, which has no connected wallet in this deployment yet.',
     };
+  }
+
+  // Per-asset routes are LI.FI's; a chain on BAG's own composer trades in one transaction or not at all.
+  if (ownComposerAddress(step.route.sourceChain)) {
+    return { ok: false, failureCode: 'UNSUPPORTED_ROUTE', message: 'No pool can take this trade right now.' };
   }
 
   try {
@@ -165,6 +172,9 @@ export interface BuildPurchaseIntentStepsResult {
  */
 export function composerFallbackFrom(err: unknown): ComposerFallbackNotice {
   const raw = err instanceof Error ? err.message : String(err);
+  if (err instanceof BagComposerPriceImpactError) {
+    return { reason: 'PRICE_IMPACT', message: raw, priceImpactBps: err.impactBps, maxPriceImpactBps: err.maxImpactBps, inputUsd: null, outputUsd: null, kind: 'price_impact_exceeded' };
+  }
   const composeErr = composeErrorOf(err);
   const kind = composeErr?.kind ?? null;
   // A version mismatch is ours to fix, not the buyer's: say so plainly and flag it for the operator.
@@ -299,7 +309,7 @@ async function tryBuildComposerSteps(
     // support is the newer of the two: anything but a price-impact refusal
     // falls back to it rather than failing the purchase. The price-impact
     // limit still goes back to the buyer, exactly as for a stablecoin.
-    if (isNativeAssetIdentity(inputAsset) && notice.reason !== 'PRICE_IMPACT') return null;
+    if (isNativeAssetIdentity(inputAsset) && notice.reason !== 'PRICE_IMPACT' && !ownComposerAddress(chain)) return null;
     // A real Composer refusal (price impact, network, simulation revert,
     // timeout). Returned as-is so the buyer sees why; no per-asset fallback.
     return { composerFallback: notice };
