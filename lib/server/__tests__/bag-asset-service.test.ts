@@ -55,6 +55,18 @@ describe('BagAssetService (BAG normalizer)', () => {
     expect(r.ok && r.asset).toMatchObject({ id: `42161:${WETH_ARB.toLowerCase()}`, chainId: 42161, symbol: 'WETH', decimals: 18, assetType: 'CRYPTO', metadataSource: 'LIFI', priceSource: 'LIFI' });
   });
 
+  it('LI.FI down: a chain on BAG’s own engine reads the token from the chain, another chain does not list it', async () => {
+    const down = service({ lifiFails: 'OUTAGE' }).svc;
+    expect(await down.resolve({ chain: 'base', address: UNKNOWN_BASE })).toEqual({ ok: false, error: 'TOKEN_UNAVAILABLE' });
+    vi.stubEnv('BAG_COMPOSER_ADDRESS_BASE', '0x00000000000000000000000000000000000c0de0');
+    try {
+      const r = await down.resolve({ chain: 'base', address: UNKNOWN_BASE });
+      expect(r.ok && r.asset).toMatchObject({ symbol: 'UNK', decimals: 6, metadataSource: 'ONCHAIN' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('a token with a Stock Token ticker but unknown contract is CRYPTO, never the Stock Token', async () => {
     const r = await service().svc.resolve({ chain: 'robinhood', address: IMPOSTOR });
     expect(r.ok && r.asset.assetType).toBe('CRYPTO');

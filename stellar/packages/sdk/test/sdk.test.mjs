@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Account, Keypair, Networks, SorobanDataBuilder, StrKey, TransactionBuilder, nativeToScVal, xdr, Address } from "@stellar/stellar-sdk";
 import {
   BagClient, BagError, applySlippage, arrivalAddress, assertOnlyExpectedArms, assertOnlyExpectedTransfers, candidatePaths,
-  formatUnits, keypairSigner, lendingRate, parseUnits, quoteBestRoute,
+  formatUnits, keypairSigner, lendingRate, orderFromBytes, orderToBytes, parseUnits, quoteBestRoute,
 } from "../dist/index.js";
 
 const id = (n) => StrKey.encodeContract(new Uint8Array(32).fill(n));
@@ -211,6 +211,9 @@ test("client quotes and buys a bag", async () => {
   const result = await bag.buyBag(quote, keypairSigner(buyer));
   assert.deepEqual(result, { hash: "abc", value: [599_000n, 399_000n] });
   assert.equal(server.sent[0].signatures.length, 1);
+  // The simulation reported no slack, so the client has to add some.
+  const { resources, resourceFee } = server.sent[0].toEnvelope().value.tx.ext.value;
+  assert.ok(resources.instructions >= 500_000 && resources.writeBytes >= 256 && BigInt(resourceFee) > 100n);
 });
 
 test("client never signs when the simulation asks for more", async () => {
@@ -252,5 +255,9 @@ test("an order's address is fixed by everything in the order", () => {
     { routes: [{ ...order.routes[0], minOut: 59n }, order.routes[1]] },
   ];
   assert.equal(new Set([at({}), ...changes.map(at)]).size, changes.length + 1);
+  assert.deepEqual(orderFromBytes(orderToBytes(order)), order);
+  for (const bad of [new Uint8Array(), new Uint8Array([1, 2, 3]), orderToBytes(order).slice(0, -4)]) {
+    assert.throws(() => orderFromBytes(bad), code("INVALID_INPUT"));
+  }
   assert.throws(() => at({ nonce: new Uint8Array(31) }), code("INVALID_INPUT"));
 });

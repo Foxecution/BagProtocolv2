@@ -7,6 +7,10 @@ A **bag** is a named set of assets with target weights, for example 40% tAAPL,
 signature. Either every swap succeeds at its minimum or nothing happens, and the
 assets go straight to the buyer's wallet.
 
+A **strategy** goes one step further. One signature splits a payment over several
+places at once, such as two bags and lending in Blend, and one signature brings any
+part of it back. The app shows what it is worth and the profit or loss.
+
 **Who it is for:** people who want a portfolio instead of single tokens, and
 wallets or apps that want to offer that through an SDK. Tokenized stocks are the
 intended use once they are available on Stellar.
@@ -27,6 +31,7 @@ buy_bag (Registry)      splits the payment by the bag's weights
 | --- | --- |
 | `contracts/registry` | Publishes immutable bags and turns a purchase into legs |
 | `contracts/composer` | BAG Composer: runs up to 8 swaps atomically and holds no funds |
+| `contracts/strategy` | Splits one payment over bags and lending, and brings it back |
 | `contracts/arrival` | Buys a bag with money that arrives from another chain |
 | `packages/sdk` | Route search, quotes, price-impact limit, authorization guard, execution |
 | `app` | Web app for the Varial wallet (formerly Freighter) |
@@ -43,14 +48,15 @@ npm run dev
 ```
 
 The app reads `app/public/deployment.json`. No environment variables are needed.
-In the app: connect Varial on Testnet, press **Get 1,000 tUSD**, pick a bag, buy.
-The account needs some test XLM for fees.
+In the app: connect Varial on Testnet and pick a strategy, which is paid in test XLM.
+To buy a single bag instead, press **Get 1,000 tUSD** and pick one.
+The account needs some test XLM for fees either way.
 
 ### Tests
 
 ```
 stellar contract build   # first: the arrival tests deploy compiled code
-cargo test     # contracts, including a purchase through Soroswap's real compiled contracts
+cargo test     # contracts, including Soroswap's and Blend's real compiled contracts
 npm test       # SDK
 ```
 
@@ -67,6 +73,41 @@ The script creates a testnet account, deploys everything, publishes two bags and
 buys one through the SDK as an end-to-end check. To publish the app on GitHub Pages, set
 **Settings > Pages > Source** to *GitHub Actions* and run the **Publish Stellar app** workflow.
 
+## Strategies
+
+```
+open (Strategy)                one payment, split by the strategy's shares
+  ├─ buy_bag (Registry)        one per bag, exactly as above
+  └─ submit (Blend pool)       lends in the user's own name
+       └─ transfer             from the user to the pool, for that exact amount
+close (Strategy)
+  ├─ compose (Composer)        sells the bag's assets
+  └─ submit (Blend pool)       withdraws to the user's wallet
+```
+
+- **No custody.** Assets sit in the user's wallet and the lending position belongs to the
+  user in Blend. Both can be managed without BAG. The contract stores only the record:
+  money in, money out and what each arm acquired.
+- **Not collateral.** The lent money is plain supply, so it cannot be liquidated.
+- **No admin.** The allowed lending pools are fixed when the contract is deployed.
+- **Any part, any time.** `close` takes a share per arm. If one arm cannot pay out, for
+  example because the pool is fully lent, the others can still be closed.
+- **Profit or loss** is money taken out, plus what selling now would give, minus money put in.
+  If a price is missing it says unknown.
+- Blend is an outside protocol with its own risks, including not being able to withdraw
+  while everything is lent out. BLND rewards are not claimed here.
+- An interest rate moves every ledger while a signature covers an exact amount, so closing an
+  arm fully can leave a few seconds of interest in the pool.
+- `npm run strategy:testnet` deploys the contract next to an existing deployment, then opens
+  and closes a strategy as an end-to-end check.
+
+```ts
+const strategies = new StrategyClient(bag, strategyContract);
+await strategies.open(await strategies.quoteOpen(2, parseUnits("100")), signer);
+const { value, profit } = await strategies.position(signer.address, 2);
+await strategies.close(await strategies.quoteClose(signer.address, 2), signer);
+```
+
 ## Paying from another chain
 
 Every order has its own Stellar address, computed from its contents: owner, bag,
@@ -79,12 +120,15 @@ owner, who signs nothing on Stellar. The caller cannot change the owner or the m
 because a changed order has a different address. After the deadline anyone can call `refund`,
 which sends the money to the owner; the owner can do that at any time.
 
-- **Keep the order.** The money can only be reached by presenting it. An app must store it
-  before the payer signs.
+- **Keep the order.** The money can only be reached by presenting it. `orderToBytes` lets the
+  order travel inside the CCTP burn, so the burn's hash is enough to find it again.
 - The owner's account must exist and hold trustlines for the assets that need them.
 - `npm run arrival:testnet` deploys the contract next to an existing deployment and tests a
-  purchase and a refund with a plain Stellar payment. An actual CCTP transfer into an order's
-  address has not been tried yet.
+  purchase and a refund with a plain Stellar payment.
+- `scripts/cross-chain.mjs` runs the whole path from Base Sepolia. Its Stellar half has been
+  run with Circle's test USDC; the CCTP transfer from Base has not been tried yet.
+- `quoteBag` prices each asset on its own. If several of them go through one shallow pool, the
+  purchase can miss a minimum. It then fails without moving money.
 - The app does not offer this yet.
 
 ## SDK
@@ -135,9 +179,9 @@ Known limits:
 - The test tokens have no value, and their pool prices are made up.
 - The deploy script uses Soroswap's testnet router. If that is unavailable it
   deploys `demo-amm`, and `DEPLOYMENT.md` says which one was used.
-- **Not built yet:** a sell screen and `sell_bag`, rebalancing, creator fees,
-  mainnet, other chains. The composer can already run sell swaps, but the app
-  does not offer it.
+- Strategies lend in Blend's own public testnet pool. Its rates are far above real ones.
+- **Not built yet:** a sell screen for a bag bought on its own, rebalancing, creator
+  fees and mainnet. The composer can already run sell swaps, and strategies use it.
 
 ## Earlier work
 
@@ -145,7 +189,8 @@ The rest of this repository is BAG Protocol's earlier EVM app, which uses LI.FI
 Composer. The idea and the logo come from there. The Stellar version is only this
 `stellar/` folder; it shares no code with the EVM app and was written for Stellar in
 December 2026. Soroswap's compiled contracts in
-`contracts/registry/tests/soroswap` are theirs (Apache-2.0) and used only in tests.
+`contracts/registry/tests/soroswap` are theirs (Apache-2.0), and Blend's pool in
+`contracts/strategy/tests/blend` is theirs (MIT). Both are used only in tests.
 
 ## License
 

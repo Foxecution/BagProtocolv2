@@ -93,3 +93,26 @@ export async function listAllLedgerEventsForPosition(admin: SupabaseClient, user
   }
   return out.reverse();
 }
+
+/** Every strategy the user has sold from through BAG, including those fully sold since. */
+export async function listBagIdsWithSales(admin: SupabaseClient, userId: string): Promise<string[]> {
+  const PAGE = 1000;
+  const ids = new Set<string>();
+  let before: string | null = null;
+  for (;;) {
+    let query = admin
+      .from('ledger_events')
+      .select('seq, bag_id')
+      .eq('user_id', userId)
+      .eq('kind', 'REDEEM_FILL')
+      .order('seq', { ascending: false })
+      .limit(PAGE);
+    if (before !== null) query = query.lt('seq', before);
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as { seq: string | number; bag_id: string }[];
+    rows.forEach((r) => ids.add(r.bag_id));
+    if (rows.length < PAGE) return [...ids];
+    before = String(rows[rows.length - 1].seq);
+  }
+}

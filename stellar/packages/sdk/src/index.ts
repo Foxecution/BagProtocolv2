@@ -17,4 +17,4 @@ export {
   type TxResult,
 } from "./stellar/client.js";
 export * from "./stellar/strategy.js";
-export { arrivalAddress, orderToScVal, type ArrivalOrder } from "./stellar/arrival.js";
+export { arrivalAddress, orderFromBytes, orderToBytes, orderToScVal, type ArrivalOrder } from "./stellar/arrival.js";
